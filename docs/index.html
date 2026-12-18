@@ -18,8 +18,11 @@ h1{font-size:22px;margin:0}
 .card b{display:block;font-size:20px}
 .card span{color:var(--mute);font-size:12px}
 .card b span{font-size:inherit}.card b .up{color:var(--up)}.card b .down{color:var(--down)}
-.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:thin}
-.tab{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:14px;cursor:pointer;white-space:nowrap}
+.tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin:4px 0 10px}
+.tgroup{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
+.tgroup .gl{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin:0 2px 6px}
+.tgroup .row{display:flex;flex-wrap:wrap;gap:6px}
+.tab{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:14px;cursor:pointer;white-space:nowrap}
 .tab[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
 .tab small{opacity:.75;margin-left:4px}
 .desc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--mute);margin-bottom:10px}
@@ -359,10 +362,13 @@ function showKarne(){
 }
 
 function renderTabs(){
-  $("tabs").innerHTML = TABS.map(t=>{
+  const G = {"al": "Sinyaller", "tavan": "Sinyaller", "trade": "Sinyaller", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "dus": "Son 1,5 hafta", "hf": "Haftalık", "karne": "Haftalık", "dip": "Diğer", "risk": "Diğer", "tum": "Diğer"};
+  const order = ["Sinyaller","Son 1,5 hafta","Haftalık","Diğer"];
+  const btn = t => {
     const n = t.special ? "" : `<small>${DATA.stocks.filter(t.filter).length}</small>`;
     return `<button class="tab" role="tab" aria-selected="${t.id===tab}" data-t="${t.id}">${esc(t.label)}${n}</button>`;
-  }).join("");
+  };
+  $("tabs").innerHTML = order.map(g => `<div class="tgroup"><div class="gl">${g}</div><div class="row">${TABS.filter(t=>(G[t.id]||"Diğer")===g).map(btn).join("")}</div></div>`).join("");
   $("tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
     tab=b.dataset.t; sortKey=null; openSym=null; history.replaceState(null,"","#"+tab); renderTabs(); render(); });
 }
