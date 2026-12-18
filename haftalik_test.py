@@ -85,7 +85,8 @@ def main(n_weeks=52):
                           "outcome": outcome})
         ic = None
         if len(allsc) >= 30:
-            v = pd.Series([a for a, _ in allsc]).corr(pd.Series([b for _, b in allsc]), method="spearman")
+            # Spearman = sıralar arasındaki Pearson korelasyonu (scipy gerektirmez)
+            v = pd.Series([a for a, _ in allsc]).rank().corr(pd.Series([b for _, b in allsc]).rank())
             ic = round(float(v), 4) if v == v else None
         weeks.append({"week": str(start.date()), "ic": ic, "n_pick": len(picks), "picks": picks,
                       "pick_avg": round(sum(p["ret"] for p in picks) / len(picks), 2) if picks else None,
