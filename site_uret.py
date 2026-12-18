@@ -202,17 +202,31 @@ def trade_profile(df):
     if not (tl10 >= TRADE_MIN_TL and tl5min >= TRADE_MIN_TL_5 and avg_rng >= TRADE_MIN_RANGE
             and d3 >= TRADE_MIN_DAYS and lock == 0):
         return None
-    score = 0.6 * min(100, avg_rng * 10) + 0.25 * min(100, tl10 / 200_000_000 * 100) + 0.15 * (d3 / 10 * 100)
+    score = 0.6 * min(100, avg_rng * 7) + 0.25 * min(100, tl10 / 300_000_000 * 100) + 0.15 * (d3 / 10 * 100)
     if limit_days:
         score -= 10
+    c = df["Close"].astype(float)
+    d5 = (float(c.iloc[-1]) / float(c.iloc[-6]) - 1) * 100
+    d1 = float(chg.iloc[-1])
+    warn = []
+    if d5 <= -15:
+        score -= 30
+        warn.append(f"DİKKAT: son 5 günde %{d5:.0f} çökmüş; oynaklığın kaynağı sert düşüş")
+    elif d5 <= -8:
+        score -= 15
+        warn.append(f"DİKKAT: son 5 günde %{d5:.0f} düşmüş")
+    if d1 <= -9.4:
+        score -= 20
+        warn.append("DİKKAT: son gün taban kapandı")
     why = [f"son 10 günde günlük ortalama yüksek-düşük farkı %{avg_rng:.1f} (10 günün {d3}'ünde ≥ %3)",
            f"günlük ortalama işlem hacmi {tl10 / 1e6:.0f} milyon TL; en düşük günü bile {tl5min / 1e6:.0f} milyon TL "
            "(alıp aynı gün çıkması görece kolay)",
            f"ortalama açılış boşluğu %{float(gap.mean()):.1f}; gün içi hareketin maliyeti (~%0,4) karşılaması gerekir"]
     if limit_days:
         why.append(f"DİKKAT: son 10 günde {limit_days} tavan/taban günü var; tavanda kilitlenirse satış zorlaşır")
+    why += warn
     return {"score": int(round(max(score, 0))), "rng": num(avg_rng, 1), "d3": d3, "tl": num(tl10 / 1e6, 0),
-            "gap": num(float(gap.mean()), 1), "why": why}
+            "gap": num(float(gap.mean()), 1), "warn": bool(warn), "why": why}
 
 
 def build(sym, df, idx_ret20):
