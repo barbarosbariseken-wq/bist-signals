@@ -92,6 +92,11 @@ details.desc summary{cursor:pointer;color:var(--ink)}details.desc p{margin:8px 0
 #login button{width:100%;background:var(--accent);color:#fff;border:0;border-radius:10px;padding:11px;font-size:16px;cursor:pointer}
 #login .lerr{color:var(--down);font-size:13px;min-height:18px;margin-bottom:6px}
 #login a{color:var(--accent)}
+.dform{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:6px}
+.dform label{display:flex;flex-direction:column;font-size:12px;color:var(--mute)}
+.dform input{width:130px;margin-top:2px}
+#karne button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer}
+#karne button.ghost{background:var(--chip);color:var(--ink);padding:4px 8px}
 .empty{padding:28px;text-align:center;color:var(--mute)}
 svg.spark{display:block;margin:6px 0}
 footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
@@ -137,6 +142,7 @@ footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
+const todayTR = () => new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Istanbul"});
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = (x, d=2) => x == null ? "–" : Number(x).toLocaleString("tr-TR", {minimumFractionDigits:d, maximumFractionDigits:d});
 const pct = (x, d=1) => x == null ? "–" : `<span class="${x>0?"up":x<0?"down":""}">${x>0?"+":x<0?"−":""}${fmt(Math.abs(x), d)}%</span>`;
@@ -187,6 +193,8 @@ const TABS = [
   {id:"mom", label:"Momentum", scoreLabel:"6 ay getiri %",
    desc:"Son 6 ayda (son 1 ay hariç) en çok yükselen %10. Akademik çalışmalarda en çok sınanmış basit kurallardan biri: güçlü gidenler bir süre daha güçlü gitme eğiliminde. Kısa vadeli bir al-sat sinyali değil; aylık bakılır. Kanıt sekmesinde BIST'te işe yarayıp yaramadığına bak.",
    filter:s=>s.mom, score:s=>s.mom.score, why:s=>s.mom.why},
+  {id:"defter", special:true, label:"📒 Sanal işlemlerim", descLite:"Gerçek para koymadan önce alım-satımlarını burada dene. Satış fiyatını boş bırakırsan işlem açık kalır ve anlık kârını/zararını görürsün.",
+   desc:"Gerçek para koymadan önce alım-satımlarını burada dene. Satış fiyatını boş bırakırsan işlem açık kalır, anlık kâr/zararı görünür; «Kapat»a basınca o anki fiyattan kapanır. Masraf (~%0,4) her işlemden düşülür. Bilgiler sadece bu cihazda, senin hesabında saklanır."},
   {id:"kanit", label:"Kanıt", special:true,
    desc:"Hangi listeye güvenebilirsin? Her liste son 52 haftada aynı testten geçti: listedeki hisseler ertesi hafta (ve 4 hafta) tüm likit hisselerin ortalamasından iyi gitti mi?"},
   {id:"hf", descLite:"Her pazar seçilen ve 4 hafta takip edilen hisseler.", label:"4 haftalık sepet", scoreLabel:"Puan",
@@ -249,7 +257,7 @@ function render(){
   const t = currentTab();
   $("rules").style.display = isOwner() ? "" : "none";
   $("desc").innerHTML = t.id==="trade" ? (isOwner() ? tradeDesc() : esc(t.descLite)) : esc(!isOwner() && t.descLite ? t.descLite : t.desc);
-  if (t.special){ $("tradebox").style.display="none"; if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
+  if (t.special){ $("tradebox").style.display="none"; if (t.id==="defter") return showDefter(); if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
   $("karne").style.display="none"; $("tools").style.display=""; $("tablebox").style.display="";
   if (t.id==="trade" && isOwner()){ $("tradebox").style.display="block"; $("tradebox").innerHTML = tradePanel(); bindTrade(); } else $("tradebox").style.display="none";
   const cols = COLS.concat(t.extra||[]).concat([{k:"_sc", label:t.scoreLabel, get:s=>t.score(s)==null?-1:t.score(s), cell:s=>{
@@ -308,7 +316,7 @@ function lotsFor(s){
 }
 function breakeven(W, L, c){ return (L + c) / (W + L) * 100; }
 function journalStats(){
-  const J = TS.journal.map(j => Object.assign({}, j, {net: (j.sell/j.buy - 1)*100 - TS.cost, tl: (j.sell - j.buy)*j.qty - (j.buy*j.qty)*TS.cost/100}));
+  const J = TS.journal.filter(j=>j.sell>0).map(j => Object.assign({}, j, {net: (j.sell/j.buy - 1)*100 - TS.cost, tl: (j.sell - j.buy)*j.qty - (j.buy*j.qty)*TS.cost/100}));
   const n = J.length; if (!n) return {n:0, J};
   const wins = J.filter(j=>j.net>0), loss = J.filter(j=>j.net<=0);
   const avgW = wins.length ? wins.reduce((a,j)=>a+j.net,0)/wins.length : 0;
@@ -316,7 +324,7 @@ function journalStats(){
   const mean = J.reduce((a,j)=>a+j.net,0)/n;
   const sd = n>1 ? Math.sqrt(J.reduce((a,j)=>a+(j.net-mean)**2,0)/(n-1)) : 0;
   const total = J.reduce((a,j)=>a+j.tl,0);
-  const today = new Date().toISOString().slice(0,10);
+  const today = todayTR();
   const dayTl = J.filter(j=>j.d===today).reduce((a,j)=>a+j.tl,0);
   return {n, J, hit: wins.length/n*100, avgW, avgL, mean, sd, total, dayTl,
           be: (avgW+avgL)>0 ? (avgL)/(avgW+avgL)*100 : null,         // maliyet zaten net getiriye işlendi
@@ -332,7 +340,6 @@ function tradeDesc(){
 }
 
 function tradePanel(){
-  const st = journalStats();
   const box = (title, sub, body) => `<details class="tb"><summary><b>${title}</b> <span class="sub">${sub}</span></summary><div style="margin-top:8px">${body}</div></details>`;
   const rules = box("📏 Kurallar", "okuduğumuz belgeden 6 madde",
     `<ol style="margin:0;padding-left:20px;line-height:1.6">
@@ -348,19 +355,7 @@ function tradePanel(){
     `<label>Sermayen (TL)<input id="t_cap" value="${TS.capital||""}" placeholder="örn. 100000"></label>
      <label>Bir işlemde en çok kaybetmeyi göze aldığın (%)<input id="t_risk" value="${TS.riskPct}"></label>
      <div class="sub">Yazdıkların sadece bu cihazda kalır, kimse görmez.</div>`);
-  let jb = `<label>Hisse<input id="j_sym" placeholder="HRKET"></label><label>Aldığın fiyat<input id="j_buy"></label><label>Sattığın fiyat<input id="j_sell"></label><label>Adet<input id="j_qty" value="100"></label>
-    <button id="j_add">Ekle</button>
-    <div style="margin-top:6px"><label>Günde en çok zarar (TL)<input id="t_dlim" value="${TS.dayLimit||""}"></label><label>Toplamda en çok zarar (TL)<input id="t_tlim" value="${TS.totalLimit||""}"></label></div>`;
-  if (st.n){
-    const verdict = st.mean>0 ? "şu ana kadar artıdasın" : "şu ana kadar eksidesin";
-    jb += `<div style="margin-top:6px;font-size:14px"><b>${st.n} işlem</b>: ${st.n - Math.round(st.n*st.hit/100)} kayıp, ${Math.round(st.n*st.hit/100)} kazanç · toplam <b>${fmt(st.total,0)} TL</b> (masraf düşülmüş) → ${verdict}.
-      ${st.n<30?" Henüz az işlem var, sonuca güvenme.":""}</div>`;
-    if (TS.dayLimit>0 && st.dayTl <= -TS.dayLimit) jb += `<div class="alarm">🛑 Bugünkü zarar limitine geldin. Bugün dur.</div>`;
-    if (TS.totalLimit>0 && st.total <= -TS.totalLimit) jb += `<div class="alarm">🛑 Toplam zarar limitine geldin. Bu yöntemi bırak.</div>`;
-    jb += `<button id="j_clear" class="ghost" style="margin-top:6px">Defteri sil</button>`;
-  }
-  const journal = box("📒 Deneme defteri", st.n?`${st.n} işlem kayıtlı`:"gerçek para koymadan önce yaptığın denemeleri yaz", jb);
-  return calc + journal + rules;
+  return calc + rules + `<div class="sub" style="margin-top:6px">Kâğıt üstü işlemlerini artık <a href="#defter" onclick="goTab('defter');return false">📒 Sanal işlemlerim</a> sekmesinde tutuyorsun.</div>`;
 }
 function bindTrade(){
   const bind = (id, fn) => { const e=$(id); if (e) e.onchange = () => { fn(e.value); saveTS(); render(); }; };
@@ -372,9 +367,82 @@ function bindTrade(){
   if ($("j_add")) $("j_add").onclick = () => {
     const sym = $("j_sym").value.trim().toUpperCase(), buy = nz($("j_buy").value), sell = nz($("j_sell").value), qty = nz($("j_qty").value);
     if (!sym || !(buy>0) || !(sell>0) || !(qty>0)) { alert("Hisse, alış, satış ve adet doldurulmalı."); return; }
-    TS.journal.push({d:new Date().toISOString().slice(0,10), sym, buy, sell, qty}); saveTS(); render();
+    TS.journal.push({d:todayTR(), sym, buy, sell, qty}); saveTS(); render();
   };
   if ($("j_clear")) $("j_clear").onclick = () => { if (confirm("Tüm günlük silinsin mi?")) { TS.journal = []; saveTS(); render(); } };
+}
+
+
+function goTab(id){ tab=id; sortKey=null; openSym=null; history.replaceState(null,"","#"+id); renderTabs(); render(); window.scrollTo({top:$("tabs").offsetTop-10,behavior:"smooth"}); }
+function livePrice(sym){
+  if (!DATA) return null;
+  const x = DATA.stocks.find(z=>z.s===sym); if (!x) return null;
+  const g = GI && DATA.referans_gun < GI.gun ? (GI.hisseler||{})[sym] : null;
+  return g ? g.c : x.p;
+}
+function showDefter(){
+  $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
+  const st = journalStats();
+  const open = TS.journal.map((j,i)=>Object.assign({i}, j)).filter(j=>!(j.sell>0));
+  let h = "";
+  // özet kartları
+  const openTl = open.reduce((a,j)=>{ const p=livePrice(j.sym); return a + (p?(p-j.buy)*j.qty - j.buy*j.qty*TS.cost/100:0); },0);
+  h += `<div class="kgrid">
+    <div class="card"><b>${st.n||0}</b><span>kapanmış işlem</span></div>
+    <div class="card"><b>${st.n?"%"+fmt(st.hit,0):"–"}</b><span>kazandıran işlem oranı${st.be?` (gereken %${fmt(st.be,0)})`:""}</span></div>
+    <div class="card"><b class="${(st.total||0)>=0?"up":"down"}">${st.n?fmt(st.total,0)+" TL":"–"}</b><span>kapanmışların toplam net kâr/zararı</span></div>
+    <div class="card"><b class="${openTl>=0?"up":"down"}">${open.length?fmt(openTl,0)+" TL":"–"}</b><span>açık işlemler şu an (${open.length})</span></div></div>`;
+  if (st.n){
+    const v = st.n<30 ? `Henüz ${st.n} işlem var; 30 işlemden önce sonuç şans olabilir.` : st.mean>0 ? `Masraf düşülünce işlem başına ortalama ${pct(st.mean,2)}: şu ana kadar başabaşın üstündesin.${st.need?` Bunun şans olmadığını söylemek için yaklaşık ${st.need} işlem gerekir.`:""}` : `Masraf düşülünce işlem başına ortalama ${pct(st.mean,2)}: şu ana kadar zarardasın. Yöntemi gerçek parayla deneme.`;
+    h += `<div class="verdict">${v}</div>`;
+  }
+  if (TS.dayLimit>0 && st.n && st.dayTl <= -TS.dayLimit) h += `<div class="alarm">🛑 Bugünkü zarar limitine geldin. Bugün dur.</div>`;
+  if (TS.totalLimit>0 && st.n && st.total <= -TS.totalLimit) h += `<div class="alarm">🛑 Toplam zarar limitine geldin. Bu yöntemi bırak.</div>`;
+  // yeni işlem
+  h += `<div class="wk"><b>Yeni işlem</b>
+    <div class="dform"><label>Hisse<input id="j_sym" placeholder="SANFM" autocapitalize="characters"></label>
+    <label>Alış fiyatı<input id="j_buy" inputmode="decimal" placeholder="boşsa şu anki fiyat"></label>
+    <label>Adet<input id="j_qty" inputmode="numeric" value="100"></label>
+    <label>Satış fiyatı<input id="j_sell" inputmode="decimal" placeholder="boş = açık işlem"></label>
+    <button id="j_add">Ekle</button></div></div>`;
+  // açık işlemler
+  if (open.length){
+    h += `<div class="wk"><b>Açık işlemler</b><table><thead><tr><th>Tarih</th><th>Hisse</th><th>Alış</th><th>Adet</th><th>Şimdi</th><th>Kâr/zarar</th><th></th></tr></thead><tbody>`
+      + open.map(j=>{ const p=livePrice(j.sym); const r=p?(p/j.buy-1)*100-TS.cost:null; const tl=p?(p-j.buy)*j.qty-j.buy*j.qty*TS.cost/100:null;
+        return `<tr><td>${esc(j.d)}</td><td><b>${esc(j.sym)}</b></td><td>${fmt(j.buy)}</td><td>${j.qty}</td><td>${p?fmt(p):"–"}</td><td>${r==null?"–":pct(r,1)+" · "+fmt(tl,0)+" TL"}</td><td><button class="j_close ghost" data-i="${j.i}">Kapat</button> <button class="j_del ghost" data-i="${j.i}" title="Sil">✕</button></td></tr>`; }).join("")
+      + `</tbody></table></div>`;
+  }
+  // kapanmış işlemler
+  if (st.n){
+    h += `<div class="wk"><b>Kapanmış işlemler</b><table><thead><tr><th>Tarih</th><th>Hisse</th><th>Alış</th><th>Satış</th><th>Adet</th><th>Net</th><th>Net TL</th><th></th></tr></thead><tbody>`
+      + TS.journal.map((j,i)=>Object.assign({i},j)).filter(j=>j.sell>0).reverse().map(j=>{ const r=(j.sell/j.buy-1)*100-TS.cost, tl=(j.sell-j.buy)*j.qty-j.buy*j.qty*TS.cost/100;
+        return `<tr><td>${esc(j.d)}</td><td>${esc(j.sym)}</td><td>${fmt(j.buy)}</td><td>${fmt(j.sell)}</td><td>${j.qty}</td><td>${pct(r,2)}</td><td>${fmt(tl,0)}</td><td><button class="j_del ghost" data-i="${j.i}" title="Sil">✕</button></td></tr>`; }).join("")
+      + `</tbody></table></div>`;
+  }
+  if (!TS.journal.length) h += `<div class="empty">Henüz işlem yok. Bir hisse seç, alış fiyatını ve adedi yaz, «Ekle»ye bas. Satış fiyatını boş bırakırsan işlem açık kalır.</div>`;
+  // ayarlar
+  h += `<details class="wk"><summary><b>Ayarlar</b> <span class="sub">masraf ve zarar limitleri</span></summary><div class="dform" style="margin-top:8px">
+    <label>Gidiş-dönüş masraf (%)<input id="t_cost" value="${TS.cost}"></label>
+    <label>Günde en çok zarar (TL)<input id="t_dlim" value="${TS.dayLimit||""}"></label>
+    <label>Toplamda en çok zarar (TL)<input id="t_tlim" value="${TS.totalLimit||""}"></label></div>
+    ${TS.journal.length?`<button id="j_clear" class="ghost" style="margin-top:6px">Tüm defteri sil</button>`:""}</details>`;
+  $("karne").innerHTML = h;
+  // olaylar
+  const bind = (id, fn) => { const e=$(id); if (e) e.onchange = () => { fn(e.value); saveTS(); render(); }; };
+  bind("t_cost", v=>{TS.cost = Math.max(0, nz(v));});
+  bind("t_dlim", v=>{TS.dayLimit = Math.max(0, nz(v));});
+  bind("t_tlim", v=>{TS.totalLimit = Math.max(0, nz(v));});
+  $("j_add").onclick = () => {
+    const sym=$("j_sym").value.trim().toUpperCase(); let buy=nz($("j_buy").value); const qty=nz($("j_qty").value), sell=nz($("j_sell").value);
+    if (!sym || !(qty>0)) { alert("Hisse ve adet gerekli."); return; }
+    if (!(buy>0)) { buy = livePrice(sym); if (!buy) { alert(sym+" listede bulunamadı; alış fiyatını yaz."); return; } }
+    TS.journal.push({d:todayTR(), sym, buy, qty, sell: sell>0?sell:null}); saveTS(); render(); renderTabs(); renderHold();
+  };
+  document.querySelectorAll("#karne .j_close").forEach(b=>b.onclick=()=>{ const j=TS.journal[+b.dataset.i]; const p=livePrice(j.sym);
+    const a=prompt(`${j.sym} kaç TL'den kapansın?`, p?String(p).replace(".",","):""); if (a===null) return; const v=nz(a); if(!(v>0)) return;
+    j.sell=v; j.dc=todayTR(); saveTS(); render(); renderHold(); });
+  document.querySelectorAll("#karne .j_del").forEach(b=>b.onclick=()=>{ if(!confirm("Bu işlem silinsin mi?")) return; TS.journal.splice(+b.dataset.i,1); saveTS(); render(); renderTabs(); renderHold(); });
+  if ($("j_clear")) $("j_clear").onclick = () => { if (confirm("Tüm defter silinsin mi?")) { TS.journal = []; saveTS(); render(); renderTabs(); renderHold(); } };
 }
 
 let BT = "bekle";
@@ -489,11 +557,11 @@ function showKarne(){
 }
 
 function renderTabs(){
-  const G = {"al": "Sinyaller", "trader": "Sinyaller", "tavan": "Sinyaller", "trade": "Sinyaller", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta", "dus": "Son 1,5 hafta", "kanit": "Kanıt ve haftalık", "hf": "Kanıt ve haftalık", "karne": "Kanıt ve haftalık", "risk": "Diğer", "tum": "Diğer", "dip": "Arşiv", "mom": "Arşiv", "ttest": "Arşiv"};
+  const G = {"defter": "Benim", "al": "Sinyaller", "trader": "Sinyaller", "tavan": "Sinyaller", "trade": "Sinyaller", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta", "dus": "Son 1,5 hafta", "kanit": "Kanıt ve haftalık", "hf": "Kanıt ve haftalık", "karne": "Kanıt ve haftalık", "risk": "Diğer", "tum": "Diğer", "dip": "Arşiv", "mom": "Arşiv", "ttest": "Arşiv"};
   if (!isOwner()) G.hf = "Haftalık";
-  const order = isOwner() ? ["Kanıt ve haftalık","Sinyaller","Son 1,5 hafta","Diğer","Arşiv"] : ["Sinyaller","Son 1,5 hafta","Haftalık","Diğer"];
+  const order = isOwner() ? ["Benim","Kanıt ve haftalık","Sinyaller","Son 1,5 hafta","Diğer","Arşiv"] : ["Benim","Sinyaller","Son 1,5 hafta","Haftalık","Diğer"];
   const btn = t => {
-    const n = t.special ? "" : `<small>${DATA.stocks.filter(t.filter).length}</small>`;
+    const n = t.id==="defter" ? (TS.journal.length?`<small>${TS.journal.length}</small>`:"") : t.special ? "" : `<small>${DATA.stocks.filter(t.filter).length}</small>`;
     const k = isOwner() && KN && KN.listeler && KN.listeler[t.id];
     const b = !k ? "" : k.karar==="umut verici" ? " ✅" : k.karar==="ters çalışıyor" ? " ❌" : k.karar==="kanıt yok" ? ' <span title="kanıt yok" style="opacity:.6">?</span>' : "";
     return `<button class="tab" role="tab" aria-selected="${t.id===tab}" data-t="${t.id}">${esc(t.label)}${b}${n}</button>`;
@@ -514,13 +582,13 @@ function bizDays(fromIso){
   while (d < end){ d.setDate(d.getDate()+1); const w=d.getDay(); if (w>0 && w<6 && d<=end) n++; }
   return n;
 }
-function addBizDays(iso, n){ const d=new Date((iso||new Date().toISOString().slice(0,10))+"T12:00:00"); let k=0; while(k<n){ d.setDate(d.getDate()+1); const w=d.getDay(); if(w>0&&w<6) k++; } return d.toISOString().slice(0,10); }
+function addBizDays(iso, n){ const d=new Date((iso||todayTR())+"T12:00:00"); let k=0; while(k<n){ d.setDate(d.getDate()+1); const w=d.getDay(); if(w>0&&w<6) k++; } return d.toISOString().slice(0,10); }
 function makePlan(s){   // girişte sabitlenen satış planı: stop, hedef 1 (2R, yarısını sat), süre
   const c = HOLD.cost; if (!c || !s) return null;
   const atrAbs = s.atrp ? s.p*s.atrp/100 : c*0.03;
   const stop0 = HOLD.stop || Math.min(c*0.97, Math.max(c - 2*atrAbs, c*0.90));
   const R = c - stop0; if (!(R>0)) return null;
-  return {stop0:+stop0.toFixed(2), t1:+(c + 2*R).toFixed(2), deadline:addBizDays(HOLD.date, 20), t1hit:false, created:new Date().toISOString().slice(0,10)};
+  return {stop0:+stop0.toFixed(2), t1:+(c + 2*R).toFixed(2), deadline:addBizDays(HOLD.date, 20), t1hit:false, created:todayTR()};
 }
 function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   const bad=[], kar=[], warn=[], good=[];
@@ -544,7 +612,7 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   if (st && st.r8 <= -4 && e10 && p < e10 && !bad.length) bad.push(`yavaş yavaş eriyor: 8 günde %${fmt(st.r8,1)}, stopa değmeden kaybettiriyor`);
   if (st && Math.abs(st.r8) <= 3 && st.rng8 <= 7 && Math.abs(st.r15) <= 5) bad.push(`2–3 haftadır yerinde sayıyor (15 günde ${pct(st.r15)}): para boşta bekliyor, daha iyi giden hisseye geç`);
   else if (days != null && days >= 10 && HOLD.cost && Math.abs(p/HOLD.cost-1) <= 0.03) bad.push(`${days} işlem günüdür maliyetin ±%3'ünde: para boşta bekliyor`);
-  if (P && !P.t1hit && new Date().toISOString().slice(0,10) > P.deadline) bad.push(`süre doldu (${fd(P.deadline)}): 20 işlem gününde hedefe ulaşmadı, para başka yerde daha iyi çalışabilir`);
+  if (P && !P.t1hit && todayTR() > P.deadline) bad.push(`süre doldu (${fd(P.deadline)}): 20 işlem gününde hedefe ulaşmadı, para başka yerde daha iyi çalışabilir`);
   if (!bad.length){
     if (P && !P.t1hit && p >= P.t1) kar.push(`🎯 Hedef 1'e ulaştı (${fmt(P.t1)} TL): yarısını sat, kalanın stopunu maliyete (${fmt(HOLD.cost)}) çek`);
     if (r != null && r >= 75) kar.push(`RSI ${r}: aşırı alım bölgesi, düzeltme ihtimali yüksek`);
@@ -627,6 +695,8 @@ function renderHold(){
     h += `<details style="margin-top:8px"><summary><b>Geçiş geçmişi (${HOLD.history.length})</b></summary><ul>`
       + HOLD.history.slice().reverse().map(x=>`<li>${esc(x.date)}: ${esc(x.from)} → ${esc(x.to)} (${fmt(x.price)} TL)${x.fromCost&&x.exit?` · ${esc(x.from)} sonucu ${pct((x.exit/x.fromCost-1)*100)}`:""}</li>`).join("") + `</ul></details>`;
   }
+  { const st=journalStats(), op=TS.journal.filter(j=>!(j.sell>0)).length;
+    h += `<div style="margin-top:10px;padding:8px;border-radius:8px;background:var(--chip)"><a href="#defter" onclick="goTab('defter');return false"><b>📒 Sanal işlemlerim</b></a> <span class="sub">${st.n||op?`${st.n} kapanmış${st.n?` (toplam ${fmt(st.total,0)} TL)`:""} · ${op} açık`:"gerçek para koymadan dene"}</span></div>`; }
   if (isOwner()) h += `<div class="sub" style="margin-top:8px">Bu panel sadece bu cihazda saklanır. Telegram uyarıları için GitHub'da PORTFOY secret'ına şunu yaz: <code>${esc(HOLD.sym)} ${HOLD.cost?String(HOLD.cost).replace(".",","):"MALİYET"} ADET ${HOLD.plan?String(HOLD.plan.stop0).replace(".",","):"-"} ${HOLD.plan?String(HOLD.plan.t1).replace(".",","):"-"}</code> (stop ve hedef dahil)</div>`;
   el.innerHTML = h; bindHold();
 }
@@ -648,7 +718,7 @@ function bindHold(){
     const old = by[HOLD.sym];
     HOLD.history = HOLD.history || [];
     HOLD.history.push({date:new Date().toLocaleDateString("tr-TR"), from:HOLD.sym, fromCost:HOLD.cost, exit: old?old.p:null, to, price});
-    HOLD.sym = to; HOLD.cost = price; HOLD.stop = null; HOLD.date = new Date().toISOString().slice(0,10); HOLD.plan = null;
+    HOLD.sym = to; HOLD.cost = price; HOLD.stop = null; HOLD.date = todayTR(); HOLD.plan = null;
     showAlt=false; saveHold(); renderHold();
   });
 }
