@@ -133,6 +133,8 @@ const TABS = [
    desc:"",
    filter:s=>s.trade, score:s=>s.trade.score, sortDefault:"_gm",
    why:s=>(gi(s)?["BUGÜN: "+gi(s).why.join("; ")]:[]).concat(s.trade.why)},
+  {id:"ttest", label:"Trade testi", special:true,
+   desc:"Gün içi al-sat kuralı geçmişte işe yarar mıydı? Son ~60 işlem günü, 5 dakikalık mumlarla. Trade sekmesinden bağımsızdır; oradaki ayarları değiştirmez."},
   {id:"hf", label:"Bu hafta iyi gider", scoreLabel:"Puan",
    desc:"Her Pazar 20:00'de dondurulan haftalık liste (en çok 5 hisse, puan ≥ 60). Hafta boyunca değişmez; ayrıntıda seçildiği fiyata göre şu anki getirisini görürsün. Puan: ortalamaların üstünde olma, yükseliş trendi, hacim artışı, 20 günlük zirveye yakınlık, endeksten güçlü olma. Sonuçlar «Haftalık karne» sekmesinde.",
    filter:s=>s.hf_pick, score:s=>s.hf_pick.score, why:s=>s.hf_pick.why, empty:"Bu hafta için liste henüz oluşmadı. Liste her Pazar 20:00'de hazırlanır."},
@@ -191,7 +193,7 @@ function detail(s, t){
 function render(){
   const t = currentTab();
   $("desc").innerHTML = t.id==="trade" ? tradeDesc() : esc(t.desc);
-  if (t.special){ $("tradebox").style.display="none"; showKarne(); return; }
+  if (t.special){ $("tradebox").style.display="none"; if (t.id==="ttest") showTtest(); else showKarne(); return; }
   $("karne").style.display="none"; $("tools").style.display=""; $("tablebox").style.display="";
   if (t.id==="trade"){ $("tradebox").style.display="block"; $("tradebox").innerHTML = tradePanel(); bindTrade(); } else $("tradebox").style.display="none";
   const cols = COLS.concat(t.extra||[]).concat([{k:"_sc", label:t.scoreLabel, get:s=>t.score(s)==null?-1:t.score(s), cell:s=>{
@@ -338,6 +340,35 @@ function btVerdict(o){
   if (o.ic_avg!=null) v += `Puanın ertesi haftanın getirisiyle sıra korelasyonu (IC) ${fmt(o.ic_avg,3)}: gerçek dünyada 0,05 bile iyi sayılır, 0'a yakınsa puan ileriyi pek öngörmüyor demektir.`;
   return v;
 }
+
+let TT = "bekle";
+function showTtest(){
+  $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
+  if (TT==="bekle"){ TT="yukleniyor";
+    fetch("trade_test.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{TT=j||false; if(tab==="ttest") showTtest();}).catch(()=>{TT=false; if(tab==="ttest") showTtest();}); }
+  let h = "";
+  if (TT==="yukleniyor") h = '<div class="empty">Yükleniyor…</div>';
+  else if (!TT) h = '<div class="empty">Test henüz çalışmadı ya da sonuç gelmedi.</div>';
+  else {
+    const K=TT.kural, R=TT.rastgele, C=TT.on_bir_al;
+    const pass = K.n>=100 && K.net_ort>0 && K.t!=null && K.t>=2 && K.net_ort>R.net_ort && K.net_ort>C.net_ort;
+    const verdict = K.n<100 ? `Yeterli işlem yok (${K.n}). Karar vermek için en az 100 işlem gerekir.`
+      : pass ? `✅ Kural masraf düşüldükten sonra artıda ve iki kontrolü de geçiyor. Yine de sadece ${TT.gun_sayisi} günlük test; canlıda kâğıt üstünde sınamaya devam et.`
+      : `❌ Kural geçemedi. Masraf düşülünce işlem başına ortalama ${pct(K.net_ort,2)}. ${K.net_ort<=R.net_ort?"Rastgele saatte almaktan bile iyi değil. ":""}Bu yüzden Trade sekmesine «al / sat / stop» fiyatları eklemiyorum.`;
+    const row=(n,o)=>`<tr><td>${n}</td><td>${o.n}</td><td>%${o.isabet??"–"}</td><td>%${o.basabas??"–"}</td><td>${pct(o.ort_kazanc,2)} / ${pct(o.ort_kayip==null?null:-o.ort_kayip,2)}</td><td><b>${pct(o.net_ort,2)}</b></td><td>${o.t??"–"}</td></tr>`;
+    h += `<div class="verdict" style="font-size:15px">${verdict}</div>
+      <div class="wk"><table><thead><tr><th>Yöntem</th><th>İşlem</th><th>İsabet</th><th>Başabaş</th><th>Ort. kazanç / kayıp</th><th>İşlem başı net</th><th>t</th></tr></thead><tbody>
+      ${row("Kural: dipten dönüşte al",K)}${row("Kontrol: rastgele saatte al",R)}${row("Kontrol: 11'de al, akşam sat",C)}</tbody></table>
+      <div class="meta">Net = masraf (~%${TT.maliyet}) düşülmüş. İsabet başabaşın üstündeyse ve t ≥ 2 ise kural işe yarıyor olabilir. t, sonucun şans olma ihtimalini ölçer: 2'nin altı «şanstan ayırt edilemez».</div></div>
+      <details class="wk"><summary><b>Kural nasıl çalışıyor?</b></summary><div class="sub" style="margin-top:6px;line-height:1.6">
+      Her gün, o güne kadarki verilere göre Trade listesine girecek hisselerde: saat 11:00'den sonra, günün aralığı en az %3,2 iken fiyat günün aralığının alt %25'ine iner, sonra bir 5 dakikalık mum öncekinin tepesini geçip kapanırsa (fiyat hâlâ aralığın alt %40'ındayken) bir sonraki mumda alınır. Hedef: son 10 günün ortalama günlük aralığının yarısı kadar yukarısı. Stop: günün dibinin %0,5 altı. İkisi de olmazsa 17:55'te satılır. Aynı mumda hem hedef hem stop görülürse stop sayılır.</div></details>
+      <details class="wk"><summary><b>Ay ay sonuç</b></summary><table><thead><tr><th>Ay</th><th>İşlem</th><th>İsabet</th><th>Net</th></tr></thead><tbody>${Object.entries(TT.aylik).map(([m,o])=>`<tr><td>${m}</td><td>${o.n}</td><td>%${o.isabet??"–"}</td><td>${pct(o.net_ort,2)}</td></tr>`).join("")}</tbody></table></details>
+      <details class="wk"><summary><b>Son işlemlerden örnekler</b></summary><table><thead><tr><th>Gün</th><th>Hisse</th><th>Saat</th><th>Alış</th><th>Net</th><th>Sonuç</th></tr></thead><tbody>${TT.ornekler.slice().reverse().map(x=>`<tr><td>${fd(x.d)}</td><td>${esc(x.s)}</td><td>${x.saat}</td><td>${fmt(x.alis)}</td><td>${pct(x.net,2)}</td><td>${esc(x.sonuc)}</td></tr>`).join("")}</tbody></table></details>
+      <div class="sub">Test üretimi ${fd(TT.uretim)} · ${TT.gun_sayisi} işlem günü · Yahoo 5 dk verisi. Sadece ~60 gün olduğu için tek bir piyasa dönemini yansıtır.</div>`;
+  }
+  $("karne").innerHTML = h;
+}
+
 function showKarne(){
   $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
   const K = DATA.karne || {weeks:[], ozet:null};
@@ -378,7 +409,7 @@ function showKarne(){
 }
 
 function renderTabs(){
-  const G = {"al": "Sinyaller", "tavan": "Sinyaller", "trade": "Sinyaller", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "dus": "Son 1,5 hafta", "hf": "Haftalık", "karne": "Haftalık", "dip": "Diğer", "risk": "Diğer", "tum": "Diğer"};
+  const G = {"al": "Sinyaller", "tavan": "Sinyaller", "trade": "Sinyaller", "ttest": "Sinyaller", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "dus": "Son 1,5 hafta", "hf": "Haftalık", "karne": "Haftalık", "dip": "Diğer", "risk": "Diğer", "tum": "Diğer"};
   const order = ["Sinyaller","Son 1,5 hafta","Haftalık","Diğer"];
   const btn = t => {
     const n = t.special ? "" : `<small>${DATA.stocks.filter(t.filter).length}</small>`;
