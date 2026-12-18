@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BIST Tarama</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1b2430;--mute:#667085;--line:#e4e7ec;--up:#0b7a43;--down:#b42318;--accent:#2457d6;--warn:#b54708;--warnbg:#fff4e5;--chip:#eef2f8}
+@media (prefers-color-scheme:dark){:root{--bg:#10141b;--card:#181e28;--ink:#e8ecf2;--mute:#9aa4b2;--line:#283040;--up:#4cc38a;--down:#ff7b72;--accent:#7aa2ff;--warn:#f5b361;--warnbg:#2b2214;--chip:#222b3a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:0}
+.sub{color:var(--mute);font-size:13px;margin-top:2px}
+.warn{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:13px;margin:12px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.card b{display:block;font-size:20px}
+.card span{color:var(--mute);font-size:12px}
+.card b span{font-size:inherit}.card b .up{color:var(--up)}.card b .down{color:var(--down)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:thin}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:14px;cursor:pointer;white-space:nowrap}
+.tab[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.tab small{opacity:.75;margin-left:4px}
+.desc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--mute);margin-bottom:10px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+input[type=search],select{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px}
+input[type=search]{flex:1;min-width:140px}
+.count{color:var(--mute);font-size:13px}
+.tablebox{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 10px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;color:var(--mute);font-weight:600;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;background:var(--card);position:sticky;top:0}
+th.sorted::after{content:" ▾";color:var(--accent)}th.sorted.asc::after{content:" ▴"}
+tr.row{cursor:pointer;border-top:1px solid var(--line)}
+tr.row:hover{background:var(--chip)}
+td.sym{font-weight:700}
+.up{color:var(--up)}.down{color:var(--down)}
+.new{background:var(--accent);color:#fff;border-radius:6px;font-size:10px;padding:1px 5px;margin-left:6px;vertical-align:middle}
+.sc{display:inline-block;min-width:34px;text-align:center;border-radius:6px;background:var(--chip);padding:1px 6px;font-weight:600}
+tr.det td{text-align:left;white-space:normal;background:var(--chip);padding:12px 14px}
+.det ul{margin:4px 0 8px;padding-left:18px}
+.det .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 16px;font-size:13px;margin:8px 0}
+.det .grid div span{color:var(--mute)}
+.det h4{margin:8px 0 2px;font-size:13px}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+svg.spark{display:block;margin:6px 0}
+footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
+@media (max-width:640px){.hide-s{display:none}th,td{padding:8px 6px}body{font-size:14px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>BIST Tarama</h1>
+  <div class="sub" id="sub">Yükleniyor…</div>
+  <div class="warn">Bu sayfa bir <b>yatırım tavsiyesi değildir</b>. Listeler geçmiş fiyat ve hacim desenlerine bakan basit puanlamalardır; tahmin değildir. Haber, bilanço ve KAP duyuruları kontrol edilmez. Fiyatlar son tamamlanan işlem gününe aittir.</div>
+  <div class="cards" id="cards"></div>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <div class="desc" id="desc"></div>
+  <div class="tools">
+    <input type="search" id="q" placeholder="Hisse ara (örn. HRKET)" autocomplete="off">
+    <span id="extra"></span>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="tablebox"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+  <footer>Veri: Yahoo Finance günlük kapanışları ve TradingView hisse listesi. Seans içinde güncellenmez; her işlem günü kapanıştan sonra yenilenir. Portföy bilgileri bu sitede yer almaz.</footer>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (x, d=2) => x == null ? "–" : Number(x).toLocaleString("tr-TR", {minimumFractionDigits:d, maximumFractionDigits:d});
+const pct = (x, d=1) => x == null ? "–" : `<span class="${x>0?"up":x<0?"down":""}">${x>0?"+":x<0?"−":""}${fmt(Math.abs(x), d)}%</span>`;
+
+let DATA = null, tab = "al", sortKey = null, sortAsc = false, query = "", openSym = null, minStreak = 3;
+
+const TABS = [
+  {id:"al", label:"Al adayları", scoreLabel:"Haftalık puan",
+   desc:"Günlük sinyal: 9 günlük ortalama 21 günlüğü yeni yukarı kesmiş, RSI 40–65 arasında, son günün hacmi 20 günlük ortalamanın 1,5 katından fazla ve ortalama günlük işlem hacmi en az 3 milyon TL. Telegram'daki «AL sinyali adayları» mesajıyla aynı kural. Örnek zarar durdur: fiyat − 2×ATR.",
+   filter:s=>s.al, score:s=>s.hf?s.hf.score:null, why:s=>s.hf?s.hf.why:[]},
+  {id:"hf", label:"Bu hafta iyi gider", scoreLabel:"Puan",
+   desc:"Haftalık takip puanı 100 üzerinden en az 60 olanlar: ortalamaların üstünde, yükseliş trendi, hacim artışı, 20 günlük zirveye yakınlık, endeksten güçlü olma. Aşırı uzamış veya çok oynak hisseler puan kaybeder.",
+   filter:s=>s.hf && s.hf.score>=DATA.ayar.haftalik_min, score:s=>s.hf.score, why:s=>s.hf.why},
+  {id:"dip", label:"Dipler", scoreLabel:"Puan",
+   desc:"Ucuzluk (52 haftalık aralığın altında, zirveden uzak, ortalamaların altında, RSI düşük) + dönüş işareti (yükselen dip, RSI dönüşü, hacimli yeşil gün). Ucuz olmak yükselecek demek değildir; ⚠ «düşen bıçak» hâlâ yeni dip yapan hisseyi gösterir.",
+   filter:s=>s.dip, score:s=>s.dip.score, why:s=>s.dip.why},
+  {id:"risk", label:"Uzak dur", scoreLabel:"Risk puanı",
+   desc:"Risk puanı en az 40 olanlar: düşüş trendi, 20 günün dibinde olma, sert kayıp, çok oynak, çok düşük hacim, uzun tavan serisi, aşırı uzamış fiyat. Bu liste YENİDİR ve henüz geçmişte sınanmadı; «düşecek» demek değil, «riski yüksek» demektir.",
+   filter:s=>s.risk && s.risk.score>=DATA.ayar.risk_min, score:s=>s.risk.score, why:s=>s.risk.why},
+  {id:"tavan", label:"Tavan serileri", scoreLabel:"Seri (gün)",
+   desc:"Son tamamlanan günden geriye doğru her gün en az %7 yükselerek (tavana yakın / tavan) kapanan hisseler. Tavan günü: ≥ %9,4. Seri uzadıkça tedbir ve ani düşüş riski artar.",
+   filter:s=>s.tavan>=minStreak, score:s=>s.tavan, why:s=>[`${s.tavan} gün üst üste, ${s.tavanN} tanesi tavan, toplam %${fmt(s.tavanPct,0)}`]},
+  {id:"tum", label:"Tümü", scoreLabel:"Haftalık puan",
+   desc:"Taranan tüm hisseler. Sütun başlıklarına tıklayarak sıralayabilirsin.",
+   filter:()=>true, score:s=>s.hf?s.hf.score:null, why:s=>[]},
+];
+
+const COLS = [
+  {k:"s", label:"Hisse", get:s=>s.s},
+  {k:"p", label:"Fiyat", get:s=>s.p, cell:s=>fmt(s.p)},
+  {k:"d1", label:"Gün", get:s=>s.d1, cell:s=>pct(s.d1)},
+  {k:"d5", label:"5 gün", get:s=>s.d5, cell:s=>pct(s.d5), cls:"hide-s"},
+  {k:"d20", label:"20 gün", get:s=>s.d20, cell:s=>pct(s.d20), cls:"hide-s"},
+  {k:"rsi", label:"RSI", get:s=>s.rsi, cell:s=>s.rsi==null?"–":s.rsi, cls:"hide-s"},
+  {k:"hacim", label:"Hacim (mn TL)", get:s=>s.hacim, cell:s=>fmt(s.hacim,1), cls:"hide-s"},
+];
+
+function currentTab(){ return TABS.find(t=>t.id===tab); }
+
+function spark(arr, up){
+  const v = arr.filter(x=>x!=null); if (v.length<2) return "";
+  const w=240,h=44,mn=Math.min(...v),mx=Math.max(...v),r=(mx-mn)||1;
+  const pts = v.map((x,i)=>`${(i/(v.length-1)*w).toFixed(1)},${(h-3-(x-mn)/r*(h-6)).toFixed(1)}`).join(" ");
+  return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Son ${v.length} günlük fiyat"><polyline fill="none" stroke="${up?"var(--up)":"var(--down)"}" stroke-width="2" stroke-linejoin="round" points="${pts}"/></svg>`;
+}
+
+function detail(s, t){
+  const L=[];
+  const whys = t.why(s) || [];
+  if (whys.length) L.push(`<h4>Neden listede</h4><ul>${whys.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`);
+  if (s.risk && s.risk.score>0 && t.id!=="risk") L.push(`<h4>Risk notu (puan ${s.risk.score})</h4><ul>${s.risk.why.map(w=>`<li>${esc(w)}</li>`).join("")||"<li>belirgin risk işareti yok</li>"}</ul>`);
+  const g=[];
+  if (s.al) g.push(`<div><span>Günlük sinyal zarar durdur:</span> ${fmt(s.al.stop)} TL (−%${fmt(s.al.stopPct,1)})</div>`);
+  if (s.hf) g.push(`<div><span>Örnek durdur / hedef:</span> ${fmt(s.hf.stop)} / ${fmt(s.hf.target)} TL</div>`);
+  g.push(`<div><span>52 hf dip / zirve:</span> ${fmt(s.lo52)} / ${fmt(s.hi52)} TL</div>`);
+  g.push(`<div><span>Zirveden uzaklık:</span> %${s.dd==null?"–":s.dd}</div>`);
+  g.push(`<div><span>Aralıktaki yeri:</span> %${s.pos==null?"–":s.pos}</div>`);
+  g.push(`<div><span>5g / 20g hacim oranı:</span> ${s.hr==null?"–":fmt(s.hr)}×</div>`);
+  if (s.dip) g.push(`<div><span>Dip puanı:</span> ucuzluk ${s.dip.cheap} + dönüş ${s.dip.rev}${s.dip.knife?" ⚠ düşen bıçak":""}</div>`);
+  if (s.tavan>0) g.push(`<div><span>Tavan serisi:</span> ${s.tavan} gün, toplam %${fmt(s.tavanPct,0)}</div>`);
+  L.push(`<div class="grid">${g.join("")}</div>`);
+  const up = (s.spark[s.spark.length-1]||0) >= (s.spark[0]||0);
+  L.push(`<div><span class="sub">Son ${s.spark.length} gün</span>${spark(s.spark, up)}</div>`);
+  return L.join("");
+}
+
+function render(){
+  const t = currentTab();
+  const cols = COLS.concat([{k:"_sc", label:t.scoreLabel, get:s=>t.score(s)==null?-1:t.score(s), cell:s=>{
+      const v=t.score(s); return v==null?"–":`<span class="sc">${v}</span>`; }}]);
+  const rows = DATA.stocks.filter(t.filter).filter(s=>!query || s.s.includes(query));
+  const key = sortKey && cols.find(c=>c.k===sortKey) ? sortKey : "_sc";
+  const col = cols.find(c=>c.k===key);
+  const asc = sortKey ? sortAsc : false;
+  rows.sort((a,b)=>{
+    const x=col.get(a), y=col.get(b);
+    if (x==null && y==null) return 0; if (x==null) return 1; if (y==null) return -1;
+    const r = typeof x==="string" ? x.localeCompare(y) : x-y;
+    return asc ? r : -r;
+  });
+  $("thead").innerHTML = "<tr>"+cols.map(c=>`<th data-k="${c.k}" class="${c.cls||""}${c.k===key?" sorted"+(asc?" asc":""):""}">${esc(c.label)}</th>`).join("")+"</tr>";
+  $("thead").querySelectorAll("th").forEach(th=>th.onclick=()=>{
+    const k=th.dataset.k; if (sortKey===k) sortAsc=!sortAsc; else {sortKey=k; sortAsc=(k==="s");} render(); });
+  const body = rows.slice(0,700).map(s=>{
+    const isNew = (s.yeni||[]).includes(t.id) ? '<span class="new">YENİ</span>' : "";
+    const knife = t.id==="dip" && s.dip.knife ? " ⚠" : "";
+    let h = `<tr class="row" data-s="${esc(s.s)}">`+cols.map((c,i)=>{
+      if (i===0) return `<td class="sym">${esc(s.s)}${knife}${isNew}</td>`;
+      return `<td class="${c.cls||""}">${c.cell(s)}</td>`;}).join("")+"</tr>";
+    if (openSym===s.s) h += `<tr class="det"><td colspan="${cols.length}">${detail(s,t)}</td></tr>`;
+    return h;
+  }).join("");
+  $("tbody").innerHTML = body || `<tr><td colspan="${cols.length}" class="empty">Bu listede şu an hisse yok.</td></tr>`;
+  $("tbody").querySelectorAll("tr.row").forEach(tr=>tr.onclick=()=>{ openSym = openSym===tr.dataset.s ? null : tr.dataset.s; render(); });
+  $("count").textContent = `${rows.length} hisse` + (rows.length>700?" (ilk 700 gösteriliyor)":"");
+  $("desc").textContent = t.desc;
+  $("extra").innerHTML = t.id==="tavan" ? `En az <select id="ms">${[2,3,4,5,6,8].map(n=>`<option ${n===minStreak?"selected":""}>${n}</option>`).join("")}</select> gün` : "";
+  if ($("ms")) $("ms").onchange=e=>{minStreak=+e.target.value; renderTabs(); render();};
+}
+
+function renderTabs(){
+  $("tabs").innerHTML = TABS.map(t=>{
+    const n = DATA.stocks.filter(t.filter).length;
+    return `<button class="tab" role="tab" aria-selected="${t.id===tab}" data-t="${t.id}">${esc(t.label)}<small>${n}</small></button>`;
+  }).join("");
+  $("tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
+    tab=b.dataset.t; sortKey=null; openSym=null; history.replaceState(null,"","#"+tab); renderTabs(); render(); });
+}
+
+function header(){
+  const g=new Date(DATA.guncelleme);
+  const ref=DATA.referans_gun.split("-").reverse().join(".");
+  $("sub").textContent = `${DATA.kapsam} · ${DATA.hisse_sayisi} hisse · son işlem günü ${ref} · güncelleme ${g.toLocaleString("tr-TR",{dateStyle:"short",timeStyle:"short"})}`;
+  const p=DATA.piyasa, e=p.endeks;
+  const cards=[];
+  if (e) cards.push(`<div class="card"><b>${e.trend==="yükseliş"?"Yükseliş":"Zayıf"}</b><span>BIST 100 eğilimi · gün ${pct(e.d1)} · 20 gün ${pct(e.d20)}</span></div>`);
+  cards.push(`<div class="card"><b><span class="up">${p.yukselen}</span> / <span class="down">${p.dusen}</span></b><span>yükselen / düşen hisse</span></div>`);
+  cards.push(`<div class="card"><b>${p.tavan} / ${p.taban}</b><span>tavan / taban (≥ %${fmt(DATA.ayar.tavan_yuzde,1)})</span></div>`);
+  $("cards").innerHTML = cards.join("");
+}
+
+fetch("data.json?t="+Date.now()).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(d=>{
+  DATA=d;
+  const h=location.hash.slice(1); if (TABS.some(t=>t.id===h)) tab=h;
+  header(); renderTabs(); render();
+  $("q").oninput=e=>{query=e.target.value.trim().toUpperCase(); render();};
+}).catch(e=>{
+  $("sub").textContent="Veri yüklenemedi. Henüz ilk çalıştırma yapılmamış olabilir (bist-site iş akışını çalıştır).";
+});
+</script>
+</body>
+</html>
