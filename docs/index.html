@@ -135,6 +135,11 @@ const TABS = [
    why:s=>(gi(s)?["BUGÜN: "+gi(s).why.join("; ")]:[]).concat(s.trade.why)},
   {id:"ttest", label:"Trade testi", special:true,
    desc:"Gün içi al-sat kuralı geçmişte işe yarar mıydı? Son ~60 işlem günü, 5 dakikalık mumlarla. Trade sekmesinden bağımsızdır; oradaki ayarları değiştirmez."},
+  {id:"mom", label:"Momentum", scoreLabel:"6 ay getiri %",
+   desc:"Son 6 ayda (son 1 ay hariç) en çok yükselen %10. Akademik çalışmalarda en çok sınanmış basit kurallardan biri: güçlü gidenler bir süre daha güçlü gitme eğiliminde. Kısa vadeli bir al-sat sinyali değil; aylık bakılır. Kanıt sekmesinde BIST'te işe yarayıp yaramadığına bak.",
+   filter:s=>s.mom, score:s=>s.mom.score, why:s=>s.mom.why},
+  {id:"kanit", label:"Kanıt", special:true,
+   desc:"Hangi listeye güvenebilirsin? Her liste son 52 haftada aynı testten geçti: listedeki hisseler ertesi hafta (ve 4 hafta) tüm likit hisselerin ortalamasından iyi gitti mi?"},
   {id:"hf", label:"Bu hafta iyi gider", scoreLabel:"Puan",
    desc:"Her Pazar 20:00'de dondurulan haftalık liste (en çok 5 hisse, puan ≥ 60). Hafta boyunca değişmez; ayrıntıda seçildiği fiyata göre şu anki getirisini görürsün. Puan: ortalamaların üstünde olma, yükseliş trendi, hacim artışı, 20 günlük zirveye yakınlık, endeksten güçlü olma. Sonuçlar «Haftalık karne» sekmesinde.",
    filter:s=>s.hf_pick, score:s=>s.hf_pick.score, why:s=>s.hf_pick.why, empty:"Bu hafta için liste henüz oluşmadı. Liste her Pazar 20:00'de hazırlanır."},
@@ -193,7 +198,7 @@ function detail(s, t){
 function render(){
   const t = currentTab();
   $("desc").innerHTML = t.id==="trade" ? tradeDesc() : esc(t.desc);
-  if (t.special){ $("tradebox").style.display="none"; if (t.id==="ttest") showTtest(); else showKarne(); return; }
+  if (t.special){ $("tradebox").style.display="none"; if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
   $("karne").style.display="none"; $("tools").style.display=""; $("tablebox").style.display="";
   if (t.id==="trade"){ $("tradebox").style.display="block"; $("tradebox").innerHTML = tradePanel(); bindTrade(); } else $("tradebox").style.display="none";
   const cols = COLS.concat(t.extra||[]).concat([{k:"_sc", label:t.scoreLabel, get:s=>t.score(s)==null?-1:t.score(s), cell:s=>{
@@ -369,6 +374,28 @@ function showTtest(){
   $("karne").innerHTML = h;
 }
 
+
+let KN = null;
+fetch("kanit.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ KN=j; if (DATA){ renderTabs(); if (tab==="kanit") render(); } }).catch(()=>{});
+function showKanit(){
+  $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
+  if (!KN){ $("karne").innerHTML='<div class="empty">Kanıt testi henüz çalışmadı ya da yükleniyor.</div>'; return; }
+  const L = Object.entries(KN.listeler);
+  const rank = {"umut verici":0,"kanıt yok":1,"ters çalışıyor":2,"az veri":3};
+  L.sort((a,b)=>(rank[a[1].karar]-rank[b[1].karar]) || ((b[1].fark1??-99)-(a[1].fark1??-99)));
+  const icon = k => k==="umut verici"?"✅":k==="ters çalışıyor"?"❌":k==="az veri"?"…":"❔";
+  const good = L.filter(([,v])=>v.karar==="umut verici").map(([,v])=>v.ad);
+  const bad = L.filter(([,v])=>v.karar==="ters çalışıyor").map(([,v])=>v.ad);
+  let h = `<div class="verdict" style="font-size:15px"><b>Özet:</b> ${good.length?`Kontrol grubunu yenen (umut verici ama zayıf kanıt): <b>${good.map(esc).join(", ")}</b>. `:"Hiçbir liste kontrol grubunu anlamlı şekilde yenemedi. "}${bad.length?`Ters çalışan (listedekiler ortalamadan anlamlı derecede KÖTÜ gitmiş): <b>${bad.map(esc).join(", ")}</b>. `:""}Geri kalanlar için kanıt yok: işe yarıyor da olabilir, yaramıyor da; şu anki veriyle ayırt edilemiyor.</div>
+  <div class="wk"><table><thead><tr><th></th><th>Liste</th><th>Hafta başına ort. hisse</th><th>Ertesi hafta: kontrole göre fark</th><th>t</th><th>Kontrolü geçtiği hafta</th><th>4 hafta: fark</th><th>t</th></tr></thead><tbody>`
+  + L.map(([k,v])=>`<tr><td>${icon(v.karar)}</td><td><b>${esc(v.ad)}</b><div class="sub">${esc(v.karar)}</div></td><td>${fmt(v.ort_hisse,1)}</td><td>${v.fark1==null?"–":pct(v.fark1,2)}</td><td>${v.t1??"–"}</td><td>${v.hafta?v.gecti1+"/"+v.hafta:"–"}</td><td>${v.fark4==null?"–":pct(v.fark4,2)}</td><td>${v.t4??"–"}</td></tr>`).join("")
+  + `</tbody></table><div class="meta">Kontrol: aynı hafta tüm likit hisselerin ortalaması (${KN.hafta} hafta, haftalık ort. ${pct(KN.kontrol_r1,2)}). Fark masraf düşülmeden (al-sat masrafı ~%${KN.maliyet}; fark bunu aşmalı). t ≥ 2,5 → umut verici (10 liste birlikte sınandığı için eşik yüksek tutuldu). 4 haftalık t, örtüşmesin diye 4 haftada bir örneklendi.</div></div>
+  <details class="wk"><summary><b>Bu tablo nasıl okunur?</b></summary><div class="sub" style="line-height:1.6;margin-top:6px">
+  Her pazartesi, o güne kadarki verilerle hangi hisselerin hangi listede olacağı hesaplandı (gelecek görülmeden). Sonra o hisselerin ertesi haftaki getirisi, aynı haftada borsadaki tüm likit hisselerin ortalamasıyla karşılaştırıldı. «Fark» pozitifse liste ortalamadan iyi gitmiş demektir. «t» bu farkın şans olup olmadığını ölçer: 2,5'in altındaysa şanstan ayırt edilemez. ✅ umut verici · ❔ kanıt yok · ❌ ters çalışıyor (o listedeki hisseler ortalamadan kötü gitmiş: «uzak dur» gibi bir listede bu istenen sonuçtur).</div></details>
+  <div class="sub">Test ${fd(KN.ilk)} – ${fd(KN.son)} · üretim ${fd(KN.uretim)} · her cumartesi yenilenir. Hisse listesi bugünün listesidir; geçmiş geleceği garanti etmez.</div>`;
+  $("karne").innerHTML = h;
+}
+
 function showKarne(){
   $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
   const K = DATA.karne || {weeks:[], ozet:null};
@@ -409,11 +436,13 @@ function showKarne(){
 }
 
 function renderTabs(){
-  const G = {"al": "Sinyaller", "tavan": "Sinyaller", "trade": "Sinyaller", "ttest": "Sinyaller", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "dus": "Son 1,5 hafta", "hf": "Haftalık", "karne": "Haftalık", "dip": "Diğer", "risk": "Diğer", "tum": "Diğer"};
-  const order = ["Sinyaller","Son 1,5 hafta","Haftalık","Diğer"];
+  const G = {"al": "Sinyaller", "tavan": "Sinyaller", "trade": "Sinyaller", "ttest": "Sinyaller", "mom": "Sinyaller", "kanit": "Kanıt ve haftalık", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "dus": "Son 1,5 hafta", "hf": "Kanıt ve haftalık", "karne": "Kanıt ve haftalık", "dip": "Diğer", "risk": "Diğer", "tum": "Diğer"};
+  const order = ["Kanıt ve haftalık","Sinyaller","Son 1,5 hafta","Diğer"];
   const btn = t => {
     const n = t.special ? "" : `<small>${DATA.stocks.filter(t.filter).length}</small>`;
-    return `<button class="tab" role="tab" aria-selected="${t.id===tab}" data-t="${t.id}">${esc(t.label)}${n}</button>`;
+    const k = KN && KN.listeler && KN.listeler[t.id];
+    const b = !k ? "" : k.karar==="umut verici" ? " ✅" : k.karar==="ters çalışıyor" ? " ❌" : k.karar==="kanıt yok" ? ' <span title="kanıt yok" style="opacity:.6">?</span>' : "";
+    return `<button class="tab" role="tab" aria-selected="${t.id===tab}" data-t="${t.id}">${esc(t.label)}${b}${n}</button>`;
   };
   $("tabs").innerHTML = order.map(g => `<div class="tgroup"><div class="gl">${g}</div><div class="row">${TABS.filter(t=>(G[t.id]||"Diğer")===g).map(btn).join("")}</div></div>`).join("");
   $("tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{

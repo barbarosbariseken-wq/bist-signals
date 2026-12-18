@@ -251,7 +251,7 @@ def build(sym, df, idx_ret20):
         "lo52": num(lo52), "hi52": num(hi52),
         "tavan": streak, "tavanN": tv["tavans"] if tv else 0, "tavanPct": num(tv["total_pct"], 0) if tv else None,
         "spark": [num(x) for x in c.iloc[-SPARK_DAYS:].tolist()],
-        "al": None, "hf": None, "hf_pick": None, "dip": None, "tir": None, "yatay": None, "dus": None, "trade": None,
+        "al": None, "hf": None, "hf_pick": None, "dip": None, "tir": None, "yatay": None, "dus": None, "trade": None, "mom": None,
     }
     try:
         res = check_daily(df)
@@ -285,6 +285,8 @@ def build(sym, df, idx_ret20):
             rec["dus"] = info
     except Exception as e:
         print("tırmanış hatası", sym, repr(e))
+    if n >= 127 and avg_tl >= 3_000_000:
+        rec["momv"] = num((float(c.iloc[-22]) / float(c.iloc[-127]) - 1) * 100, 1)
     try:
         rec["trade"] = trade_profile(df)
     except Exception as e:
@@ -452,6 +454,15 @@ def run():
     if not stocks:
         raise RuntimeError("Hesaplanabilen hisse yok")
     stocks.sort(key=lambda s: s["s"])
+    mv = sorted(x["momv"] for x in stocks if x.get("momv") is not None)
+    if len(mv) >= 20:
+        cut = mv[int(len(mv) * 0.9)]
+        for x in stocks:
+            if x.get("momv") is not None and x["momv"] >= cut:
+                x["mom"] = {"score": int(round(x["momv"])), "why": [
+                    f"son 6 ayda (son 1 ay hariç) %{x['momv']:+.0f}: tüm likit hisselerin en güçlü %10'u içinde",
+                    "momentum: geçmişte güçlü gidenlerin bir süre daha güçlü gitme eğilimi (akademide en çok sınanmış basit kural)",
+                    "son 1 ay bilerek dışarıda: çok kısa vadede tersine dönme eğilimi var"]}
     ref_date = max(df.index[-1] for df in frames.values())
     mark_new(stocks, load_previous())
     by_sym = {x["s"]: x for x in stocks}

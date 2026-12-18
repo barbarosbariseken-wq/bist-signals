@@ -157,7 +157,7 @@ def main(n_weeks=52):
         if len(ex1) < 15:
             verdict = "az veri"
         elif (t1 is not None and t1 >= T and m1 > 0) or (t4ok is not None and t4ok >= T and m4 > 0):
-            verdict = "işe yarıyor"
+            verdict = "umut verici"
         elif (t1 is not None and t1 <= -T) or (t4ok is not None and t4ok <= -T):
             verdict = "ters çalışıyor"
         else:
