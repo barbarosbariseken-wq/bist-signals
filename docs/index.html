@@ -80,6 +80,16 @@ details.desc summary{cursor:pointer;color:var(--ink)}details.desc p{margin:8px 0
 #hold .row2{display:flex;gap:8px;justify-content:space-between;align-items:center}
 @media (min-width:1200px){.wrap{max-width:1480px}.layout{grid-template-columns:minmax(0,1fr) 340px}#hold{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}}
 @media (max-width:1199px){#hold{order:-1}}
+.row2top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+#who a{color:var(--accent)}
+#login{position:fixed;inset:0;background:var(--bg);z-index:50;align-items:center;justify-content:center;padding:16px}
+#login .lbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;width:100%;max-width:360px}
+#login h2{margin:0 0 4px;font-size:22px}
+#login label{display:block;font-size:13px;color:var(--mute);margin-bottom:10px}
+#login input{width:100%;margin-top:4px;padding:10px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#login button{width:100%;background:var(--accent);color:#fff;border:0;border-radius:10px;padding:11px;font-size:16px;cursor:pointer}
+#login .lerr{color:var(--down);font-size:13px;min-height:18px;margin-bottom:6px}
+#login a{color:var(--accent)}
 .empty{padding:28px;text-align:center;color:var(--mute)}
 svg.spark{display:block;margin:6px 0}
 footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
@@ -87,8 +97,9 @@ footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
 </style>
 </head>
 <body>
+<div id="login" style="display:none"></div>
 <div class="wrap">
-  <h1>BIST Tarama</h1>
+  <div class="row2top"><h1>BIST Tarama</h1><span id="who" class="sub"></span></div>
   <div class="sub" id="sub">Yükleniyor…</div>
   <div class="warn">Bu sayfa bir <b>yatırım tavsiyesi değildir</b>. Listeler geçmiş fiyat ve hacim desenlerine bakan basit puanlamalardır; tahmin değildir. Haber, bilanço ve KAP duyuruları kontrol edilmez. Fiyatlar son tamamlanan işlem gününe aittir.</div>
   <div class="cards" id="cards"></div>
@@ -262,9 +273,9 @@ function render(){
 
 
 // ---------- Trade paneli: başabaş, pozisyon büyüklüğü, kâğıt üstü günlük (sadece bu tarayıcıda saklanır) ----------
-const TS_KEY = "bist_trade_v1";
-let TS = {cost:0.4, capital:0, riskPct:1, dayLimit:0, totalLimit:0, journal:[]};
-try { const raw = localStorage.getItem(TS_KEY); if (raw) TS = Object.assign(TS, JSON.parse(raw)); } catch(e) {}
+let TS_KEY = "bist_trade_v1";
+const TS_DEF = {cost:0.4, capital:0, riskPct:1, dayLimit:0, totalLimit:0, journal:[]};
+let TS = Object.assign({}, TS_DEF);
 function saveTS(){ try { localStorage.setItem(TS_KEY, JSON.stringify(TS)); } catch(e) {} }
 const nz = x => { const v = parseFloat(String(x).replace(",", ".")); return isFinite(v) ? v : 0; };
 function lotsFor(s){
@@ -473,9 +484,8 @@ function renderTabs(){
 
 
 // ---------- Benim hissem (sadece bu tarayıcıda saklanır) ----------
-const HKEY = "bist_hold_v1";
-let HOLD = {sym:"SANFM", cost:null, stop:null, date:null, history:[]};
-try { const r = localStorage.getItem(HKEY); if (r) HOLD = Object.assign(HOLD, JSON.parse(r)); } catch(e) {}
+let HKEY = "bist_hold_v1";
+let HOLD = {sym:"", cost:null, stop:null, date:null, history:[]};
 let showAlt = false, editHold = false;
 function saveHold(){ try { localStorage.setItem(HKEY, JSON.stringify(HOLD)); } catch(e) {} }
 function bizDays(fromIso){
@@ -538,6 +548,7 @@ function renderHold(){
   }
   const g = s && GI && DATA.referans_gun < GI.gun ? gi(s) : null;   // bugünün kapanışı geldiyse kesin kapanışı kullan
   if (s && g){ s = Object.assign({}, s, {p:g.c, d1:g.chg}); }
+  if (!HOLD.sym){ h += `<div class="sub">Henüz hisse girmedin. «Düzenle»ye basıp elindeki hissenin kodunu ve maliyetini yaz.</div>`; el.innerHTML=h; bindHold(); return; }
   if (!s){ h += `<div class="sub">${esc(HOLD.sym||"")} bu taramada bulunamadı. «Düzenle»den hisse kodunu kontrol et.</div>`; el.innerHTML=h; bindHold(); return; }
   const v = holdVerdict(s);
   const label = {tut:"✅ TUT", dikkat:"⚠️ DİKKAT", kar:"💰 KÂRI AL, DÜZELTME BEKLENİYOR", degistir:"🚨 ÇIK / DEĞİŞTİR"}[v.level];
@@ -613,6 +624,85 @@ function refreshAll(){
   });
 }
 
+
+// ---------- Hesap: giriş / kayıt ----------
+// Not: site statik ve herkese açık; bu giriş, panelleri kişiye ayırır ama gerçek bir güvenlik duvarı değildir.
+// Şifreler hiçbir yerde açık saklanmaz: PBKDF2-SHA256 izi (users.json'da ya da cihazdaki kayıtlı hesaplarda).
+let USER = null;
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = str => Uint8Array.from(atob(str), c=>c.charCodeAt(0));
+async function pbkdf2(pw, saltBytes, iter){
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+  return b64(await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", salt:saltBytes, iterations:iter}, key, 256));
+}
+function localUsers(){ try { return JSON.parse(localStorage.getItem("bist_users_v1")||"[]"); } catch(e){ return []; } }
+async function allUsers(){
+  let site = [];
+  try { const r = await fetch("users.json?t="+Date.now()); if (r.ok) site = (await r.json()).users || []; } catch(e) {}
+  return site.concat(localUsers());
+}
+function loadUserState(u){
+  USER = u;
+  HKEY = "bist_hold_v1:" + u; TS_KEY = "bist_trade_v1:" + u;
+  // eski (hesapsız) kaydı ilk giriş yapan hesaba taşı
+  try {
+    if (!localStorage.getItem(HKEY) && localStorage.getItem("bist_hold_v1")) { localStorage.setItem(HKEY, localStorage.getItem("bist_hold_v1")); localStorage.removeItem("bist_hold_v1"); }
+    if (!localStorage.getItem(TS_KEY) && localStorage.getItem("bist_trade_v1")) { localStorage.setItem(TS_KEY, localStorage.getItem("bist_trade_v1")); localStorage.removeItem("bist_trade_v1"); }
+  } catch(e) {}
+  HOLD = {sym:"", cost:null, stop:null, date:null, history:[]};
+  TS = Object.assign({}, TS_DEF, {journal:[]});
+  try { const r = localStorage.getItem(HKEY); if (r) HOLD = Object.assign(HOLD, JSON.parse(r)); } catch(e) {}
+  try { const r = localStorage.getItem(TS_KEY); if (r) TS = Object.assign(TS, JSON.parse(r)); } catch(e) {}
+  $("who").innerHTML = `👤 ${esc(u)} · <a href="#" id="logout">Çıkış</a>`;
+  $("logout").onclick = e => { e.preventDefault(); try { localStorage.removeItem("bist_session"); } catch(_) {} location.reload(); };
+}
+function showLogin(msg){
+  const ov = $("login"); ov.style.display = "flex";
+  ov.innerHTML = `<div class="lbox"><h2>BIST Tarama</h2><div class="sub" style="margin-bottom:10px">Giriş yap</div>
+    <label>Kullanıcı adı<input id="l_u" autocomplete="username" autocapitalize="none"></label>
+    <label>Şifre<input id="l_p" type="password" autocomplete="current-password"></label>
+    <div class="lerr">${msg?esc(msg):""}</div>
+    <button id="l_go">Giriş</button>
+    <div class="sub" style="margin-top:12px">Hesabın yok mu? <a href="#" id="l_reg">Kayıt ol</a> (hesap bu cihazda oluşturulur)</div></div>`;
+  const go = async () => {
+    const u = $("l_u").value.trim().toLowerCase(), p = $("l_p").value;
+    if (!u || !p) return showLogin("Kullanıcı adı ve şifre gerekli.");
+    const users = await allUsers();
+    const rec = users.find(x => x.u.toLowerCase() === u);
+    if (!rec) return showLogin("Bu kullanıcı adı bulunamadı.");
+    const h = await pbkdf2(p, unb64(rec.salt), rec.iter);
+    if (h !== rec.hash) return showLogin("Şifre yanlış.");
+    try { localStorage.setItem("bist_session", rec.u); } catch(e) {}
+    ov.style.display = "none"; startApp(rec.u);
+  };
+  $("l_go").onclick = go;
+  $("l_p").onkeydown = e => { if (e.key === "Enter") go(); };
+  $("l_reg").onclick = e => { e.preventDefault(); showRegister(); };
+}
+function showRegister(msg){
+  const ov = $("login");
+  ov.innerHTML = `<div class="lbox"><h2>Kayıt ol</h2><div class="sub" style="margin-bottom:10px">Panelin ve deneme defterin bu hesaba ayrılır. Hesap ve bilgilerin sadece bu cihazda saklanır.</div>
+    <label>Kullanıcı adı<input id="r_u" autocapitalize="none"></label>
+    <label>Şifre (en az 6 karakter)<input id="r_p" type="password" autocomplete="new-password"></label>
+    <label>Şifre tekrar<input id="r_p2" type="password" autocomplete="new-password"></label>
+    <div class="lerr">${msg?esc(msg):""}</div>
+    <button id="r_go">Hesap oluştur</button>
+    <div class="sub" style="margin-top:12px"><a href="#" id="r_back">Girişe dön</a></div></div>`;
+  $("r_back").onclick = e => { e.preventDefault(); showLogin(); };
+  $("r_go").onclick = async () => {
+    const u = $("r_u").value.trim().toLowerCase(), p = $("r_p").value, p2 = $("r_p2").value;
+    if (!/^[a-z0-9._-]{3,40}$/.test(u)) return showRegister("Kullanıcı adı 3–40 karakter olmalı (harf, rakam, nokta, alt çizgi, tire).");
+    if (p.length < 6) return showRegister("Şifre en az 6 karakter olmalı.");
+    if (p !== p2) return showRegister("Şifreler aynı değil.");
+    if ((await allUsers()).some(x => x.u.toLowerCase() === u)) return showRegister("Bu kullanıcı adı alınmış.");
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iter = 200000;
+    const rec = {u, salt: b64(salt), hash: await pbkdf2(p, salt, iter), iter};
+    const L = localUsers(); L.push(rec);
+    try { localStorage.setItem("bist_users_v1", JSON.stringify(L)); localStorage.setItem("bist_session", u); } catch(e) {}
+    $("login").style.display = "none"; startApp(u);
+  };
+}
+
 function header(){
   const g=new Date(DATA.guncelleme);
   const ref=DATA.referans_gun.split("-").reverse().join(".");
@@ -629,6 +719,8 @@ let GI = null;
 fetch("gunici.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ GI=j; if (DATA && tab==="trade"){ renderTabs(); render(); } }).catch(()=>{});
 const giToday = () => GI && GI.gun === new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Istanbul"}) ? GI : null;
 const gi = s => { const g = giToday(); return g ? g.hisseler[s.s] : null; };
+function startApp(u){
+  loadUserState(u);
 fetch("data.json?t="+Date.now()).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(d=>{
   DATA=d;
   const h=location.hash.slice(1); if (TABS.some(t=>t.id===h)) tab=h;
@@ -639,6 +731,13 @@ fetch("data.json?t="+Date.now()).then(r=>{ if(!r.ok) throw new Error(r.status); 
 }).catch(e=>{
   $("sub").textContent="Veri yüklenemedi. Henüz ilk çalıştırma yapılmamış olabilir (bist-site iş akışını çalıştır).";
 });
+}
+(async () => {
+  let sess = null;
+  try { sess = localStorage.getItem("bist_session"); } catch(e) {}
+  if (sess && (await allUsers()).some(x => x.u === sess)) startApp(sess);
+  else showLogin();
+})();
 </script>
 </body>
 </html>
