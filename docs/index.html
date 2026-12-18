@@ -84,7 +84,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">"
 const fmt = (x, d=2) => x == null ? "–" : Number(x).toLocaleString("tr-TR", {minimumFractionDigits:d, maximumFractionDigits:d});
 const pct = (x, d=1) => x == null ? "–" : `<span class="${x>0?"up":x<0?"down":""}">${x>0?"+":x<0?"−":""}${fmt(Math.abs(x), d)}%</span>`;
 
-let limit = 50, DATA = null, tab = "al", sortKey = null, sortAsc = false, query = "", openSym = null, minStreak = 3;
+let limit = 50, DATA = null, tab = "al", sortKey = null, sortAsc = false, query = "", openSym = null, minStreak = 2;
 
 const TABS = [
   {id:"al", label:"Al adayları", scoreLabel:"Haftalık puan",
@@ -178,7 +178,7 @@ function render(){
   $("count").textContent = `${rows.length} hisseden ${shown} gösteriliyor`;
   $("desc").textContent = t.desc;
   const lim = `Göster: <select id="lim">${[25,50,100,0].map(n=>`<option value="${n}" ${n===limit?"selected":""}>${n?"ilk "+n:"tümü"}</option>`).join("")}</select>`;
-  $("extra").innerHTML = lim + " " + (t.id==="tavan" ? `En az <select id="ms">${[2,3,4,5,6,8].map(n=>`<option ${n===minStreak?"selected":""}>${n}</option>`).join("")}</select> gün` : "");
+  $("extra").innerHTML = lim + " " + (t.id==="tavan" ? `En az <select id="ms">${[1,2,3,4,5,6,8].map(n=>`<option ${n===minStreak?"selected":""}>${n}</option>`).join("")}</select> gün` : "");
   $("lim").onchange=e=>{limit=+e.target.value; render();};
   if ($("ms")) $("ms").onchange=e=>{minStreak=+e.target.value; renderTabs(); render();};
 }
