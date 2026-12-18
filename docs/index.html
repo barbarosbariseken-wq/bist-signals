@@ -529,7 +529,12 @@ function renderHold(){
   if (v.warn.length) h += `<ul>${v.warn.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
   if (!v.bad.length && v.good.length) h += `<ul>${v.good.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
   h += `<div class="sub">RSI ${s.rsi??"–"}${s.rsi5!=null?` (5 gün önce ${s.rsi5})`:""} · 10g ort. ${fmt(s.e10)} · 20g ort. ${fmt(s.e20)}</div>`;
-  h += `<div class="sub">${v.trail?`İzleyen stop: <b>${fmt(v.trail)} TL</b> (kapanış bunun altına inerse ÇIK)`:""}${v.stop?` · maliyet stopu ${fmt(v.stop)} TL`:""}</div>`;
+  const eff = Math.max(v.trail||0, v.stop||0);
+  if (eff){
+    const which = (v.stop && v.stop >= (v.trail||0)) ? (HOLD.stop ? "senin girdiğin stop" : "maliyetinin %5 altı") : "izleyen stop: son 10 günün zirvesinden geri çekilme sınırı";
+    const other = (v.stop && v.trail) ? (v.stop >= v.trail ? ` · izleyen stop ${fmt(v.trail)} TL` : ` · maliyet stopun ${fmt(v.stop)} TL daha aşağıda`) : "";
+    h += `<div style="margin:6px 0;padding:8px;border-radius:8px;background:var(--chip)">🛑 <b>Stop: ${fmt(eff)} TL</b> <span class="sub">(${which}${other})</span><br><span class="sub">Kapanış bunun altına inerse ÇIK. Fiyata uzaklık %${fmt((1-eff/s.p)*100,1)}.${HOLD.cost?` Maliyete göre: ${pct((eff/HOLD.cost-1)*100)}`:""}</span></div>`;
+  }
   if (!HOLD.cost) h += `<div class="sub">Maliyetini «Düzenle»den girersen stop ve kâr uyarıları da çalışır.</div>`;
   const open = showAlt || v.level==="degistir";
   const cands = (DATA.adaylar||[]).filter(a=>a.s!==HOLD.sym).slice(0,5);
