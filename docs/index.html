@@ -52,6 +52,7 @@ details.desc summary{cursor:pointer;color:var(--ink)}details.desc p{margin:8px 0
 .wk table{margin-top:6px}.wk td,.wk th{padding:5px 8px;font-size:13px;cursor:default;position:static}
 .wk .meta{color:var(--mute);font-size:12px;margin-top:6px}
 #tradebox .tb{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;font-size:13px}
+#tradebox summary{cursor:pointer}
 #tradebox h3{font-size:15px;margin:0 0 6px}
 #tradebox label{display:inline-flex;flex-direction:column;font-size:12px;color:var(--mute);margin:0 10px 8px 0}
 #tradebox input{width:110px;margin-top:2px}
@@ -256,8 +257,24 @@ function journalStats(){
 }
 function tradePanel(){
   const st = journalStats();
+  let rules = `<details class="tb" open><summary><b>Trade kuralları (okuduğumuz belgeden özet)</b></summary>
+    <ol style="margin:8px 0;padding-left:20px;line-height:1.5">
+      <li><b>Ne alacağını sorma, ölç.</b> Bir puan ya da kural, ancak geçmişte ve yeni veride bir şeyi öngördüğü gösterilirse işe yarar.</li>
+      <li><b>Başabaşı önce hesapla.</b> Gereken isabet = (zarar + maliyet) / (kazanç + zarar). Kâğıt üstünde bunu geçemiyorsan dur.</li>
+      <li><b>İsabet oranı tek başına bir şey söylemez.</b> Kayıplar kazançların 2 katıysa %65 isabet bile zarar ettirir.</li>
+      <li><b>Hız pahalıdır.</b> İşlem süresi kısaldıkça maliyet hareketin daha büyük payını yer; saatler ya da günlerle başla.</li>
+      <li><b>Aptal bir karşılaştırmayı geç.</b> Sonucu yazı-tura, «al ve tut» ve en basit kuralla kıyasla; fark yoksa basit olanı kullan.</li>
+      <li><b>Az girdi.</b> Her yeni koşul gürültüyü ezberlemek için bir yol daha açar; bir cümleyle neden işe yarayacağını söyleyemiyorsan ekleme.</li>
+      <li><b>Zamana göre sına.</b> Geçmişte ayarla, sonrasında sına, arada boşluk bırak; karıştırılmış veriyle yapılan test geçersizdir.</li>
+      <li><b>Küçük örneklemden sonuç çıkarma.</b> 100 işlemde bile isabet şansla ±10 puan oynar; bir düşüşü fark etmek yüzlerce işlem ister.</li>
+      <li><b>Büyüklüğü oynaklık belirlesin.</b> Pozisyon = hedef risk / hisse oynaklığı; heves ya da «eminim» hissi değil.</li>
+      <li><b>Frenler dışarıda.</b> Günlük ve toplam zarar limitini baştan yaz; limite gelince pazarlık etme, dur.</li>
+      <li><b>Sırayla ilerle.</b> Geriye dönük test → yeni veride izleme → kâğıt üstü işlem → küçük gerçek para. Bir aşama başarısızsa geri dön.</li>
+    </ol>
+    <div class="sub">Kaynak: «How to Use AI to Win at Trading» (@kocer_eth), Türkçe özet. Belgedeki sayılar örnek ve simülasyondur, piyasa verisi değildir. Bizim «Bu hafta iyi gider» kuralı 2. ve 5. maddeyi henüz geçemedi (Haftalık karne sekmesine bak).</div>
+  </details>`;
   const rows = [[2,1],[1,1],[1,2],[3,1.5]].map(([w,l])=>`<tr><td>%${w} kazanç / %${l} zarar</td><td><b>%${fmt(breakeven(w,l,TS.cost),1)}</b></td></tr>`).join("");
-  let h = `<div class="tb"><h3>1) Başabaş: kaç işlemde kaçını bilmem lazım?</h3>
+  let h = rules + `<div class="tb"><h3>1) Başabaş: kaç işlemde kaçını bilmem lazım?</h3>
     <label>Gidiş-dönüş maliyet (%)<input id="t_cost" value="${TS.cost}"></label>
     <table><thead><tr><th>Senaryo</th><th>Gereken isabet</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="sub" style="margin-top:6px">Formül: (zarar + maliyet) / (kazanç + zarar). İsabet oranı tek başına hiçbir şey söylemez: kayıpların kazançların 2 katı ise %65 isabet bile zarar ettirir. Tabloda «Başabaş isabet» sütunu, kazanç = zarar = günlük ortalama aralığın yarısı varsayımıyla %50 + maliyet/aralık'tır.</div></div>
