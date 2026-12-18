@@ -1,0 +1,34 @@
+name: bist-site
+on:
+  schedule:
+    - cron: "50 15 * * 1-5"   # 18:50 TRT, kapanıştan sonra
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: bist-site
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python site_uret.py
+      - name: Site verisini sakla
+        run: |
+          if [ -f docs/data.json ]; then
+            git config user.name "bist-bot"
+            git config user.email "bist-bot@users.noreply.github.com"
+            git add docs/data.json
+            if ! git diff --staged --quiet; then
+              git commit -m "site verisi"
+              git pull --rebase
+              git push
+            fi
+          fi
