@@ -1,0 +1,223 @@
+"""Sanal işlem robotu: dört listeyi gerçek para olmadan, aynı kurallarla dener ve hangisinin daha tutarlı olduğunu ölçer.
+Stratejiler: Al adayları, Tavan serileri (2+ gün), Yükselişe geçenler, Dipten kalkış + KONTROL (her gün rastgele 5 likit hisse).
+Kurallar (hepsine aynı):
+  - Giriş: hisse listeye girdiği günün kapanışından. Strateji başına günde en fazla 5 yeni işlem (en likitler),
+    her işlem 10.000 TL. Aynı hisseye 5 işlem günü içinde yeniden girilmez; açık pozisyon varken girilmez.
+  - Stop: girişin 2×ATR altı (en az %3, en fazla %10). Hedef: girişin 2R üstü (R = giriş - stop). Süre: 20 işlem günü.
+  - Çıkış günlük kapanışlara bakılarak yapılır (stop/hedef/süre). Her işlemden %0,4 alış-satış masrafı düşülür.
+Modlar:
+  python sanal_bot.py            -> CANLI: docs/data.json'u okuyup bugünü işler, docs/sanal.json'a yazar
+  python sanal_bot.py gecmis 125 -> GEÇMİŞ: son N işlem gününü aynı kurallarla yeniden oynatır, docs/sanal_gecmis.json
+Bu bir simülasyondur; gerçek dolum fiyatları, kayma ve kuyruklar hesaba katılmaz. Yatırım tavsiyesi değildir."""
+import copy
+import hashlib
+import json
+import math
+import os
+import random
+import sys
+
+STRATS = {"al": "Al adayları", "tavan": "Tavan serileri", "tir": "Yükselişe geçenler", "kalkis": "Dipten kalkış",
+          "rastgele": "Kontrol: rastgele 5 hisse"}
+SIZE = 10_000.0
+COST = 0.4
+MAX_NEW = 5
+HOLD_DAYS = 20
+COOLDOWN = 5
+LIVE_FILE = os.path.join("docs", "sanal.json")
+PAST_FILE = os.path.join("docs", "sanal_gecmis.json")
+
+
+def new_state(day):
+    return {"basla": day, "son_gun": None, "gun_sayisi": 0, "s": {k: {"open": [], "closed": [], "last_entry": {}} for k in STRATS}}
+
+
+def stop_target(entry, atrp):
+    pct = min(10.0, max(3.0, 2 * (atrp or 3.0)))
+    stop = entry * (1 - pct / 100)
+    return round(stop, 4), round(entry + 2 * (entry - stop), 4)
+
+
+def step(state, day, day_idx, members, quotes, liquid):
+    """Bir işlem gününü işler. members: {strateji: [sembol,...]} (likitliğe göre sıralı), quotes: {sembol: (kapanış, atr%)},
+    liquid: rastgele kontrol için likit semboller."""
+    for key, st in state["s"].items():
+        still = []
+        for pos in st["open"]:
+            q = quotes.get(pos["s"])
+            if not q:
+                still.append(pos)
+                continue
+            c = q[0]
+            pos["gun"] += 1
+            pos["son"] = c
+            why = "stop" if c <= pos["stop"] else "hedef" if c >= pos["hedef"] else "süre" if pos["gun"] >= HOLD_DAYS else None
+            if why:
+                net = (c / pos["giris"] - 1) * 100 - COST
+                st["closed"].append({"s": pos["s"], "g": pos["g"], "c": day, "giris": pos["giris"], "cikis": round(c, 4),
+                                     "gun": pos["gun"], "net": round(net, 2), "tl": round(SIZE * net / 100, 0), "neden": why})
+            else:
+                still.append(pos)
+        st["open"] = still
+        if key == "rastgele":
+            rnd = random.Random(int(hashlib.md5(day.encode()).hexdigest()[:8], 16))
+            cands = rnd.sample(liquid, min(MAX_NEW * 3, len(liquid))) if liquid else []
+        else:
+            cands = members.get(key, [])
+        held = {p["s"] for p in st["open"]}
+        n = 0
+        for sym in cands:
+            if n >= MAX_NEW:
+                break
+            if sym in held or day_idx - st["last_entry"].get(sym, -999) < COOLDOWN or sym not in quotes:
+                continue
+            c, atrp = quotes[sym]
+            stop, tgt = stop_target(c, atrp)
+            st["open"].append({"s": sym, "g": day, "giris": round(c, 4), "stop": stop, "hedef": tgt, "gun": 0, "son": c})
+            st["last_entry"][sym] = day_idx
+            n += 1
+    state["son_gun"] = day
+    state["gun_sayisi"] = day_idx + 1
+
+
+def tstat(xs):
+    n = len(xs)
+    if n < 3:
+        return None
+    m = sum(xs) / n
+    sd = math.sqrt(sum((x - m) ** 2 for x in xs) / (n - 1))
+    return round(m / (sd / math.sqrt(n)), 2) if sd else None
+
+
+def summarize(state):
+    out = {}
+    for key, st in state["s"].items():
+        cl = st["closed"]
+        nets = [x["net"] for x in cl]
+        months = {}
+        for x in cl:
+            months.setdefault(x["c"][:7], []).append(x["net"])
+        mrows = {m: {"n": len(v), "ort": round(sum(v) / len(v), 2), "tl": round(sum(v) * SIZE / 100, 0)} for m, v in sorted(months.items())}
+        unreal = sum(SIZE * ((p["son"] / p["giris"] - 1) * 100 - COST) / 100 for p in st["open"])
+        out[key] = {
+            "ad": STRATS[key], "n": len(cl),
+            "isabet": round(100 * sum(1 for x in nets if x > 0) / len(nets), 1) if nets else None,
+            "ort": round(sum(nets) / len(nets), 2) if nets else None,
+            "toplam_tl": round(sum(x["tl"] for x in cl), 0), "t": tstat(nets),
+            "ort_gun": round(sum(x["gun"] for x in cl) / len(cl), 1) if cl else None,
+            "hedef": sum(1 for x in cl if x["neden"] == "hedef"), "stop": sum(1 for x in cl if x["neden"] == "stop"),
+            "sure": sum(1 for x in cl if x["neden"] == "süre"),
+            "en_iyi": max(nets) if nets else None, "en_kotu": min(nets) if nets else None,
+            "acik": len(st["open"]), "acik_tl": round(unreal, 0),
+            "ay": mrows, "artida_ay": sum(1 for v in mrows.values() if v["ort"] > 0), "ay_sayisi": len(mrows),
+            "acik_liste": [{"s": p["s"], "g": p["g"], "giris": p["giris"], "son": round(p["son"], 4), "stop": p["stop"],
+                            "hedef": p["hedef"], "gun": p["gun"], "kz": round((p["son"] / p["giris"] - 1) * 100 - COST, 2)}
+                           for p in st["open"]],
+            "son_kapanan": cl[-15:][::-1],
+        }
+    return out
+
+
+def write(path, state, extra):
+    body = {"basla": state["basla"], "son_gun": state["son_gun"], "gun_sayisi": state["gun_sayisi"], "kurallar": {
+        "boyut": SIZE, "maliyet": COST, "gunde_en_cok": MAX_NEW, "sure": HOLD_DAYS}, "ozet": summarize(state)}
+    body.update(extra)
+    os.makedirs("docs", exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(body, f, ensure_ascii=False, separators=(",", ":"))
+
+
+# ---------- CANLI ----------
+def run_live():
+    with open(os.path.join("docs", "data.json"), encoding="utf-8") as f:
+        d = json.load(f)
+    day = d["referans_gun"]
+    stocks = d["stocks"]
+    raw = None
+    if os.path.exists(LIVE_FILE):
+        with open(LIVE_FILE, encoding="utf-8") as f:
+            raw = json.load(f)
+    state = raw.get("_state") if raw else None
+    if state is None:
+        state = new_state(day)
+    if state["son_gun"] == day:                 # aynı gün yeniden çalıştı (veri düzeltmesi): günü baştan işle
+        state = raw.get("_onceki") or new_state(day)
+        state["basla"] = raw["_state"]["basla"]
+    elif state["son_gun"] and state["son_gun"] > day:
+        print("Veri eski, işlem yok.")
+        return
+    before = copy.deepcopy(state)
+    liq = sorted(stocks, key=lambda s: -(s.get("hacim") or 0))
+    members = {
+        "al": [s["s"] for s in liq if s.get("al")],
+        "tavan": [s["s"] for s in liq if (s.get("tavan") or 0) >= 2],
+        "tir": [s["s"] for s in liq if s.get("tir")],
+        "kalkis": [s["s"] for s in liq if s.get("kalkis")],
+    }
+    quotes = {s["s"]: (s["p"], s.get("atrp")) for s in stocks if s.get("p")}
+    liquid = sorted(s["s"] for s in stocks if (s.get("hacim") or 0) >= 3)
+    step(state, day, state["gun_sayisi"], members, quotes, liquid)
+    write(LIVE_FILE, state, {"_state": state, "_onceki": before, "mod": "canlı"})
+    print(f"Canlı sanal işlem: {day} işlendi ({state['gun_sayisi']}. gün)")
+
+
+# ---------- GEÇMİŞ ----------
+def run_past(n_days=125):
+    import pandas as pd
+    from fiyat import all_bist
+    from sinyal import SYMBOLS, atr, check_daily
+    from site_uret import TAVAN_NEAR, base_breakout, download_frames, trend_class
+    from tavan_serisi import analyze as tavan_analyze
+
+    uni = all_bist()
+    tickers = sorted(uni) if uni else [t[:-3] for t in SYMBOLS]
+    frames = download_frames(tickers, "2y")
+    days = sorted({d for df in frames.values() for d in df.index})[-n_days:]
+    state = new_state(str(days[0].date()))
+    pos_of = {t: {d: i for i, d in enumerate(df.index)} for t, df in frames.items()}
+    for di, day in enumerate(days):
+        quotes, liq, mem = {}, [], {k: [] for k in ("al", "tavan", "tir", "kalkis")}
+        for t, df in frames.items():
+            i = pos_of[t].get(day)
+            if i is None or i < 60:
+                continue
+            dd = df.iloc[max(0, i - 259):i + 1]
+            c, v = dd["Close"].astype(float), dd["Volume"].astype(float)
+            last = float(c.iloc[-1])
+            avg_tl = float((c * v).iloc[-20:].mean())
+            try:
+                atrp = float(atr(dd).iloc[-1]) / last * 100
+            except Exception:
+                atrp = None
+            quotes[t] = (last, atrp)
+            liq.append((avg_tl, t))
+            try:
+                if check_daily(dd):
+                    mem["al"].append((avg_tl, t))
+            except Exception:
+                pass
+            tv = tavan_analyze(c, near=TAVAN_NEAR)
+            if tv and tv["streak"] >= 2:
+                mem["tavan"].append((avg_tl, t))
+            try:
+                if trend_class(c, avg_tl)[0] == "yukselis":
+                    mem["tir"].append((avg_tl, t))
+                if base_breakout(c, v, avg_tl):
+                    mem["kalkis"].append((avg_tl, t))
+            except Exception:
+                pass
+        members = {k: [t for _, t in sorted(v, reverse=True)] for k, v in mem.items()}
+        liquid = sorted(t for a, t in liq if a >= 3_000_000)
+        step(state, str(day.date()), di, members, quotes, liquid)
+        if di % 10 == 0:
+            print(day.date(), {k: len(v) for k, v in members.items()}, {k: len(s["closed"]) for k, s in state["s"].items()})
+    write(PAST_FILE, state, {"mod": "geçmiş", "uretim": str(pd.Timestamp.now().date())})
+    print(json.dumps({k: {x: v[x] for x in ("n", "isabet", "ort", "toplam_tl", "t", "artida_ay", "ay_sayisi")}
+                      for k, v in summarize(state).items()}, ensure_ascii=False, indent=1))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "gecmis":
+        run_past(int(sys.argv[2]) if len(sys.argv) > 2 else 125)
+    else:
+        run_live()

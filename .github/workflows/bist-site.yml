@@ -21,6 +21,9 @@ jobs:
           cache: pip
       - run: pip install yfinance pandas requests
       - run: python site_uret.py
+      - name: Sanal işlem robotu (canlı)
+        run: python sanal_bot.py
+        continue-on-error: true
       - name: Kişisel uyarı (Telegram)
         run: python site_uyari.py
         continue-on-error: true
@@ -34,6 +37,7 @@ jobs:
             git config user.name "bist-bot"
             git config user.email "bist-bot@users.noreply.github.com"
             git add docs/data.json
+            [ -f docs/sanal.json ] && git add docs/sanal.json
             if ! git diff --staged --quiet; then
               git commit -m "site verisi"
               git pull --rebase
