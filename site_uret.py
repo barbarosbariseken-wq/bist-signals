@@ -304,6 +304,41 @@ def trader_check(df, idx_ret20):
             "giris": num(last), "stop": num(stop), "hedef": num(target), "risk": num(risk / last * 100, 1)}
 
 
+def base_breakout(c, v, avg_tl):
+    """Dipten kalkış: son 10 gün içinde 'dipte yatay' bekleyen hisse, bandının tepesini hacimle yukarı kırdı mı?
+    Kırılım: kapanış bant tepesinin %2+ üstünde, fiyat 10 günlük ortalamanın üstünde, son 3 günden birinde hacim
+    20 günlük ortalamanın 1,5 katı. Bant tepesinden %20'den fazla uzaklaşmışsa artık 'erken' sayılmaz."""
+    c, v = c.astype(float), v.astype(float)
+    if len(c) < 60:
+        return None
+    last = float(c.iloc[-1])
+    for k in range(1, 11):
+        cc = c.iloc[:-k]
+        kind, _ = trend_class(cc, avg_tl)
+        if kind != "yatay" or not bottom_flat(cc):
+            continue
+        base = cc.iloc[-8:]
+        top, bot = float(base.max()), float(base.min())
+        after = c.iloc[-k:]
+        first = next((i for i, x in enumerate(after) if float(x) > top * 1.02), None)
+        if first is None:
+            return None
+        e10 = float(c.ewm(span=10, adjust=False).mean().iloc[-1])
+        v20 = float(v.iloc[-23:-3].mean())
+        vmax = float(v.iloc[-3:].max())
+        if not (last > top * 1.02 and last > e10 and v20 > 0 and vmax >= 1.5 * v20 and last <= top * 1.20):
+            return None
+        days = k - first - 1                     # kırılımdan bu yana geçen gün (0 = bugün)
+        up = (last / top - 1) * 100
+        score = int(round(min(100, 40 + min(30, vmax / v20 * 10) + max(0, 30 - up * 2) - days * 3)))
+        why = [f"son günlerde dipte {bot:.2f}–{top:.2f} TL bandında yatay bekliyordu",
+               f"bandın tepesini {'bugün' if days == 0 else f'{days} gün önce'} kırdı; şu an tepenin %{up:.1f} üstünde",
+               f"kırılımda hacim 20 günlük ortalamanın {vmax / v20:.1f} katı (alıcı geldi)",
+               f"geri dönüş sınırı: kapanış bant tepesinin ({top:.2f}) altına inerse kırılım başarısız sayılır"]
+        return {"score": score, "top": num(top), "bot": num(bot), "gun": days, "up": num(up, 1), "why": why}
+    return None
+
+
 def build(sym, df, idx_ret20):
     c, v = df["Close"].astype(float), df["Volume"].astype(float)
     n = len(c)
@@ -332,7 +367,7 @@ def build(sym, df, idx_ret20):
         "tavan": streak, "tavanN": tv["tavans"] if tv else 0, "tavanPct": num(tv["total_pct"], 0) if tv else None,
         "spark": [num(x) for x in c.iloc[-SPARK_DAYS:].tolist()],
         **tech,
-        "al": None, "hf": None, "hf_pick": None, "dip": None, "tir": None, "yatay": None, "dus": None, "trade": None, "mom": None, "trader": None,
+        "al": None, "hf": None, "hf_pick": None, "dip": None, "tir": None, "yatay": None, "dus": None, "trade": None, "mom": None, "trader": None, "kalkis": None,
     }
     try:
         res = check_daily(df)
@@ -370,6 +405,10 @@ def build(sym, df, idx_ret20):
         print("tırmanış hatası", sym, repr(e))
     if n >= 127 and avg_tl >= 3_000_000:
         rec["momv"] = num((float(c.iloc[-22]) / float(c.iloc[-127]) - 1) * 100, 1)
+    try:
+        rec["kalkis"] = base_breakout(c, v, avg_tl)
+    except Exception as e:
+        print("kalkış hatası", sym, repr(e))
     try:
         t_ = trader_check(df, idx_ret20)
         if t_ and t_["n"] >= TRADER_MIN:
@@ -543,6 +582,7 @@ def mark_new(stocks, prev):
                   ("hf", lambda x: bool(x.get("hf") and x["hf"]["score"] >= WEEK_MIN)),
                   ("dip", lambda x: bool(x.get("dip"))),
                   ("tir", lambda x: bool(x.get("tir"))),
+                  ("kalkis", lambda x: bool(x.get("kalkis"))),
                   ("risk", lambda x: bool(x.get("risk") and x["risk"]["score"] >= RISK_MIN)))
         for key, fn in checks:
             if fn(s) and not (o and fn(o)):

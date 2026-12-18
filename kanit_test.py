@@ -17,7 +17,7 @@ from dipler import score as dip_score
 from fiyat import all_bist
 from haftalik import INDEX_SYMBOL, MIN_SCORE as WEEK_MIN, score_stock
 from sinyal import MIN_AVG_TL_VOLUME, SYMBOLS, check_daily
-from site_uret import bottom_flat, trader_check, TRADER_MIN, RISK_MIN, TAVAN_NEAR, clean, download_frames, risk_score, trade_profile, trend_class
+from site_uret import base_breakout, bottom_flat, trader_check, TRADER_MIN, RISK_MIN, TAVAN_NEAR, clean, download_frames, risk_score, trade_profile, trend_class
 from tavan_serisi import analyze as tavan_analyze
 import yfinance as yf
 
@@ -25,7 +25,7 @@ COST = 0.4
 OUT = os.path.join("docs", "kanit.json")
 LISTS = {
     "al": "Al adayları", "trader": "Trader", "tavan": "Tavan serileri", "trade": "Trade", "tir": "Yükselişe geçenler",
-    "yatay": "Dipte yatay bekleyenler", "dus": "Düşüşe devam edenler", "hf": "Bu hafta iyi gider (puan ≥ 60)",
+    "yatay": "Dipte yatay bekleyenler", "kalkis": "Dipten kalkış", "dus": "Düşüşe devam edenler", "hf": "Bu hafta iyi gider (puan ≥ 60)",
     "dip": "Dipler", "risk": "Uzak dur", "mom": "Momentum (6 ay, aday)",
 }
 
@@ -71,6 +71,11 @@ def memberships(df, idx_ret20):
     try:
         if risk_score(df, streak)[0] >= RISK_MIN:
             m.add("risk")
+    except Exception:
+        pass
+    try:
+        if base_breakout(c, v, avg_tl):
+            m.add("kalkis")
     except Exception:
         pass
     try:
