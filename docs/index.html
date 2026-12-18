@@ -125,11 +125,14 @@ const TABS = [
    desc:"Son 1,5 haftada %6'dan fazla düşmüş, günlerin çoğunu kırmızı kapatmış, yeni dipler yapıyor, fiyat 10 ve 20 günlük ortalamaların altında ve son 20 günde de eksi olan hisseler. Düşüşün sürmesi garanti değildir; ucuzlamış hisse yükselecek demek de değildir.",
    filter:s=>s.dus, score:s=>s.dus.score, why:s=>s.dus.why},
   {id:"trade", label:"Trade", scoreLabel:"Trade puanı",
-   extra:[{k:"_rng", label:"Gün içi aralık", get:s=>s.trade?s.trade.rng:null, cell:s=>s.trade?fmt(s.trade.rng,1)+"%":"–"},
-          {k:"_be", label:"Başabaş", get:s=>s.trade?50+TS.cost/s.trade.rng*100:null, cell:s=>s.trade?"%"+fmt(50+TS.cost/s.trade.rng*100,0):"–"},
-          {k:"_lot", label:"Lot", get:s=>lotsFor(s), cell:s=>{const v=lotsFor(s); return v==null?"–":v.toLocaleString("tr-TR");}}],
-   desc:"Gün içinde çok hareket eden ve hacmi yüksek (alıp satması kolay) hisseler. Yön söylemez: yükselecek değil, oynak demektir. «Başabaş»: masrafı çıkarmak için 10 işlemin kaçını doğru bilmen gerektiği. Kutuları doldurmak zorunda değilsin.",
-   filter:s=>s.trade, score:s=>s.trade.score, why:s=>s.trade.why},
+   extra:[{k:"_gr", label:"Bugün aralık", get:s=>gi(s)?gi(s).rng:null, cell:s=>gi(s)?fmt(gi(s).rng,1)+"%":"–"},
+          {k:"_gp", label:"Hacim temposu", get:s=>gi(s)?gi(s).pace:null, cell:s=>gi(s)&&gi(s).pace!=null?fmt(gi(s).pace,1)+"×":"–"},
+          {k:"_gm", label:"Bugün", get:s=>gi(s)?(gi(s).marj?2:1):0, cell:s=>!gi(s)?"–":gi(s).marj?'<span class="up">✅ marj var</span>':'<span class="sub">zayıf</span>'},
+          {k:"_rng", label:"10g ort. aralık", get:s=>s.trade?s.trade.rng:null, cell:s=>s.trade?fmt(s.trade.rng,1)+"%":"–", cls:"hide-s"},
+          {k:"_lot", label:"Lot", get:s=>lotsFor(s), cell:s=>{const v=lotsFor(s); return v==null?"–":v.toLocaleString("tr-TR");}, cls:"hide-s"}],
+   desc:"",
+   filter:s=>s.trade, score:s=>s.trade.score, sortDefault:"_gm",
+   why:s=>(gi(s)?["BUGÜN: "+gi(s).why.join("; ")]:[]).concat(s.trade.why)},
   {id:"hf", label:"Bu hafta iyi gider", scoreLabel:"Puan",
    desc:"Her Pazar 20:00'de dondurulan haftalık liste (en çok 5 hisse, puan ≥ 60). Hafta boyunca değişmez; ayrıntıda seçildiği fiyata göre şu anki getirisini görürsün. Puan: ortalamaların üstünde olma, yükseliş trendi, hacim artışı, 20 günlük zirveye yakınlık, endeksten güçlü olma. Sonuçlar «Haftalık karne» sekmesinde.",
    filter:s=>s.hf_pick, score:s=>s.hf_pick.score, why:s=>s.hf_pick.why, empty:"Bu hafta için liste henüz oluşmadı. Liste her Pazar 20:00'de hazırlanır."},
@@ -187,7 +190,7 @@ function detail(s, t){
 
 function render(){
   const t = currentTab();
-  $("desc").textContent = t.desc;
+  $("desc").innerHTML = t.id==="trade" ? tradeDesc() : esc(t.desc);
   if (t.special){ $("tradebox").style.display="none"; showKarne(); return; }
   $("karne").style.display="none"; $("tools").style.display=""; $("tablebox").style.display="";
   if (t.id==="trade"){ $("tradebox").style.display="block"; $("tradebox").innerHTML = tradePanel(); bindTrade(); } else $("tradebox").style.display="none";
@@ -195,9 +198,13 @@ function render(){
       const v=t.score(s); return v==null?"–":`<span class="sc">${v}</span>`; }}]);
   const rows = DATA.stocks.filter(t.filter).filter(s=>!query || s.s.includes(query));
   const key = sortKey && cols.find(c=>c.k===sortKey) ? sortKey : "_sc";
+  const twoKey = !sortKey && t.sortDefault && giToday();
   const col = cols.find(c=>c.k===key);
   const asc = sortKey ? sortAsc : false;
   rows.sort((a,b)=>{
+    if (twoKey){ const d = cols.find(c=>c.k===t.sortDefault); const p=(d.get(b)||0)-(d.get(a)||0); if (p) return p;
+      const w=(a.trade&&a.trade.warn?1:0)-(b.trade&&b.trade.warn?1:0); if (w) return w;
+      const r=(gi(b)?gi(b).rng:0)-(gi(a)?gi(a).rng:0); if (r) return r; }
     const x=col.get(a), y=col.get(b);
     if (x==null && y==null) return 0; if (x==null) return 1; if (y==null) return -1;
     const r = typeof x==="string" ? x.localeCompare(y) : x-y;
@@ -219,7 +226,6 @@ function render(){
   $("tbody").querySelectorAll("tr.row").forEach(tr=>tr.onclick=()=>{ openSym = openSym===tr.dataset.s ? null : tr.dataset.s; render(); });
   const shown = limit?Math.min(limit,rows.length):Math.min(700,rows.length);
   $("count").textContent = `${rows.length} hisseden ${shown} gösteriliyor`;
-  $("desc").textContent = t.desc;
   const lim = `Göster: <select id="lim">${[25,50,100,0].map(n=>`<option value="${n}" ${n===limit?"selected":""}>${n?"ilk "+n:"tümü"}</option>`).join("")}</select>`;
   $("extra").innerHTML = lim + " " + (t.id==="tavan" ? `En az <select id="ms">${[1,2,3,4,5,6,8].map(n=>`<option ${n===minStreak?"selected":""}>${n}</option>`).join("")}</select> gün` : "");
   $("lim").onchange=e=>{limit=+e.target.value; render();};
@@ -258,6 +264,15 @@ function journalStats(){
           be: (avgW+avgL)>0 ? (avgL)/(avgW+avgL)*100 : null,         // maliyet zaten net getiriye işlendi
           need: mean>0 && sd>0 ? Math.ceil((2*sd/mean)**2) : null};
 }
+
+function tradeDesc(){
+  const g = giToday();
+  const head = g
+    ? `<b>Seans içi veri: ${new Date(g.zaman).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}</b> (fiyatlar ~15–20 dk gecikmeli, 30 dakikada bir yenilenir). <b>✅ marj var</b> olanlar üstte, bugünkü aralığa göre sıralı.`
+    : `<b>Şu an seans içi veri yok</b> (seans kapalı ya da henüz ilk ölçüm yapılmadı). Liste son 10 günün davranışına göre sıralı.`;
+  return head + `<br>Nasıl okunur: <b>Bugün aralık</b> = bugünkü en düşük ile en yüksek arası fark. <b>✅ marj var</b> = bu aralık masrafın (~%${g?g.maliyet:0.4}) en az 8 katı, hacim normal temposunda ve tavan/tabanda kilitli değil. Bu, «bugün buradan para kazanılır» demek değil; «bugün bu hisse işlem yapmaya değecek kadar hareket ediyor» demek. Yön söylemez. Hisseye tıkla, fiyatın bugünkü aralığın neresinde olduğunu gör.`;
+}
+
 function tradePanel(){
   const st = journalStats();
   const box = (title, sub, body) => `<details class="tb"><summary><b>${title}</b> <span class="sub">${sub}</span></summary><div style="margin-top:8px">${body}</div></details>`;
@@ -269,6 +284,7 @@ function tradePanel(){
       <li>Az işlemle sonuç çıkarma; en az 30–100 işlem gerekir.</li>
       <li>Zarar limitini baştan koy, gelince dur.</li>
       <li>Önce kâğıt üstünde dene, sonra küçük parayla.</li>
+      <li>«✅ marj var» bir alım sinyali değildir; sadece hareketin masrafı karşılayacak kadar büyük olduğunu söyler.</li>
     </ol>`);
   const calc = box("🧮 Lot hesabı", "sermayeni yazarsan tabloda «Lot» sütunu dolar",
     `<label>Sermayen (TL)<input id="t_cap" value="${TS.capital||""}" placeholder="örn. 100000"></label>
@@ -385,6 +401,10 @@ function header(){
   $("cards").innerHTML = cards.join("");
 }
 
+let GI = null;
+fetch("gunici.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ GI=j; if (DATA && tab==="trade"){ renderTabs(); render(); } }).catch(()=>{});
+const giToday = () => GI && GI.gun === new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Istanbul"}) ? GI : null;
+const gi = s => { const g = giToday(); return g ? g.hisseler[s.s] : null; };
 fetch("data.json?t="+Date.now()).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(d=>{
   DATA=d;
   const h=location.hash.slice(1); if (TABS.some(t=>t.id===h)) tab=h;
