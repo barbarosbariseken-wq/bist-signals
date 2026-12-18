@@ -2,7 +2,7 @@
 ÖNCELİK SIRASI:
   1) Portföydeki hisseler (PORTFOY secret'ı; herkese açık dosyalara YAZILMAZ): stop altına inme, risk puanının
      yükselmesi ('Uzak dur'), sert günlük düşüş, 5 günde sert kayıp. Sorun varsa mesajın en başında 🚨 ile gelir.
-  2) 'Tırmanış' listesine YENİ giren hisseler (portföyde olmayanlar). Portföyde sorun varsa bunlar
+  2) 'Yükselişe geçenler' listesine YENİ giren hisseler (portföyde olmayanlar). Portföyde sorun varsa bunlar
      "alternatif" olarak sunulur, her biri için PORTFOY satırı hazır yazılır.
 Cuma günleri sorun olmasa da portföy özeti gönderilir. Sorun ve yeni aday yoksa mesaj atılmaz.
 Portföy değişikliğini (çıkış/giriş) teyit eden akış: PORTFOY secret'ını güncelle -> portfoy_kayit.py akşam
@@ -31,12 +31,15 @@ def held_report(h, s, risk_min):
         flags.append(f"⚠️ risk puanı {s['risk']['score']} ('Uzak dur' listesinde): " + "; ".join(s["risk"]["why"][:2]))
     if s["d1"] is not None and s["d1"] <= DROP_DAY:
         flags.append(f"🔻 bugün sert düştü (%{s['d1']:.1f})")
-    if s["d5"] is not None and s["d5"] <= DROP_5D:
+    if s["dus"]:
+        flags.append(f"📉 son 1,5 haftadır (8 işlem günü) düşüş trendi sürüyor (%{s['dus']['r8']:+.0f})")
+    elif s["d5"] is not None and s["d5"] <= DROP_5D:
         flags.append(f"🔻 son 5 günde %{s['d5']:.1f}")
     pnl = ""
     if h["cost"]:
         pnl = f" | maliyete göre %{(s['p'] / h['cost'] - 1) * 100:+.1f}"
-    status = f"{h['sym']}: {s['p']:.2f} TL (gün %{s['d1']:+.1f}){pnl} | risk {s['risk']['score']}"
+    trend = "yükselişte" if s["tir"] else "yatay" if s["yatay"] else "düşüşte" if s["dus"] else "belirsiz"
+    status = f"{h['sym']} [{trend}]: {s['p']:.2f} TL (gün %{s['d1']:+.1f}){pnl} | risk {s['risk']['score']}"
     return flags, status
 
 
@@ -73,13 +76,13 @@ def run():
     elif friday and statuses:
         parts.append("💼 Hafta sonu portföy özeti (sorun işareti yok)\n" + "\n".join(statuses))
     if new:
-        title = ("🔁 Alternatif: 'Tırmanış' listesine yeni girenler" if problems
-                 else "🧗 'Tırmanış' listesine yeni girenler")
+        title = ("🔁 Alternatif: 'Yükselişe geçenler' listesine yeni girenler" if problems
+                 else "🧗 'Yükselişe geçenler' listesine yeni girenler")
         block = [title]
         for s in new[:MAX_NEW]:
             t = s["tir"]
-            block.append(f"{s['s']}: {s['p']:.2f} TL | tırmanış puanı {t['score']} | 10 günde %{t['r10']:+.0f}, "
-                         f"{t['up']}/10 gün yükseliş" + (" | ⚠️ bugün tavana yakın" if s["d1"] >= 9 else ""))
+            block.append(f"{s['s']}: {s['p']:.2f} TL | yükseliş puanı {t['score']} | 8 günde %{t['r8']:+.0f}, "
+                         f"{t['up']}/8 gün yükseliş" + (" | ⚠️ bugün tavana yakın" if s["d1"] >= 9 else ""))
         if len(new) > MAX_NEW:
             block.append(f"… ve {len(new) - MAX_NEW} hisse daha (sitede)")
         parts.append("\n".join(block))
