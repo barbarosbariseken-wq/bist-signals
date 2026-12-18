@@ -140,22 +140,22 @@ const pct = (x, d=1) => x == null ? "–" : `<span class="${x>0?"up":x<0?"down":
 let limit = 50, DATA = null, tab = "al", sortKey = null, sortAsc = false, query = "", openSym = null, minStreak = 2;
 
 const TABS = [
-  {id:"al", label:"Al adayları", scoreLabel:"Haftalık puan",
+  {id:"al", descLite:"Kısa vadeli ortalaması uzun vadelisini yeni yukarı kesen, hacmi artan hisseler.", label:"Al adayları", scoreLabel:"Haftalık puan",
    desc:"Günlük sinyal: 9 günlük ortalama 21 günlüğü yeni yukarı kesmiş, RSI 40–65 arasında, son günün hacmi 20 günlük ortalamanın 1,5 katından fazla ve ortalama günlük işlem hacmi en az 3 milyon TL. Telegram'daki «AL sinyali adayları» mesajıyla aynı kural. Örnek zarar durdur: fiyat − 2×ATR.",
    filter:s=>s.al, score:s=>s.hf?s.hf.score:null, why:s=>s.hf?s.hf.why:[]},
-  {id:"tavan", label:"Tavan serileri", scoreLabel:"Seri (gün)",
+  {id:"tavan", descLite:"Son günlerde üst üste tavan ya da tavana yakın kapanan hisseler. Seri uzadıkça risk de artar.", label:"Tavan serileri", scoreLabel:"Seri (gün)",
    desc:"Son tamamlanan günden geriye doğru her gün en az %7 yükselerek (tavana yakın / tavan) kapanan hisseler. Tavan günü: ≥ %9,4. Seri uzadıkça tedbir ve ani düşüş riski artar.",
    filter:s=>s.tavan>=minStreak, score:s=>s.tavan, why:s=>[`${s.tavan} gün üst üste, ${s.tavanN} tanesi tavan, toplam %${fmt(s.tavanPct,0)}`]},
-  {id:"tir", label:"Yükselişe geçenler", scoreLabel:"Yükseliş puanı",
+  {id:"tir", descLite:"Son 1,5 haftada adım adım, düzgün yükselişe geçen hisseler.", label:"Yükselişe geçenler", scoreLabel:"Yükseliş puanı",
    desc:"Son 1,5 haftada (8 işlem günü) tek günlük sıçrama değil, düzgün yükselişe geçenler: 8 günde %6–40 artış, en az 4 gün yükseliş, dipler yükseliyor, fiyat 10 ve 20 günlük ortalamaların üstünde, en büyük tek gün toplamın %60'ından az. Yataydan yukarı dönüş de bu gruba girer. Henüz geçmişte sınanmamış bir desen.",
    filter:s=>s.tir, score:s=>s.tir.score, why:s=>s.tir.why},
-  {id:"yatay", label:"Dipte yatay bekleyenler", scoreLabel:"Puan",
+  {id:"yatay", descLite:"Sert düştükten sonra dipte yatay bekleyen hisseler. Kalkış için bekleme bölgesinde olabilirler.", label:"Dipte yatay bekleyenler", scoreLabel:"Puan",
    desc:"Önce sert düşmüş (son 40 günün zirvesinden en az %20), sonra yeni dip yapmadan dibe yakın dar bir bantta bekleyen hisseler: kalkış için bekleme bölgesinde olabilirler. Yön henüz belli değil; kalkışın teyidi hacimli bir yukarı kırılımdır. Puan: düşüş derinliği ve bandın darlığı.",
    filter:s=>s.yatay, score:s=>s.yatay.score, why:s=>s.yatay.why},
-  {id:"dus", label:"Düşüşe devam edenler", scoreLabel:"Düşüş puanı",
+  {id:"dus", descLite:"Son 1,5 haftadır düşmeye devam eden hisseler.", label:"Düşüşe devam edenler", scoreLabel:"Düşüş puanı",
    desc:"Son 1,5 haftada %6'dan fazla düşmüş, günlerin çoğunu kırmızı kapatmış, yeni dipler yapıyor, fiyat 10 ve 20 günlük ortalamaların altında ve son 20 günde de eksi olan hisseler. Düşüşün sürmesi garanti değildir; ucuzlamış hisse yükselecek demek de değildir.",
    filter:s=>s.dus, score:s=>s.dus.score, why:s=>s.dus.why},
-  {id:"trade", label:"Trade", scoreLabel:"Trade puanı",
+  {id:"trade", descLite:"Gün içinde çok hareket eden ve alıp satması kolay hisseler. Yön söylemez, oynak demektir.", label:"Trade", scoreLabel:"Trade puanı",
    extra:[{k:"_gr", label:"Bugün aralık", get:s=>gi(s)?gi(s).rng:null, cell:s=>gi(s)?fmt(gi(s).rng,1)+"%":"–"},
           {k:"_gp", label:"Hacim temposu", get:s=>gi(s)?gi(s).pace:null, cell:s=>gi(s)&&gi(s).pace!=null?fmt(gi(s).pace,1)+"×":"–"},
           {k:"_gm", label:"Bugün", get:s=>gi(s)?(gi(s).marj?2:1):0, cell:s=>!gi(s)?"–":gi(s).marj?'<span class="up">✅ marj var</span>':'<span class="sub">zayıf</span>'},
@@ -171,7 +171,7 @@ const TABS = [
    filter:s=>s.mom, score:s=>s.mom.score, why:s=>s.mom.why},
   {id:"kanit", label:"Kanıt", special:true,
    desc:"Hangi listeye güvenebilirsin? Her liste son 52 haftada aynı testten geçti: listedeki hisseler ertesi hafta (ve 4 hafta) tüm likit hisselerin ortalamasından iyi gitti mi?"},
-  {id:"hf", label:"4 haftalık sepet", scoreLabel:"Puan",
+  {id:"hf", descLite:"Her pazar seçilen ve 4 hafta takip edilen hisseler.", label:"4 haftalık sepet", scoreLabel:"Puan",
    desc:"Her pazar 20:00'de puanı 60 ve üstü olan TÜM hisseler bir sepet olur ve 4 hafta tutulmuş gibi izlenir. Neden böyle: Kanıt testinde işe yarar görünen tek şey buydu (son bir yılda ortalamayı ayda ~%1,4 geçti; zayıf kanıt). En yüksek puanlı birkaçını seçip bir hafta tutmak ise kaybettirdi. Ayrıntıda seçildiği fiyata göre şu anki getiriyi görürsün; sonuçlar «Haftalık karne»de.",
    filter:s=>s.hf_pick, score:s=>s.hf_pick.score, why:s=>s.hf_pick.why, empty:"Sepet henüz oluşmadı. İlk sepet pazar 20:00'de hazırlanır."},
   {id:"karne", label:"Haftalık karne", special:true,
@@ -179,10 +179,10 @@ const TABS = [
   {id:"dip", label:"Dipler", scoreLabel:"Puan",
    desc:"Ucuzluk (52 haftalık aralığın altında, zirveden uzak, ortalamaların altında, RSI düşük) + dönüş işareti (yükselen dip, RSI dönüşü, hacimli yeşil gün). Ucuz olmak yükselecek demek değildir; ⚠ «düşen bıçak» hâlâ yeni dip yapan hisseyi gösterir.",
    filter:s=>s.dip, score:s=>s.dip.score, why:s=>s.dip.why},
-  {id:"risk", label:"Uzak dur", scoreLabel:"Risk puanı",
+  {id:"risk", descLite:"Risk işaretleri taşıyan hisseler: düşüş trendi, sert kayıp, çok düşük hacim ya da aşırı yükselmiş fiyat.", label:"Uzak dur", scoreLabel:"Risk puanı",
    desc:"Risk puanı en az 40 olanlar: düşüş trendi, 20 günün dibinde olma, sert kayıp, çok oynak, çok düşük hacim, uzun tavan serisi, aşırı uzamış fiyat. Bu liste YENİDİR ve henüz geçmişte sınanmadı; «düşecek» demek değil, «riski yüksek» demektir.",
    filter:s=>s.risk && s.risk.score>=DATA.ayar.risk_min, score:s=>s.risk.score, why:s=>s.risk.why},
-  {id:"tum", label:"Tümü", scoreLabel:"Haftalık puan",
+  {id:"tum", descLite:"Taranan tüm hisseler. Sütun başlıklarına tıklayarak sıralayabilirsin.", label:"Tümü", scoreLabel:"Haftalık puan",
    desc:"Taranan tüm hisseler. Sütun başlıklarına tıklayarak sıralayabilirsin.",
    filter:()=>true, score:s=>s.hf?s.hf.score:null, why:s=>[]},
 ];
@@ -227,11 +227,13 @@ function detail(s, t){
 }
 
 function render(){
+  if (!tabVisible(currentTab())) { tab = "al"; }
   const t = currentTab();
-  $("desc").innerHTML = t.id==="trade" ? tradeDesc() : esc(t.desc);
+  $("rules").style.display = isOwner() ? "" : "none";
+  $("desc").innerHTML = t.id==="trade" ? (isOwner() ? tradeDesc() : esc(t.descLite)) : esc(!isOwner() && t.descLite ? t.descLite : t.desc);
   if (t.special){ $("tradebox").style.display="none"; if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
   $("karne").style.display="none"; $("tools").style.display=""; $("tablebox").style.display="";
-  if (t.id==="trade"){ $("tradebox").style.display="block"; $("tradebox").innerHTML = tradePanel(); bindTrade(); } else $("tradebox").style.display="none";
+  if (t.id==="trade" && isOwner()){ $("tradebox").style.display="block"; $("tradebox").innerHTML = tradePanel(); bindTrade(); } else $("tradebox").style.display="none";
   const cols = COLS.concat(t.extra||[]).concat([{k:"_sc", label:t.scoreLabel, get:s=>t.score(s)==null?-1:t.score(s), cell:s=>{
       const v=t.score(s); return v==null?"–":`<span class="sc">${v}</span>`; }}]);
   const rows = DATA.stocks.filter(t.filter).filter(s=>!query || s.s.includes(query));
@@ -469,15 +471,16 @@ function showKarne(){
 }
 
 function renderTabs(){
-  const G = {"kanit": "Kanıt ve haftalık", "hf": "Kanıt ve haftalık", "karne": "Kanıt ve haftalık", "tavan": "Sinyaller", "trade": "Sinyaller", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "dus": "Son 1,5 hafta", "risk": "Diğer", "tum": "Diğer", "al": "Arşiv", "dip": "Arşiv", "mom": "Arşiv", "ttest": "Arşiv"};
-  const order = ["Kanıt ve haftalık","Sinyaller","Son 1,5 hafta","Diğer","Arşiv"];
+  const G = {"al": "Sinyaller", "tavan": "Sinyaller", "trade": "Sinyaller", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "dus": "Son 1,5 hafta", "kanit": "Kanıt ve haftalık", "hf": "Kanıt ve haftalık", "karne": "Kanıt ve haftalık", "risk": "Diğer", "tum": "Diğer", "dip": "Arşiv", "mom": "Arşiv", "ttest": "Arşiv"};
+  if (!isOwner()) G.hf = "Haftalık";
+  const order = isOwner() ? ["Kanıt ve haftalık","Sinyaller","Son 1,5 hafta","Diğer","Arşiv"] : ["Sinyaller","Son 1,5 hafta","Haftalık","Diğer"];
   const btn = t => {
     const n = t.special ? "" : `<small>${DATA.stocks.filter(t.filter).length}</small>`;
-    const k = KN && KN.listeler && KN.listeler[t.id];
+    const k = isOwner() && KN && KN.listeler && KN.listeler[t.id];
     const b = !k ? "" : k.karar==="umut verici" ? " ✅" : k.karar==="ters çalışıyor" ? " ❌" : k.karar==="kanıt yok" ? ' <span title="kanıt yok" style="opacity:.6">?</span>' : "";
     return `<button class="tab" role="tab" aria-selected="${t.id===tab}" data-t="${t.id}">${esc(t.label)}${b}${n}</button>`;
   };
-  $("tabs").innerHTML = order.map(g => `<div class="tgroup${g==="Arşiv"?" arsiv":""}"><div class="gl">${g}</div><div class="row">${TABS.filter(t=>(G[t.id]||"Diğer")===g).map(btn).join("")}</div></div>`).join("");
+  $("tabs").innerHTML = order.map(g => `<div class="tgroup${g==="Arşiv"?" arsiv":""}"><div class="gl">${g}</div><div class="row">${TABS.filter(t=>tabVisible(t) && (G[t.id]||"Diğer")===g).map(btn).join("")}</div></div>`).join("");
   $("tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
     tab=b.dataset.t; sortKey=null; openSym=null; history.replaceState(null,"","#"+tab); renderTabs(); render(); });
 }
@@ -577,13 +580,13 @@ function renderHold(){
     h += cands.map((a,i)=>`<div class="cand"><div class="row2"><b>${i+1}) ${esc(a.s)} · ${fmt(a.p)} TL</b><button data-to="${esc(a.s)}" data-p="${a.p}" class="h_go">Buna geçtim</button></div>
       <div class="sub">puan ${a.puan} · günlük hareket %${a.atrp==null?"–":fmt(a.atrp,1)} · örnek stop ${fmt(a.stop)} · hedef ${fmt(a.hedef)} · 4 hafta tutma</div>
       <ul>${a.why.slice(0,3).map(w=>`<li>${esc(w)}</li>`).join("")}</ul></div>`).join("");
-    h += `<div class="sub">Trader gözüyle: Kanıt testinde umut veren tek kuraldan (4 haftalık sepet) seçildi; riskli, düşüşte, tavanda, aşırı uzamış ve günlük hareketi %7'yi aşan çok oynak olanlar elendi, sakin ve hacimli olanlar öne alındı. Hepsini değil, birini seçeceksen puana ve hacme bak. Yatırım tavsiyesi değildir.</div>`;
+    if (isOwner()) h += `<div class="sub">Trader gözüyle: Kanıt testinde umut veren tek kuraldan (4 haftalık sepet) seçildi; riskli, düşüşte, tavanda, aşırı uzamış ve günlük hareketi %7'yi aşan çok oynak olanlar elendi, sakin ve hacimli olanlar öne alındı. Hepsini değil, birini seçeceksen puana ve hacme bak. Yatırım tavsiyesi değildir.</div>`;
   }
   if (HOLD.history && HOLD.history.length){
     h += `<details style="margin-top:8px"><summary><b>Geçiş geçmişi (${HOLD.history.length})</b></summary><ul>`
       + HOLD.history.slice().reverse().map(x=>`<li>${esc(x.date)}: ${esc(x.from)} → ${esc(x.to)} (${fmt(x.price)} TL)${x.fromCost&&x.exit?` · ${esc(x.from)} sonucu ${pct((x.exit/x.fromCost-1)*100)}`:""}</li>`).join("") + `</ul></details>`;
   }
-  h += `<div class="sub" style="margin-top:8px">Bu panel sadece bu cihazda saklanır. Telegram uyarıları için GitHub'da PORTFOY secret'ına şunu yaz: <code>${esc(HOLD.sym)} ${HOLD.cost?String(HOLD.cost).replace(".",","):"MALİYET"} ADET - -</code></div>`;
+  if (isOwner()) h += `<div class="sub" style="margin-top:8px">Bu panel sadece bu cihazda saklanır. Telegram uyarıları için GitHub'da PORTFOY secret'ına şunu yaz: <code>${esc(HOLD.sym)} ${HOLD.cost?String(HOLD.cost).replace(".",","):"MALİYET"} ADET - -</code></div>`;
   el.innerHTML = h; bindHold();
 }
 function bindHold(){
@@ -629,6 +632,10 @@ function refreshAll(){
 // Not: site statik ve herkese açık; bu giriş, panelleri kişiye ayırır ama gerçek bir güvenlik duvarı değildir.
 // Şifreler hiçbir yerde açık saklanmaz: PBKDF2-SHA256 izi (users.json'da ya da cihazdaki kayıtlı hesaplarda).
 let USER = null;
+const OWNERS = ["barbarosbaris.eken"];
+const isOwner = () => OWNERS.includes(USER);
+const LITE_HIDE = new Set(["kanit","karne","ttest","dip","mom"]);   // arkadaş görünümünde gizli
+const tabVisible = t => isOwner() || !LITE_HIDE.has(t.id);
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = str => Uint8Array.from(atob(str), c=>c.charCodeAt(0));
 async function pbkdf2(pw, saltBytes, iter){
