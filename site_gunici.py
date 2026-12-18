@@ -26,7 +26,7 @@ def session_frac(now):
 
 def run():
     with open(DATA, encoding="utf-8") as f:
-        base = {s["s"]: s for s in json.load(f)["stocks"] if s.get("trade")}
+        base = {s["s"]: s for s in json.load(f)["stocks"]}      # tüm hisseler (panel her hisseyi izleyebilsin)
     syms = sorted(base)
     now = now_tr()
     out = {"zaman": now.isoformat(timespec="minutes"), "gun": str(now.date()), "maliyet": COST,
@@ -34,13 +34,26 @@ def run():
     if not syms:
         print("Trade listesi boş")
     else:
-        data = yf.download([s + ".IS" for s in syms], period="1d", interval="5m", group_by="ticker",
-                           auto_adjust=False, progress=False, threads=True)
+        data = {}
+        for i in range(0, len(syms), 100):
+            part = syms[i:i + 100]
+            try:
+                d = yf.download([x + ".IS" for x in part], period="1d", interval="5m", group_by="ticker",
+                                auto_adjust=False, progress=False, threads=True)
+            except Exception as e:
+                print("indirme hatası:", repr(e))
+                continue
+            for x in part:
+                try:
+                    data[x] = d[x + ".IS"] if len(part) > 1 else d
+                except Exception:
+                    pass
         frac = session_frac(now)
         for s in syms:
             try:
-                df = data[s + ".IS"] if len(syms) > 1 else data
-                df = df.dropna(subset=["Close"])
+                if s not in data:
+                    continue
+                df = data[s].dropna(subset=["Close"])
                 if df.empty:
                     continue
                 idx = pd.to_datetime(df.index)
@@ -54,11 +67,11 @@ def run():
                 rng = (h - l) / l * 100
                 chg = (c / prev - 1) * 100
                 tl = float((df["Close"] * df["Volume"]).sum())
-                normal = base[s]["trade"]["tl"] * 1e6
+                normal = (base[s]["trade"]["tl"] if base[s].get("trade") else (base[s].get("hacim") or 0)) * 1e6
                 pace = tl / (normal * frac) if normal else None
                 pos = (c - l) / (h - l) * 100 if h > l else 50
                 locked = abs(chg) >= 9.4 and (h - l) / c * 100 < 1.0
-                ok = rng >= MIN_RANGE and (pace or 0) >= MIN_PACE and not locked and abs(chg) < 9.4
+                ok = bool(base[s].get("trade")) and rng >= MIN_RANGE and (pace or 0) >= MIN_PACE and not locked and abs(chg) < 9.4
                 why = [f"bugün en düşük {l:.2f} – en yüksek {h:.2f} TL: aralık %{rng:.1f} "
                        f"(maliyetin {rng / COST:.0f} katı)",
                        f"hacim normal temposunun {pace:.1f} katı" if pace is not None else "hacim bilinmiyor",

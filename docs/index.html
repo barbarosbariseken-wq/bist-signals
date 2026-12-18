@@ -508,7 +508,7 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
 function renderHold(){
   const el = $("hold"); if (!el || !DATA) return;
   const by = Object.fromEntries(DATA.stocks.map(x=>[x.s,x]));
-  const s = by[HOLD.sym];
+  let s = by[HOLD.sym];
   let h = `<div class="row2"><h3>💼 Benim hissem</h3><button class="ghost" id="h_edit">${editHold?"Kapat":"Düzenle"}</button></div>`;
   if (editHold){
     h += `<label>Hisse<input id="h_sym" value="${esc(HOLD.sym||"")}"></label>
@@ -516,12 +516,15 @@ function renderHold(){
       <label>Stop (TL, boşsa maliyetin %5 altı)<input id="h_stop" value="${HOLD.stop??""}"></label>
       <button id="h_save">Kaydet</button>`;
   }
+  const g = s && GI && new Date(GI.zaman) > new Date(DATA.guncelleme) ? gi(s) : null;   // kapanış verisi daha yeniyse onu kullan
+  if (s && g){ s = Object.assign({}, s, {p:g.c, d1:g.chg}); }
   if (!s){ h += `<div class="sub">${esc(HOLD.sym||"")} bu taramada bulunamadı. «Düzenle»den hisse kodunu kontrol et.</div>`; el.innerHTML=h; bindHold(); return; }
   const v = holdVerdict(s);
   const label = {tut:"✅ TUT", dikkat:"⚠️ DİKKAT", degistir:"🚨 ÇIK / DEĞİŞTİR"}[v.level];
   h += `<div class="big">${esc(s.s)} <span style="font-size:16px">${fmt(s.p)} TL</span></div>
     <div class="sub">gün ${pct(s.d1)} · 5 gün ${pct(s.d5)} · 20 gün ${pct(s.d20)}${HOLD.cost?` · maliyete göre ${pct((s.p/HOLD.cost-1)*100)}`:""}</div>
-    <div class="badge b-${v.level}">${label}</div>`;
+    <div class="badge b-${v.level}">${label}</div>
+    <div class="sub">${g ? `🔴 Seans içi: ${esc(g.son)} verisi (~15–20 dk gecikmeli) · bugünkü aralık ${fmt(g.l)}–${fmt(g.h)} TL. Karar kapanışta kesinleşir.` : `Son kapanış (${fd(DATA.referans_gun)}) verisi.`} Son kontrol: ${new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}</div>`;
   if (v.bad.length) h += `<ul>${v.bad.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
   if (v.warn.length) h += `<ul>${v.warn.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
   if (!v.bad.length && v.good.length) h += `<ul>${v.good.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
@@ -566,6 +569,23 @@ function bindHold(){
   });
 }
 
+
+let lastRefresh = 0;
+function refreshAll(){
+  if (Date.now() - lastRefresh < 60*1000) return;
+  lastRefresh = Date.now();
+  const q = "?t=" + Date.now();
+  Promise.all([
+    fetch("gunici.json"+q).then(r=>r.ok?r.json():null).catch(()=>null),
+    fetch("data.json"+q).then(r=>r.ok?r.json():null).catch(()=>null)
+  ]).then(([g, d])=>{
+    if (g) GI = g;
+    if (d && d.guncelleme !== DATA.guncelleme){ DATA = d; header(); renderTabs(); render(); }
+    else if (tab==="trade") render();
+    renderHold();
+  });
+}
+
 function header(){
   const g=new Date(DATA.guncelleme);
   const ref=DATA.referans_gun.split("-").reverse().join(".");
@@ -586,6 +606,8 @@ fetch("data.json?t="+Date.now()).then(r=>{ if(!r.ok) throw new Error(r.status); 
   DATA=d;
   const h=location.hash.slice(1); if (TABS.some(t=>t.id===h)) tab=h;
   header(); renderTabs(); render(); renderHold();
+  setInterval(refreshAll, 5*60*1000);
+  document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) refreshAll(); });
   $("q").oninput=e=>{query=e.target.value.trim().toUpperCase(); render();};
 }).catch(e=>{
   $("sub").textContent="Veri yüklenemedi. Henüz ilk çalıştırma yapılmamış olabilir (bist-site iş akışını çalıştır).";
