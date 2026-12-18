@@ -51,7 +51,7 @@ details.desc summary{cursor:pointer;color:var(--ink)}details.desc p{margin:8px 0
 .wk{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
 .wk table{margin-top:6px}.wk td,.wk th{padding:5px 8px;font-size:13px;cursor:default;position:static}
 .wk .meta{color:var(--mute);font-size:12px;margin-top:6px}
-#tradebox .tb{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;font-size:13px}
+#tradebox .tb{padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;font-size:13px}
 #tradebox summary{cursor:pointer}
 #tradebox h3{font-size:15px;margin:0 0 6px}
 #tradebox label{display:inline-flex;flex-direction:column;font-size:12px;color:var(--mute);margin:0 10px 8px 0}
@@ -74,13 +74,13 @@ footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
   <div class="cards" id="cards"></div>
   <div class="tabs" id="tabs" role="tablist"></div>
   <div class="desc" id="desc"></div>
-  <div id="tradebox" style="display:none"></div>
   <div class="tools" id="tools">
     <input type="search" id="q" placeholder="Hisse ara (örn. HRKET)" autocomplete="off">
     <span id="extra"></span>
     <span class="count" id="count"></span>
   </div>
   <div class="tablebox" id="tablebox"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+  <div id="tradebox" style="display:none;margin-top:10px"></div>
   <details class="desc" id="rules">
     <summary><b>Hesaplama kuralları (neye göre listeleniyor?)</b></summary>
     <p><b>Genel:</b> Yahoo Finance günlük kapanışları, son 1 yıl. Hisse listesi TradingView'dan (tüm BIST). Her işlem günü 18:50'de yenilenir. Puanların hepsi elle yazılmış tahmini eşiklerdir; geçmişte istatistiksel olarak sınanmış kurallar değildir.</p>
@@ -123,9 +123,9 @@ const TABS = [
    filter:s=>s.dus, score:s=>s.dus.score, why:s=>s.dus.why},
   {id:"trade", label:"Trade", scoreLabel:"Trade puanı",
    extra:[{k:"_rng", label:"Gün içi aralık", get:s=>s.trade?s.trade.rng:null, cell:s=>s.trade?fmt(s.trade.rng,1)+"%":"–"},
-          {k:"_be", label:"Başabaş isabet", get:s=>s.trade?50+TS.cost/s.trade.rng*100:null, cell:s=>s.trade?"%"+fmt(50+TS.cost/s.trade.rng*100,0):"–"},
-          {k:"_lot", label:"Lot (örnek)", get:s=>lotsFor(s), cell:s=>{const v=lotsFor(s); return v==null?"–":v.toLocaleString("tr-TR");}}],
-   desc:"Aynı gün alıp satmaya uygun, kısa vadeli oynak hisseler: son 10 günde günlük ortalama yüksek-düşük farkı ≥ %5 (10 günün en az 8'inde ≥ %3), ortalama günlük hacim ≥ 50 milyon TL (giriş-çıkış kolay), son 5 günün en düşük hacmi ≥ 15 milyon TL ve son 10 günde tavan/taban kilitli gün yok. Bu liste YÖN söylemez: hareketli ve işlem yapılabilir olanları gösterir. Gidiş-dönüş maliyet (~%0,4 + alış-satış farkı) hareketin içinden çıkar; gün içi alım-satım acemiler için zararla bitme olasılığı yüksek bir yöntemdir.",
+          {k:"_be", label:"Başabaş", get:s=>s.trade?50+TS.cost/s.trade.rng*100:null, cell:s=>s.trade?"%"+fmt(50+TS.cost/s.trade.rng*100,0):"–"},
+          {k:"_lot", label:"Lot", get:s=>lotsFor(s), cell:s=>{const v=lotsFor(s); return v==null?"–":v.toLocaleString("tr-TR");}}],
+   desc:"Gün içinde çok hareket eden ve hacmi yüksek (alıp satması kolay) hisseler. Yön söylemez: yükselecek değil, oynak demektir. «Başabaş»: masrafı çıkarmak için 10 işlemin kaçını doğru bilmen gerektiği. Kutuları doldurmak zorunda değilsin.",
    filter:s=>s.trade, score:s=>s.trade.score, why:s=>s.trade.why},
   {id:"hf", label:"Bu hafta iyi gider", scoreLabel:"Puan",
    desc:"Her Pazar 20:00'de dondurulan haftalık liste (en çok 5 hisse, puan ≥ 60). Hafta boyunca değişmez; ayrıntıda seçildiği fiyata göre şu anki getirisini görürsün. Puan: ortalamaların üstünde olma, yükseliş trendi, hacim artışı, 20 günlük zirveye yakınlık, endeksten güçlü olma. Sonuçlar «Haftalık karne» sekmesinde.",
@@ -257,46 +257,33 @@ function journalStats(){
 }
 function tradePanel(){
   const st = journalStats();
-  let rules = `<details class="tb" open><summary><b>Trade kuralları (okuduğumuz belgeden özet)</b></summary>
-    <ol style="margin:8px 0;padding-left:20px;line-height:1.5">
-      <li><b>Ne alacağını sorma, ölç.</b> Bir puan ya da kural, ancak geçmişte ve yeni veride bir şeyi öngördüğü gösterilirse işe yarar.</li>
-      <li><b>Başabaşı önce hesapla.</b> Gereken isabet = (zarar + maliyet) / (kazanç + zarar). Kâğıt üstünde bunu geçemiyorsan dur.</li>
-      <li><b>İsabet oranı tek başına bir şey söylemez.</b> Kayıplar kazançların 2 katıysa %65 isabet bile zarar ettirir.</li>
-      <li><b>Hız pahalıdır.</b> İşlem süresi kısaldıkça maliyet hareketin daha büyük payını yer; saatler ya da günlerle başla.</li>
-      <li><b>Aptal bir karşılaştırmayı geç.</b> Sonucu yazı-tura, «al ve tut» ve en basit kuralla kıyasla; fark yoksa basit olanı kullan.</li>
-      <li><b>Az girdi.</b> Her yeni koşul gürültüyü ezberlemek için bir yol daha açar; bir cümleyle neden işe yarayacağını söyleyemiyorsan ekleme.</li>
-      <li><b>Zamana göre sına.</b> Geçmişte ayarla, sonrasında sına, arada boşluk bırak; karıştırılmış veriyle yapılan test geçersizdir.</li>
-      <li><b>Küçük örneklemden sonuç çıkarma.</b> 100 işlemde bile isabet şansla ±10 puan oynar; bir düşüşü fark etmek yüzlerce işlem ister.</li>
-      <li><b>Büyüklüğü oynaklık belirlesin.</b> Pozisyon = hedef risk / hisse oynaklığı; heves ya da «eminim» hissi değil.</li>
-      <li><b>Frenler dışarıda.</b> Günlük ve toplam zarar limitini baştan yaz; limite gelince pazarlık etme, dur.</li>
-      <li><b>Sırayla ilerle.</b> Geriye dönük test → yeni veride izleme → kâğıt üstü işlem → küçük gerçek para. Bir aşama başarısızsa geri dön.</li>
-    </ol>
-    <div class="sub">Kaynak: «How to Use AI to Win at Trading» (@kocer_eth), Türkçe özet. Belgedeki sayılar örnek ve simülasyondur, piyasa verisi değildir. Bizim «Bu hafta iyi gider» kuralı 2. ve 5. maddeyi henüz geçemedi (Haftalık karne sekmesine bak).</div>
-  </details>`;
-  const rows = [[2,1],[1,1],[1,2],[3,1.5]].map(([w,l])=>`<tr><td>%${w} kazanç / %${l} zarar</td><td><b>%${fmt(breakeven(w,l,TS.cost),1)}</b></td></tr>`).join("");
-  let h = rules + `<div class="tb"><h3>1) Başabaş: kaç işlemde kaçını bilmem lazım?</h3>
-    <label>Gidiş-dönüş maliyet (%)<input id="t_cost" value="${TS.cost}"></label>
-    <table><thead><tr><th>Senaryo</th><th>Gereken isabet</th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="sub" style="margin-top:6px">Formül: (zarar + maliyet) / (kazanç + zarar). İsabet oranı tek başına hiçbir şey söylemez: kayıpların kazançların 2 katı ise %65 isabet bile zarar ettirir. Tabloda «Başabaş isabet» sütunu, kazanç = zarar = günlük ortalama aralığın yarısı varsayımıyla %50 + maliyet/aralık'tır.</div></div>
-  <div class="tb"><h3>2) Pozisyon büyüklüğü (oynaklığa göre)</h3>
-    <label>Sermaye (TL)<input id="t_cap" value="${TS.capital||""}" placeholder="örn. 100000"></label>
-    <label>İşlem başı risk (%)<input id="t_risk" value="${TS.riskPct}"></label>
-    <div class="sub">Tablodaki «Lot (örnek)» sütunu: stop = günlük ortalama aralığın yarısı; lot = (sermaye × risk %) ÷ stop mesafesi; en fazla sermayenin %20'si ve günlük hacmin %1'i. Oynaklık 2 katına çıkarsa lot yarıya iner. Bu değerler yalnızca bu tarayıcıda saklanır, siteye veya depoya gönderilmez.</div></div>
-  <div class="tb"><h3>3) Kâğıt üstü işlem günlüğü (gerçek para koymadan önce)</h3>
-    <label>Hisse<input id="j_sym" placeholder="HRKET"></label><label>Alış<input id="j_buy"></label><label>Satış<input id="j_sell"></label><label>Adet<input id="j_qty" value="100"></label>
-    <button id="j_add">Ekle</button> <button id="j_clear" class="ghost">Günlüğü sil</button>
-    <div style="margin-top:8px"><label>Günlük zarar limiti (TL)<input id="t_dlim" value="${TS.dayLimit||""}"></label><label>Toplam zarar limiti (TL)<input id="t_tlim" value="${TS.totalLimit||""}"></label></div>`;
+  const box = (title, sub, body) => `<details class="tb"><summary><b>${title}</b> <span class="sub">${sub}</span></summary><div style="margin-top:8px">${body}</div></details>`;
+  const rules = box("📏 Kurallar", "okuduğumuz belgeden 6 madde",
+    `<ol style="margin:0;padding-left:20px;line-height:1.6">
+      <li>Ne alacağını tahmin etme; kuralın işe yarayıp yaramadığını ölç.</li>
+      <li>Maliyet yüzünden yarı yarıya bilmek yetmez: tablodaki <b>Başabaş</b> oranını geçmen gerekir.</li>
+      <li>Çok kısa süreli işlem pahalıdır; dakikalar değil, saatler ya da günler.</li>
+      <li>Az işlemle sonuç çıkarma; en az 30–100 işlem gerekir.</li>
+      <li>Zarar limitini baştan koy, gelince dur.</li>
+      <li>Önce kâğıt üstünde dene, sonra küçük parayla.</li>
+    </ol>`);
+  const calc = box("🧮 Lot hesabı", "sermayeni yazarsan tabloda «Lot» sütunu dolar",
+    `<label>Sermayen (TL)<input id="t_cap" value="${TS.capital||""}" placeholder="örn. 100000"></label>
+     <label>Bir işlemde en çok kaybetmeyi göze aldığın (%)<input id="t_risk" value="${TS.riskPct}"></label>
+     <div class="sub">Yazdıkların sadece bu cihazda kalır, kimse görmez.</div>`);
+  let jb = `<label>Hisse<input id="j_sym" placeholder="HRKET"></label><label>Aldığın fiyat<input id="j_buy"></label><label>Sattığın fiyat<input id="j_sell"></label><label>Adet<input id="j_qty" value="100"></label>
+    <button id="j_add">Ekle</button>
+    <div style="margin-top:6px"><label>Günde en çok zarar (TL)<input id="t_dlim" value="${TS.dayLimit||""}"></label><label>Toplamda en çok zarar (TL)<input id="t_tlim" value="${TS.totalLimit||""}"></label></div>`;
   if (st.n){
-    h += `<table><thead><tr><th>İşlem sayısı</th><th>İsabet</th><th>Ort. kazanç</th><th>Ort. kayıp</th><th>Başabaş isabet</th><th>İşlem başı net</th><th>Toplam (TL)</th></tr></thead>
-      <tbody><tr><td>${st.n}</td><td>%${fmt(st.hit,0)}</td><td>${pct(st.avgW)}</td><td>${pct(-st.avgL)}</td><td>${st.be==null?"–":"%"+fmt(st.be,0)}</td><td>${pct(st.mean,2)}</td><td>${fmt(st.total,0)}</td></tr></tbody></table>
-      <div class="sub" style="margin-top:6px">Net getiriler maliyet düşülmüş. ${st.need?`Ortalama kazancın rastlantı olmadığını (t≈2) söylemek için yaklaşık ${st.need} işlem gerekir.`:"Ortalama net getiri henüz artı değil; kanıt aranacak bir kazanç yok."} ${st.n<30?"30 işlemden azıyla sonuçlar rastlantıdır; belgeye göre 100 işlemde bile isabet oranı rastlantıyla ±10 puan oynar.":""}</div>`;
-    if (TS.dayLimit>0 && st.dayTl <= -TS.dayLimit) h += `<div class="alarm">🛑 Günlük zarar limitine ulaşıldı (${fmt(st.dayTl,0)} TL). Bugün dur.</div>`;
-    if (TS.totalLimit>0 && st.total <= -TS.totalLimit) h += `<div class="alarm">🛑 Toplam zarar limitine ulaşıldı (${fmt(st.total,0)} TL). Yöntemi kapat, gerçek paraya geçme.</div>`;
-    h += `<details style="margin-top:6px"><summary>İşlemler (${st.n})</summary><table><thead><tr><th>Tarih</th><th>Hisse</th><th>Alış</th><th>Satış</th><th>Adet</th><th>Net %</th><th>Net TL</th></tr></thead><tbody>`
-      + st.J.slice().reverse().map(j=>`<tr><td>${esc(j.d)}</td><td>${esc(j.sym)}</td><td>${fmt(j.buy)}</td><td>${fmt(j.sell)}</td><td>${j.qty}</td><td>${pct(j.net,2)}</td><td>${fmt(j.tl,0)}</td></tr>`).join("") + `</tbody></table></details>`;
+    const verdict = st.mean>0 ? "şu ana kadar artıdasın" : "şu ana kadar eksidesin";
+    jb += `<div style="margin-top:6px;font-size:14px"><b>${st.n} işlem</b>: ${st.n - Math.round(st.n*st.hit/100)} kayıp, ${Math.round(st.n*st.hit/100)} kazanç · toplam <b>${fmt(st.total,0)} TL</b> (masraf düşülmüş) → ${verdict}.
+      ${st.n<30?" Henüz az işlem var, sonuca güvenme.":""}</div>`;
+    if (TS.dayLimit>0 && st.dayTl <= -TS.dayLimit) jb += `<div class="alarm">🛑 Bugünkü zarar limitine geldin. Bugün dur.</div>`;
+    if (TS.totalLimit>0 && st.total <= -TS.totalLimit) jb += `<div class="alarm">🛑 Toplam zarar limitine geldin. Bu yöntemi bırak.</div>`;
+    jb += `<button id="j_clear" class="ghost" style="margin-top:6px">Defteri sil</button>`;
   }
-  h += `<div class="sub" style="margin-top:8px">Önerilen sıra: kâğıt üstü günlük → en az 30–100 işlem → ancak o zaman küçük gerçek para. Durdurma kuralını (limitleri) baştan yaz, sonra pazarlık etme. Günlük yalnızca bu tarayıcıda durur; tarayıcı verisi silinirse gider.</div></div>`;
-  return h;
+  const journal = box("📒 Deneme defteri", st.n?`${st.n} işlem kayıtlı`:"gerçek para koymadan önce yaptığın denemeleri yaz", jb);
+  return calc + journal + rules;
 }
 function bindTrade(){
   const bind = (id, fn) => { const e=$(id); if (e) e.onchange = () => { fn(e.value); saveTS(); render(); }; };
