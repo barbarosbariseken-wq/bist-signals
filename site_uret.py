@@ -249,6 +249,61 @@ def bottom_flat(c):
     return score, why
 
 
+# ---------- yeni: Trader kontrol listesi ----------
+TRADER_MIN = 8      # 10 maddeden en az kaçı geçerse listeye girer
+
+
+def trader_check(df, idx_ret20):
+    """Kısa-orta vadeli işlemcilerin alımdan önce baktığı klasik 10 madde. Her madde (ad, geçti mi, açıklama).
+    Giriş = son kapanış; stop = son 10 günün dibinin %1 altı ya da 2×ATR (hangisi yakınsa, en fazla %10);
+    hedef = giriş + 2 × risk (2R). Satış: kapanış stopun ya da 20 günlük ortalamanın altına inerse, hedefte yarısı."""
+    if len(df) < 210:
+        return None
+    c, v = df["Close"].astype(float), df["Volume"].astype(float)
+    h, l = df["High"].astype(float), df["Low"].astype(float)
+    last = float(c.iloc[-1])
+    e20, e50 = c.ewm(span=20, adjust=False).mean(), c.ewm(span=50, adjust=False).mean()
+    s200 = float(c.rolling(200).mean().iloc[-1])
+    r = float(rsi(c).iloc[-1])
+    m = c.ewm(span=12, adjust=False).mean() - c.ewm(span=26, adjust=False).mean()
+    sig = m.ewm(span=9, adjust=False).mean()
+    hist = m - sig
+    a = float(atr(df).iloc[-1])
+    v20 = float(v.iloc[-21:-1].mean())
+    tl20 = float((c * v).iloc[-20:].mean())
+    hi20 = float(h.iloc[-21:-1].max())
+    hi52 = float(h.iloc[-250:].max())
+    r20 = (last / float(c.iloc[-21]) - 1) * 100
+    low10 = float(l.iloc[-10:].min())
+    stop = max(low10 * 0.99, last - 2 * a, last * 0.90)
+    risk = last - stop
+    target = last + 2 * risk
+    room = (hi52 / last - 1) * 100
+    up_vol = float(v.iloc[-5:][c.diff().iloc[-5:] > 0].sum())
+    dn_vol = float(v.iloc[-5:][c.diff().iloc[-5:] <= 0].sum())
+    checks = [
+        ("Trend", last > float(e20.iloc[-1]) > float(e50.iloc[-1]) and float(e50.iloc[-1]) > float(e50.iloc[-6]),
+         "fiyat > 20 günlük > 50 günlük ortalama ve 50 günlük yükseliyor"),
+        ("Uzun vade", last > s200, f"fiyat 200 günlük ortalamanın ({s200:.2f}) üstünde"),
+        ("RSI", 50 <= r <= 70, f"RSI {r:.0f} (50–70 arası: güçlü ama aşırı değil)"),
+        ("MACD", float(m.iloc[-1]) > float(sig.iloc[-1]) and float(hist.iloc[-1]) > float(hist.iloc[-2]),
+         "MACD sinyal çizgisinin üstünde ve histogram büyüyor"),
+        ("Hacim", float(v.iloc[-1]) >= 1.3 * v20 or up_vol > 1.5 * dn_vol,
+         "son gün hacmi ortalamanın 1,3 katı ya da son 5 günde alıcı hacmi satıcıdan belirgin fazla"),
+        ("Endekse göre güç", idx_ret20 is not None and r20 > idx_ret20 + 2,
+         f"20 günde %{r20:+.1f}" + (f", BIST 100 %{idx_ret20:+.1f}" if idx_ret20 is not None else "")),
+        ("Kırılım", last >= hi20 * 0.98, f"20 günlük zirvenin ({hi20:.2f}) %2 yakınında ya da üstünde"),
+        ("Aşırı uzamamış", last <= float(e20.iloc[-1]) * 1.10,
+         f"20 günlük ortalamanın %{(last / float(e20.iloc[-1]) - 1) * 100:.0f} üstünde (en fazla %10)"),
+        ("Likidite", tl20 >= 10_000_000, f"günlük ortalama işlem {tl20 / 1e6:.0f} milyon TL (en az 10)"),
+        ("Risk/getiri", risk > 0 and risk / last <= 0.08 and (room >= 2 * risk / last * 100 or last >= hi52 * 0.98),
+         f"stop mesafesi %{risk / last * 100:.1f} (en fazla %8); 2R hedef önünde 52 haftalık zirve engeli yok"),
+    ]
+    n = sum(1 for _, ok, _ in checks if ok)
+    return {"n": n, "checks": [[name, bool(ok), why] for name, ok, why in checks],
+            "giris": num(last), "stop": num(stop), "hedef": num(target), "risk": num(risk / last * 100, 1)}
+
+
 def build(sym, df, idx_ret20):
     c, v = df["Close"].astype(float), df["Volume"].astype(float)
     n = len(c)
@@ -277,7 +332,7 @@ def build(sym, df, idx_ret20):
         "tavan": streak, "tavanN": tv["tavans"] if tv else 0, "tavanPct": num(tv["total_pct"], 0) if tv else None,
         "spark": [num(x) for x in c.iloc[-SPARK_DAYS:].tolist()],
         **tech,
-        "al": None, "hf": None, "hf_pick": None, "dip": None, "tir": None, "yatay": None, "dus": None, "trade": None, "mom": None,
+        "al": None, "hf": None, "hf_pick": None, "dip": None, "tir": None, "yatay": None, "dus": None, "trade": None, "mom": None, "trader": None,
     }
     try:
         res = check_daily(df)
@@ -315,6 +370,12 @@ def build(sym, df, idx_ret20):
         print("tırmanış hatası", sym, repr(e))
     if n >= 127 and avg_tl >= 3_000_000:
         rec["momv"] = num((float(c.iloc[-22]) / float(c.iloc[-127]) - 1) * 100, 1)
+    try:
+        t_ = trader_check(df, idx_ret20)
+        if t_ and t_["n"] >= TRADER_MIN:
+            rec["trader"] = t_
+    except Exception as e:
+        print("trader hatası", sym, repr(e))
     try:
         rec["trade"] = trade_profile(df)
     except Exception as e:
