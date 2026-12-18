@@ -1,0 +1,24 @@
+name: debug-veri
+on: workflow_dispatch
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install yfinance pandas requests
+      - run: |
+          python - <<'PY'
+          import yfinance as yf, pandas as pd
+          for t in ["SANFM.IS","THYAO.IS","XU100.IS"]:
+              d = yf.download(t, period="10d", interval="1d", auto_adjust=True, progress=False)
+              print(t, "\n", d.tail(6).round(3).to_string())
+              d2 = yf.download(t, period="10d", interval="1d", auto_adjust=False, progress=False)
+              print("auto_adjust=False\n", d2.tail(4).round(3).to_string())
+              h = yf.Ticker(t).history(period="10d")
+              print("history()\n", h.tail(4).round(3).to_string())
+          import requests
+          r = requests.post("https://scanner.tradingview.com/turkey/scan", json={"symbols":{"tickers":["BIST:SANFM","BIST:THYAO"]},"columns":["close","change","volume"]}, timeout=20)
+          print("TradingView:", r.text[:400])
+          PY
