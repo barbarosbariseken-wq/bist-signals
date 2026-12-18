@@ -4,7 +4,7 @@ Sitedeki listeler Telegram'daki mesajlarla AYNI kuralları kullanır:
   - Haftalık     : haftalik.py puanı (>= 60)
   - Dipler       : dipler.py puanı (>= 40)
   - Uzak dur     : YENİ risk puanı (düşüş trendi, düşen bıçak, aşırı uzamış, tavan serisi, sığ hacim...)
-  - Tırmanış     : YENİ 'SANFM gibi' desen (son 10 günde düzgün, adım adım yükselen)
+  - Tırmanış     : YENİ 'Düzgün tırmanış' deseni (son 10 günde düzgün, adım adım yükselen)
   - Tavan serisi : tavan_serisi.py mantığı
 Hisse listesi TradingView tarayıcısından (tüm BIST); alınamazsa 200'lük takip listesi kullanılır.
 Portföy bilgisi burada YOK (repo herkese açık). Kullanım: python site_uret.py
@@ -125,7 +125,7 @@ def risk_score(df, streak):
 
 
 
-# ---------- yeni: "SANFM gibi tırmanış" deseni ----------
+# ---------- yeni: "düzgün tırmanış" deseni ----------
 def climb(c, avg_tl, d1):
     """Son ~2 haftada düzgün, adım adım tırmanan hisse (tek günlük sıçrama değil). Kapanışlara bakar.
     Dönüş: {score, r10, up, r2, share, why} ya da None."""

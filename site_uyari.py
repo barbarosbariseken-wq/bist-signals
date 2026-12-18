@@ -2,7 +2,7 @@
 ÖNCELİK SIRASI:
   1) Portföydeki hisseler (PORTFOY secret'ı; herkese açık dosyalara YAZILMAZ): stop altına inme, risk puanının
      yükselmesi ('Uzak dur'), sert günlük düşüş, 5 günde sert kayıp. Sorun varsa mesajın en başında 🚨 ile gelir.
-  2) 'SANFM gibi' tırmanış listesine YENİ giren hisseler (portföyde olmayanlar). Portföyde sorun varsa bunlar
+  2) 'Tırmanış' listesine YENİ giren hisseler (portföyde olmayanlar). Portföyde sorun varsa bunlar
      "alternatif" olarak sunulur, her biri için PORTFOY satırı hazır yazılır.
 Cuma günleri sorun olmasa da portföy özeti gönderilir. Sorun ve yeni aday yoksa mesaj atılmaz.
 Portföy değişikliğini (çıkış/giriş) teyit eden akış: PORTFOY secret'ını güncelle -> portfoy_kayit.py akşam
@@ -73,12 +73,12 @@ def run():
     elif friday and statuses:
         parts.append("💼 Hafta sonu portföy özeti (sorun işareti yok)\n" + "\n".join(statuses))
     if new:
-        title = ("🔁 Alternatif: 'SANFM gibi' tırmanış listesine yeni girenler" if problems
-                 else "🧗 'SANFM gibi' tırmanış listesine yeni girenler")
+        title = ("🔁 Alternatif: 'Tırmanış' listesine yeni girenler" if problems
+                 else "🧗 'Tırmanış' listesine yeni girenler")
         block = [title]
         for s in new[:MAX_NEW]:
             t = s["tir"]
-            block.append(f"{s['s']}: {s['p']:.2f} TL | benzerlik {t['score']} | 10 günde %{t['r10']:+.0f}, "
+            block.append(f"{s['s']}: {s['p']:.2f} TL | tırmanış puanı {t['score']} | 10 günde %{t['r10']:+.0f}, "
                          f"{t['up']}/10 gün yükseliş" + (" | ⚠️ bugün tavana yakın" if s["d1"] >= 9 else ""))
         if len(new) > MAX_NEW:
             block.append(f"… ve {len(new) - MAX_NEW} hisse daha (sitede)")
