@@ -9,6 +9,7 @@ Sitedeki listeler Telegram'daki mesajlarla AYNI kuralları kullanır:
 Hisse listesi TradingView tarayıcısından (tüm BIST); alınamazsa 200'lük takip listesi kullanılır.
 Portföy bilgisi burada YOK (repo herkese açık). Kullanım: python site_uret.py
 Bu bir tahmin değil, geçmiş fiyatlara bakan puanlamadır. Yatırım tavsiyesi değildir."""
+import csv
 import json
 import math
 import os
@@ -197,7 +198,7 @@ def build(sym, df, idx_ret20):
         "lo52": num(lo52), "hi52": num(hi52),
         "tavan": streak, "tavanN": tv["tavans"] if tv else 0, "tavanPct": num(tv["total_pct"], 0) if tv else None,
         "spark": [num(x) for x in c.iloc[-SPARK_DAYS:].tolist()],
-        "al": None, "hf": None, "dip": None, "tir": None, "yatay": None, "dus": None,
+        "al": None, "hf": None, "hf_pick": None, "dip": None, "tir": None, "yatay": None, "dus": None,
     }
     try:
         res = check_daily(df)
@@ -272,6 +273,70 @@ def index_info():
         return None, None
 
 
+
+# ---------- haftalık liste ve karne (haftalik.py kayıtları) ----------
+def read_csv(path):
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def fnum(x):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return None
+
+
+def build_karne(by_sym):
+    """weekly.csv (Pazar listeleri), weekly_results.csv (Cuma karneleri), weekly_control.csv'den karne. Son listedeki hisselere
+    'hf_pick' (haftanın seçimi + şu anki getirisi) bilgisini by_sym içine yazar."""
+    lists, results = read_csv("weekly.csv"), read_csv("weekly_results.csv")
+    ctrl = {r["week"]: r for r in read_csv("weekly_control.csv")}
+    weeks = sorted({r["week"] for r in lists if r.get("sym")})
+    out = []
+    for wi, wk in enumerate(weeks):
+        latest = wi == len(weeks) - 1
+        res = {r["sym"]: r for r in results if r["week"] == wk}
+        rows = []
+        for p in [r for r in lists if r["week"] == wk and r.get("sym")]:
+            ref = fnum(p["ref_close"])
+            r = res.get(p["sym"])
+            if r:
+                ret, outcome = fnum(r["ret_ref"]), r["outcome"]
+            elif latest and p["sym"] in by_sym and ref:
+                ret, outcome = (by_sym[p["sym"]]["p"] / ref - 1) * 100, "açık"
+            else:
+                ret, outcome = None, "sonuç yok"
+            rows.append({"sym": p["sym"], "ref": num(ref), "ret": num(ret, 1), "outcome": outcome,
+                         "score": int(float(p["score"])), "stop": num(fnum(p["stop"])), "target": num(fnum(p["target"])),
+                         "why": [x.strip() for x in (p.get("reasons") or "").split(";") if x.strip()]})
+        vals = [x["ret"] for x in rows if x["ret"] is not None]
+        c = ctrl.get(wk, {})
+        out.append({"week": wk, "final": bool(res), "picks": rows, "n": len(vals),
+                    "avg": num(sum(vals) / len(vals), 2) if vals else None,
+                    "pos": sum(1 for v in vals if v > 0), "idx": num(fnum(c.get("idx_ret")), 2),
+                    "ctrl": num(fnum(c.get("ctrl_avg")), 2)})
+    if out:
+        for x in out[-1]["picks"]:
+            if x["sym"] in by_sym:
+                by_sym[x["sym"]]["hf_pick"] = {
+                    "week": out[-1]["week"], "ref": x["ref"], "ret": x["ret"], "score": x["score"], "stop": x["stop"],
+                    "target": x["target"], "final": out[-1]["final"],
+                    "why": ([f"Seçildiği fiyat {x['ref']:.2f} TL; şu an hafta başına göre %{x['ret']:+.1f}"] if x["ret"] is not None else [])
+                    + x["why"]}
+    done = [w for w in out if w["final"] and w["avg"] is not None]
+    ozet = None
+    if done:
+        ozet = {"hafta": len(done), "avg": num(sum(w["avg"] for w in done) / len(done), 2),
+                "ctrl": num(sum(w["ctrl"] for w in done if w["ctrl"] is not None) / max(1, sum(1 for w in done if w["ctrl"] is not None)), 2),
+                "artida": sum(1 for w in done if w["avg"] > 0),
+                "kontrolu_gecen": sum(1 for w in done if w["ctrl"] is not None and w["avg"] > w["ctrl"]),
+                "kontrollu": sum(1 for w in done if w["ctrl"] is not None)}
+    return {"weeks": out, "ozet": ozet}
+
+
 def load_previous():
     try:
         with open(OUT_FILE, encoding="utf-8") as f:
@@ -332,6 +397,8 @@ def run():
     stocks.sort(key=lambda s: s["s"])
     ref_date = max(df.index[-1] for df in frames.values())
     mark_new(stocks, load_previous())
+    by_sym = {x["s"]: x for x in stocks}
+    karne = build_karne(by_sym)
 
     out = {
         "guncelleme": now.isoformat(timespec="minutes"),
@@ -342,6 +409,7 @@ def run():
         "ayar": {"haftalik_min": WEEK_MIN, "dip_min": DIP_MIN, "risk_min": RISK_MIN, "tavan_yuzde": TAVAN_YUZDE,
                  "tavana_yakin": TAVAN_NEAR},
         "piyasa": market_summary(stocks, idx_info),
+        "karne": karne,
         "stocks": stocks,
     }
     os.makedirs("docs", exist_ok=True)

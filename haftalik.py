@@ -1,5 +1,5 @@
 """Haftalık takip listesi.
-Pazartesi sabahı: günlük verilere bakıp "bu hafta iyi gidebilir" diyebileceği hisseleri puanlar,
+Pazar akşamı (20:00): günlük verilere bakıp "bu hafta iyi gidebilir" diyebileceği hisseleri puanlar,
 en iyi birkaçını Telegram'a gönderir ve weekly.csv'ye kaydeder.
 Cuma akşamı: o listenin hafta boyunca ne yaptığını (karne) gönderir ve weekly_results.csv'ye ekler.
 Kullanım: python haftalik.py [otomatik|liste|karne]"""
@@ -14,6 +14,8 @@ from sinyal import MIN_AVG_TL_VOLUME, SYMBOLS, atr, download, now_tr, rsi, send
 
 LIST_FILE = "weekly.csv"
 RESULT_FILE = "weekly_results.csv"
+CONTROL_FILE = "weekly_control.csv"
+CONTROL_FIELDS = ["week", "ctrl_avg", "ctrl_n", "idx_ret"]
 LIST_FIELDS = ["week", "sym", "ref_close", "stop", "target", "score", "reasons"]
 RESULT_FIELDS = ["week", "sym", "ret_ref", "ret_open", "max_up", "max_down", "outcome"]
 MAX_PICKS = 5
@@ -59,7 +61,27 @@ def load(period):
 
 
 def week_start(today):
-    return today - pd.Timedelta(days=today.weekday())
+    """Listenin ait olduğu haftanın pazartesisi. Cumartesi/pazar günü üretilen liste GELECEK haftanındır."""
+    wd = today.weekday()
+    if wd >= 5:
+        return today + pd.Timedelta(days=7 - wd)
+    return today - pd.Timedelta(days=wd)
+
+
+def control_avg(frames, start, min_tl):
+    """Kontrol grubu: aynı haftada, takip listesindeki tüm likit hisselerin ortalama getirisi (%)."""
+    rets = []
+    for t, df in frames.items():
+        try:
+            before, w = df[df.index < start], df[df.index >= start]
+            if before.empty or w.empty:
+                continue
+            if (before["Close"] * before["Volume"]).iloc[-20:].mean() < min_tl:
+                continue
+            rets.append((float(w["Close"].iloc[-1]) / float(before["Close"].iloc[-1]) - 1) * 100)
+        except Exception:
+            continue
+    return (sum(rets) / len(rets), len(rets)) if rets else (None, 0)
 
 
 # ---------- puanlama ----------
@@ -250,20 +272,27 @@ def run_report():
         res_rows.append({"week": wk, "sym": t, "ret_ref": f"{r_ref:.2f}", "ret_open": f"{r_open:.2f}",
                          "max_up": f"{up:.2f}", "max_down": f"{down:.2f}", "outcome": outcome})
 
-    idx_txt = ""
+    idx_txt, idx_ret = "", None
     if idx is not None:
         before = idx[idx.index < start]["Close"]
         cur = idx[idx.index >= start]["Close"]
         if len(before) and len(cur):
-            idx_txt = f"\nBIST 100 aynı dönemde: %{(float(cur.iloc[-1]) / float(before.iloc[-1]) - 1) * 100:+.1f}"
+            idx_ret = (float(cur.iloc[-1]) / float(before.iloc[-1]) - 1) * 100
+            idx_txt = f"\nBIST 100 aynı dönemde: %{idx_ret:+.1f}"
+    ctrl_avg, ctrl_n = control_avg(frames, start, MIN_AVG_TL_VOLUME)
+    ctrl_txt = (f"\nTakip listesindeki tüm likit hisselerin ortalaması: %{ctrl_avg:+.1f} ({ctrl_n} hisse)"
+                if ctrl_avg is not None else "")
 
     title = "📊 Haftalık karne" if final else "📊 Hafta içi durum (hafta henüz bitmedi)"
     msg = [f"{title} ({wk} haftası listesi)", ""] + out
     if rets:
         pos = sum(1 for r in rets if r > 0)
-        msg += ["", f"Ortalama: %{sum(rets) / len(rets):+.1f} | yükselen: {pos}/{len(rets)}" + idx_txt]
+        msg += ["", f"Ortalama: %{sum(rets) / len(rets):+.1f} | yükselen: {pos}/{len(rets)}" + idx_txt + ctrl_txt]
     if final and res_rows:
         write_replace_week(RESULT_FILE, RESULT_FIELDS, wk, res_rows)
+        write_replace_week(CONTROL_FILE, CONTROL_FIELDS, wk, [{
+            "week": wk, "ctrl_avg": "" if ctrl_avg is None else f"{ctrl_avg:.2f}", "ctrl_n": ctrl_n,
+            "idx_ret": "" if idx_ret is None else f"{idx_ret:.2f}"}])
         allr = read_csv(RESULT_FILE)
         per = {}
         for r in allr:
@@ -280,7 +309,7 @@ def run_report():
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "otomatik"
     if mode == "otomatik":
-        mode = "liste" if now_tr().weekday() == 0 else "karne"
+        mode = "liste" if now_tr().weekday() >= 5 else "karne"      # cumartesi/pazar: yeni liste, diğer günler: karne
     try:
         run_list() if mode == "liste" else run_report()
     except Exception as e:
