@@ -45,7 +45,8 @@ def load(period):
         try:
             df = clean(data[s])
             if len(df):
-                frames[s[:-3]] = df
+                from site_uret import fix_last_session      # Yahoo son seansı boş verirse TradingView ile tamamla
+                frames[s[:-3]] = fix_last_session(df, s[:-3], data.index)
         except Exception:
             continue
     idx = None

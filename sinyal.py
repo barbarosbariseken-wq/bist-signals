@@ -133,6 +133,8 @@ def run_daily():
     for s in SYMBOLS:
         try:
             df = data[s].dropna()
+            from site_uret import fix_last_session      # Yahoo son seansı boş verirse TradingView ile tamamla
+            df = fix_last_session(df, s[:-3], data.index)
             if len(df) < 40:
                 continue
             res = check_daily(df)

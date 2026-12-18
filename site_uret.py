@@ -17,6 +17,7 @@ import time
 
 import numpy as np
 import pandas as pd
+import requests
 import yfinance as yf
 
 from dipler import MIN_SCORE as DIP_MIN
@@ -54,9 +55,70 @@ def clean(df):
     return df
 
 
+# ---------- son gün düzeltmesi: Yahoo bazen son seansın kapanışını boş (NaN) veriyor ----------
+TV_COLS = ["name", "close", "change", "open", "high", "low", "volume"]
+_TV = None
+LAST_SESSION = None      # download_frames'in gördüğü son seans günü
+
+
+def tv_quotes(extra=()):
+    """TradingView tarayıcısından son seans: {sembol: {c, chg, o, h, l, v}}. Hata olursa boş."""
+    global _TV
+    if _TV is not None and not extra:
+        return _TV
+    body = {"filter": [{"left": "type", "operation": "equal", "right": "stock"}], "options": {"lang": "en"},
+            "markets": ["turkey"], "columns": TV_COLS, "sort": {"sortBy": "name", "sortOrder": "asc"}, "range": [0, 1500]}
+    if extra:
+        body = {"symbols": {"tickers": ["BIST:" + x for x in extra]}, "columns": TV_COLS}
+    out = {}
+    try:
+        r = requests.post("https://scanner.tradingview.com/turkey/scan", json=body, timeout=30)
+        r.raise_for_status()
+        for it in r.json().get("data", []):
+            d = it.get("d") or []
+            if len(d) >= 7 and d[0] and d[1]:
+                out[str(d[0])] = {"c": float(d[1]), "chg": None if d[2] is None else float(d[2]),
+                                  "o": d[3], "h": d[4], "l": d[5], "v": d[6]}
+    except Exception as e:
+        print("TradingView fiyatları alınamadı:", repr(e))
+    if not extra:
+        _TV = out
+    return out
+
+
+def patch_last(df, q, session_day):
+    """Yahoo'da son seans eksik/boşsa TradingView kapanışıyla tamamla. (df, düzeltildi mi)"""
+    if q is None or q.get("chg") is None or df.empty:
+        return df, False
+    last = float(df["Close"].iloc[-1])
+    if abs(last / q["c"] - 1) < 0.002 and df.index[-1] >= session_day:
+        return df, False                                   # zaten güncel
+    prev = q["c"] / (1 + q["chg"] / 100)
+    if df.index[-1] < session_day and abs(prev / last - 1) < 0.015:
+        row = {"Open": q["o"] or last, "High": q["h"] or max(last, q["c"]), "Low": q["l"] or min(last, q["c"]),
+               "Close": q["c"], "Volume": q["v"] or float(df["Volume"].iloc[-1])}
+        add = pd.DataFrame([row], index=pd.DatetimeIndex([session_day]))
+        return pd.concat([df, add[df.columns.intersection(add.columns)]]), True
+    return df, False
+
+
+def fix_last_session(df, sym, raw_index):
+    """Tek hisse tablosunu (temiz, tarih indeksli) Yahoo'nun ham verisindeki son seans gününe göre tamamlar."""
+    try:
+        sd = pd.to_datetime(raw_index).max()
+        sd = (sd.tz_localize(None) if sd.tzinfo else sd).normalize()
+        idx = pd.to_datetime(df.index)
+        df = df.set_axis((idx.tz_localize(None) if idx.tz is not None else idx).normalize())
+        return patch_last(df, tv_quotes().get(sym), sd)[0]
+    except Exception as e:
+        print("son seans düzeltmesi hatası", sym, repr(e))
+        return df
+
+
 def download_frames(tickers, period="1y"):
     """{sembol: günlük OHLCV tablosu}. Parça parça indirir, başarısız parçaları atlar."""
     out = {}
+    session_day = None
     for i in range(0, len(tickers), BATCH):
         part = tickers[i:i + BATCH]
         data = None
@@ -71,6 +133,12 @@ def download_frames(tickers, period="1y"):
             time.sleep(3 * (attempt + 1))
         if data is None or data.empty:
             continue
+        try:
+            raw_last = pd.to_datetime(data.index).max()
+            raw_last = (raw_last.tz_localize(None) if raw_last.tzinfo else raw_last).normalize()
+            session_day = raw_last if session_day is None else max(session_day, raw_last)
+        except Exception:
+            pass
         for t in part:
             try:
                 try:
@@ -82,6 +150,16 @@ def download_frames(tickers, period="1y"):
                     out[t] = df
             except Exception:
                 continue
+    global LAST_SESSION
+    if session_day is not None:
+        LAST_SESSION = session_day if LAST_SESSION is None else max(LAST_SESSION, session_day)
+    if out and session_day is not None and period != "60d":
+        q = tv_quotes()
+        fixed = 0
+        for t in list(out):
+            out[t], ok = patch_last(out[t], q.get(t), session_day)
+            fixed += ok
+        print(f"son seans ({session_day.date()}) TradingView ile tamamlanan hisse: {fixed}")
     return out
 
 
@@ -447,7 +525,15 @@ def index_info():
             return None, None
         if isinstance(raw.columns, pd.MultiIndex):
             raw.columns = raw.columns.get_level_values(0)
-        ic = clean(raw)["Close"].astype(float)
+        idf = clean(raw)
+        rl = pd.to_datetime(raw.index).max()
+        rl = (rl.tz_localize(None) if rl.tzinfo else rl).normalize()
+        q = tv_quotes(("XU100",)).get("XU100")
+        sd = max(rl, LAST_SESSION) if LAST_SESSION is not None else rl
+        idf, ok = patch_last(idf, q, sd)
+        if ok:
+            print("BIST 100 son seans TradingView ile tamamlandı")
+        ic = idf["Close"].astype(float)
         if len(ic) < 25:
             return None, None
         ret20 = (float(ic.iloc[-1]) / float(ic.iloc[-21]) - 1) * 100

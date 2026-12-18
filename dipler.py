@@ -171,6 +171,8 @@ def run():
     for s in SYMBOLS:
         try:
             df = clean(data[s])
+            from site_uret import fix_last_session      # Yahoo son seansı boş verirse TradingView ile tamamla
+            df = fix_last_session(df, s[:-3], data.index)
         except Exception:
             continue
         t = s[:-3]
