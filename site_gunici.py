@@ -26,7 +26,9 @@ def session_frac(now):
 
 def run():
     with open(DATA, encoding="utf-8") as f:
-        base = {s["s"]: s for s in json.load(f)["stocks"]}      # tüm hisseler (panel her hisseyi izleyebilsin)
+        dj = json.load(f)
+    base = {s["s"]: s for s in dj["stocks"]}      # tüm hisseler (panel her hisseyi izleyebilsin)
+    ref_today = dj.get("referans_gun") == str(now_tr().date())   # data.json bugünün kapanışını içeriyorsa önceki kapanış spark[-2]
     syms = sorted(base)
     now = now_tr()
     out = {"zaman": now.isoformat(timespec="minutes"), "gun": str(now.date()), "maliyet": COST,
@@ -63,7 +65,8 @@ def run():
                 if df.empty:
                     continue
                 o, h, l, c = float(df["Open"].iloc[0]), float(df["High"].max()), float(df["Low"].min()), float(df["Close"].iloc[-1])
-                prev = base[s]["p"]
+                sp = [v for v in base[s].get("spark") or [] if v]
+                prev = sp[-2] if ref_today and len(sp) >= 2 else base[s]["p"]
                 rng = (h - l) / l * 100
                 chg = (c / prev - 1) * 100
                 tl = float((df["Close"] * df["Volume"]).sum())

@@ -516,7 +516,7 @@ function renderHold(){
       <label>Stop (TL, boşsa maliyetin %5 altı)<input id="h_stop" value="${HOLD.stop??""}"></label>
       <button id="h_save">Kaydet</button>`;
   }
-  const g = s && GI && new Date(GI.zaman) > new Date(DATA.guncelleme) ? gi(s) : null;   // kapanış verisi daha yeniyse onu kullan
+  const g = s && GI && DATA.referans_gun < GI.gun ? gi(s) : null;   // bugünün kapanışı geldiyse kesin kapanışı kullan
   if (s && g){ s = Object.assign({}, s, {p:g.c, d1:g.chg}); }
   if (!s){ h += `<div class="sub">${esc(HOLD.sym||"")} bu taramada bulunamadı. «Düzenle»den hisse kodunu kontrol et.</div>`; el.innerHTML=h; bindHold(); return; }
   const v = holdVerdict(s);
