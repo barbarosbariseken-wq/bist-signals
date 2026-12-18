@@ -442,8 +442,12 @@ def candidates(stocks, n=8):
             continue
         if (x.get("trade") or {}).get("warn"):
             continue
-        bonus = 5 if x.get("tir") else 0
-        out.append((hf["score"] + bonus, x))
+        atrp = x.get("atrp") or 0
+        if atrp > 7:                                   # çok oynak olanlar "sakin" değil
+            continue
+        bonus = (5 if x.get("tir") else 0) + min(5, (x["hacim"] or 0) / 100)      # trend ve hacim (giriş-çıkış kolaylığı)
+        calm = max(0.0, atrp - 3) * 3                                           # oynaklık arttıkça puan düşer
+        out.append((hf["score"] + bonus - calm - x["risk"]["score"] / 5, x))
     out.sort(key=lambda z: (-z[0], -(z[1]["hacim"] or 0)))
     res = []
     for sc, x in out[:n]:
@@ -451,8 +455,10 @@ def candidates(stocks, n=8):
         why = [w for w in hf["why"] if not w.startswith("DİKKAT")][:4]
         if x.get("tir"):
             why.append("son 1,5 haftadır yükselişe geçmiş")
+        why.append(f"sakinlik: günlük ortalama hareket %{x.get('atrp') or 0:.1f}, risk puanı {x['risk']['score']}, "
+                   f"günlük hacim {x['hacim']:.0f} milyon TL")
         res.append({"s": x["s"], "p": x["p"], "puan": hf["score"], "stop": hf["stop"], "hedef": hf["target"],
-                    "why": why})
+                    "atrp": x.get("atrp"), "why": why})
     return res
 
 

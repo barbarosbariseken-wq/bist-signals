@@ -112,7 +112,7 @@ footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
     <p><b>Trade (aynı gün al-sat uygunluğu; yön tahmini YOK):</b> son 10 günde ortalama günlük yüksek-düşük farkı ≥ %5 ve 10 günün en az 8'inde ≥ %3 · son 10 günün ortalama günlük işlem hacmi ≥ 50 milyon TL · son 5 günün en düşük günlük hacmi ≥ 15 milyon TL · son 10 günde gün boyu tavan/tabanda kilitli kalan gün yok. Puan = 0,6×hareket (ortalama aralık × 7, en çok 100) + 0,25×hacim (300 milyon TL = 100) + 0,15×hareketli gün oranı; son 10 günde tavan/taban günü varsa −10; son 5 günde ≤ −%15 ise −30 (≤ −%8 ise −15); son gün taban ise −20 (⚠ işareti). Günlük verilere bakar; gün içi (dakikalık) hareketi ve alış-satış farkını bilmez.</p>
     <p><b>Uzak dur (risk puanı, en çok 100; liste ≥ 40) – yeni, sınanmadı:</b> fiyat &lt; EMA20 &lt; EMA50 +25 · fiyat 20 günün en düşüğünde +25 · 20 günde ≤ −%15 +15 · son gün ≤ −%6 +15 · ATR fiyatın %7'sinden büyük +10 · ortalama günlük hacim 1 milyon TL altı +15 · ≥ 3 gün tavan serisi +20 · fiyat EMA20'nin %25 üstünde +15.</p>
     <p><b>Tavan serileri:</b> son tamamlanan günden geriye, her gün kapanış değişimi en az %7 olan gün sayısı. Tavan günü: ≥ %9,4.</p>
-    <p><b>Benim hissem paneli (kararı sistem verir; Telegram uyarısı aynı kuralları kullanır):</b> <i>ÇIK</i>: kapanış 20 günlük ortalamanın altında ve 10 günlük ortalama 20 günlüğün altına dönmüş (grafik bozuldu) · kapanış izleyen stopun altında (son 10 günün en yüksek kapanışından 2×ATR ya da en az %6 geri çekilme) · RSI &lt; 40 · «Düşüşe devam edenler»de · risk puanı ≥ 40 · son 5 günde ≤ −%8 · maliyet stopu (girilmişse; yoksa maliyetin %5 altı). <i>DİKKAT</i>: fiyat 10 günlük ortalamanın altında · RSI 5 günde 15 puan düştü ya da 60'ın üstünden 50'nin altına indi · bugün ≤ −%5 ya da 5 günde ≤ −%4 · RSI ≥ 75 (aşırı alım) · maliyete göre ≥ %20 kâr. Değilse <i>TUT</i>. ÇIK durumunda geçiş adayları otomatik açılır: 4 haftalık sepetten (puan ≥ 60), riskli, düşüşte, tavanda, son gün %5'ten fazla düşen ve aşırı uzamış olanlar çıkarılmış; puana göre ilk 5.</p>
+    <p><b>Benim hissem paneli (kararı sistem verir; Telegram uyarısı aynı kuralları kullanır):</b> <i>ÇIK</i>: kapanış maliyet stopunun altında · grafik bozuldu (fiyat 20 günlük ortalamanın altında ve 10 günlük ortalama 20 günlüğün altına dönmüş) · izleyen stop kırıldı (son 10 günün en yüksek kapanışından 2×ATR ya da en az %6 geri çekilme) · RSI &lt; 40 · düşüş trendinde · risk puanı ≥ 40 · 5 günde ≤ −%8 · <b>yavaş eriyor</b> (8 günde ≤ −%4 ve fiyat 10 günlük ortalamanın altında) · <b>yerinde sayıyor</b> (8 günde ±%3, 8 günlük bant ≤ %7, 15 günde ±%5; ya da alış tarihinden beri 10+ işlem günü maliyetin ±%3'ünde). <i>KÂR AL</i>: RSI ≥ 75 · fiyat 20 günlük ortalamanın %15+ üstünde · 8 günde %15+ yükseldi ama RSI dönmeye başladı · maliyete göre %15+ kâr ve RSI 70'in üstünden düşüyor. <i>DİKKAT</i>: fiyat 10 günlük ortalamanın altında · RSI hızla düşüyor · bugün ≤ −%5 ya da 5 günde ≤ −%4 · maliyete göre ≥ %20 kâr. Değilse <i>TUT</i>. ÇIK ve KÂR AL durumunda geçiş adayları açılır: 4 haftalık sepetten (puan ≥ 60); riskli, düşüşte, tavanda, son gün %5'ten fazla düşen, aşırı uzamış ve günlük hareketi %7'yi aşanlar elenir; sakin (düşük oynaklık), hacimli ve trendde olanlar öne alınır; ilk 5.</p>
     <p><b>Bilinmeyenler:</b> haber, bilanço, KAP, takas ve sermaye artırımı bilgisi yok. Eşikler tahmindir, listeler tavsiye değildir.</p>
   </details>
   <div id="karne" style="display:none"></div>
@@ -478,12 +478,22 @@ let HOLD = {sym:"SANFM", cost:null, stop:null, date:null, history:[]};
 try { const r = localStorage.getItem(HKEY); if (r) HOLD = Object.assign(HOLD, JSON.parse(r)); } catch(e) {}
 let showAlt = false, editHold = false;
 function saveHold(){ try { localStorage.setItem(HKEY, JSON.stringify(HOLD)); } catch(e) {} }
+function bizDays(fromIso){
+  if (!fromIso) return null; let d=new Date(fromIso+"T12:00:00"), n=0; const end=new Date();
+  while (d < end){ d.setDate(d.getDate()+1); const w=d.getDay(); if (w>0 && w<6 && d<=end) n++; }
+  return n;
+}
 function holdVerdict(s){   // tut_karar.py ile aynı kurallar
-  const bad=[], warn=[], good=[];
+  const bad=[], kar=[], warn=[], good=[];
   const p=s.p, r=s.rsi, r5=s.rsi5, e10=s.e10, e20=s.e20, atrp=s.atrp, hi10=s.hi10;
+  const sp=(s.spark||[]).filter(x=>x);
+  let st=null;
+  if (sp.length>=16){ const w=sp.slice(-8), m=w.reduce((a,b)=>a+b,0)/8;
+    st={r8:(sp[sp.length-1]/sp[sp.length-9]-1)*100, rng8:(Math.max(...w)-Math.min(...w))/m*100, r15:(sp[sp.length-1]/sp[sp.length-16]-1)*100}; }
   const stop = HOLD.stop || (HOLD.cost ? HOLD.cost*0.95 : null);
   const geri = atrp ? Math.max(2*atrp, 6) : null;
   const trail = hi10 && geri ? hi10*(1-geri/100) : null;
+  const days = bizDays(HOLD.date);
   if (stop && p <= stop) bad.push(`kapanış ${fmt(p)} TL, stop seviyende (${fmt(stop)}) ya da altında`);
   if (e10 && e20 && p < e20 && e10 < e20) bad.push("grafik bozuldu: fiyat 20 günlük ortalamanın altına indi, kısa ortalama uzunun altına döndü");
   if (trail && p <= trail) bad.push(`son 10 günün zirvesinden %${fmt((1-p/hi10)*100,0)} geri çekildi: izleyen stop kırıldı, kalanı koru`);
@@ -491,19 +501,28 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   if (s.dus) bad.push("son 1,5 haftadır düşüş trendinde");
   if (s.risk && s.risk.score >= DATA.ayar.risk_min) bad.push(`risk puanı ${s.risk.score}`);
   if (s.d5 != null && s.d5 <= -8) bad.push(`son 5 günde %${fmt(s.d5,1)}`);
+  if (st && st.r8 <= -4 && e10 && p < e10 && !bad.length) bad.push(`yavaş yavaş eriyor: 8 günde %${fmt(st.r8,1)}, stopa değmeden kaybettiriyor`);
+  if (st && Math.abs(st.r8) <= 3 && st.rng8 <= 7 && Math.abs(st.r15) <= 5) bad.push(`2–3 haftadır yerinde sayıyor (15 günde ${pct(st.r15)}): para boşta bekliyor, daha iyi giden hisseye geç`);
+  else if (days != null && days >= 10 && HOLD.cost && Math.abs(p/HOLD.cost-1) <= 0.03) bad.push(`${days} işlem günüdür maliyetin ±%3'ünde: para boşta bekliyor`);
   if (!bad.length){
+    if (r != null && r >= 75) kar.push(`RSI ${r}: aşırı alım bölgesi, düzeltme ihtimali yüksek`);
+    if (e20 && p >= e20*1.15) kar.push(`fiyat 20 günlük ortalamanın %${fmt((p/e20-1)*100,0)} üstünde: çok uzadı, ortalamaya dönüş beklenir`);
+    if (st && st.r8 >= 15 && r != null && r5 != null && r < r5) kar.push(`8 günde %${fmt(st.r8,0)} yükseldi ama RSI dönmeye başladı (${r5} → ${r})`);
+    if (HOLD.cost && p >= HOLD.cost*1.15 && r != null && r5 != null && r5 >= 70 && r < r5) kar.push(`maliyete göre %${fmt((p/HOLD.cost-1)*100,0)} kârdasın ve ivme azalıyor`);
+  }
+  if (!bad.length && !kar.length){
     if (e10 && p < e10) warn.push("fiyat 10 günlük ortalamanın altına indi: ilk zayıflama işareti");
     if (r != null && r5 != null && (r5 - r >= 15 || (r5 >= 60 && r < 50))) warn.push(`RSI ${r5} → ${r}: ivme hızla kayboluyor`);
     if (s.d1 != null && s.d1 <= -5) warn.push(`bugün %${fmt(s.d1,1)}`);
     else if (s.d5 != null && s.d5 <= -4) warn.push(`son 5 günde %${fmt(s.d5,1)}`);
-    if (r != null && r >= 75) warn.push(`RSI ${r}: aşırı alım, geri çekilme riski; kârın bir kısmını korumayı düşün`);
     if (HOLD.cost && p >= HOLD.cost*1.2) warn.push(`maliyete göre %${fmt((p/HOLD.cost-1)*100,0)} kârdasın; stopu maliyetin üstüne çekmeyi düşün`);
   }
   if (s.tir) good.push("son 1,5 haftadır yükseliş trendinde");
   if (e10 && e20 && p > e10 && e10 > e20) good.push("fiyat 10 ve 20 günlük ortalamaların üstünde");
   if (r != null && r >= 50 && r < 75) good.push(`RSI ${r}: güçlü, aşırı değil`);
-  const level = bad.length ? "degistir" : warn.length ? "dikkat" : "tut";
-  return {level, bad, warn, good, stop, trail};
+  if (days != null) good.push(`${days} işlem günüdür elinde`);
+  const level = bad.length ? "degistir" : kar.length ? "kar" : warn.length ? "dikkat" : "tut";
+  return {level, bad, kar, warn, good, stop, trail};
 }
 function renderHold(){
   const el = $("hold"); if (!el || !DATA) return;
@@ -514,18 +533,20 @@ function renderHold(){
     h += `<label>Hisse<input id="h_sym" value="${esc(HOLD.sym||"")}"></label>
       <label>Maliyetin (TL, isteğe bağlı)<input id="h_cost" value="${HOLD.cost??""}"></label>
       <label>Stop (TL, boşsa maliyetin %5 altı)<input id="h_stop" value="${HOLD.stop??""}"></label>
+      <label>Alış tarihi<input id="h_date" type="date" value="${HOLD.date||""}"></label>
       <button id="h_save">Kaydet</button>`;
   }
   const g = s && GI && DATA.referans_gun < GI.gun ? gi(s) : null;   // bugünün kapanışı geldiyse kesin kapanışı kullan
   if (s && g){ s = Object.assign({}, s, {p:g.c, d1:g.chg}); }
   if (!s){ h += `<div class="sub">${esc(HOLD.sym||"")} bu taramada bulunamadı. «Düzenle»den hisse kodunu kontrol et.</div>`; el.innerHTML=h; bindHold(); return; }
   const v = holdVerdict(s);
-  const label = {tut:"✅ TUT", dikkat:"⚠️ DİKKAT", degistir:"🚨 ÇIK / DEĞİŞTİR"}[v.level];
+  const label = {tut:"✅ TUT", dikkat:"⚠️ DİKKAT", kar:"💰 KÂRI AL, DÜZELTME BEKLENİYOR", degistir:"🚨 ÇIK / DEĞİŞTİR"}[v.level];
   h += `<div class="big">${esc(s.s)} <span style="font-size:16px">${fmt(s.p)} TL</span></div>
     <div class="sub">gün ${pct(s.d1)} · 5 gün ${pct(s.d5)} · 20 gün ${pct(s.d20)}${HOLD.cost?` · maliyete göre ${pct((s.p/HOLD.cost-1)*100)}`:""}</div>
     <div class="badge b-${v.level}">${label}</div>
     <div class="sub">${g ? `🔴 Seans içi: ${esc(g.son)} verisi (~15–20 dk gecikmeli) · bugünkü aralık ${fmt(g.l)}–${fmt(g.h)} TL. Karar kapanışta kesinleşir.` : `Son kapanış (${fd(DATA.referans_gun)}) verisi.`} Son kontrol: ${new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}</div>`;
   if (v.bad.length) h += `<ul>${v.bad.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+  if (v.kar.length) h += `<ul>${v.kar.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
   if (v.warn.length) h += `<ul>${v.warn.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
   if (!v.bad.length && v.good.length) h += `<ul>${v.good.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
   h += `<div class="sub">RSI ${s.rsi??"–"}${s.rsi5!=null?` (5 gün önce ${s.rsi5})`:""} · 10g ort. ${fmt(s.e10)} · 20g ort. ${fmt(s.e20)}</div>`;
@@ -536,15 +557,16 @@ function renderHold(){
     h += `<div style="margin:6px 0;padding:8px;border-radius:8px;background:var(--chip)">🛑 <b>Stop: ${fmt(eff)} TL</b> <span class="sub">(${which}${other})</span><br><span class="sub">Kapanış bunun altına inerse ÇIK. Fiyata uzaklık %${fmt((1-eff/s.p)*100,1)}.${HOLD.cost?` Maliyete göre: ${pct((eff/HOLD.cost-1)*100)}`:""}</span></div>`;
   }
   if (!HOLD.cost) h += `<div class="sub">Maliyetini «Düzenle»den girersen stop ve kâr uyarıları da çalışır.</div>`;
-  const open = showAlt || v.level==="degistir";
+  const must = v.level==="degistir" || v.level==="kar";
+  const open = showAlt || must;
   const cands = (DATA.adaylar||[]).filter(a=>a.s!==HOLD.sym).slice(0,5);
-  h += `<div style="margin:10px 0 6px" class="row2"><b>${v.level==="degistir"?"🔁 Şunlara geçebilirsin":"Alternatifler"}</b>${v.level==="degistir"?"":`<button class="ghost" id="h_alt">${open?"Gizle":"Göster"}</button>`}</div>`;
+  h += `<div style="margin:10px 0 6px" class="row2"><b>${must?"🔁 Daha sakin, devam edebileceğimiz hisseler":"Alternatifler"}</b>${must?"":`<button class="ghost" id="h_alt">${open?"Gizle":"Göster"}</button>`}</div>`;
   if (open){
     if (!cands.length) h += `<div class="sub">Şu an kriterlere uyan aday yok. Bekleyip nakitte kalmak da bir seçenektir.</div>`;
     h += cands.map((a,i)=>`<div class="cand"><div class="row2"><b>${i+1}) ${esc(a.s)} · ${fmt(a.p)} TL</b><button data-to="${esc(a.s)}" data-p="${a.p}" class="h_go">Buna geçtim</button></div>
-      <div class="sub">puan ${a.puan} · örnek stop ${fmt(a.stop)} · hedef ${fmt(a.hedef)} · 4 hafta tutma</div>
+      <div class="sub">puan ${a.puan} · günlük hareket %${a.atrp==null?"–":fmt(a.atrp,1)} · örnek stop ${fmt(a.stop)} · hedef ${fmt(a.hedef)} · 4 hafta tutma</div>
       <ul>${a.why.slice(0,3).map(w=>`<li>${esc(w)}</li>`).join("")}</ul></div>`).join("");
-    h += `<div class="sub">Trader gözüyle: tek sepette denenmiş kurala göre (Kanıt sekmesi) en yüksek puanlılar; riskli, düşüşte, tavanda ve aşırı uzamış olanlar elendi. Hepsini değil, birini seçeceksen puana ve hacme bak. Yatırım tavsiyesi değildir.</div>`;
+    h += `<div class="sub">Trader gözüyle: Kanıt testinde umut veren tek kuraldan (4 haftalık sepet) seçildi; riskli, düşüşte, tavanda, aşırı uzamış ve günlük hareketi %7'yi aşan çok oynak olanlar elendi, sakin ve hacimli olanlar öne alındı. Hepsini değil, birini seçeceksen puana ve hacme bak. Yatırım tavsiyesi değildir.</div>`;
   }
   if (HOLD.history && HOLD.history.length){
     h += `<details style="margin-top:8px"><summary><b>Geçiş geçmişi (${HOLD.history.length})</b></summary><ul>`
@@ -559,7 +581,7 @@ function bindHold(){
   if ($("h_save")) $("h_save").onclick = ()=>{
     HOLD.sym = $("h_sym").value.trim().toUpperCase();
     const c = nz($("h_cost").value), st = nz($("h_stop").value);
-    HOLD.cost = c>0?c:null; HOLD.stop = st>0?st:null; editHold=false; saveHold(); renderHold(); };
+    HOLD.cost = c>0?c:null; HOLD.stop = st>0?st:null; HOLD.date = $("h_date").value || null; editHold=false; saveHold(); renderHold(); };
   document.querySelectorAll("#hold .h_go").forEach(b=>b.onclick=()=>{
     const to=b.dataset.to, p=parseFloat(b.dataset.p);
     const ans = prompt(`${to} hissesine kaç TL'den geçtin?`, String(p).replace(".",","));
