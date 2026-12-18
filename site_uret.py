@@ -1,0 +1,298 @@
+"""Web sitesi için veri üretici: tüm BIST'i tarar, docs/data.json dosyasını yazar.
+Sitedeki listeler Telegram'daki mesajlarla AYNI kuralları kullanır:
+  - Al adayları  : sinyal.py günlük sinyali (EMA 9/21 kesişimi + RSI + hacim)
+  - Haftalık     : haftalik.py puanı (>= 60)
+  - Dipler       : dipler.py puanı (>= 40)
+  - Uzak dur     : YENİ risk puanı (düşüş trendi, düşen bıçak, aşırı uzamış, tavan serisi, sığ hacim...)
+  - Tavan serisi : tavan_serisi.py mantığı
+Hisse listesi TradingView tarayıcısından (tüm BIST); alınamazsa 200'lük takip listesi kullanılır.
+Portföy bilgisi burada YOK (repo herkese açık). Kullanım: python site_uret.py
+Bu bir tahmin değil, geçmiş fiyatlara bakan puanlamadır. Yatırım tavsiyesi değildir."""
+import json
+import math
+import os
+import time
+
+import pandas as pd
+import yfinance as yf
+
+from dipler import MIN_SCORE as DIP_MIN
+from dipler import score as dip_score
+from fiyat import all_bist
+from haftalik import INDEX_SYMBOL
+from haftalik import MIN_SCORE as WEEK_MIN
+from haftalik import score_stock
+from sinyal import SYMBOLS, atr, check_daily, now_tr, rsi
+from tavan_serisi import TAVAN_YUZDE
+from tavan_serisi import analyze as tavan_analyze
+
+OUT_FILE = os.path.join("docs", "data.json")
+BATCH = 100
+SPARK_DAYS = 40
+RISK_MIN = 40          # 'uzak dur' listesine girmek için risk puanı
+TAVAN_NEAR = 7.0       # tavana yakın sayılan günlük %
+
+
+def num(x, nd=2):
+    """JSON için güvenli sayı (NaN/inf -> None)."""
+    try:
+        x = float(x)
+    except (TypeError, ValueError):
+        return None
+    return round(x, nd) if math.isfinite(x) else None
+
+
+def clean(df):
+    df = df.dropna(subset=["Close"]).copy()
+    idx = pd.to_datetime(df.index)
+    if idx.tz is not None:
+        idx = idx.tz_localize(None)
+    df.index = idx.normalize()
+    return df
+
+
+def download_frames(tickers, period="1y"):
+    """{sembol: günlük OHLCV tablosu}. Parça parça indirir, başarısız parçaları atlar."""
+    out = {}
+    for i in range(0, len(tickers), BATCH):
+        part = tickers[i:i + BATCH]
+        data = None
+        for attempt in range(2):
+            try:
+                data = yf.download([t + ".IS" for t in part], period=period, interval="1d", group_by="ticker",
+                                   auto_adjust=True, progress=False, threads=True)
+                if data is not None and not data.empty:
+                    break
+            except Exception as e:
+                print("indirme hatası:", repr(e))
+            time.sleep(3 * (attempt + 1))
+        if data is None or data.empty:
+            continue
+        for t in part:
+            try:
+                try:
+                    df = data[t + ".IS"]
+                except Exception:
+                    df = data
+                df = clean(df)
+                if len(df) >= 25 and {"Open", "High", "Low", "Close", "Volume"} <= set(df.columns):
+                    out[t] = df
+            except Exception:
+                continue
+    return out
+
+
+# ---------- yeni: risk ("uzak dur") puanı ----------
+def risk_score(df, streak):
+    """(puan 0-100, nedenler). Yüksek puan = daha riskli. Alım/satım önerisi değildir."""
+    c, v = df["Close"].astype(float), df["Volume"].astype(float)
+    last = float(c.iloc[-1])
+    e20 = float(c.ewm(span=20, adjust=False).mean().iloc[-1])
+    e50 = float(c.ewm(span=50, adjust=False).mean().iloc[-1])
+    n = len(c)
+    d1 = (last / float(c.iloc[-2]) - 1) * 100
+    d20 = (last / float(c.iloc[-21]) - 1) * 100 if n > 21 else 0.0
+    atr_pct = float(atr(df).iloc[-1]) / last * 100
+    avg_tl = float((c * v).iloc[-20:].mean())
+    sc, why = 0, []
+    if last < e20 < e50:
+        sc += 25
+        why.append("düşüş trendi: fiyat 20 günlük ortalamanın, o da 50 günlüğün altında")
+    if last <= float(c.iloc[-20:].min()) * 1.005:
+        sc += 25
+        why.append("20 günün en düşük seviyesinde, yeni dip yapıyor (düşen bıçak)")
+    if d20 <= -15:
+        sc += 15
+        why.append(f"son 20 günde %{d20:.0f} kaybetmiş")
+    if d1 <= -6:
+        sc += 15
+        why.append(f"son gün sert düşmüş (%{d1:.1f})")
+    if atr_pct > 7:
+        sc += 10
+        why.append(f"çok oynak (günlük ortalama hareket %{atr_pct:.1f})")
+    if avg_tl < 1_000_000:
+        sc += 15
+        why.append(f"işlem hacmi çok düşük (günlük ort. {avg_tl / 1e6:.2f} milyon TL), istediğin fiyattan çıkamayabilirsin")
+    if streak >= 3:
+        sc += 20
+        why.append(f"{streak} gündür üst üste tavan/tavana yakın: tedbir ve ani düşüş riski")
+    if e20 > 0 and last > e20 * 1.25:
+        sc += 15
+        why.append(f"20 günlük ortalamanın %{(last / e20 - 1) * 100:.0f} üstünde (aşırı uzamış)")
+    return min(sc, 100), why
+
+
+def build(sym, df, idx_ret20):
+    c, v = df["Close"].astype(float), df["Volume"].astype(float)
+    n = len(c)
+    last = float(c.iloc[-1])
+    d1 = (last / float(c.iloc[-2]) - 1) * 100
+    d5 = (last / float(c.iloc[-6]) - 1) * 100 if n > 6 else None
+    d20 = (last / float(c.iloc[-21]) - 1) * 100 if n > 21 else None
+    avg_tl = float((c * v).iloc[-20:].mean())
+    v5, v20 = float(v.iloc[-5:].mean()), float(v.iloc[-20:].mean())
+    lo52, hi52 = float(df["Low"].iloc[-250:].min()), float(df["High"].iloc[-250:].max())
+    pos = (last - lo52) / (hi52 - lo52) * 100 if hi52 > lo52 else None
+    r14 = float(rsi(c).iloc[-1])
+
+    tv = tavan_analyze(c, near=TAVAN_NEAR)
+    streak = tv["streak"] if tv else 0
+    rec = {
+        "s": sym, "p": num(last), "d1": num(d1), "d5": num(d5), "d20": num(d20),
+        "rsi": num(r14, 0), "hacim": num(avg_tl / 1e6), "hr": num(v5 / v20 if v20 else None),
+        "pos": num(pos, 0), "dd": num((1 - last / hi52) * 100, 0) if hi52 else None,
+        "lo52": num(lo52), "hi52": num(hi52),
+        "tavan": streak, "tavanN": tv["tavans"] if tv else 0, "tavanPct": num(tv["total_pct"], 0) if tv else None,
+        "spark": [num(x) for x in c.iloc[-SPARK_DAYS:].tolist()],
+        "al": None, "hf": None, "dip": None,
+    }
+    try:
+        res = check_daily(df)
+        if res:
+            price, r, stop = res
+            rec["al"] = {"stop": num(stop), "stopPct": num((1 - stop / price) * 100, 1)}
+    except Exception as e:
+        print("günlük sinyal hatası", sym, repr(e))
+    try:
+        res = score_stock(df, idx_ret20)
+        if res:
+            s, why, info = res
+            rec["hf"] = {"score": int(s), "why": why, "stop": num(info["stop"]), "target": num(info["target"])}
+    except Exception as e:
+        print("haftalık puan hatası", sym, repr(e))
+    try:
+        res = dip_score(df) if n >= 120 else None
+        if res and res[0] >= DIP_MIN:
+            total, info, why = res
+            rec["dip"] = {"score": int(round(total)), "why": why, "knife": bool(info["knife"]),
+                          "cheap": int(info["cheap"]), "rev": int(info["rev"])}
+    except Exception as e:
+        print("dip puanı hatası", sym, repr(e))
+    try:
+        rs, rwhy = risk_score(df, streak)
+        rec["risk"] = {"score": int(rs), "why": rwhy}
+    except Exception as e:
+        print("risk puanı hatası", sym, repr(e))
+        rec["risk"] = {"score": 0, "why": []}
+    return rec
+
+
+def market_summary(stocks, idx_info):
+    n = len(stocks)
+    up = sum(1 for s in stocks if (s["d1"] or 0) > 0)
+    down = sum(1 for s in stocks if (s["d1"] or 0) < 0)
+    return {
+        "yukselen": up, "dusen": down, "sabit": n - up - down,
+        "tavan": sum(1 for s in stocks if (s["d1"] or 0) >= TAVAN_YUZDE),
+        "taban": sum(1 for s in stocks if (s["d1"] or 0) <= -TAVAN_YUZDE),
+        "endeks": idx_info,
+    }
+
+
+def index_info():
+    try:
+        raw = yf.download(INDEX_SYMBOL, period="6mo", interval="1d", auto_adjust=True, progress=False)
+        if raw is None or raw.empty:
+            return None, None
+        if isinstance(raw.columns, pd.MultiIndex):
+            raw.columns = raw.columns.get_level_values(0)
+        ic = clean(raw)["Close"].astype(float)
+        if len(ic) < 25:
+            return None, None
+        ret20 = (float(ic.iloc[-1]) / float(ic.iloc[-21]) - 1) * 100
+        above = float(ic.iloc[-1]) > float(ic.ewm(span=20, adjust=False).mean().iloc[-1])
+        info = {"deger": num(ic.iloc[-1]), "d1": num((float(ic.iloc[-1]) / float(ic.iloc[-2]) - 1) * 100),
+                "d20": num(ret20), "trend": "yükseliş" if above else "zayıf"}
+        return ret20, info
+    except Exception as e:
+        print("endeks alınamadı:", repr(e))
+        return None, None
+
+
+def load_previous():
+    try:
+        with open(OUT_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def mark_new(stocks, prev):
+    """Önceki çalıştırmada bu listede olmayanlara 'yeni' işareti koyar."""
+    if not prev:
+        return
+    old = {s["s"]: s for s in prev.get("stocks", [])}
+    for s in stocks:
+        o = old.get(s["s"])
+        new = []
+        checks = (("al", lambda x: bool(x.get("al"))),
+                  ("hf", lambda x: bool(x.get("hf") and x["hf"]["score"] >= WEEK_MIN)),
+                  ("dip", lambda x: bool(x.get("dip"))),
+                  ("risk", lambda x: bool(x.get("risk") and x["risk"]["score"] >= RISK_MIN)))
+        for key, fn in checks:
+            if fn(s) and not (o and fn(o)):
+                new.append(key)
+        if new:
+            s["yeni"] = new
+
+
+def run():
+    now = now_tr()
+    uni = all_bist()
+    scope = "Tüm BIST"
+    if uni:
+        tickers = sorted(uni)
+    else:
+        tickers = [t[:-3] for t in SYMBOLS]
+        scope = "200 hisselik takip listesi (tüm BIST listesi alınamadı)"
+    frames = download_frames(tickers)
+    if not frames:
+        raise RuntimeError("Hiç hisse verisi indirilemedi")
+
+    session_open = now.weekday() < 5 and (10 * 60 <= now.hour * 60 + now.minute < 18 * 60 + 15)
+    idx_ret20, idx_info = index_info()
+    stocks, skipped = [], 0
+    for t, df in frames.items():
+        if session_open and df.index[-1].date() == now.date():
+            df = df.iloc[:-1]          # bugünün eksik barını kullanma
+        if len(df) < 25:
+            skipped += 1
+            continue
+        try:
+            stocks.append(build(t, df, idx_ret20))
+        except Exception as e:
+            skipped += 1
+            print("hesap hatası", t, repr(e))
+    if not stocks:
+        raise RuntimeError("Hesaplanabilen hisse yok")
+    stocks.sort(key=lambda s: s["s"])
+    ref_date = max(df.index[-1] for df in frames.values())
+    mark_new(stocks, load_previous())
+
+    out = {
+        "guncelleme": now.isoformat(timespec="minutes"),
+        "referans_gun": str(ref_date.date()),
+        "kapsam": scope,
+        "hisse_sayisi": len(stocks),
+        "evren_sayisi": len(tickers),
+        "ayar": {"haftalik_min": WEEK_MIN, "dip_min": DIP_MIN, "risk_min": RISK_MIN, "tavan_yuzde": TAVAN_YUZDE,
+                 "tavana_yakin": TAVAN_NEAR},
+        "piyasa": market_summary(stocks, idx_info),
+        "stocks": stocks,
+    }
+    os.makedirs("docs", exist_ok=True)
+    tmp = OUT_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, OUT_FILE)
+    nal = sum(1 for s in stocks if s["al"])
+    nhf = sum(1 for s in stocks if s["hf"] and s["hf"]["score"] >= WEEK_MIN)
+    ndip = sum(1 for s in stocks if s["dip"])
+    nrisk = sum(1 for s in stocks if s["risk"]["score"] >= RISK_MIN)
+    ntav = sum(1 for s in stocks if s["tavan"] >= 2)
+    print(f"{OUT_FILE} yazıldı: {len(stocks)}/{len(tickers)} hisse | al {nal} | haftalık {nhf} | dip {ndip} | "
+          f"uzak dur {nrisk} | tavan serisi(2+) {ntav} | atlanan {skipped}")
+
+
+if __name__ == "__main__":
+    run()
