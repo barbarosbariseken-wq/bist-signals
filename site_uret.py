@@ -176,6 +176,45 @@ def trend_class(c, avg_tl):
     return None, None
 
 
+# ---------- yeni: Trade (aynı gün al-sat) uygunluğu ----------
+TRADE_MIN_TL = 10_000_000     # son 10 günün ortalama günlük işlem hacmi (TL)
+TRADE_MIN_TL_5 = 3_000_000    # son 5 günün en düşük günlük hacmi (hacim kurumuyor mu?)
+TRADE_MIN_RANGE = 3.0         # günlük ortalama yüksek-düşük farkı (%)
+TRADE_MIN_DAYS = 6            # 10 günün en az kaçında aralık >= %3
+
+
+def trade_profile(df):
+    """Aynı gün alıp satmaya uygun mu: yeterince hacimli (giriş-çıkış kolay) ve gün içinde yeterince hareketli.
+    YÖN TAHMİNİ YAPMAZ. Günlük veriye bakar; gün içi (dakikalık) hareketi bilmez."""
+    if len(df) < 25:
+        return None
+    d = df.iloc[-10:]
+    pc = df["Close"].shift().iloc[-10:]
+    rng = (d["High"] - d["Low"]) / pc * 100
+    gap = (d["Open"] - pc).abs() / pc * 100
+    chg = (d["Close"] / pc - 1) * 100
+    inday = (d["High"] - d["Low"]) / d["Close"] * 100
+    lock = int(((chg.abs() >= 9.0) & (inday < 1.0)).sum())         # gün boyu tavan/tabanda kilitli gün
+    limit_days = int((chg.abs() >= 9.4).sum())
+    tl = d["Close"] * d["Volume"]
+    avg_rng, d3 = float(rng.mean()), int((rng >= 3).sum())
+    tl10, tl5min = float(tl.mean()), float(tl.iloc[-5:].min())
+    if not (tl10 >= TRADE_MIN_TL and tl5min >= TRADE_MIN_TL_5 and avg_rng >= TRADE_MIN_RANGE
+            and d3 >= TRADE_MIN_DAYS and lock == 0):
+        return None
+    score = 0.6 * min(100, avg_rng * 12) + 0.25 * min(100, tl10 / 50_000_000 * 100) + 0.15 * (d3 / 10 * 100)
+    if limit_days:
+        score -= 10
+    why = [f"son 10 günde günlük ortalama yüksek-düşük farkı %{avg_rng:.1f} (10 günün {d3}'ünde ≥ %3)",
+           f"günlük ortalama işlem hacmi {tl10 / 1e6:.0f} milyon TL; en düşük günü bile {tl5min / 1e6:.0f} milyon TL "
+           "(alıp aynı gün çıkması görece kolay)",
+           f"ortalama açılış boşluğu %{float(gap.mean()):.1f}; gün içi hareketin maliyeti (~%0,4) karşılaması gerekir"]
+    if limit_days:
+        why.append(f"DİKKAT: son 10 günde {limit_days} tavan/taban günü var; tavanda kilitlenirse satış zorlaşır")
+    return {"score": int(round(max(score, 0))), "rng": num(avg_rng, 1), "d3": d3, "tl": num(tl10 / 1e6, 0),
+            "gap": num(float(gap.mean()), 1), "why": why}
+
+
 def build(sym, df, idx_ret20):
     c, v = df["Close"].astype(float), df["Volume"].astype(float)
     n = len(c)
@@ -198,7 +237,7 @@ def build(sym, df, idx_ret20):
         "lo52": num(lo52), "hi52": num(hi52),
         "tavan": streak, "tavanN": tv["tavans"] if tv else 0, "tavanPct": num(tv["total_pct"], 0) if tv else None,
         "spark": [num(x) for x in c.iloc[-SPARK_DAYS:].tolist()],
-        "al": None, "hf": None, "hf_pick": None, "dip": None, "tir": None, "yatay": None, "dus": None,
+        "al": None, "hf": None, "hf_pick": None, "dip": None, "tir": None, "yatay": None, "dus": None, "trade": None,
     }
     try:
         res = check_daily(df)
@@ -232,6 +271,10 @@ def build(sym, df, idx_ret20):
             rec["dus"] = info
     except Exception as e:
         print("tırmanış hatası", sym, repr(e))
+    try:
+        rec["trade"] = trade_profile(df)
+    except Exception as e:
+        print("trade profili hatası", sym, repr(e))
     try:
         rs, rwhy = risk_score(df, streak)
         rec["risk"] = {"score": int(rs), "why": rwhy}
@@ -425,8 +468,9 @@ def run():
     ntir = sum(1 for s in stocks if s["tir"])
     nyatay = sum(1 for s in stocks if s["yatay"])
     ndus = sum(1 for s in stocks if s["dus"])
+    ntrade = sum(1 for s in stocks if s["trade"])
     print(f"{OUT_FILE} yazıldı: {len(stocks)}/{len(tickers)} hisse | al {nal} | haftalık {nhf} | dip {ndip} | "
-          f"uzak dur {nrisk} | yükselişe geçen {ntir} | yatay {nyatay} | düşüşe devam {ndus} | tavan serisi(2+) {ntav} | atlanan {skipped}")
+          f"uzak dur {nrisk} | yükselişe geçen {ntir} | yatay {nyatay} | düşüşe devam {ndus} | trade {ntrade} | tavan serisi(2+) {ntav} | atlanan {skipped}")
 
 
 if __name__ == "__main__":

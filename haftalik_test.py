@@ -48,7 +48,7 @@ def main(n_weeks=52):
             continue
         idx_ret20 = (float(ib.iloc[-1]) / float(ib.iloc[-21]) - 1) * 100
         idx_ret = (float(iw.iloc[-1]) / float(ib.iloc[-1]) - 1) * 100
-        scored, ctrl = [], []
+        scored, ctrl, allsc = [], [], []
         for t, df in frames.items():
             pos = df.index.searchsorted(start)
             endp = df.index.searchsorted(end)
@@ -63,6 +63,8 @@ def main(n_weeks=52):
                 res = score_stock(before, idx_ret20)
             except Exception:
                 continue
+            if res:
+                allsc.append((res[0], (float(w["Close"].iloc[-1]) / ref - 1) * 100))
             if res and res[0] >= MIN_SCORE:
                 scored.append((res[0], t, ref, res[2], w))
         if len(ctrl) < 30:
@@ -81,7 +83,11 @@ def main(n_weeks=52):
                     break
             picks.append({"sym": t, "score": int(sc), "ret": round(ret_hold, 2), "ret_rule": round(ret_rule, 2),
                           "outcome": outcome})
-        weeks.append({"week": str(start.date()), "n_pick": len(picks), "picks": picks,
+        ic = None
+        if len(allsc) >= 30:
+            v = pd.Series([a for a, _ in allsc]).corr(pd.Series([b for _, b in allsc]), method="spearman")
+            ic = round(float(v), 4) if v == v else None
+        weeks.append({"week": str(start.date()), "ic": ic, "n_pick": len(picks), "picks": picks,
                       "pick_avg": round(sum(p["ret"] for p in picks) / len(picks), 2) if picks else None,
                       "pick_avg_rule": round(sum(p["ret_rule"] for p in picks) / len(picks), 2) if picks else None,
                       "ctrl_avg": round(sum(ctrl) / len(ctrl), 2), "ctrl_n": len(ctrl), "idx": round(idx_ret, 2)})
@@ -107,6 +113,12 @@ def main(n_weeks=52):
             "hedef_orani": round(100 * sum(1 for p in allp if p["outcome"] == "hedef") / len(allp)),
             "net_pick_avg": round(sum(w["pick_avg"] for w in done) / len(done) - COST, 2),
         })
+    ics = [w["ic"] for w in weeks if w.get("ic") is not None]
+    if len(ics) >= 5:
+        m = sum(ics) / len(ics)
+        sdv = math.sqrt(sum((x - m) ** 2 for x in ics) / (len(ics) - 1))
+        summ.update({"ic_avg": round(m, 4), "ic_t": round(m / (sdv / math.sqrt(len(ics))), 2) if sdv else None,
+                     "ic_pozitif_hafta": sum(1 for x in ics if x > 0), "ic_hafta": len(ics)})
     out = {"uretim": str(pd.Timestamp.now().date()), "ozet": summ, "weeks": weeks}
     os.makedirs("docs", exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
