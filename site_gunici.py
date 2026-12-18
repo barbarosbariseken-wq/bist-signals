@@ -87,6 +87,22 @@ def run():
                                       "son": df.index[-1].strftime("%H:%M") if hasattr(df.index[-1], "strftime") else ""}
             except Exception as e:
                 print("gün içi hata", s, repr(e))
+    try:      # BIST 100 endeksi (gün içi)
+        e = dj.get("piyasa", {}).get("endeks") or {}
+        ix = yf.download("XU100.IS", period="1d", interval="5m", auto_adjust=False, progress=False)
+        if isinstance(ix.columns, pd.MultiIndex):
+            ix.columns = ix.columns.get_level_values(0)
+        ix = ix.dropna(subset=["Close"])
+        ii = pd.to_datetime(ix.index)
+        ii = ii.tz_convert(TZ) if ii.tz is not None else ii.tz_localize("UTC").tz_convert(TZ)
+        ix = ix.set_axis(ii)
+        ix = ix[ii.date == now.date()]
+        if not ix.empty and e.get("deger"):
+            prev_ix = e["deger"] / (1 + (e.get("d1") or 0) / 100) if ref_today else e["deger"]
+            c = float(ix["Close"].iloc[-1])
+            out["endeks"] = {"c": round(c, 2), "chg": round((c / prev_ix - 1) * 100, 2), "son": ix.index[-1].strftime("%H:%M")}
+    except Exception as ex:
+        print("endeks gün içi hatası:", repr(ex))
     os.makedirs("docs", exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))

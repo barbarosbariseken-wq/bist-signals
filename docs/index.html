@@ -80,7 +80,9 @@ details.desc summary{cursor:pointer;color:var(--ink)}details.desc p{margin:8px 0
 #hold .row2{display:flex;gap:8px;justify-content:space-between;align-items:center}
 @media (min-width:1200px){.wrap{max-width:1480px}.layout{grid-template-columns:minmax(0,1fr) 340px}#hold{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}}
 @media (max-width:1199px){#hold{order:-1}}
-.row2top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.ttl{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+#xu{font-size:18px;white-space:nowrap}#xu .xul{color:var(--mute);font-size:13px;font-weight:600}#xu .xuc{font-weight:700}
+.row2top{flex-wrap:wrap;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 #who a{color:var(--accent)}
 #login{position:fixed;inset:0;background:var(--bg);z-index:50;align-items:center;justify-content:center;padding:16px}
 #login .lbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;width:100%;max-width:360px}
@@ -93,13 +95,13 @@ details.desc summary{cursor:pointer;color:var(--ink)}details.desc p{margin:8px 0
 .empty{padding:28px;text-align:center;color:var(--mute)}
 svg.spark{display:block;margin:6px 0}
 footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
-@media (max-width:640px){.hide-s{display:none}th,td{padding:8px 6px}body{font-size:14px}}
+@media (max-width:640px){.row2top{flex-direction:column-reverse;align-items:stretch;gap:2px}#who{align-self:flex-end;font-size:12px}.hide-s{display:none}th,td{padding:8px 6px}body{font-size:14px}}
 </style>
 </head>
 <body>
 <div id="login" style="display:none"></div>
 <div class="wrap">
-  <div class="row2top"><h1>BIST Tarama</h1><span id="who" class="sub"></span></div>
+  <div class="row2top"><div class="ttl"><h1>BIST Tarama</h1><span id="xu"></span></div><span id="who" class="sub"></span></div>
   <div class="sub" id="sub">Yükleniyor…</div>
   <div class="warn">Bu sayfa bir <b>yatırım tavsiyesi değildir</b>. Listeler geçmiş fiyat ve hacim desenlerine bakan basit puanlamalardır; tahmin değildir. Haber, bilanço ve KAP duyuruları kontrol edilmez. Fiyatlar son tamamlanan işlem gününe aittir.</div>
   <div class="cards" id="cards"></div>
@@ -623,7 +625,7 @@ function refreshAll(){
     if (g) GI = g;
     if (d && d.guncelleme !== DATA.guncelleme){ DATA = d; header(); renderTabs(); render(); }
     else if (tab==="trade") render();
-    renderHold();
+    header(); renderHold();
   });
 }
 
@@ -720,10 +722,14 @@ function header(){
   cards.push(`<div class="card"><b><span class="up">${p.yukselen}</span> / <span class="down">${p.dusen}</span></b><span>yükselen / düşen hisse</span></div>`);
   cards.push(`<div class="card"><b>${p.tavan} / ${p.taban}</b><span>tavan / taban (≥ %${fmt(DATA.ayar.tavan_yuzde,1)})</span></div>`);
   $("cards").innerHTML = cards.join("");
+  // BIST 100 başlık göstergesi: seans içindeyse gün içi değer, değilse kapanış
+  const live = GI && GI.endeks && DATA.referans_gun < GI.gun ? GI.endeks : null;
+  const val = live ? live.c : (e ? e.deger : null), ch = live ? live.chg : (e ? e.d1 : null);
+  $("xu").innerHTML = val==null ? "" : `<span class="xul">BIST 100</span> <b>${fmt(val,2)}</b> <span class="xuc ${ch>0?"up":ch<0?"down":""}">${ch>0?"▲":ch<0?"▼":""} %${fmt(Math.abs(ch),2)}</span> <span class="sub">${live?`seans içi ${esc(live.son)}`:"kapanış"}</span>`;
 }
 
 let GI = null;
-fetch("gunici.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ GI=j; if (DATA && tab==="trade"){ renderTabs(); render(); } }).catch(()=>{});
+fetch("gunici.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ GI=j; if (DATA){ header(); if (tab==="trade"){ renderTabs(); render(); } } }).catch(()=>{});
 const giToday = () => GI && GI.gun === new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Istanbul"}) ? GI : null;
 const gi = s => { const g = giToday(); return g ? g.hisseler[s.s] : null; };
 function startApp(u){
