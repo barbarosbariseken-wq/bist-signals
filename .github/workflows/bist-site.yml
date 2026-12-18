@@ -20,6 +20,13 @@ jobs:
           cache: pip
       - run: pip install yfinance pandas requests
       - run: python site_uret.py
+      - name: Kişisel uyarı (Telegram)
+        run: python site_uyari.py
+        continue-on-error: true
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PORTFOY: ${{ secrets.PORTFOY }}
       - name: Site verisini sakla
         run: |
           if [ -f docs/data.json ]; then

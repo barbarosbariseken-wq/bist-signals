@@ -4,6 +4,7 @@ Sitedeki listeler Telegram'daki mesajlarla AYNI kuralları kullanır:
   - Haftalık     : haftalik.py puanı (>= 60)
   - Dipler       : dipler.py puanı (>= 40)
   - Uzak dur     : YENİ risk puanı (düşüş trendi, düşen bıçak, aşırı uzamış, tavan serisi, sığ hacim...)
+  - Tırmanış     : YENİ 'SANFM gibi' desen (son 10 günde düzgün, adım adım yükselen)
   - Tavan serisi : tavan_serisi.py mantığı
 Hisse listesi TradingView tarayıcısından (tüm BIST); alınamazsa 200'lük takip listesi kullanılır.
 Portföy bilgisi burada YOK (repo herkese açık). Kullanım: python site_uret.py
@@ -13,6 +14,7 @@ import math
 import os
 import time
 
+import numpy as np
 import pandas as pd
 import yfinance as yf
 
@@ -122,6 +124,37 @@ def risk_score(df, streak):
     return min(sc, 100), why
 
 
+
+# ---------- yeni: "SANFM gibi tırmanış" deseni ----------
+def climb(c, avg_tl, d1):
+    """Son ~2 haftada düzgün, adım adım tırmanan hisse (tek günlük sıçrama değil). Kapanışlara bakar.
+    Dönüş: {score, r10, up, r2, share, why} ya da None."""
+    if len(c) < 30 or avg_tl < 2_000_000:
+        return None
+    c = c.astype(float)
+    r10 = (float(c.iloc[-1]) / float(c.iloc[-11]) - 1) * 100
+    d = (c.pct_change().dropna() * 100).iloc[-10:]
+    gain = float(d.clip(lower=0).sum())
+    share = float(d.max()) / gain if gain > 0 else 1.0     # en büyük günün toplam yükselişteki payı
+    up = int((d > 0).sum())
+    higher_low = float(c.iloc[-5:].min()) > float(c.iloc[-15:-5].min())
+    e10 = c.ewm(span=10, adjust=False).mean()
+    e20 = c.ewm(span=20, adjust=False).mean()
+    trend = float(c.iloc[-1]) > float(e10.iloc[-1]) > float(e20.iloc[-1]) and float(e10.iloc[-1]) > float(e10.iloc[-4])
+    r2 = float(np.corrcoef(np.arange(10), c.iloc[-10:].values)[0, 1] ** 2)
+    ext = float(c.iloc[-1]) / float(e20.iloc[-1])
+    if not (8 <= r10 <= 40 and higher_low and trend and up >= 5 and share <= 0.6 and r2 >= 0.55 and ext <= 1.35):
+        return None
+    score = int(round(40 * r2 + 30 * (1 - share) + 30 * min(r10, 25) / 25))
+    why = [f"son 10 günde %{r10:+.0f}, {up}/10 gün yükselişle kapandı",
+           "dipler yükseliyor (son 5 günün dibi, önceki 10 günün dibinden yüksek)",
+           "fiyat 10 günlük ortalamanın, o da 20 günlüğün üstünde ve yükseliyor",
+           f"yükseliş düzgün (doğrusallık %{r2 * 100:.0f}); en büyük tek gün toplamın %{share * 100:.0f}'i"]
+    if d1 >= 9:
+        why.append("DİKKAT: bugün tavan/tavana yakın kapandı, kovalamak riskli")
+    return {"score": score, "r10": num(r10, 1), "up": up, "r2": num(r2 * 100, 0), "share": num(share * 100, 0), "why": why}
+
+
 def build(sym, df, idx_ret20):
     c, v = df["Close"].astype(float), df["Volume"].astype(float)
     n = len(c)
@@ -144,7 +177,7 @@ def build(sym, df, idx_ret20):
         "lo52": num(lo52), "hi52": num(hi52),
         "tavan": streak, "tavanN": tv["tavans"] if tv else 0, "tavanPct": num(tv["total_pct"], 0) if tv else None,
         "spark": [num(x) for x in c.iloc[-SPARK_DAYS:].tolist()],
-        "al": None, "hf": None, "dip": None,
+        "al": None, "hf": None, "dip": None, "tir": None,
     }
     try:
         res = check_daily(df)
@@ -168,6 +201,10 @@ def build(sym, df, idx_ret20):
                           "cheap": int(info["cheap"]), "rev": int(info["rev"])}
     except Exception as e:
         print("dip puanı hatası", sym, repr(e))
+    try:
+        rec["tir"] = climb(c, avg_tl, d1)
+    except Exception as e:
+        print("tırmanış hatası", sym, repr(e))
     try:
         rs, rwhy = risk_score(df, streak)
         rec["risk"] = {"score": int(rs), "why": rwhy}
@@ -228,6 +265,7 @@ def mark_new(stocks, prev):
         checks = (("al", lambda x: bool(x.get("al"))),
                   ("hf", lambda x: bool(x.get("hf") and x["hf"]["score"] >= WEEK_MIN)),
                   ("dip", lambda x: bool(x.get("dip"))),
+                  ("tir", lambda x: bool(x.get("tir"))),
                   ("risk", lambda x: bool(x.get("risk") and x["risk"]["score"] >= RISK_MIN)))
         for key, fn in checks:
             if fn(s) and not (o and fn(o)):
@@ -290,8 +328,9 @@ def run():
     ndip = sum(1 for s in stocks if s["dip"])
     nrisk = sum(1 for s in stocks if s["risk"]["score"] >= RISK_MIN)
     ntav = sum(1 for s in stocks if s["tavan"] >= 2)
+    ntir = sum(1 for s in stocks if s["tir"])
     print(f"{OUT_FILE} yazıldı: {len(stocks)}/{len(tickers)} hisse | al {nal} | haftalık {nhf} | dip {ndip} | "
-          f"uzak dur {nrisk} | tavan serisi(2+) {ntav} | atlanan {skipped}")
+          f"uzak dur {nrisk} | tırmanış {ntir} | tavan serisi(2+) {ntav} | atlanan {skipped}")
 
 
 if __name__ == "__main__":
