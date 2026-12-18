@@ -2,6 +2,7 @@ name: bist-site
 on:
   schedule:
     - cron: "50 15 * * 1-5"   # 18:50 TRT, kapanıştan sonra
+    - cron: "30 18 * * 1-5"   # 21:30 TRT, veri sağlayıcı geç düzeltmelerini almak için ikinci tur
   workflow_dispatch:
 permissions:
   contents: write

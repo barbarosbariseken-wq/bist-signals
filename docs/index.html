@@ -507,6 +507,14 @@ function bizDays(fromIso){
   while (d < end){ d.setDate(d.getDate()+1); const w=d.getDay(); if (w>0 && w<6 && d<=end) n++; }
   return n;
 }
+function addBizDays(iso, n){ const d=new Date((iso||new Date().toISOString().slice(0,10))+"T12:00:00"); let k=0; while(k<n){ d.setDate(d.getDate()+1); const w=d.getDay(); if(w>0&&w<6) k++; } return d.toISOString().slice(0,10); }
+function makePlan(s){   // girişte sabitlenen satış planı: stop, hedef 1 (2R, yarısını sat), süre
+  const c = HOLD.cost; if (!c || !s) return null;
+  const atrAbs = s.atrp ? s.p*s.atrp/100 : c*0.03;
+  const stop0 = HOLD.stop || Math.min(c*0.97, Math.max(c - 2*atrAbs, c*0.90));
+  const R = c - stop0; if (!(R>0)) return null;
+  return {stop0:+stop0.toFixed(2), t1:+(c + 2*R).toFixed(2), deadline:addBizDays(HOLD.date, 20), t1hit:false, created:new Date().toISOString().slice(0,10)};
+}
 function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   const bad=[], kar=[], warn=[], good=[];
   const p=s.p, r=s.rsi, r5=s.rsi5, e10=s.e10, e20=s.e20, atrp=s.atrp, hi10=s.hi10;
@@ -514,7 +522,8 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   let st=null;
   if (sp.length>=16){ const w=sp.slice(-8), m=w.reduce((a,b)=>a+b,0)/8;
     st={r8:(sp[sp.length-1]/sp[sp.length-9]-1)*100, rng8:(Math.max(...w)-Math.min(...w))/m*100, r15:(sp[sp.length-1]/sp[sp.length-16]-1)*100}; }
-  const stop = HOLD.stop || (HOLD.cost ? HOLD.cost*0.95 : null);
+  const P = HOLD.plan;
+  const stop = P ? (P.t1hit ? Math.max(HOLD.cost||0, P.stop0) : P.stop0) : (HOLD.stop || (HOLD.cost ? HOLD.cost*0.95 : null));
   const geri = atrp ? Math.max(2*atrp, 6) : null;
   const trail = hi10 && geri ? hi10*(1-geri/100) : null;
   const days = bizDays(HOLD.date);
@@ -528,7 +537,9 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   if (st && st.r8 <= -4 && e10 && p < e10 && !bad.length) bad.push(`yavaş yavaş eriyor: 8 günde %${fmt(st.r8,1)}, stopa değmeden kaybettiriyor`);
   if (st && Math.abs(st.r8) <= 3 && st.rng8 <= 7 && Math.abs(st.r15) <= 5) bad.push(`2–3 haftadır yerinde sayıyor (15 günde ${pct(st.r15)}): para boşta bekliyor, daha iyi giden hisseye geç`);
   else if (days != null && days >= 10 && HOLD.cost && Math.abs(p/HOLD.cost-1) <= 0.03) bad.push(`${days} işlem günüdür maliyetin ±%3'ünde: para boşta bekliyor`);
+  if (P && !P.t1hit && new Date().toISOString().slice(0,10) > P.deadline) bad.push(`süre doldu (${fd(P.deadline)}): 20 işlem gününde hedefe ulaşmadı, para başka yerde daha iyi çalışabilir`);
   if (!bad.length){
+    if (P && !P.t1hit && p >= P.t1) kar.push(`🎯 Hedef 1'e ulaştı (${fmt(P.t1)} TL): yarısını sat, kalanın stopunu maliyete (${fmt(HOLD.cost)}) çek`);
     if (r != null && r >= 75) kar.push(`RSI ${r}: aşırı alım bölgesi, düzeltme ihtimali yüksek`);
     if (e20 && p >= e20*1.15) kar.push(`fiyat 20 günlük ortalamanın %${fmt((p/e20-1)*100,0)} üstünde: çok uzadı, ortalamaya dönüş beklenir`);
     if (st && st.r8 >= 15 && r != null && r5 != null && r < r5) kar.push(`8 günde %${fmt(st.r8,0)} yükseldi ama RSI dönmeye başladı (${r5} → ${r})`);
@@ -545,6 +556,7 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   if (e10 && e20 && p > e10 && e10 > e20) good.push("fiyat 10 ve 20 günlük ortalamaların üstünde");
   if (r != null && r >= 50 && r < 75) good.push(`RSI ${r}: güçlü, aşırı değil`);
   if (days != null) good.push(`${days} işlem günüdür elinde`);
+  if (P && P.t1hit) good.push("yarısı hedefte satıldı; kalanın stopu maliyette, izleyen stopla taşınıyor");
   const level = bad.length ? "degistir" : kar.length ? "kar" : warn.length ? "dikkat" : "tut";
   return {level, bad, kar, warn, good, stop, trail};
 }
@@ -564,6 +576,7 @@ function renderHold(){
   if (s && g){ s = Object.assign({}, s, {p:g.c, d1:g.chg}); }
   if (!HOLD.sym){ h += `<div class="sub">Henüz hisse girmedin. «Düzenle»ye basıp elindeki hissenin kodunu ve maliyetini yaz.</div>`; el.innerHTML=h; bindHold(); return; }
   if (!s){ h += `<div class="sub">${esc(HOLD.sym||"")} bu taramada bulunamadı. «Düzenle»den hisse kodunu kontrol et.</div>`; el.innerHTML=h; bindHold(); return; }
+  if (HOLD.cost && !HOLD.plan){ HOLD.plan = makePlan(by[HOLD.sym]); saveHold(); }
   const v = holdVerdict(s);
   const label = {tut:"✅ TUT", dikkat:"⚠️ DİKKAT", kar:"💰 KÂRI AL, DÜZELTME BEKLENİYOR", degistir:"🚨 ÇIK / DEĞİŞTİR"}[v.level];
   h += `<div class="big">${esc(s.s)} <span style="font-size:16px">${fmt(s.p)} TL</span></div>
@@ -575,12 +588,22 @@ function renderHold(){
   if (v.warn.length) h += `<ul>${v.warn.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
   if (!v.bad.length && v.good.length) h += `<ul>${v.good.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
   h += `<div class="sub">RSI ${s.rsi??"–"}${s.rsi5!=null?` (5 gün önce ${s.rsi5})`:""} · 10g ort. ${fmt(s.e10)} · 20g ort. ${fmt(s.e20)}</div>`;
-  const eff = Math.max(v.trail||0, v.stop||0);
-  if (eff){
-    const which = (v.stop && v.stop >= (v.trail||0)) ? (HOLD.stop ? "senin girdiğin stop" : "maliyetinin %5 altı") : "izleyen stop: son 10 günün zirvesinden geri çekilme sınırı";
-    const other = (v.stop && v.trail) ? (v.stop >= v.trail ? ` · izleyen stop ${fmt(v.trail)} TL` : ` · maliyet stopun ${fmt(v.stop)} TL daha aşağıda`) : "";
-    h += `<div style="margin:6px 0;padding:8px;border-radius:8px;background:var(--chip)">🛑 <b>Stop: ${fmt(eff)} TL</b> <span class="sub">(${which}${other})</span><br><span class="sub">Kapanış bunun altına inerse ÇIK. Fiyata uzaklık %${fmt((1-eff/s.p)*100,1)}.${HOLD.cost?` Maliyete göre: ${pct((eff/HOLD.cost-1)*100)}`:""}</span></div>`;
+  const P = HOLD.plan;
+  if (P){
+    const eff = Math.max(v.stop||0, P.t1hit ? (v.trail||0) : 0) || v.stop;
+    const toT1 = (P.t1/s.p-1)*100;
+    h += `<div style="margin:8px 0;padding:10px;border-radius:10px;background:var(--chip);line-height:1.6">
+      <b>📋 Satış planı</b> <span class="sub">(alırken sabitlendi)</span><br>
+      🛑 <b>Stop: ${fmt(eff)} TL</b> <span class="sub">${P.t1hit?"(maliyete çekildi; izleyen stop daha yüksekse o)":`(maliyete göre −%${fmt((1-P.stop0/HOLD.cost)*100,1)})`}</span><br>
+      🎯 <b>Hedef 1: ${fmt(P.t1)} TL</b> <span class="sub">${P.t1hit?"✔ ulaşıldı, yarısı satıldı":`(+%${fmt((P.t1/HOLD.cost-1)*100,1)}; buraya gelince yarısını sat · kalan mesafe %${fmt(Math.max(0,toT1),1)})`}</span><br>
+      🏁 <b>Kalanı:</b> <span class="sub">${P.t1hit?`izleyen stop ${v.trail?fmt(v.trail)+" TL":""} ya da kapanış 20 günlük ortalamanın (${fmt(s.e20)}) altına inince sat`:"hedeften sonra izleyen stopla taşınır"}</span><br>
+      ⏳ <b>Süre:</b> <span class="sub">${fd(P.deadline)}'e kadar hedef gelmezse çık</span>
+      ${!P.t1hit && s.p >= P.t1 ? `<br><button id="h_half" style="margin-top:6px">Yarısını sattım</button>` : ""}
+      <div style="margin-top:4px"><a href="#" id="h_replan" class="sub">Planı bugünkü verilere göre yeniden kur</a></div></div>`;
+  } else if (HOLD.cost == null) {
+    h += `<div class="sub" style="margin:6px 0">Maliyetini «Düzenle»den girersen satış planın (stop, hedef, süre) otomatik oluşur.</div>`;
   }
+
   if (!HOLD.cost) h += `<div class="sub">Maliyetini «Düzenle»den girersen stop ve kâr uyarıları da çalışır.</div>`;
   const must = v.level==="degistir" || v.level==="kar";
   const open = showAlt || must;
@@ -597,16 +620,18 @@ function renderHold(){
     h += `<details style="margin-top:8px"><summary><b>Geçiş geçmişi (${HOLD.history.length})</b></summary><ul>`
       + HOLD.history.slice().reverse().map(x=>`<li>${esc(x.date)}: ${esc(x.from)} → ${esc(x.to)} (${fmt(x.price)} TL)${x.fromCost&&x.exit?` · ${esc(x.from)} sonucu ${pct((x.exit/x.fromCost-1)*100)}`:""}</li>`).join("") + `</ul></details>`;
   }
-  if (isOwner()) h += `<div class="sub" style="margin-top:8px">Bu panel sadece bu cihazda saklanır. Telegram uyarıları için GitHub'da PORTFOY secret'ına şunu yaz: <code>${esc(HOLD.sym)} ${HOLD.cost?String(HOLD.cost).replace(".",","):"MALİYET"} ADET - -</code></div>`;
+  if (isOwner()) h += `<div class="sub" style="margin-top:8px">Bu panel sadece bu cihazda saklanır. Telegram uyarıları için GitHub'da PORTFOY secret'ına şunu yaz: <code>${esc(HOLD.sym)} ${HOLD.cost?String(HOLD.cost).replace(".",","):"MALİYET"} ADET ${HOLD.plan?String(HOLD.plan.stop0).replace(".",","):"-"} ${HOLD.plan?String(HOLD.plan.t1).replace(".",","):"-"}</code> (stop ve hedef dahil)</div>`;
   el.innerHTML = h; bindHold();
 }
 function bindHold(){
   if ($("h_edit")) $("h_edit").onclick = ()=>{ editHold=!editHold; renderHold(); };
   if ($("h_alt")) $("h_alt").onclick = ()=>{ showAlt=!showAlt; renderHold(); };
+  if ($("h_half")) $("h_half").onclick = ()=>{ HOLD.plan.t1hit = true; saveHold(); renderHold(); };
+  if ($("h_replan")) $("h_replan").onclick = e=>{ e.preventDefault(); HOLD.plan = null; saveHold(); renderHold(); };
   if ($("h_save")) $("h_save").onclick = ()=>{
     HOLD.sym = $("h_sym").value.trim().toUpperCase();
     const c = nz($("h_cost").value), st = nz($("h_stop").value);
-    HOLD.cost = c>0?c:null; HOLD.stop = st>0?st:null; HOLD.date = $("h_date").value || null; editHold=false; saveHold(); renderHold(); };
+    HOLD.cost = c>0?c:null; HOLD.stop = st>0?st:null; HOLD.date = $("h_date").value || null; HOLD.plan = null; editHold=false; saveHold(); renderHold(); };
   document.querySelectorAll("#hold .h_go").forEach(b=>b.onclick=()=>{
     const to=b.dataset.to, p=parseFloat(b.dataset.p);
     const ans = prompt(`${to} hissesine kaç TL'den geçtin?`, String(p).replace(".",","));
@@ -616,7 +641,7 @@ function bindHold(){
     const old = by[HOLD.sym];
     HOLD.history = HOLD.history || [];
     HOLD.history.push({date:new Date().toLocaleDateString("tr-TR"), from:HOLD.sym, fromCost:HOLD.cost, exit: old?old.p:null, to, price});
-    HOLD.sym = to; HOLD.cost = price; HOLD.stop = null; HOLD.date = new Date().toISOString().slice(0,10);
+    HOLD.sym = to; HOLD.cost = price; HOLD.stop = null; HOLD.date = new Date().toISOString().slice(0,10); HOLD.plan = null;
     showAlt=false; saveHold(); renderHold();
   });
 }

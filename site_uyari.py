@@ -24,7 +24,7 @@ DROP_5D = -6.0
 
 def held_report(h, s, risk_min):
     """(çıkış/dikkat satırları, durum satırı, seviye). Kurallar tut_karar.py'de (sitedeki panel ile aynı)."""
-    k = karar(s, h["cost"], h["stop"], risk_min)
+    k = karar(s, h["cost"], h["stop"], risk_min, target=h.get("target"))
     flags = [f"🔴 {x}" for x in k["cik"]] + [f"💰 {x}" for x in k["kar"]] + [f"🟡 {x}" for x in k["dikkat"]]
     pnl = f" | maliyete göre %{(s['p'] / h['cost'] - 1) * 100:+.1f}" if h["cost"] else ""
     lvl = {"cik": "ÇIK", "kar": "KÂR AL", "dikkat": "DİKKAT", "tut": "TUT"}[k["seviye"]]

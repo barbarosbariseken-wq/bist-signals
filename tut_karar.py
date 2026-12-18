@@ -15,7 +15,7 @@ def _spark_stats(s):
     return {"r8": (sp[-1] / sp[-9] - 1) * 100, "rng8": (max(w) - min(w)) / mean * 100, "r15": (sp[-1] / sp[-16] - 1) * 100}
 
 
-def karar(s, cost=None, stop=None, risk_min=40, days_held=None):
+def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None):
     out, kar, dik, iyi = [], [], [], []
     p, d1, d5, r, r5 = s["p"], s.get("d1"), s.get("d5"), s.get("rsi"), s.get("rsi5")
     e10, e20, atrp, hi10 = s.get("e10"), s.get("e20"), s.get("atrp"), s.get("hi10")
@@ -46,6 +46,8 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None):
         out.append(f"{days_held} işlem günüdür maliyetin ±%3'ünde: para boşta bekliyor")
     # ---- KÂR AL ----
     if not out:
+        if target and p >= target:
+            kar.append(f"🎯 hedefine ulaştı ({target:.2f} TL): yarısını sat, kalanın stopunu maliyete çek")
         if r is not None and r >= 75:
             kar.append(f"RSI {r:.0f}: aşırı alım bölgesi, düzeltme ihtimali yüksek")
         if e20 and p >= e20 * 1.15:
