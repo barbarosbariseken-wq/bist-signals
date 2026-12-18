@@ -177,10 +177,10 @@ def trend_class(c, avg_tl):
 
 
 # ---------- yeni: Trade (aynı gün al-sat) uygunluğu ----------
-TRADE_MIN_TL = 10_000_000     # son 10 günün ortalama günlük işlem hacmi (TL)
-TRADE_MIN_TL_5 = 3_000_000    # son 5 günün en düşük günlük hacmi (hacim kurumuyor mu?)
-TRADE_MIN_RANGE = 3.0         # günlük ortalama yüksek-düşük farkı (%)
-TRADE_MIN_DAYS = 6            # 10 günün en az kaçında aralık >= %3
+TRADE_MIN_TL = 50_000_000     # son 10 günün ortalama günlük işlem hacmi (TL)
+TRADE_MIN_TL_5 = 15_000_000    # son 5 günün en düşük günlük hacmi (hacim kurumuyor mu?)
+TRADE_MIN_RANGE = 5.0         # günlük ortalama yüksek-düşük farkı (%)
+TRADE_MIN_DAYS = 8            # 10 günün en az kaçında aralık >= %3
 
 
 def trade_profile(df):
@@ -202,7 +202,7 @@ def trade_profile(df):
     if not (tl10 >= TRADE_MIN_TL and tl5min >= TRADE_MIN_TL_5 and avg_rng >= TRADE_MIN_RANGE
             and d3 >= TRADE_MIN_DAYS and lock == 0):
         return None
-    score = 0.6 * min(100, avg_rng * 12) + 0.25 * min(100, tl10 / 50_000_000 * 100) + 0.15 * (d3 / 10 * 100)
+    score = 0.6 * min(100, avg_rng * 10) + 0.25 * min(100, tl10 / 200_000_000 * 100) + 0.15 * (d3 / 10 * 100)
     if limit_days:
         score -= 10
     why = [f"son 10 günde günlük ortalama yüksek-düşük farkı %{avg_rng:.1f} (10 günün {d3}'ünde ≥ %3)",
