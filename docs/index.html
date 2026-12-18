@@ -21,6 +21,7 @@ h1{font-size:22px;margin:0}
 .tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin:4px 0 10px}
 .tgroup{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
 .tgroup .gl{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin:0 2px 6px}
+.tgroup.arsiv{opacity:.65}
 .tgroup .row{display:flex;flex-wrap:wrap;gap:6px}
 .tab{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:14px;cursor:pointer;white-space:nowrap}
 .tab[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -63,6 +64,22 @@ details.desc summary{cursor:pointer;color:var(--ink)}details.desc p{margin:8px 0
 #tradebox button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer}
 #tradebox button.ghost{background:var(--chip);color:var(--ink)}
 .alarm{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 10px;margin-top:8px}
+.layout{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+#hold{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:13px}
+#hold h3{margin:0 0 4px;font-size:16px}
+#hold .big{font-size:22px;font-weight:700}
+#hold .badge{display:inline-block;border-radius:8px;padding:4px 10px;font-weight:700;font-size:14px;margin:6px 0}
+#hold .b-tut{background:#e6f6ee;color:var(--up)}#hold .b-dikkat{background:var(--warnbg);color:var(--warn)}#hold .b-degistir{background:#fde8e6;color:var(--down)}
+@media (prefers-color-scheme:dark){#hold .b-tut{background:#143024}#hold .b-degistir{background:#3a1715}}
+#hold ul{margin:4px 0 8px;padding-left:18px}
+#hold .cand{border-top:1px solid var(--line);padding:8px 0}
+#hold .cand:first-child{border-top:0}
+#hold button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
+#hold button.ghost{background:var(--chip);color:var(--ink)}
+#hold input{width:100%;margin:2px 0 6px}
+#hold .row2{display:flex;gap:8px;justify-content:space-between;align-items:center}
+@media (min-width:1200px){.wrap{max-width:1480px}.layout{grid-template-columns:minmax(0,1fr) 340px}#hold{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}}
+@media (max-width:1199px){#hold{order:-1}}
 .empty{padding:28px;text-align:center;color:var(--mute)}
 svg.spark{display:block;margin:6px 0}
 footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
@@ -75,6 +92,7 @@ footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
   <div class="sub" id="sub">Yükleniyor…</div>
   <div class="warn">Bu sayfa bir <b>yatırım tavsiyesi değildir</b>. Listeler geçmiş fiyat ve hacim desenlerine bakan basit puanlamalardır; tahmin değildir. Haber, bilanço ve KAP duyuruları kontrol edilmez. Fiyatlar son tamamlanan işlem gününe aittir.</div>
   <div class="cards" id="cards"></div>
+  <div class="layout"><div class="main">
   <div class="tabs" id="tabs" role="tablist"></div>
   <div class="desc" id="desc"></div>
   <div class="tools" id="tools">
@@ -88,15 +106,17 @@ footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
     <summary><b>Hesaplama kuralları (neye göre listeleniyor?)</b></summary>
     <p><b>Genel:</b> Yahoo Finance günlük kapanışları, son 1 yıl. Hisse listesi TradingView'dan (tüm BIST). Her işlem günü 18:50'de yenilenir. Puanların hepsi elle yazılmış tahmini eşiklerdir; geçmişte istatistiksel olarak sınanmış kurallar değildir.</p>
     <p><b>Al adayları (günlük sinyal):</b> 9 günlük üssel ortalama (EMA9), 21 günlüğü (EMA21) son 2 gün içinde aşağıdan yukarı kesmiş · RSI(14) 40–65 arası · son günün hacmi önceki 20 günün ortalamasının 1,5 katından fazla · son 20 günün ortalama işlem hacmi en az 3 milyon TL. Zarar durdur = fiyat − 2×ATR(14).</p>
-    <p><b>Bu hafta iyi gider (puan, en çok 100; liste ≥ 60, her Pazar 20:00'de en yüksek 5 hisse dondurulur):</b> fiyat EMA20 üstünde +10 · EMA20 &gt; EMA50 +10 · EMA50 yükseliyor +5 · 20 günlük getiri ≥ %3 +10 (pozitifse +5) · 5 günlük getiri %0,5–12 arası +10 · RSI 50–68 +15 (45–50 ve 68–75 arası +7) · 5 günlük hacim / 20 günlük hacim ≥ 1,3 +15 (≥ 1,1 +8) · fiyat 20 günlük zirvenin ≥ %97'sinde +15 (≥ %93 +7) · 20 günde endeksten (BIST 100) güçlü +10. Cezalar: EMA20'nin %12'den fazla üstünde −15 · ATR fiyatın %7'sinden büyük (çok oynak) −10 · son gün %8'den fazla yükselmiş −10. Hedef = fiyat + 3×ATR, durdur = fiyat − 2×ATR.</p>
+    <p><b>4 haftalık sepet (puan, en çok 100; her pazar 20:00'de puanı ≥ 60 olan tüm hisseler sepete girer ve 4 hafta izlenir):</b> fiyat EMA20 üstünde +10 · EMA20 &gt; EMA50 +10 · EMA50 yükseliyor +5 · 20 günlük getiri ≥ %3 +10 (pozitifse +5) · 5 günlük getiri %0,5–12 arası +10 · RSI 50–68 +15 (45–50 ve 68–75 arası +7) · 5 günlük hacim / 20 günlük hacim ≥ 1,3 +15 (≥ 1,1 +8) · fiyat 20 günlük zirvenin ≥ %97'sinde +15 (≥ %93 +7) · 20 günde endeksten (BIST 100) güçlü +10. Cezalar: EMA20'nin %12'den fazla üstünde −15 · ATR fiyatın %7'sinden büyük (çok oynak) −10 · son gün %8'den fazla yükselmiş −10. Hedef = fiyat + 3×ATR, durdur = fiyat − 2×ATR.</p>
     <p><b>Dipler (puan 0–100; liste ≥ 40):</b> <i>Ucuzluk</i> (en az 24 puan şart): 52 haftalık aralığın alt %10'unda +20 (%20 → +14, %30 → +8) · zirveden düşüş ≥ %50 +10 (≥ %35 +7, ≥ %20 +4) · EMA50'nin ≥ %15 altında +10 (≥ %8 +6, ≥ %3 +3) · RSI ≤ 30 +10 (≤ 40 +6). <i>Dönüş işareti:</i> son 10 günün dibinden %2–15 toparlanma +8 · son 2 gün üst üste yükseliş +5 · RSI 50 altında ve 3 günde ≥ 4 puan yükselmiş +10 · son 5 günün dibi önceki 10 günün dibinden yüksek (yükselen dip) +10 · son 3 günde hacmi ≥ 1,3× ortalama olan yeşil gün +10 · fiyat 5 gün öncesinden yüksek +7 · yeşil mum, günün üst %40'ında kapanış +5. Hâlâ 20 günün en düşüğünde (düşen bıçak) −15. En az 120 günlük veri ve 3 milyon TL günlük hacim gerekir.</p>
-    <p><b>Trend sınıfları (son 8 işlem günü ≈ 1,5 hafta; yeni, sınanmadı):</b> günlük dalgalanmaya değil, 8 günlük gidişe bakılır. <i>Yükselişe geçenler:</i> 8 günde %6–40 yükseliş · en az 4 gün yükseliş · son 4 günün dibi, önceki 8 günün dibinden yüksek · fiyat &gt; EMA10 &gt; EMA20 ve EMA10 yükseliyor · doğrusal uyum (R²) ≥ %50 · en büyük tek gün toplam yükselişin ≤ %60'ı · fiyat EMA20'nin en fazla %35 üstünde · ortalama günlük hacim ≥ 2 milyon TL. Puan = 40×R² + 30×(1 − tek gün payı) + 30×(getiri, en çok %25). <i>Yatay seyredenler:</i> 8 günde net değişim ±%3 içinde ve en yüksek ile en düşük kapanış arasındaki fark ortalamanın %8'inden az · hacim ≥ 2 milyon TL · puan = 100 − 10×dalgalanma %. <i>Düşüşe devam edenler:</i> 8 günde ≤ −%6 · en az 5 gün düşüş · fiyat &lt; EMA10 &lt; EMA20 · son 4 günün dibi öncekinden düşük · son 20 günde de eksi · hacim ≥ 1 milyon TL · puan = 4×kayıp % + 5×düşüş günü sayısı (en çok 100). Bir hisse en fazla bir sınıfta yer alır; hiçbirine uymayanlar sadece "Tümü"nde görünür.</p>
+    <p><b>Trend sınıfları (son 8 işlem günü ≈ 1,5 hafta; yeni, sınanmadı):</b> günlük dalgalanmaya değil, 8 günlük gidişe bakılır. <i>Yükselişe geçenler:</i> 8 günde %6–40 yükseliş · en az 4 gün yükseliş · son 4 günün dibi, önceki 8 günün dibinden yüksek · fiyat &gt; EMA10 &gt; EMA20 ve EMA10 yükseliyor · doğrusal uyum (R²) ≥ %50 · en büyük tek gün toplam yükselişin ≤ %60'ı · fiyat EMA20'nin en fazla %35 üstünde · ortalama günlük hacim ≥ 2 milyon TL. Puan = 40×R² + 30×(1 − tek gün payı) + 30×(getiri, en çok %25). <i>Dipte yatay bekleyenler:</i> 8 günde net değişim ±%3 içinde ve dalgalanma %8'den az · hacim ≥ 2 milyon TL · ayrıca son 40 günün zirvesinden en az %20 düşmüş, son 8 günde yeni dip yapmamış (40 günlük dibin en fazla %3 altına inmemiş) ve dibe en fazla %8 uzaklıkta · puan = yarısı düşüş derinliği (%50 = 100), yarısı bant darlığı. <i>Düşüşe devam edenler:</i> 8 günde ≤ −%6 · en az 5 gün düşüş · fiyat &lt; EMA10 &lt; EMA20 · son 4 günün dibi öncekinden düşük · son 20 günde de eksi · hacim ≥ 1 milyon TL · puan = 4×kayıp % + 5×düşüş günü sayısı (en çok 100). Bir hisse en fazla bir sınıfta yer alır; hiçbirine uymayanlar sadece "Tümü"nde görünür.</p>
     <p><b>Trade (aynı gün al-sat uygunluğu; yön tahmini YOK):</b> son 10 günde ortalama günlük yüksek-düşük farkı ≥ %5 ve 10 günün en az 8'inde ≥ %3 · son 10 günün ortalama günlük işlem hacmi ≥ 50 milyon TL · son 5 günün en düşük günlük hacmi ≥ 15 milyon TL · son 10 günde gün boyu tavan/tabanda kilitli kalan gün yok. Puan = 0,6×hareket (ortalama aralık × 7, en çok 100) + 0,25×hacim (300 milyon TL = 100) + 0,15×hareketli gün oranı; son 10 günde tavan/taban günü varsa −10; son 5 günde ≤ −%15 ise −30 (≤ −%8 ise −15); son gün taban ise −20 (⚠ işareti). Günlük verilere bakar; gün içi (dakikalık) hareketi ve alış-satış farkını bilmez.</p>
     <p><b>Uzak dur (risk puanı, en çok 100; liste ≥ 40) – yeni, sınanmadı:</b> fiyat &lt; EMA20 &lt; EMA50 +25 · fiyat 20 günün en düşüğünde +25 · 20 günde ≤ −%15 +15 · son gün ≤ −%6 +15 · ATR fiyatın %7'sinden büyük +10 · ortalama günlük hacim 1 milyon TL altı +15 · ≥ 3 gün tavan serisi +20 · fiyat EMA20'nin %25 üstünde +15.</p>
     <p><b>Tavan serileri:</b> son tamamlanan günden geriye, her gün kapanış değişimi en az %7 olan gün sayısı. Tavan günü: ≥ %9,4.</p>
+    <p><b>Benim hissem paneli (kararı sistem verir; Telegram uyarısı aynı kuralları kullanır):</b> <i>ÇIK</i>: kapanış 20 günlük ortalamanın altında ve 10 günlük ortalama 20 günlüğün altına dönmüş (grafik bozuldu) · kapanış izleyen stopun altında (son 10 günün en yüksek kapanışından 2×ATR ya da en az %6 geri çekilme) · RSI &lt; 40 · «Düşüşe devam edenler»de · risk puanı ≥ 40 · son 5 günde ≤ −%8 · maliyet stopu (girilmişse; yoksa maliyetin %5 altı). <i>DİKKAT</i>: fiyat 10 günlük ortalamanın altında · RSI 5 günde 15 puan düştü ya da 60'ın üstünden 50'nin altına indi · bugün ≤ −%5 ya da 5 günde ≤ −%4 · RSI ≥ 75 (aşırı alım) · maliyete göre ≥ %20 kâr. Değilse <i>TUT</i>. ÇIK durumunda geçiş adayları otomatik açılır: 4 haftalık sepetten (puan ≥ 60), riskli, düşüşte, tavanda, son gün %5'ten fazla düşen ve aşırı uzamış olanlar çıkarılmış; puana göre ilk 5.</p>
     <p><b>Bilinmeyenler:</b> haber, bilanço, KAP, takas ve sermaye artırımı bilgisi yok. Eşikler tahmindir, listeler tavsiye değildir.</p>
   </details>
   <div id="karne" style="display:none"></div>
+  </div><aside id="hold"></aside></div>
   <footer>Veri: Yahoo Finance günlük kapanışları ve TradingView hisse listesi. Seans içinde güncellenmez; her işlem günü kapanıştan sonra yenilenir. Portföy bilgileri bu sitede yer almaz.</footer>
 </div>
 <script>
@@ -118,8 +138,8 @@ const TABS = [
   {id:"tir", label:"Yükselişe geçenler", scoreLabel:"Yükseliş puanı",
    desc:"Son 1,5 haftada (8 işlem günü) tek günlük sıçrama değil, düzgün yükselişe geçenler: 8 günde %6–40 artış, en az 4 gün yükseliş, dipler yükseliyor, fiyat 10 ve 20 günlük ortalamaların üstünde, en büyük tek gün toplamın %60'ından az. Yataydan yukarı dönüş de bu gruba girer. Henüz geçmişte sınanmamış bir desen.",
    filter:s=>s.tir, score:s=>s.tir.score, why:s=>s.tir.why},
-  {id:"yatay", label:"Yatay seyredenler", scoreLabel:"Sıkışma",
-   desc:"Son 1,5 haftada net değişimi ±%3 içinde kalan ve tüm dalgalanma aralığı %8'i geçmeyen hisseler. Puan ne kadar yüksekse o kadar dar bantta sıkışmış demektir. Yönü belli değildir: yukarı da aşağı da kırabilir.",
+  {id:"yatay", label:"Dipte yatay bekleyenler", scoreLabel:"Puan",
+   desc:"Önce sert düşmüş (son 40 günün zirvesinden en az %20), sonra yeni dip yapmadan dibe yakın dar bir bantta bekleyen hisseler: kalkış için bekleme bölgesinde olabilirler. Yön henüz belli değil; kalkışın teyidi hacimli bir yukarı kırılımdır. Puan: düşüş derinliği ve bandın darlığı.",
    filter:s=>s.yatay, score:s=>s.yatay.score, why:s=>s.yatay.why},
   {id:"dus", label:"Düşüşe devam edenler", scoreLabel:"Düşüş puanı",
    desc:"Son 1,5 haftada %6'dan fazla düşmüş, günlerin çoğunu kırmızı kapatmış, yeni dipler yapıyor, fiyat 10 ve 20 günlük ortalamaların altında ve son 20 günde de eksi olan hisseler. Düşüşün sürmesi garanti değildir; ucuzlamış hisse yükselecek demek de değildir.",
@@ -140,11 +160,11 @@ const TABS = [
    filter:s=>s.mom, score:s=>s.mom.score, why:s=>s.mom.why},
   {id:"kanit", label:"Kanıt", special:true,
    desc:"Hangi listeye güvenebilirsin? Her liste son 52 haftada aynı testten geçti: listedeki hisseler ertesi hafta (ve 4 hafta) tüm likit hisselerin ortalamasından iyi gitti mi?"},
-  {id:"hf", label:"Bu hafta iyi gider", scoreLabel:"Puan",
-   desc:"Her Pazar 20:00'de dondurulan haftalık liste (en çok 5 hisse, puan ≥ 60). Hafta boyunca değişmez; ayrıntıda seçildiği fiyata göre şu anki getirisini görürsün. Puan: ortalamaların üstünde olma, yükseliş trendi, hacim artışı, 20 günlük zirveye yakınlık, endeksten güçlü olma. Sonuçlar «Haftalık karne» sekmesinde.",
-   filter:s=>s.hf_pick, score:s=>s.hf_pick.score, why:s=>s.hf_pick.why, empty:"Bu hafta için liste henüz oluşmadı. Liste her Pazar 20:00'de hazırlanır."},
+  {id:"hf", label:"4 haftalık sepet", scoreLabel:"Puan",
+   desc:"Her pazar 20:00'de puanı 60 ve üstü olan TÜM hisseler bir sepet olur ve 4 hafta tutulmuş gibi izlenir. Neden böyle: Kanıt testinde işe yarar görünen tek şey buydu (son bir yılda ortalamayı ayda ~%1,4 geçti; zayıf kanıt). En yüksek puanlı birkaçını seçip bir hafta tutmak ise kaybettirdi. Ayrıntıda seçildiği fiyata göre şu anki getiriyi görürsün; sonuçlar «Haftalık karne»de.",
+   filter:s=>s.hf_pick, score:s=>s.hf_pick.score, why:s=>s.hf_pick.why, empty:"Sepet henüz oluşmadı. İlk sepet pazar 20:00'de hazırlanır."},
   {id:"karne", label:"Haftalık karne", special:true,
-   desc:"«Bu hafta iyi gider» listesi gerçekten işe yarıyor mu? Canlı karne her Cuma kapanışta gerçek listelerle dolar; geriye dönük test ise aynı kuralı son bir yıl için simüle eder."},
+   desc:"Sepetler gerçekten işe yarıyor mu? Her sepet 4 hafta sonra cuma günü kesinleşir ve aynı dönemde tüm likit hisselerin ortalamasıyla (kontrol) karşılaştırılır."},
   {id:"dip", label:"Dipler", scoreLabel:"Puan",
    desc:"Ucuzluk (52 haftalık aralığın altında, zirveden uzak, ortalamaların altında, RSI düşük) + dönüş işareti (yükselen dip, RSI dönüşü, hacimli yeşil gün). Ucuz olmak yükselecek demek değildir; ⚠ «düşen bıçak» hâlâ yeni dip yapan hisseyi gösterir.",
    filter:s=>s.dip, score:s=>s.dip.score, why:s=>s.dip.why},
@@ -329,10 +349,12 @@ function bindTrade(){
 let BT = "bekle";
 const fd = w => w.split("-").reverse().join(".");
 function weekBlock(w, live){
-  const rows = w.picks.map(p=>`<tr><td>${esc(p.sym)}</td><td>${p.ref==null?"–":fmt(p.ref)}</td><td>${pct(p.ret)}</td><td>${esc(p.outcome||"")}</td></tr>`).join("");
-  const meta = [`liste ortalaması ${w.avg==null?"–":pct(w.avg)}`, w.ctrl==null?null:`tüm likit hisseler ${pct(w.ctrl)}`, w.idx==null?null:`BIST 100 ${pct(w.idx)}`].filter(Boolean).join(" · ");
-  return `<div class="wk"><b>${fd(w.week)} haftası</b> <span class="sub">${w.final?"tamamlandı":"devam ediyor / sonuç bekleniyor"}</span>
-   <table><thead><tr><th>Hisse</th><th>Seçildiği fiyat</th><th>Getiri</th><th>Durum</th></tr></thead><tbody>${rows}</tbody></table>
+  const rows = w.picks.map(p=>`<tr><td>${esc(p.sym)}</td><td>${p.score}</td><td>${p.ref==null?"–":fmt(p.ref)}</td><td>${pct(p.ret)}</td></tr>`).join("");
+  const more = (w.n_all||w.picks.length) > w.picks.length ? `<div class="meta">… ve ${(w.n_all||0)-w.picks.length} hisse daha</div>` : "";
+  const meta = [`sepet ortalaması (${w.n} hisse) ${w.avg==null?"–":pct(w.avg)}`, w.avg10==null?null:`en yüksek puanlı 10: ${pct(w.avg10)}`, w.ctrl==null?null:`kontrol (tüm likit hisseler) ${pct(w.ctrl)}`, w.idx==null?null:`BIST 100 ${pct(w.idx)}`].filter(Boolean).join(" · ");
+  const res = w.final ? (w.ctrl!=null && w.avg!=null ? (w.avg>w.ctrl?" · <b class='up'>kontrolü geçti</b>":" · <b class='down'>kontrolü geçemedi</b>") : "") : "";
+  return `<div class="wk"><b>${fd(w.week)} sepeti</b> <span class="sub">${w.final?"4 hafta doldu, kesin sonuç":"devam ediyor (ara durum)"}</span>${res}
+   <table><thead><tr><th>Hisse</th><th>Puan</th><th>Seçildiği fiyat</th><th>Getiri</th></tr></thead><tbody>${rows}</tbody></table>${more}
    <div class="meta">${meta}</div></div>`;
 }
 function btVerdict(o){
@@ -399,17 +421,17 @@ function showKanit(){
 function showKarne(){
   $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
   const K = DATA.karne || {weeks:[], ozet:null};
-  let h = "<h3>Canlı karne (gerçek listeler)</h3>";
-  if (!K.weeks.length) h += '<div class="empty">Henüz kayıtlı liste yok. İlk liste Pazar 20:00\'de oluşur; sonuçlar her Cuma kapanışta eklenir.</div>';
+  let h = "<h3>Canlı karne (gerçek sepetler)</h3>";
+  if (!K.weeks.length) h += '<div class="empty">Henüz kayıtlı sepet yok. İlk sepet pazar 20:00\'de oluşur; her sepetin kesin sonucu 4 hafta sonra cuma günü eklenir.</div>';
   else {
     if (K.ozet) h += `<div class="kgrid"><div class="card"><b>${K.ozet.hafta}</b><span>tamamlanan hafta</span></div>
-      <div class="card"><b>${pct(K.ozet.avg,2)}</b><span>listenin haftalık ortalaması</span></div>
+      <div class="card"><b>${pct(K.ozet.avg,2)}</b><span>sepetlerin 4 haftalık ortalaması</span></div>
       <div class="card"><b>${K.ozet.ctrl==null?"–":pct(K.ozet.ctrl,2)}</b><span>tüm likit hisselerin ortalaması</span></div>
       <div class="card"><b>${K.ozet.kontrolu_gecen}/${K.ozet.kontrollu}</b><span>haftada kontrolü geçti</span></div></div>
-      <div class="verdict">${K.ozet.hafta<8?"Henüz "+K.ozet.hafta+" hafta var: 8 haftadan az veriyle sonuçlar rastlantı olabilir.":"Sonuçlara kontrol grubuyla birlikte bak; tek başına artı getiri, kuralın işe yaradığını göstermez."}</div>`;
+      <div class="verdict">${K.ozet.hafta<8?"Henüz "+K.ozet.hafta+" sepet tamamlandı: 8 haftadan az veriyle sonuçlar rastlantı olabilir.":"Sonuçlara kontrol grubuyla birlikte bak; tek başına artı getiri, kuralın işe yaradığını göstermez."}</div>`;
     h += K.weeks.slice().reverse().map(w=>weekBlock(w)).join("");
   }
-  h += "<h3>Geriye dönük test (son 52 hafta, simülasyon)</h3>";
+  h += "<h3>Eski kural: «en iyi 5'i bir hafta tut» geriye dönük testi (artık kullanılmıyor)</h3>";
   if (BT==="bekle"){ BT="yukleniyor";
     fetch("backtest.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{BT=j||false; if(tab==="karne") showKarne();}).catch(()=>{BT=false; if(tab==="karne") showKarne();}); }
   if (BT==="yukleniyor") h += '<div class="empty">Yükleniyor…</div>';
@@ -436,17 +458,112 @@ function showKarne(){
 }
 
 function renderTabs(){
-  const G = {"al": "Sinyaller", "tavan": "Sinyaller", "trade": "Sinyaller", "ttest": "Sinyaller", "mom": "Sinyaller", "kanit": "Kanıt ve haftalık", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "dus": "Son 1,5 hafta", "hf": "Kanıt ve haftalık", "karne": "Kanıt ve haftalık", "dip": "Diğer", "risk": "Diğer", "tum": "Diğer"};
-  const order = ["Kanıt ve haftalık","Sinyaller","Son 1,5 hafta","Diğer"];
+  const G = {"kanit": "Kanıt ve haftalık", "hf": "Kanıt ve haftalık", "karne": "Kanıt ve haftalık", "tavan": "Sinyaller", "trade": "Sinyaller", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "dus": "Son 1,5 hafta", "risk": "Diğer", "tum": "Diğer", "al": "Arşiv", "dip": "Arşiv", "mom": "Arşiv", "ttest": "Arşiv"};
+  const order = ["Kanıt ve haftalık","Sinyaller","Son 1,5 hafta","Diğer","Arşiv"];
   const btn = t => {
     const n = t.special ? "" : `<small>${DATA.stocks.filter(t.filter).length}</small>`;
     const k = KN && KN.listeler && KN.listeler[t.id];
     const b = !k ? "" : k.karar==="umut verici" ? " ✅" : k.karar==="ters çalışıyor" ? " ❌" : k.karar==="kanıt yok" ? ' <span title="kanıt yok" style="opacity:.6">?</span>' : "";
     return `<button class="tab" role="tab" aria-selected="${t.id===tab}" data-t="${t.id}">${esc(t.label)}${b}${n}</button>`;
   };
-  $("tabs").innerHTML = order.map(g => `<div class="tgroup"><div class="gl">${g}</div><div class="row">${TABS.filter(t=>(G[t.id]||"Diğer")===g).map(btn).join("")}</div></div>`).join("");
+  $("tabs").innerHTML = order.map(g => `<div class="tgroup${g==="Arşiv"?" arsiv":""}"><div class="gl">${g}</div><div class="row">${TABS.filter(t=>(G[t.id]||"Diğer")===g).map(btn).join("")}</div></div>`).join("");
   $("tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
     tab=b.dataset.t; sortKey=null; openSym=null; history.replaceState(null,"","#"+tab); renderTabs(); render(); });
+}
+
+
+// ---------- Benim hissem (sadece bu tarayıcıda saklanır) ----------
+const HKEY = "bist_hold_v1";
+let HOLD = {sym:"SANFM", cost:null, stop:null, date:null, history:[]};
+try { const r = localStorage.getItem(HKEY); if (r) HOLD = Object.assign(HOLD, JSON.parse(r)); } catch(e) {}
+let showAlt = false, editHold = false;
+function saveHold(){ try { localStorage.setItem(HKEY, JSON.stringify(HOLD)); } catch(e) {} }
+function holdVerdict(s){   // tut_karar.py ile aynı kurallar
+  const bad=[], warn=[], good=[];
+  const p=s.p, r=s.rsi, r5=s.rsi5, e10=s.e10, e20=s.e20, atrp=s.atrp, hi10=s.hi10;
+  const stop = HOLD.stop || (HOLD.cost ? HOLD.cost*0.95 : null);
+  const geri = atrp ? Math.max(2*atrp, 6) : null;
+  const trail = hi10 && geri ? hi10*(1-geri/100) : null;
+  if (stop && p <= stop) bad.push(`kapanış ${fmt(p)} TL, stop seviyende (${fmt(stop)}) ya da altında`);
+  if (e10 && e20 && p < e20 && e10 < e20) bad.push("grafik bozuldu: fiyat 20 günlük ortalamanın altına indi, kısa ortalama uzunun altına döndü");
+  if (trail && p <= trail) bad.push(`son 10 günün zirvesinden %${fmt((1-p/hi10)*100,0)} geri çekildi: izleyen stop kırıldı, kalanı koru`);
+  if (r != null && r < 40) bad.push(`RSI ${r}: alıcı gücü kalmadı`);
+  if (s.dus) bad.push("son 1,5 haftadır düşüş trendinde");
+  if (s.risk && s.risk.score >= DATA.ayar.risk_min) bad.push(`risk puanı ${s.risk.score}`);
+  if (s.d5 != null && s.d5 <= -8) bad.push(`son 5 günde %${fmt(s.d5,1)}`);
+  if (!bad.length){
+    if (e10 && p < e10) warn.push("fiyat 10 günlük ortalamanın altına indi: ilk zayıflama işareti");
+    if (r != null && r5 != null && (r5 - r >= 15 || (r5 >= 60 && r < 50))) warn.push(`RSI ${r5} → ${r}: ivme hızla kayboluyor`);
+    if (s.d1 != null && s.d1 <= -5) warn.push(`bugün %${fmt(s.d1,1)}`);
+    else if (s.d5 != null && s.d5 <= -4) warn.push(`son 5 günde %${fmt(s.d5,1)}`);
+    if (r != null && r >= 75) warn.push(`RSI ${r}: aşırı alım, geri çekilme riski; kârın bir kısmını korumayı düşün`);
+    if (HOLD.cost && p >= HOLD.cost*1.2) warn.push(`maliyete göre %${fmt((p/HOLD.cost-1)*100,0)} kârdasın; stopu maliyetin üstüne çekmeyi düşün`);
+  }
+  if (s.tir) good.push("son 1,5 haftadır yükseliş trendinde");
+  if (e10 && e20 && p > e10 && e10 > e20) good.push("fiyat 10 ve 20 günlük ortalamaların üstünde");
+  if (r != null && r >= 50 && r < 75) good.push(`RSI ${r}: güçlü, aşırı değil`);
+  const level = bad.length ? "degistir" : warn.length ? "dikkat" : "tut";
+  return {level, bad, warn, good, stop, trail};
+}
+function renderHold(){
+  const el = $("hold"); if (!el || !DATA) return;
+  const by = Object.fromEntries(DATA.stocks.map(x=>[x.s,x]));
+  const s = by[HOLD.sym];
+  let h = `<div class="row2"><h3>💼 Benim hissem</h3><button class="ghost" id="h_edit">${editHold?"Kapat":"Düzenle"}</button></div>`;
+  if (editHold){
+    h += `<label>Hisse<input id="h_sym" value="${esc(HOLD.sym||"")}"></label>
+      <label>Maliyetin (TL, isteğe bağlı)<input id="h_cost" value="${HOLD.cost??""}"></label>
+      <label>Stop (TL, boşsa maliyetin %5 altı)<input id="h_stop" value="${HOLD.stop??""}"></label>
+      <button id="h_save">Kaydet</button>`;
+  }
+  if (!s){ h += `<div class="sub">${esc(HOLD.sym||"")} bu taramada bulunamadı. «Düzenle»den hisse kodunu kontrol et.</div>`; el.innerHTML=h; bindHold(); return; }
+  const v = holdVerdict(s);
+  const label = {tut:"✅ TUT", dikkat:"⚠️ DİKKAT", degistir:"🚨 ÇIK / DEĞİŞTİR"}[v.level];
+  h += `<div class="big">${esc(s.s)} <span style="font-size:16px">${fmt(s.p)} TL</span></div>
+    <div class="sub">gün ${pct(s.d1)} · 5 gün ${pct(s.d5)} · 20 gün ${pct(s.d20)}${HOLD.cost?` · maliyete göre ${pct((s.p/HOLD.cost-1)*100)}`:""}</div>
+    <div class="badge b-${v.level}">${label}</div>`;
+  if (v.bad.length) h += `<ul>${v.bad.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+  if (v.warn.length) h += `<ul>${v.warn.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+  if (!v.bad.length && v.good.length) h += `<ul>${v.good.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+  h += `<div class="sub">RSI ${s.rsi??"–"}${s.rsi5!=null?` (5 gün önce ${s.rsi5})`:""} · 10g ort. ${fmt(s.e10)} · 20g ort. ${fmt(s.e20)}</div>`;
+  h += `<div class="sub">${v.trail?`İzleyen stop: <b>${fmt(v.trail)} TL</b> (kapanış bunun altına inerse ÇIK)`:""}${v.stop?` · maliyet stopu ${fmt(v.stop)} TL`:""}</div>`;
+  if (!HOLD.cost) h += `<div class="sub">Maliyetini «Düzenle»den girersen stop ve kâr uyarıları da çalışır.</div>`;
+  const open = showAlt || v.level==="degistir";
+  const cands = (DATA.adaylar||[]).filter(a=>a.s!==HOLD.sym).slice(0,5);
+  h += `<div style="margin:10px 0 6px" class="row2"><b>${v.level==="degistir"?"🔁 Şunlara geçebilirsin":"Alternatifler"}</b>${v.level==="degistir"?"":`<button class="ghost" id="h_alt">${open?"Gizle":"Göster"}</button>`}</div>`;
+  if (open){
+    if (!cands.length) h += `<div class="sub">Şu an kriterlere uyan aday yok. Bekleyip nakitte kalmak da bir seçenektir.</div>`;
+    h += cands.map((a,i)=>`<div class="cand"><div class="row2"><b>${i+1}) ${esc(a.s)} · ${fmt(a.p)} TL</b><button data-to="${esc(a.s)}" data-p="${a.p}" class="h_go">Buna geçtim</button></div>
+      <div class="sub">puan ${a.puan} · örnek stop ${fmt(a.stop)} · hedef ${fmt(a.hedef)} · 4 hafta tutma</div>
+      <ul>${a.why.slice(0,3).map(w=>`<li>${esc(w)}</li>`).join("")}</ul></div>`).join("");
+    h += `<div class="sub">Trader gözüyle: tek sepette denenmiş kurala göre (Kanıt sekmesi) en yüksek puanlılar; riskli, düşüşte, tavanda ve aşırı uzamış olanlar elendi. Hepsini değil, birini seçeceksen puana ve hacme bak. Yatırım tavsiyesi değildir.</div>`;
+  }
+  if (HOLD.history && HOLD.history.length){
+    h += `<details style="margin-top:8px"><summary><b>Geçiş geçmişi (${HOLD.history.length})</b></summary><ul>`
+      + HOLD.history.slice().reverse().map(x=>`<li>${esc(x.date)}: ${esc(x.from)} → ${esc(x.to)} (${fmt(x.price)} TL)${x.fromCost&&x.exit?` · ${esc(x.from)} sonucu ${pct((x.exit/x.fromCost-1)*100)}`:""}</li>`).join("") + `</ul></details>`;
+  }
+  h += `<div class="sub" style="margin-top:8px">Bu panel sadece bu cihazda saklanır. Telegram uyarıları için GitHub'da PORTFOY secret'ına şunu yaz: <code>${esc(HOLD.sym)} ${HOLD.cost?String(HOLD.cost).replace(".",","):"MALİYET"} ADET - -</code></div>`;
+  el.innerHTML = h; bindHold();
+}
+function bindHold(){
+  if ($("h_edit")) $("h_edit").onclick = ()=>{ editHold=!editHold; renderHold(); };
+  if ($("h_alt")) $("h_alt").onclick = ()=>{ showAlt=!showAlt; renderHold(); };
+  if ($("h_save")) $("h_save").onclick = ()=>{
+    HOLD.sym = $("h_sym").value.trim().toUpperCase();
+    const c = nz($("h_cost").value), st = nz($("h_stop").value);
+    HOLD.cost = c>0?c:null; HOLD.stop = st>0?st:null; editHold=false; saveHold(); renderHold(); };
+  document.querySelectorAll("#hold .h_go").forEach(b=>b.onclick=()=>{
+    const to=b.dataset.to, p=parseFloat(b.dataset.p);
+    const ans = prompt(`${to} hissesine kaç TL'den geçtin?`, String(p).replace(".",","));
+    if (ans===null) return;
+    const price = nz(ans) || p;
+    const by = Object.fromEntries(DATA.stocks.map(x=>[x.s,x]));
+    const old = by[HOLD.sym];
+    HOLD.history = HOLD.history || [];
+    HOLD.history.push({date:new Date().toLocaleDateString("tr-TR"), from:HOLD.sym, fromCost:HOLD.cost, exit: old?old.p:null, to, price});
+    HOLD.sym = to; HOLD.cost = price; HOLD.stop = null; HOLD.date = new Date().toISOString().slice(0,10);
+    showAlt=false; saveHold(); renderHold();
+  });
 }
 
 function header(){
@@ -468,7 +585,7 @@ const gi = s => { const g = giToday(); return g ? g.hisseler[s.s] : null; };
 fetch("data.json?t="+Date.now()).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(d=>{
   DATA=d;
   const h=location.hash.slice(1); if (TABS.some(t=>t.id===h)) tab=h;
-  header(); renderTabs(); render();
+  header(); renderTabs(); render(); renderHold();
   $("q").oninput=e=>{query=e.target.value.trim().toUpperCase(); render();};
 }).catch(e=>{
   $("sub").textContent="Veri yüklenemedi. Henüz ilk çalıştırma yapılmamış olabilir (bist-site iş akışını çalıştır).";

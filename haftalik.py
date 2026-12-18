@@ -174,7 +174,11 @@ def write_replace_week(path, fields, week, new_rows):
         w.writerows(rows)
 
 
-# ---------- pazartesi: liste ----------
+# ---------- pazar: liste (4 haftalık sepet) ----------
+HOLD_WEEKS = 4      # geriye dönük test: puanı >= 60 olan TÜM hisseler 4 hafta tutulunca ortalamayı geçmiş (zayıf kanıt)
+SHOW = 10
+
+
 def run_list():
     frames, idx = load("1y")
     today = pd.Timestamp(now_tr().date())
@@ -186,124 +190,120 @@ def run_list():
             if ic.iloc[-1] > ic.ewm(span=20, adjust=False).mean().iloc[-1]:
                 regime = "BIST 100 genel olarak yükseliş eğiliminde."
             else:
-                regime = "⚠️ BIST 100 20 günlük ortalamasının altında, piyasa zayıf. Bu hafta temkinli ol."
-
+                regime = "⚠️ BIST 100 20 günlük ortalamasının altında, piyasa zayıf."
     scored = []
     for t, df in frames.items():
-        df = df[df.index < today]  # bugünkü yarım günü kullanma
+        df = df[df.index < today]
         try:
             res = score_stock(df, idx_ret20)
         except Exception as e:
             print("puanlama hatası", t, repr(e))
             continue
-        if res:
+        if res and res[0] >= MIN_SCORE:
             scored.append((res[0], t, res[1], res[2]))
     scored.sort(key=lambda x: -x[0])
-    picks = [x for x in scored if x[0] >= MIN_SCORE][:MAX_PICKS]
     wk = str(week_start(today).date())
-
-    head = f"📅 Haftalık takip listesi ({wk} haftası)\n{regime}\n"
-    if not picks:
-        near = "\n".join(f"{t}: {s}/100" for s, t, _, _ in scored[:3])
-        send(head + "\nBu hafta güçlü aday çıkmadı (en az 60 puan gerekiyor). En yakın üçü:\n" + near
-             + "\n\nBu hafta liste yok. Yatırım tavsiyesi değildir.")
-        write_replace_week(LIST_FILE, LIST_FIELDS, wk, [])
-        return
-
-    blocks, rows = [], []
-    for i, (s, t, why, info) in enumerate(picks, 1):
-        c, st, tg = info["close"], info["stop"], info["target"]
-        blocks.append(
-            f"{i}) {t} - puan {s}/100\n"
-            f"Son kapanış: {c:.2f} TL\n"
-            f"Neden:\n- " + "\n- ".join(why) + "\n"
-            f"Örnek zarar durdur: {st:.2f} TL (-%{(1 - st / c) * 100:.1f})\n"
-            f"Örnek hedef: {tg:.2f} TL (+%{(tg / c - 1) * 100:.1f})"
-        )
-        rows.append({"week": wk, "sym": t, "ref_close": f"{c:.4f}", "stop": f"{st:.4f}",
-                     "target": f"{tg:.4f}", "score": s, "reasons": "; ".join(why)})
-    send(head + "\nBu hafta iyi gidebilecek adaylar:\n\n" + "\n\n".join(blocks)
-         + "\n\nCuma 18:30'da bu listenin hafta boyunca ne yaptığı (karne) gelecek."
-         "\nBu bir tahmin değil, geçmiş fiyat desenlerine göre puanlama. Yatırım tavsiyesi değildir.")
+    rows = [{"week": wk, "sym": t, "ref_close": f"{info['close']:.4f}", "stop": f"{info['stop']:.4f}",
+             "target": f"{info['target']:.4f}", "score": sc, "reasons": "; ".join(why)} for sc, t, why, info in scored]
     write_replace_week(LIST_FILE, LIST_FIELDS, wk, rows)
+    head = f"📅 4 haftalık sepet ({wk} haftası)\n{regime}\n"
+    if not scored:
+        send(head + "\nBu hafta puanı 60'ı geçen hisse yok. Yatırım tavsiyesi değildir.")
+        return
+    lines = [f"{i}) {t} - puan {sc} | {info['close']:.2f} TL" for i, (sc, t, _, info) in enumerate(scored[:SHOW], 1)]
+    send(head + f"\nPuanı 60 ve üstü {len(scored)} hisse var. En yüksek {min(SHOW, len(scored))}:\n" + "\n".join(lines)
+         + f"\n\nNasıl kullanılır: geçmiş testte işe yarayan tek şey, bu listedeki hisseleri 4 HAFTA tutmaktı "
+           "(ortalamayı ayda ~%1,4 geçti; zayıf kanıt). Tam liste ve karne sitede. Sonuç 4 hafta sonra cuma karnesinde."
+           "\nYatırım tavsiyesi değildir.")
 
 
 # ---------- cuma: karne ----------
+def basket_return(frames, syms_ref, start, end):
+    rets = {}
+    for t, ref in syms_ref:
+        df = frames.get(t)
+        if df is None:
+            continue
+        w = df[(df.index >= start) & (df.index < end)]
+        if w.empty:
+            continue
+        rets[t] = (float(w["Close"].iloc[-1]) / ref - 1) * 100
+    return rets
+
+
+def control_return(frames, start, end):
+    rets = []
+    for df in frames.values():
+        before, w = df[df.index < start], df[(df.index >= start) & (df.index < end)]
+        if before.empty or w.empty or (before["Close"] * before["Volume"]).iloc[-20:].mean() < MIN_AVG_TL_VOLUME:
+            continue
+        rets.append((float(w["Close"].iloc[-1]) / float(before["Close"].iloc[-1]) - 1) * 100)
+    return (sum(rets) / len(rets), len(rets)) if rets else (None, 0)
+
+
+def index_return(idx, start, end):
+    if idx is None:
+        return None
+    b, c = idx[idx.index < start]["Close"], idx[(idx.index >= start) & (idx.index < end)]["Close"]
+    return (float(c.iloc[-1]) / float(b.iloc[-1]) - 1) * 100 if len(b) and len(c) else None
+
+
 def run_report():
     lists = read_csv(LIST_FILE)
     weeks = sorted({r["week"] for r in lists if r.get("sym")})
     if not weeks:
-        send("📊 Henüz kayıtlı haftalık liste yok.")
+        send("📊 Henüz kayıtlı sepet yok. İlk sepet pazar 20:00'de oluşur.")
         return
-    wk = weeks[-1]
-    picks = [r for r in lists if r["week"] == wk and r.get("sym")]
-    frames, idx = load("3mo")
-    start = pd.Timestamp(wk)
+    frames, idx = load("6mo")
     today = pd.Timestamp(now_tr().date())
-    final = today.weekday() >= 4
-
-    out, rets, res_rows = [], [], []
-    for p in picks:
-        t = p["sym"]
-        df = frames.get(t)
-        if df is None:
-            continue
-        w = df[(df.index >= start)]
-        if w.empty:
-            out.append(f"{t}: bu hafta veri yok")
-            continue
-        ref, stop, target = float(p["ref_close"]), float(p["stop"]), float(p["target"])
-        op, last = float(w["Open"].iloc[0]), float(w["Close"].iloc[-1])
-        up = (float(w["High"].max()) / ref - 1) * 100
-        down = (float(w["Low"].min()) / ref - 1) * 100
-        outcome = "açık"
-        for _, d in w.iterrows():
-            hit_s, hit_t = d["Low"] <= stop, d["High"] >= target
-            if hit_s:  # aynı gün ikisi de olduysa temkinli say: önce stop
-                outcome = "zarar durdurdu ❌"
-                break
-            if hit_t:
-                outcome = "hedefe ulaştı ✅"
-                break
-        r_ref, r_open = (last / ref - 1) * 100, (last / op - 1) * 100
-        rets.append(r_ref)
-        out.append(f"{t}: cuma kapanışına göre %{r_ref:+.1f} | pazartesi açılışına göre %{r_open:+.1f}"
-                   f" | hafta içi en yüksek %{up:+.1f}, en düşük %{down:+.1f} | {outcome}")
-        res_rows.append({"week": wk, "sym": t, "ret_ref": f"{r_ref:.2f}", "ret_open": f"{r_open:.2f}",
-                         "max_up": f"{up:.2f}", "max_down": f"{down:.2f}", "outcome": outcome})
-
-    idx_txt, idx_ret = "", None
-    if idx is not None:
-        before = idx[idx.index < start]["Close"]
-        cur = idx[idx.index >= start]["Close"]
-        if len(before) and len(cur):
-            idx_ret = (float(cur.iloc[-1]) / float(before.iloc[-1]) - 1) * 100
-            idx_txt = f"\nBIST 100 aynı dönemde: %{idx_ret:+.1f}"
-    ctrl_avg, ctrl_n = control_avg(frames, start, MIN_AVG_TL_VOLUME)
-    ctrl_txt = (f"\nTakip listesindeki tüm likit hisselerin ortalaması: %{ctrl_avg:+.1f} ({ctrl_n} hisse)"
-                if ctrl_avg is not None else "")
-
-    title = "📊 Haftalık karne" if final else "📊 Hafta içi durum (hafta henüz bitmedi)"
-    msg = [f"{title} ({wk} haftası listesi)", ""] + out
-    if rets:
-        pos = sum(1 for r in rets if r > 0)
-        msg += ["", f"Ortalama: %{sum(rets) / len(rets):+.1f} | yükselen: {pos}/{len(rets)}" + idx_txt + ctrl_txt]
-    if final and res_rows:
-        write_replace_week(RESULT_FILE, RESULT_FIELDS, wk, res_rows)
-        write_replace_week(CONTROL_FILE, CONTROL_FIELDS, wk, [{
-            "week": wk, "ctrl_avg": "" if ctrl_avg is None else f"{ctrl_avg:.2f}", "ctrl_n": ctrl_n,
-            "idx_ret": "" if idx_ret is None else f"{idx_ret:.2f}"}])
-        allr = read_csv(RESULT_FILE)
-        per = {}
-        for r in allr:
+    this_week = week_start(today) if today.weekday() < 5 else week_start(today) - pd.Timedelta(days=7)
+    msg = ["📊 Sepet karnesi (" + f"{today:%d.%m.%Y})", ""]
+    done_wk = str((this_week - pd.Timedelta(weeks=HOLD_WEEKS - 1)).date())
+    # 1) 4 haftası dolan sepet: kesin sonuç
+    picks = [r for r in lists if r["week"] == done_wk and r.get("sym")]
+    if picks:
+        start, end = pd.Timestamp(done_wk), today + pd.Timedelta(days=1)
+        rets = basket_return(frames, [(p["sym"], float(p["ref_close"])) for p in picks], start, end)
+        ctrl, ctrl_n = control_return(frames, start, end)
+        ir = index_return(idx, start, end)
+        if rets:
+            avg = sum(rets.values()) / len(rets)
+            top = [p["sym"] for p in sorted(picks, key=lambda p: -float(p["score"]))[:SHOW] if p["sym"] in rets]
+            avg10 = sum(rets[t] for t in top) / len(top) if top else None
+            write_replace_week(RESULT_FILE, RESULT_FIELDS, done_wk, [
+                {"week": done_wk, "sym": t, "ret_ref": f"{r:.2f}", "ret_open": "", "max_up": "", "max_down": "",
+                 "outcome": "4 hafta"} for t, r in rets.items()])
+            write_replace_week(CONTROL_FILE, CONTROL_FIELDS, done_wk, [{
+                "week": done_wk, "ctrl_avg": "" if ctrl is None else f"{ctrl:.2f}", "ctrl_n": ctrl_n,
+                "idx_ret": "" if ir is None else f"{ir:.2f}"}])
+            msg += [f"✅ {done_wk} sepeti 4 haftayı doldurdu ({len(rets)} hisse):",
+                    f"Sepet ortalaması %{avg:+.1f}" + (f" | en yüksek puanlı {len(top)}: %{avg10:+.1f}" if avg10 is not None else ""),
+                    (f"Tüm likit hisseler (kontrol): %{ctrl:+.1f}" if ctrl is not None else "")
+                    + (f" | BIST 100: %{ir:+.1f}" if ir is not None else ""),
+                    ("👉 Sepet kontrolü GEÇTİ." if ctrl is not None and avg > ctrl else "👉 Sepet kontrolü geçemedi."), ""]
+    # 2) devam eden sepetler: ara durum
+    for wk in [w for w in weeks if done_wk < w <= str(this_week.date())]:
+        picks = [r for r in lists if r["week"] == wk and r.get("sym")]
+        start = pd.Timestamp(wk)
+        rets = basket_return(frames, [(p["sym"], float(p["ref_close"])) for p in picks], start, today + pd.Timedelta(days=1))
+        ctrl, _ = control_return(frames, start, today + pd.Timedelta(days=1))
+        if rets:
+            n_w = (this_week - start).days // 7 + 1
+            msg.append(f"⏳ {wk} sepeti ({n_w}/{HOLD_WEEKS}. hafta, {len(rets)} hisse): %{sum(rets.values()) / len(rets):+.1f}"
+                       + (f" | kontrol %{ctrl:+.1f}" if ctrl is not None else ""))
+    allr = read_csv(RESULT_FILE)
+    ctrls = {r["week"]: r for r in read_csv(CONTROL_FILE)}
+    per = {}
+    for r in allr:
+        if r.get("outcome") == "4 hafta":
             per.setdefault(r["week"], []).append(float(r["ret_ref"]))
-        if len(per) > 1:
-            avgs = [sum(v) / len(v) for v in per.values()]
-            msg += ["", f"Şimdiye kadar {len(per)} hafta: haftalık ortalama %{sum(avgs) / len(avgs):+.1f}, "
-                        f"artıda biten hafta {sum(1 for a in avgs if a > 0)}/{len(avgs)}"]
+    if per:
+        beat = sum(1 for w, v in per.items() if ctrls.get(w, {}).get("ctrl_avg") and sum(v) / len(v) > float(ctrls[w]["ctrl_avg"]))
+        msg += ["", f"Şimdiye kadar {len(per)} sepet tamamlandı; kontrolü geçen: {beat}/{len(per)}."]
         if len(per) < 8:
-            msg += ["Not: 8 haftadan az veriyle sonuçlar rastlantı olabilir, para koymak için erken."]
-    send("\n".join(msg))
+            msg.append("Not: 8 sepetten az veriyle sonuç rastlantı olabilir.")
+    msg.append("\nYatırım tavsiyesi değildir.")
+    send("\n".join(m for m in msg if m is not None))
 
 
 def main():

@@ -12,6 +12,7 @@ import json
 import os
 
 from portfoy import parse_portfolio
+from tut_karar import karar
 from sinyal import now_tr, send
 
 DATA_FILE = os.path.join("docs", "data.json")
@@ -22,25 +23,14 @@ DROP_5D = -6.0
 
 
 def held_report(h, s, risk_min):
-    """(sorunlar listesi, durum satırı)."""
-    flags = []
-    stop = h["stop"] if h["stop"] is not None else (h["cost"] * 0.95 if h["cost"] else None)
-    if stop is not None and s["p"] <= stop:
-        flags.append(f"🛑 kapanış {s['p']:.2f} TL, stop seviyenin ({stop:.2f}) altında")
-    if s["risk"]["score"] >= risk_min:
-        flags.append(f"⚠️ risk puanı {s['risk']['score']} ('Uzak dur' listesinde): " + "; ".join(s["risk"]["why"][:2]))
-    if s["d1"] is not None and s["d1"] <= DROP_DAY:
-        flags.append(f"🔻 bugün sert düştü (%{s['d1']:.1f})")
-    if s["dus"]:
-        flags.append(f"📉 son 1,5 haftadır (8 işlem günü) düşüş trendi sürüyor (%{s['dus']['r8']:+.0f})")
-    elif s["d5"] is not None and s["d5"] <= DROP_5D:
-        flags.append(f"🔻 son 5 günde %{s['d5']:.1f}")
-    pnl = ""
-    if h["cost"]:
-        pnl = f" | maliyete göre %{(s['p'] / h['cost'] - 1) * 100:+.1f}"
-    trend = "yükselişte" if s["tir"] else "yatay" if s["yatay"] else "düşüşte" if s["dus"] else "belirsiz"
-    status = f"{h['sym']} [{trend}]: {s['p']:.2f} TL (gün %{s['d1']:+.1f}){pnl} | risk {s['risk']['score']}"
-    return flags, status
+    """(çıkış/dikkat satırları, durum satırı, seviye). Kurallar tut_karar.py'de (sitedeki panel ile aynı)."""
+    k = karar(s, h["cost"], h["stop"], risk_min)
+    flags = [f"🔴 {x}" for x in k["cik"]] + [f"🟡 {x}" for x in k["dikkat"]]
+    pnl = f" | maliyete göre %{(s['p'] / h['cost'] - 1) * 100:+.1f}" if h["cost"] else ""
+    lvl = {"cik": "ÇIK", "dikkat": "DİKKAT", "tut": "TUT"}[k["seviye"]]
+    status = f"{h['sym']} [{lvl}]: {s['p']:.2f} TL (gün %{s['d1']:+.1f}){pnl}" + (
+        f" | izleyen stop {k['izleyen_stop']:.2f}" if k["izleyen_stop"] else "")
+    return flags, status, k["seviye"]
 
 
 def tl(x):
@@ -56,43 +46,35 @@ def run():
     held = {h["sym"] for h in pf}
     friday = now_tr().weekday() == 4
 
-    problems, statuses, missing = [], [], []
+    problems, statuses, missing, exits = [], [], [], []
     for h in pf:
         s = by.get(h["sym"])
         if not s:
             missing.append(h["sym"])
             continue
-        flags, status = held_report(h, s, risk_min)
-        statuses.append(status + ("" if not flags else " ❗"))
-        if flags:
-            problems.append(f"💼 {h['sym']}: {s['p']:.2f} TL (gün %{s['d1']:+.1f})\n   " + "\n   ".join(flags))
+        flags, status, lvl = held_report(h, s, risk_min)
+        statuses.append(status)
+        if lvl == "cik":
+            exits.append(h["sym"])
+            problems.append(f"🚨 {h['sym']}: ÇIKMAYI DÜŞÜN ({s['p']:.2f} TL)\n   " + "\n   ".join(flags))
+        elif lvl == "dikkat":
+            problems.append(f"⚠️ {h['sym']}: DİKKAT ({s['p']:.2f} TL)\n   " + "\n   ".join(flags))
 
-    new = [s for s in data["stocks"] if s["tir"] and "tir" in (s.get("yeni") or []) and s["s"] not in held]
-    new.sort(key=lambda s: -s["tir"]["score"])
-
+    cands = [a for a in data.get("adaylar", []) if a["s"] not in held][:5]
+    new = cands if exits else []
     parts = []
     if problems:
-        parts.append("🚨 PORTFÖYÜNDE DİKKAT\n" + "\n".join(problems))
+        parts.append("\n\n".join(problems))
     elif friday and statuses:
         parts.append("💼 Hafta sonu portföy özeti (sorun işareti yok)\n" + "\n".join(statuses))
     if new:
-        title = ("🔁 Alternatif: 'Yükselişe geçenler' listesine yeni girenler" if problems
-                 else "🧗 'Yükselişe geçenler' listesine yeni girenler")
-        block = [title]
-        for s in new[:MAX_NEW]:
-            t = s["tir"]
-            block.append(f"{s['s']}: {s['p']:.2f} TL | yükseliş puanı {t['score']} | 8 günde %{t['r8']:+.0f}, "
-                         f"{t['up']}/8 gün yükseliş" + (" | ⚠️ bugün tavana yakın" if s["d1"] >= 9 else ""))
-        if len(new) > MAX_NEW:
-            block.append(f"… ve {len(new) - MAX_NEW} hisse daha (sitede)")
+        block = [f"🔁 {', '.join(exits)} yerine geçilebilecek 5 hisse (4 haftalık sepetten, riskliler elendi):"]
+        for i, a in enumerate(new, 1):
+            block.append(f"{i}) {a['s']}: {a['p']:.2f} TL | puan {a['puan']} | örnek stop {a['stop']:.2f} · hedef {a['hedef']:.2f}"
+                         + (f"\n   {a['why'][0]}" if a["why"] else ""))
+        block.append("Geçtiysen: sitede 'Benim hissem' panelinde 'Buna geçtim'e bas ve GitHub → PORTFOY secret'ını güncelle "
+                     f"(örn. {new[0]['s']} {tl(new[0]['p'])} ADET - -).")
         parts.append("\n".join(block))
-        howto = ["📝 Bir hisseye girdiysen (ve eskisinden çıktıysan) GitHub → Settings → Secrets → PORTFOY'u "
-                 "güncelle: eski satırı sil, yenisini yaz (gerçek maliyet ve adedinle):"]
-        for s in new[:MAX_ALT_LINES]:
-            howto.append(f"   {s['s']} {tl(s['p'])} ADET - -")
-        howto.append("Akşam 18:20'de portföy defteri değişikliği Telegram'dan teyit eder; bundan sonra o hisseyi "
-                     "öncelikli izlerim.")
-        parts.append("\n".join(howto))
     if missing:
         parts.append("ℹ️ Portföyde olup tarama listesinde bulunamayan: " + ", ".join(missing))
     if not parts or (missing and len(parts) == 1):

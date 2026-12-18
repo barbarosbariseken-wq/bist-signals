@@ -229,6 +229,26 @@ def trade_profile(df):
             "gap": num(float(gap.mean()), 1), "warn": bool(warn), "why": why}
 
 
+def bottom_flat(c):
+    """Dibe inip yatayda bekliyor mu: son 40 günde önce en az %20 düşmüş, son 8 günde yeni dip yapmamış, dibe yakın.
+    (puan, nedenler) ya da None."""
+    c = c.astype(float).iloc[-40:]
+    if len(c) < 30:
+        return None
+    last, lo = float(c.iloc[-1]), float(c.min())
+    peak = float(c.iloc[:-8].max())
+    fall = (peak / last - 1) * 100
+    w = c.iloc[-8:]
+    if not (fall >= 20 and float(w.min()) >= lo * 0.97 and last <= lo * 1.08):
+        return None
+    rng = float((w.max() - w.min()) / w.mean() * 100)
+    score = int(round(min(100, 0.5 * min(100, fall * 2) + 0.5 * max(0, 100 - rng * 10))))
+    why = [f"son 40 günün zirvesinden %{fall:.0f} düşmüş",
+           f"son 8 günde yeni dip yapmadan dar bantta (%{rng:.1f}) bekliyor; dibe %{(last / lo - 1) * 100:.0f} uzaklıkta",
+           "kalkış için bekleme bölgesi olabilir; yukarı kırılım teyidi (hacimli yükseliş) gelmeden yön belli değil"]
+    return score, why
+
+
 def build(sym, df, idx_ret20):
     c, v = df["Close"].astype(float), df["Volume"].astype(float)
     n = len(c)
@@ -242,6 +262,11 @@ def build(sym, df, idx_ret20):
     pos = (last - lo52) / (hi52 - lo52) * 100 if hi52 > lo52 else None
     r14 = float(rsi(c).iloc[-1])
 
+    rs = rsi(c)
+    e10s = c.ewm(span=10, adjust=False).mean()
+    e20s = c.ewm(span=20, adjust=False).mean()
+    tech = {"rsi5": num(rs.iloc[-6], 0) if n > 6 else None, "e10": num(e10s.iloc[-1]), "e20": num(e20s.iloc[-1]),
+            "atrp": num(float(atr(df).iloc[-1]) / last * 100, 1), "hi10": num(c.iloc[-10:].max())}
     tv = tavan_analyze(c, near=TAVAN_NEAR)
     streak = tv["streak"] if tv else 0
     rec = {
@@ -251,6 +276,7 @@ def build(sym, df, idx_ret20):
         "lo52": num(lo52), "hi52": num(hi52),
         "tavan": streak, "tavanN": tv["tavans"] if tv else 0, "tavanPct": num(tv["total_pct"], 0) if tv else None,
         "spark": [num(x) for x in c.iloc[-SPARK_DAYS:].tolist()],
+        **tech,
         "al": None, "hf": None, "hf_pick": None, "dip": None, "tir": None, "yatay": None, "dus": None, "trade": None, "mom": None,
     }
     try:
@@ -280,7 +306,9 @@ def build(sym, df, idx_ret20):
         if kind == "yukselis":
             rec["tir"] = info
         elif kind == "yatay":
-            rec["yatay"] = info
+            bf = bottom_flat(c)
+            if bf:
+                rec["yatay"] = dict(info, score=bf[0], why=bf[1] + info["why"][:1])
         elif kind == "dusus":
             rec["dus"] = info
     except Exception as e:
@@ -364,7 +392,7 @@ def build_karne(by_sym):
             r = res.get(p["sym"])
             if r:
                 ret, outcome = fnum(r["ret_ref"]), r["outcome"]
-            elif latest and p["sym"] in by_sym and ref:
+            elif p["sym"] in by_sym and ref:
                 ret, outcome = (by_sym[p["sym"]]["p"] / ref - 1) * 100, "açık"
             else:
                 ret, outcome = None, "sonuç yok"
@@ -372,8 +400,12 @@ def build_karne(by_sym):
                          "score": int(float(p["score"])), "stop": num(fnum(p["stop"])), "target": num(fnum(p["target"])),
                          "why": [x.strip() for x in (p.get("reasons") or "").split(";") if x.strip()]})
         vals = [x["ret"] for x in rows if x["ret"] is not None]
+        rows.sort(key=lambda x: -x["score"])
+        top = [x["ret"] for x in rows[:10] if x["ret"] is not None]
+        n_all = len(rows)
         c = ctrl.get(wk, {})
-        out.append({"week": wk, "final": bool(res), "picks": rows, "n": len(vals),
+        out.append({"week": wk, "final": bool(res), "picks": rows if latest else rows[:10], "n": len(vals), "n_all": n_all,
+                    "avg10": num(sum(top) / len(top), 2) if top else None,
                     "avg": num(sum(vals) / len(vals), 2) if vals else None,
                     "pos": sum(1 for v in vals if v > 0), "idx": num(fnum(c.get("idx_ret")), 2),
                     "ctrl": num(fnum(c.get("ctrl_avg")), 2)})
@@ -394,6 +426,34 @@ def build_karne(by_sym):
                 "kontrolu_gecen": sum(1 for w in done if w["ctrl"] is not None and w["avg"] > w["ctrl"]),
                 "kontrollu": sum(1 for w in done if w["ctrl"] is not None)}
     return {"weeks": out, "ozet": ozet}
+
+
+def candidates(stocks, n=8):
+    """'Şuna geçebilirsin' adayları: tek umut veren liste (Bu hafta iyi gider puanı >= 60, 4 hafta tutma) içinden,
+    riskli/düşen/aşırı uzamış/tavanda olanlar çıkarılmış, puana göre sıralı."""
+    out = []
+    for x in stocks:
+        hf = x.get("hf")
+        if not hf or hf["score"] < WEEK_MIN:
+            continue
+        if x["risk"]["score"] >= RISK_MIN or x.get("dus") or (x["d1"] or 0) >= TAVAN_YUZDE or (x["d1"] or 0) <= -5:
+            continue
+        if any("çok uzaklaşmış" in w or "çok sert yükselmiş" in w for w in hf["why"]):
+            continue
+        if (x.get("trade") or {}).get("warn"):
+            continue
+        bonus = 5 if x.get("tir") else 0
+        out.append((hf["score"] + bonus, x))
+    out.sort(key=lambda z: (-z[0], -(z[1]["hacim"] or 0)))
+    res = []
+    for sc, x in out[:n]:
+        hf = x["hf"]
+        why = [w for w in hf["why"] if not w.startswith("DİKKAT")][:4]
+        if x.get("tir"):
+            why.append("son 1,5 haftadır yükselişe geçmiş")
+        res.append({"s": x["s"], "p": x["p"], "puan": hf["score"], "stop": hf["stop"], "hedef": hf["target"],
+                    "why": why})
+    return res
 
 
 def load_previous():
@@ -478,6 +538,7 @@ def run():
                  "tavana_yakin": TAVAN_NEAR},
         "piyasa": market_summary(stocks, idx_info),
         "karne": karne,
+        "adaylar": candidates(stocks),
         "stocks": stocks,
     }
     os.makedirs("docs", exist_ok=True)
