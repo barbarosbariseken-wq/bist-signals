@@ -184,10 +184,12 @@ def handle_commands(hold, data, state):
                 h["stop"], h["target"] = plan_for(by.get(h["sym"]), c)
                 h["peak"] = max(h.get("peak") or c, c)
                 say(f"✅ {h['sym']} maliyeti {c:.2f} oldu · başlangıç stopu {h['stop']:.2f} · hedef 1 {h['target']:.2f}")
+        elif cmd == "/gecikme":
+            say(gecikme_rapor(hold))
         elif cmd == "/durum":
             say(status_text(hold, data) or "Şu an izlenen hisse yok. Yeni hisse: /gec SEMBOL")
         elif cmd in ("/yardim", "/yardım", "/start", "/help"):
-            say("Komutlar:\n/gec PGSUS [fiyat] – o hisseye geçtim\n/sat – sattım, nakitteyim\n/maliyet 6,01 – maliyetimi düzelt\n/durum – şu anki durum")
+            say("Komutlar:\n/gec PGSUS [fiyat] – o hisseye geçtim\n/sat – sattım, nakitteyim\n/maliyet 6,01 – maliyetimi düzelt\n/durum – şu anki durum\n/gecikme – canlı veri bana ne kazandırırdı?")
     if first:
         hold["init"] = True
         changed = True
@@ -250,7 +252,7 @@ def check_alerts(hold, data, state):
         old = json.dumps(prev, sort_keys=True)
         when = now().strftime("%H:%M") + (f" (~{DELAY_MIN} dk gecikmeli)" if live and DELAY_MIN else "")
         head = f"{sym}: {s['p']:.2f} TL (gün %{s['d1']:+.1f}) · maliyete göre %{(s['p'] / h['cost'] - 1) * 100:+.1f} · {when}"
-        msgs, buttons = [], None
+        msgs, buttons, olay = [], None, []
         try:
             import numpy as _np
             bd = int(_np.busday_count(h.get("date") or today, today))
@@ -289,6 +291,7 @@ def check_alerts(hold, data, state):
             buttons = (buttons or []) + [[{"text": "💵 Sattım, nakitteyim", "callback_data": "sat"}]]
             msgs.append("\n".join(body))
             prev["alarm"] = True
+            olay.append(lvl)
         # --- ani düşüş (günde bir kez her biri) ---
         if intraday:
             fired = prev.setdefault("dus", [])
@@ -306,6 +309,7 @@ def check_alerts(hold, data, state):
                     extra = " · panikle satma, teyit bekleniyor" if lvl != "cik" else ""
                     msgs.append(text + f"\nStop {k['stop']:.2f} · durum: {names[lvl]}{extra}")
                     prev["alarm"] = True
+                    olay.append(code)
         # --- toparlanma: alarm sonrası stopun üstüne ve düşüşün çoğunu geri aldıysa ---
         if prev.get("alarm") and lvl != "cik" and s["p"] >= k["stop"] and (s["d1"] or 0) > -2.5:
             msgs.append(f"✅ {sym} toparladı: {s['p']:.2f} TL (gün %{s['d1']:+.1f}) · stop {k['stop']:.2f} üstünde · durum {names[lvl]}"
@@ -318,8 +322,73 @@ def check_alerts(hold, data, state):
         state[key] = prev
         if msgs:
             say("\n\n".join(msgs) + "\n\nYatırım tavsiyesi değildir.", buttons)
+            if intraday and olay and DELAY_MIN:      # gecikme ölçümü: akşam gerçek fiyatla karşılaştırılacak
+                hold.setdefault("gecikme", []).append({"t": now().isoformat(timespec="minutes"), "sym": sym, "olay": olay,
+                                                       "p": round(s["p"], 4), "dk": DELAY_MIN})
+                changed = True
         changed = changed or json.dumps(prev, sort_keys=True) != old
     return changed
+
+
+# ---------- gecikme ölçümü: alarm gerçek zamanlı olsaydı ne fark ederdi? ----------
+def gecikme_olc(hold):
+    """Akşam: ölçülmemiş her alarm için Yahoo'nun 1 dakikalık mumlarından, alarmın gönderildiği andaki gerçek fiyatı bulur.
+    Gecikmeli veri alarmı (T - gecikme) anındaki fiyatla tetikledi; gerçek zamanlı sistem o anda haber verirdi.
+    Sen ise mesajı T anında aldın. Satış yönündeki alarmlar için kayıp = (o anki fiyat - T anındaki fiyat) / o anki fiyat."""
+    bek = [g for g in hold.get("gecikme", []) if "gercek" not in g]
+    if not bek:
+        return False
+    if now().hour < 19 and now().weekday() < 5:
+        return False
+    import pandas as pd
+    import yfinance as yf
+    changed = False
+    for sym in sorted({g["sym"] for g in bek}):
+        try:
+            df = yf.download(sym + ".IS", period="7d", interval="1m", progress=False, auto_adjust=False)
+            if isinstance(df.columns, pd.MultiIndex):
+                df.columns = df.columns.get_level_values(0)
+            cl = df["Close"].dropna()
+            cl.index = cl.index.tz_convert(TZ) if cl.index.tz is not None else cl.index.tz_localize("UTC").tz_convert(TZ)
+        except Exception as e:
+            print("1 dk veri alınamadı", sym, repr(e))
+            continue
+        for g in bek:
+            if g["sym"] != sym:
+                continue
+            t = datetime.fromisoformat(g["t"])
+            t_data = t - pd.Timedelta(minutes=g["dk"])
+            a, b = cl[cl.index <= t], cl[cl.index <= t_data]
+            if a.empty or b.empty or (t - a.index[-1]).total_seconds() > 1800:
+                if (now() - t).days > 6:
+                    g["gercek"] = None          # veri yok, bir daha deneme
+                    changed = True
+                continue
+            g["gercek"] = round(float(a.iloc[-1]), 4)        # mesajı aldığın andaki gerçek fiyat
+            g["erken"] = round(float(b.iloc[-1]), 4)         # gerçek zamanlı alarmın çalacağı andaki fiyat
+            g["kayip"] = round((g["erken"] - g["gercek"]) / g["erken"] * 100, 2)   # + = gecikme yüzünden daha kötü fiyat
+            changed = True
+    return changed
+
+
+def gecikme_rapor(hold, gun=None):
+    ol = [g for g in hold.get("gecikme", []) if g.get("kayip") is not None]
+    if gun:
+        sinir = (now() - __import__("datetime").timedelta(days=gun)).isoformat()
+        ol = [g for g in ol if g["t"] >= sinir]
+    if not ol:
+        return "Gecikme ölçümü: henüz ölçülmüş alarm yok. (Seans içinde alarm gelince akşam gerçek fiyatla karşılaştırılır.)"
+    k = [g["kayip"] for g in ol]
+    ort = sum(k) / len(k)
+    kotu = sum(1 for x in k if x > 0)
+    lines = [f"⏱ Gecikme ölçümü ({len(ol)} alarm{'' if not gun else f', son {gun} gün'}):",
+             f"Gerçek zamanlı veri olsaydı ortalama fark: %{ort:+.2f} (+ = gecikme yüzünden daha kötü fiyat)",
+             f"Gecikmenin zarar verdiği alarm: {kotu}/{len(k)} · en kötü %{max(k):+.2f} · en iyi %{min(k):+.2f}",
+             f"10.000 TL'lik pozisyonda alarm başına ≈ {ort * 100:+.0f} TL · toplam ≈ {sum(k) * 100:+.0f} TL"]
+    for g in ol[-5:]:
+        lines.append(f"• {g['t'][5:16].replace('T', ' ')} {g['sym']} {'/'.join(g['olay'])}: gecikmeli {g['erken']:.2f} → sen gördüğünde {g['gercek']:.2f} (%{g['kayip']:+.2f})")
+    lines.append("Not: Kayıp yalnızca o alarm üzerine satış yaptıysan gerçekleşir. TradingView canlı veri ≈ $15 + BIST paketi/ay.")
+    return "\n".join(lines)
 
 
 def main():
@@ -329,6 +398,19 @@ def main():
     state = load_json(STATE, {})
     c1 = handle_commands(hold, data, state)
     c2 = check_alerts(hold, data, state)
+    try:
+        c3 = gecikme_olc(hold)
+    except Exception as e:
+        print("gecikme ölçümü hatası:", repr(e))
+        c3 = False
+    # cuma akşamı haftalık gecikme özeti (haftada bir kez)
+    hafta = now().strftime("%G-%V")
+    if now().weekday() == 4 and now().hour >= 20 and hold.get("rapor_hafta") != hafta and any(g.get("kayip") is not None for g in hold.get("gecikme", [])):
+        say(gecikme_rapor(hold, 7))
+        hold["rapor_hafta"] = hafta
+        c3 = True
+    hold["gecikme"] = hold.get("gecikme", [])[-300:]
+    c2 = c2 or c3
     if first or c1 or c2:
         save_hold(hold)
     if c1 or c2:
