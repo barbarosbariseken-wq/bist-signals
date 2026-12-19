@@ -197,7 +197,7 @@ def status_text(hold, data):
     lines = []
     for h in hold["hisseler"]:
         s = copy.deepcopy(by.get(h["sym"]) or {})
-        if not s:
+        if not s or not h.get("cost"):
             continue
         if h["sym"] in q:
             s["p"], s["d1"] = q[h["sym"]]["c"], q[h["sym"]]["chg"]
@@ -222,6 +222,10 @@ def check_alerts(hold, data, state):
         base = by.get(sym)
         if not base:
             continue
+        if not h.get("cost"):                      # maliyet bilinmiyorsa son kapanışı maliyet say
+            h["cost"] = base["p"]
+            h["stop"], h["target"] = plan_for(base, base["p"])
+            changed = True
         s = copy.deepcopy(base)
         g = q.get(sym)
         live = bool(g) and (open_now or data.get("referans_gun", "") < today)
