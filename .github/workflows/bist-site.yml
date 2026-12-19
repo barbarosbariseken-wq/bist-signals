@@ -24,6 +24,9 @@ jobs:
       - name: Sanal işlem robotu (canlı)
         run: python sanal_bot.py
         continue-on-error: true
+      - name: Site robotu (trader gibi, sitenin söylediklerini uygular)
+        run: python site_robot.py
+        continue-on-error: true
       - name: Site verisini sakla
         run: |
           if [ -f docs/data.json ]; then
@@ -31,6 +34,7 @@ jobs:
             git config user.email "bist-bot@users.noreply.github.com"
             git add docs/data.json
             [ -f docs/sanal.json ] && git add docs/sanal.json
+            [ -f docs/site_robot.json ] && git add docs/site_robot.json
             if ! git diff --staged --quiet; then
               git commit -m "site verisi"
               git pull --rebase

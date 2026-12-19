@@ -51,7 +51,7 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
         out.append(f"son 5 günde %{d5:.1f}")
     if st and st["r8"] <= -4 and e10 and p < e10 and not out:
         out.append(f"yavaş yavaş eriyor: 8 günde %{st['r8']:.1f}")
-    if st and abs(st["r8"]) <= 3 and st["rng8"] <= 6:
+    if st and abs(st["r8"]) <= 3 and st["rng8"] <= 6 and (days_held is None or days_held >= 8):   # yeni alınmışsa değil
         out.append(f"1,5 haftadır yerinde sayıyor (8 günde %{st['r8']:+.1f}): para boşta bekliyor")
     in_profit = bool(cost and p >= cost * 1.03)
     if not out:

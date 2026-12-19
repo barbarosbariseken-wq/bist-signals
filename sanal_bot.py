@@ -3,7 +3,7 @@ Stratejiler: Al adayları, Tavan serileri (2+ gün), Yükselişe geçenler, Dipt
 Kurallar (hepsine aynı):
   - Giriş: hisse listeye girdiği günün kapanışından. Strateji başına günde en fazla 5 yeni işlem (en likitler),
     her işlem 10.000 TL. Aynı hisseye 5 işlem günü içinde yeniden girilmez; açık pozisyon varken girilmez.
-  - Stop: girişin 2×ATR altı (en az %3, en fazla %10). Hedef: girişin 2R üstü (R = giriş - stop). Süre: 10 işlem günü.
+  - Stop: girişin 2×ATR altı (en az %3, en fazla %10), sonra kademeli (izleyen) stop: yalnızca yukarı. Hedef yok. Süre: 10 işlem günü.
   - Çıkış günlük kapanışlara bakılarak yapılır (stop/hedef/süre). Her işlemden %0,4 alış-satış masrafı düşülür.
 Modlar:
   python sanal_bot.py            -> CANLI: docs/data.json'u okuyup bugünü işler, docs/sanal.json'a yazar
@@ -20,7 +20,7 @@ import sys
 STRATS = {"al": "Al adayları", "tavan": "Tavan serileri", "trader": "Trader", "tir": "Yükselişe geçenler", "kalkis": "Dipten kalkış",
           "rastgele": "Kontrol: rastgele 5 hisse"}
 PIYASA = os.environ.get("SB_PIYASA", "0") == "1"   # piyasa filtresi: BIST 100 50 günlük ortalamasının altındayken yeni alım yok
-CIKIS = os.environ.get("SB_CIKIS", "2R")           # "2R": stop + 2R hedef + süre · "iz": kademeli (izleyen) stop + süre, hedef yok
+CIKIS = os.environ.get("SB_CIKIS", "iz")           # "iz" (varsayılan; testte her listede daha iyi): kademeli stop + süre · "2R": stop + 2R hedef + süre
 SIZE = 10_000.0
 COST = 0.4
 MAX_NEW = 5
@@ -268,7 +268,7 @@ if __name__ == "__main__":
         arg = sys.argv[2] if len(sys.argv) > 2 else "125"
         if "-" in arg:        # tarih verildiyse: o günden bugüne (örn. 2026-10-15), ayrı dosyaya
             run_past(start=arg, out_file=os.path.join("docs", "sanal_" + arg + ("_tut" if RULE == "tut" else "") + (f"_g{HOLD_DAYS}" if HOLD_DAYS != 10 else "")
-                     + ("_piyasa" if PIYASA else "") + ("_iz" if CIKIS == "iz" else "") + ".json"))
+                     + ("_piyasa" if PIYASA else "") + ("_2R" if CIKIS == "2R" else "") + ".json"))
         else:
             run_past(int(arg))
     else:

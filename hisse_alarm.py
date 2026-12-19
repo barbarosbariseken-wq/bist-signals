@@ -330,6 +330,14 @@ def status_text(hold, data):
 
 
 # ---------- alarmlar ----------
+def bd_held(h):
+    try:
+        import numpy as _np
+        return int(_np.busday_count(h.get("date") or str(now().date()), str(now().date())))
+    except Exception:
+        return None
+
+
 def check_alerts(hold, data, state):
     if not hold["hisseler"] or not data:
         return False
@@ -360,7 +368,7 @@ def check_alerts(hold, data, state):
             if base["p"] > h["peak"]:                      # zirveyi kapanışlarla güncelle (alıştan beri)
                 h["peak"] = base["p"]
                 changed = True
-        k = karar(s, h["cost"], h["stop"], data["ayar"]["risk_min"], target=h.get("target"), peak=h.get("peak"))
+        k = karar(s, h["cost"], h["stop"], data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"), peak=h.get("peak"))
         key = hk(sym)
         prev = state.get(key, {})
         old = json.dumps(prev, sort_keys=True)
