@@ -1,7 +1,7 @@
 """Sanal işlem robotu: dört listeyi gerçek para olmadan, aynı kurallarla dener ve hangisinin daha tutarlı olduğunu ölçer.
 Stratejiler: Al adayları, Tavan serileri (2+ gün), Yükselişe geçenler, Dipten kalkış + KONTROL (her gün rastgele 5 likit hisse).
 Kurallar (hepsine aynı):
-  - Giriş: hisse listeye girdiği günün kapanışından. Strateji başına günde en fazla 5 yeni işlem (en likitler),
+  - Giriş: hisse listeye girdiği günün ERTESİ GÜNÜ açılıştan (açılış tavandaysa alınamaz, atlanır; testte kapanıştan alım tavan listesini olduğundan iyi gösterdi). Strateji başına günde en fazla 5 yeni işlem (en likitler),
     her işlem 10.000 TL. Aynı hisseye 5 işlem günü içinde yeniden girilmez; açık pozisyon varken girilmez.
   - Stop: girişin 2×ATR altı (en az %3, en fazla %10), sonra kademeli (izleyen) stop: yalnızca yukarı. Hedef yok. Süre: 10 işlem günü.
   - Çıkış günlük kapanışlara bakılarak yapılır (stop/hedef/süre). Her işlemden %0,4 alış-satış masrafı düşülür.
@@ -20,7 +20,7 @@ import sys
 STRATS = {"al": "Al adayları", "tavan": "Tavan serileri", "trader": "Trader", "tir": "Yükselişe geçenler", "kalkis": "Dipten kalkış",
           "rastgele": "Kontrol: rastgele 5 hisse"}
 PIYASA = os.environ.get("SB_PIYASA", "0") == "1"   # piyasa filtresi: BIST 100 50 günlük ortalamasının altındayken yeni alım yok
-GIRIS = os.environ.get("SB_GIRIS", "kapanis")     # "kapanis": sinyal günü kapanıştan · "acilis": ertesi gün açılıştan (açılış tavandaysa alınamaz, atlanır)
+GIRIS = os.environ.get("SB_GIRIS", "acilis")     # "kapanis": sinyal günü kapanıştan · "acilis": ertesi gün açılıştan (açılış tavandaysa alınamaz, atlanır)
 CIKIS = os.environ.get("SB_CIKIS", "iz")           # "iz" (varsayılan; testte her listede daha iyi): kademeli stop + süre · "2R": stop + 2R hedef + süre
 SIZE = 10_000.0
 COST = 0.4
@@ -197,7 +197,7 @@ def run_live():
         "kalkis": [s["s"] for s in liq if s.get("kalkis")],
         "trader": [s["s"] for s in liq if s.get("trader")],
     }
-    quotes = {s["s"]: (s["p"], s.get("atrp")) for s in stocks if s.get("p")}
+    quotes = {s["s"]: (s["p"], s.get("atrp"), s.get("o"), (s.get("spark") or [None, None])[-2]) for s in stocks if s.get("p")}
     liquid = sorted(s["s"] for s in stocks if (s.get("hacim") or 0) >= 3)
     market_ok = ((d.get("piyasa") or {}).get("endeks") or {}).get("piyasa_ok", True)
     step(state, day, state["gun_sayisi"], members, quotes, liquid, market_ok)
@@ -285,7 +285,7 @@ if __name__ == "__main__":
         arg = sys.argv[2] if len(sys.argv) > 2 else "125"
         if "-" in arg:        # tarih verildiyse: o günden bugüne (örn. 2026-10-15), ayrı dosyaya
             run_past(start=arg, out_file=os.path.join("docs", "sanal_" + arg + ("_tut" if RULE == "tut" else "") + (f"_g{HOLD_DAYS}" if HOLD_DAYS != 10 else "")
-                     + ("_piyasa" if PIYASA else "") + ("_2R" if CIKIS == "2R" else "") + ("_acilis" if GIRIS == "acilis" else "") + ".json"))
+                     + ("_piyasa" if PIYASA else "") + ("_2R" if CIKIS == "2R" else "") + ("_kapanis" if GIRIS == "kapanis" else "") + ".json"))
         else:
             run_past(int(arg))
     else:
