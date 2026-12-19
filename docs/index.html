@@ -2,13 +2,38 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
+<meta name="theme-color" content="#070b12">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BIST Tarama</title>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#1b2430;--mute:#667085;--line:#e4e7ec;--up:#0b7a43;--down:#b42318;--accent:#2457d6;--warn:#b54708;--warnbg:#fff4e5;--chip:#eef2f8}
-@media (prefers-color-scheme:dark){:root{--bg:#10141b;--card:#181e28;--ink:#e8ecf2;--mute:#9aa4b2;--line:#283040;--up:#4cc38a;--down:#ff7b72;--accent:#7aa2ff;--warn:#f5b361;--warnbg:#2b2214;--chip:#222b3a}}
+:root{--bg:#070b12;--card:#0e1522;--card2:#121b2b;--ink:#e6edf5;--mute:#8594a8;--line:#1c2738;--up:#19e68c;--down:#ff4d6a;--accent:#22c7ff;--accent2:#7c5cff;--warn:#ffb547;--warnbg:#2a1f0c;--chip:#162133;--glow:0 0 0 1px rgba(34,199,255,.25),0 8px 30px rgba(34,199,255,.08)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;color:var(--ink);font:15px/1.45 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:
+  radial-gradient(1200px 600px at 10% -10%,rgba(34,199,255,.10),transparent 60%),
+  radial-gradient(900px 500px at 100% 0%,rgba(124,92,255,.10),transparent 60%),
+  linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px) 0 0/100% 32px,
+  linear-gradient(90deg,rgba(255,255,255,.02) 1px,transparent 1px) 0 0/32px 100%,
+  var(--bg);background-attachment:fixed;-webkit-font-smoothing:antialiased}
+table,.card b,#xu,.big,.sc,td{font-variant-numeric:tabular-nums}
+h1{background:linear-gradient(90deg,#22c7ff,#19e68c);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:-.02em}
+.card,.tgroup,.desc,.tablebox,.wk,.verdict,:is(#hold,#sanal),#login .lbox{background:linear-gradient(180deg,var(--card2),var(--card));border-color:var(--line)!important;box-shadow:0 1px 0 rgba(255,255,255,.03) inset}
+:is(#hold,#sanal){border-top:2px solid var(--accent)!important}
+#sanal{border-top-color:var(--accent2)!important}
+.card:hover,.tgroup:hover{box-shadow:var(--glow)}
+.tab{transition:all .15s ease}
+.tab:hover{border-color:var(--accent);color:var(--accent)}
+.tab[aria-selected=true]{background:linear-gradient(90deg,#1aa8ff,#7c5cff)!important;border-color:transparent!important;color:#fff!important;box-shadow:0 4px 18px rgba(34,199,255,.35)}
+.up{color:var(--up)!important;text-shadow:0 0 12px rgba(25,230,140,.25)}.down{color:var(--down)!important;text-shadow:0 0 12px rgba(255,77,106,.2)}
+th{background:var(--card2)!important;color:var(--mute)!important;text-transform:uppercase;font-size:11px!important;letter-spacing:.05em}
+tr.row:hover{background:rgba(34,199,255,.06)!important}
+tr.row td.sym{color:#fff;letter-spacing:.02em}
+.sc{background:rgba(34,199,255,.12)!important;color:var(--accent)!important;border:1px solid rgba(34,199,255,.25)}
+input[type=search],select,input{background:#0a111c!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:8px}
+input:focus,select:focus{outline:none;border-color:var(--accent)!important;box-shadow:0 0 0 3px rgba(34,199,255,.15)}
+.warn{border:1px solid rgba(255,181,71,.25)}
+.verdict{border-left:4px solid var(--accent)!important}
+#xu b{color:#fff}
+a{color:var(--accent)}
 .wrap{max-width:1100px;margin:0 auto;padding:16px}
 h1{font-size:22px;margin:0}
 .sub{color:var(--mute);font-size:13px;margin-top:2px}
@@ -65,21 +90,21 @@ details.desc summary{cursor:pointer;color:var(--ink)}details.desc p{margin:8px 0
 #tradebox button.ghost{background:var(--chip);color:var(--ink)}
 .alarm{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 10px;margin-top:8px}
 .layout{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
-#hold{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:13px}
-#hold h3{margin:0 0 4px;font-size:16px}
-#hold .big{font-size:22px;font-weight:700}
-#hold .badge{display:inline-block;border-radius:8px;padding:4px 10px;font-weight:700;font-size:14px;margin:6px 0}
-#hold .b-tut{background:#e6f6ee;color:var(--up)}#hold .b-dikkat{background:var(--warnbg);color:var(--warn)}#hold .b-degistir{background:#fde8e6;color:var(--down)}
-@media (prefers-color-scheme:dark){#hold .b-tut{background:#143024}#hold .b-degistir{background:#3a1715}}
-#hold ul{margin:4px 0 8px;padding-left:18px}
-#hold .cand{border-top:1px solid var(--line);padding:8px 0}
-#hold .cand:first-child{border-top:0}
-#hold button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
-#hold button.ghost{background:var(--chip);color:var(--ink)}
-#hold input{width:100%;margin:2px 0 6px}
-#hold .row2{display:flex;gap:8px;justify-content:space-between;align-items:center}
-@media (min-width:1200px){.wrap{max-width:1480px}.layout{grid-template-columns:minmax(0,1fr) 340px}#hold{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}}
-@media (max-width:1199px){#hold{order:-1}}
+:is(#hold,#sanal){background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:13px}
+:is(#hold,#sanal) h3{margin:0 0 4px;font-size:16px}
+:is(#hold,#sanal) .big{font-size:22px;font-weight:700}
+:is(#hold,#sanal) .badge{display:inline-block;border-radius:8px;padding:4px 10px;font-weight:700;font-size:14px;margin:6px 0}
+:is(#hold,#sanal) .b-tut{background:rgba(25,230,140,.12);color:var(--up);border:1px solid rgba(25,230,140,.35)}:is(#hold,#sanal) .b-dikkat{background:rgba(255,181,71,.12);color:var(--warn);border:1px solid rgba(255,181,71,.35)}:is(#hold,#sanal) .b-degistir{background:rgba(255,77,106,.12);color:var(--down);border:1px solid rgba(255,77,106,.4)}
+
+:is(#hold,#sanal) ul{margin:4px 0 8px;padding-left:18px}
+:is(#hold,#sanal) .cand{border-top:1px solid var(--line);padding:8px 0}
+:is(#hold,#sanal) .cand:first-child{border-top:0}
+:is(#hold,#sanal) button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
+:is(#hold,#sanal) button.ghost{background:var(--chip);color:var(--ink)}
+:is(#hold,#sanal) input{width:100%;margin:2px 0 6px}
+:is(#hold,#sanal) .row2{display:flex;gap:8px;justify-content:space-between;align-items:center}
+@media (min-width:1200px){.wrap{max-width:1480px}.layout{grid-template-columns:minmax(0,1fr) 340px}#side{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}}
+@media (max-width:1199px){#side{order:-1}}
 .ttl{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
 #xu{font-size:18px;white-space:nowrap}#xu .xul{color:var(--mute);font-size:13px;font-weight:600}#xu .xuc{font-weight:700}
 .row2top{flex-wrap:wrap;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
@@ -105,6 +130,10 @@ details.desc summary{cursor:pointer;color:var(--ink)}details.desc p{margin:8px 0
 svg.spark{display:block;margin:6px 0}
 footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
 @media (max-width:640px){.row2top{flex-direction:column-reverse;align-items:stretch;gap:2px}#who{align-self:flex-end;font-size:12px}.hide-s{display:none}th,td{padding:8px 6px}body{font-size:14px}}
+#side{display:flex;flex-direction:column;gap:12px;min-width:0}
+:is(#hold,#sanal) .b-kar{background:rgba(255,207,92,.12);color:#ffcf5c;border:1px solid rgba(255,207,92,.35)}
+#sanal .pos{border-top:1px solid var(--line);padding:8px 0}#sanal .pos:first-of-type{border-top:0}
+#sanal .sb{display:inline-block;border-radius:6px;padding:1px 7px;font-weight:700;font-size:12px}
 </style>
 </head>
 <body>
@@ -140,7 +169,7 @@ footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
     <p><b>Bilinmeyenler:</b> haber, bilanço, KAP, takas ve sermaye artırımı bilgisi yok. Eşikler tahmindir, listeler tavsiye değildir.</p>
   </details>
   <div id="karne" style="display:none"></div>
-  </div><aside id="hold"></aside></div>
+  </div><aside id="side"><div id="hold"></div><div id="sanal"></div></aside></div>
   <footer>Veri: Yahoo Finance günlük kapanışları ve TradingView hisse listesi. Seans içinde güncellenmez; her işlem günü kapanıştan sonra yenilenir. Portföy bilgileri bu sitede yer almaz.</footer>
 </div>
 <script>
@@ -200,9 +229,9 @@ const TABS = [
   {id:"defter", special:true, label:"📒 Sanal işlemlerim", descLite:"Gerçek para koymadan önce alım-satımlarını burada dene. Satış fiyatını boş bırakırsan işlem açık kalır ve anlık kârını/zararını görürsün.",
    desc:"Üstte robotun dört listeyi kendi kendine denediği sanal hesaplar ve hangisinin daha tutarlı olduğu; altta senin kendi denemelerin. Kendi işlemlerinde satış fiyatını boş bırakırsan işlem açık kalır ve anlık kâr/zararı görünür."},
   {id:"kanit", label:"Kanıt", special:true,
-   desc:"Hangi listeye güvenebilirsin? Her liste son 52 haftada aynı testten geçti: listedeki hisseler ertesi hafta (ve 4 hafta) tüm likit hisselerin ortalamasından iyi gitti mi?"},
+   desc:"Her liste geçmişte gerçekten işe yaradı mı? Listedeki hisseler, aynı dönemde borsadaki ortalama hisseden iyi mi gitti, buna bakar. Sistem her cumartesi bunu yeniden ölçer ve son dönemde tutarlı olan listelere güvenir."},
   {id:"hf", descLite:"Her pazar seçilen ve 4 hafta takip edilen hisseler.", label:"4 haftalık sepet", scoreLabel:"Puan",
-   desc:"Her pazar 20:00'de puanı 60 ve üstü olan TÜM hisseler bir sepet olur ve 4 hafta tutulmuş gibi izlenir. Neden böyle: Kanıt testinde işe yarar görünen tek şey buydu (son bir yılda ortalamayı ayda ~%1,4 geçti; zayıf kanıt). En yüksek puanlı birkaçını seçip bir hafta tutmak ise kaybettirdi. Ayrıntıda seçildiği fiyata göre şu anki getiriyi görürsün; sonuçlar «Haftalık karne»de.",
+   desc:"Her pazar puanı 60+ olan hisseler bir sepete girer ve 4 hafta izlenir. Geçmiş testte işe yarar görünen tek kural buydu (zayıf kanıt). Altta karne: her sepetin 4 hafta sonundaki sonucu, borsa ortalamasıyla karşılaştırmalı.",
    filter:s=>s.hf_pick, score:s=>s.hf_pick.score, why:s=>s.hf_pick.why, empty:"Sepet henüz oluşmadı. İlk sepet pazar 20:00'de hazırlanır."},
   {id:"karne", label:"Haftalık karne", special:true,
    desc:"Sepetler gerçekten işe yarıyor mu? Her sepet 4 hafta sonra cuma günü kesinleşir ve aynı dönemde tüm likit hisselerin ortalamasıyla (kontrol) karşılaştırılır."},
@@ -263,7 +292,8 @@ function render(){
   $("desc").innerHTML = t.id==="trade" ? (isOwner() ? tradeDesc() : esc(t.descLite)) : esc(!isOwner() && t.descLite ? t.descLite : t.desc);
   if (t.special){ $("tradebox").style.display="none"; if (t.id==="defter") return showDefter(); if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
   $("karne").style.display="none"; $("tools").style.display=""; $("tablebox").style.display="";
-  if (t.id==="trade" && isOwner()){ $("tradebox").style.display="block"; $("tradebox").innerHTML = tradePanel(); bindTrade(); } else $("tradebox").style.display="none";
+  if (t.id==="hf" && isOwner()){ $("tradebox").style.display="block"; showKarne("tradebox", true); }
+  else if (t.id==="trade" && isOwner()){ $("tradebox").style.display="block"; $("tradebox").innerHTML = tradePanel(); bindTrade(); } else $("tradebox").style.display="none";
   const cols = COLS.concat(t.extra||[]).concat([{k:"_sc", label:t.scoreLabel, get:s=>t.score(s)==null?-1:t.score(s), cell:s=>{
       const v=t.score(s); return v==null?"–":`<span class="sc">${t.id==="trader"?v+"/10":v}</span>`; }}]);
   const rows = DATA.stocks.filter(t.filter).filter(s=>!query || s.s.includes(query));
@@ -540,8 +570,20 @@ function showTtest(){
 }
 
 
-let KN = null;
+let KN = null, OG = null;
+fetch("ogren.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ OG=j; if (DATA){ renderTabs(); if (tab==="kanit") render(); } }).catch(()=>{});
 fetch("kanit.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ KN=j; if (DATA){ renderTabs(); if (tab==="kanit") render(); } }).catch(()=>{});
+function ogrenBlock(){
+  if (!OG) return "";
+  const ad = k => (OG.siralama.find(r=>r.key===k)||{}).ad || k;
+  const tr = OG.guvenilen||[];
+  let h = `<div class="verdict" style="font-size:15px">🧠 <b>Sistem şu an şunlara güveniyor:</b> ${tr.length?tr.map(k=>"<b>"+esc(ad(k))+"</b>").join(", "):"hiçbiri (yeterince tutarlı liste yok; geçiş adayları 4 haftalık sepetten seçiliyor)"}.<br><span class="sub">Her cumartesi yeniden ölçülür. Son 12 hafta ve son 1 yılda borsa ortalamasını tutarlı şekilde geçen listeler seçilir; «Benim hissem» panelindeki geçiş adayları bu listelerden gelir.</span></div>`;
+  h += `<div class="wk"><table><thead><tr><th>Liste</th><th>Durum</th><th>Son 12 hafta</th><th>Son 1 yıl</th></tr></thead><tbody>`
+    + OG.siralama.filter(r=>!["trader","mom","dip"].includes(r.key)).map(r=>`<tr><td>${esc(r.ad)}</td><td>${r.durum==="güvenilir"||r.durum==="kaçın (çalışıyor)"?"✅ ":r.durum==="şu an çalışmıyor"?"⚠️ ":""}${esc(r.durum)}</td><td>${pct(r.son12,2)}</td><td>${pct(r.tum,2)}</td></tr>`).join("")
+    + `</tbody></table><div class="meta">Sayılar: listedeki hisselerin 4 haftada borsa ortalamasından ne kadar iyi (+) ya da kötü (−) gittiği. «Kaçın» listelerinde eksi iyidir.</div></div>`;
+  if ((OG.gecmis||[]).length) h += `<details class="wk"><summary><b>Sistem ne zaman neyi değiştirdi</b></summary><ul>${OG.gecmis.slice().reverse().map(g=>`<li>${fd(g.tarih)}: ${g.eklenen.length?"eklendi: "+g.eklenen.map(ad).map(esc).join(", ")+" ":""}${g.cikan.length?"çıkarıldı: "+g.cikan.map(ad).map(esc).join(", "):""}${!g.eklenen.length&&!g.cikan.length?"başlangıç":""}</li>`).join("")}</ul></details>`;
+  return h;
+}
 function showKanit(){
   $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
   if (!KN){ $("karne").innerHTML='<div class="empty">Kanıt testi henüz çalışmadı ya da yükleniyor.</div>'; return; }
@@ -551,18 +593,19 @@ function showKanit(){
   const icon = k => k==="umut verici"?"✅":k==="ters çalışıyor"?"❌":k==="az veri"?"…":"❔";
   const good = L.filter(([,v])=>v.karar==="umut verici").map(([,v])=>v.ad);
   const bad = L.filter(([,v])=>v.karar==="ters çalışıyor").map(([,v])=>v.ad);
-  let h = `<div class="verdict" style="font-size:15px"><b>Özet:</b> ${good.length?`Kontrol grubunu yenen (umut verici ama zayıf kanıt): <b>${good.map(esc).join(", ")}</b>. `:"Hiçbir liste kontrol grubunu anlamlı şekilde yenemedi. "}${bad.length?`Ters çalışan (listedekiler ortalamadan anlamlı derecede KÖTÜ gitmiş): <b>${bad.map(esc).join(", ")}</b>. `:""}Geri kalanlar için kanıt yok: işe yarıyor da olabilir, yaramıyor da; şu anki veriyle ayırt edilemiyor.</div>
+  let h = ogrenBlock() + `<details class="wk"><summary><b>Ayrıntılı test tablosu</b></summary><div class="verdict" style="font-size:15px"><b>Özet:</b> ${good.length?`Kontrol grubunu yenen (umut verici ama zayıf kanıt): <b>${good.map(esc).join(", ")}</b>. `:"Hiçbir liste kontrol grubunu anlamlı şekilde yenemedi. "}${bad.length?`Ters çalışan (listedekiler ortalamadan anlamlı derecede KÖTÜ gitmiş): <b>${bad.map(esc).join(", ")}</b>. `:""}Geri kalanlar için kanıt yok: işe yarıyor da olabilir, yaramıyor da; şu anki veriyle ayırt edilemiyor.</div>
   <div class="wk"><table><thead><tr><th></th><th>Liste</th><th>Hafta başına ort. hisse</th><th>Ertesi hafta: kontrole göre fark</th><th>t</th><th>Kontrolü geçtiği hafta</th><th>4 hafta: fark</th><th>t</th></tr></thead><tbody>`
   + L.map(([k,v])=>`<tr><td>${icon(v.karar)}</td><td><b>${esc(v.ad)}</b><div class="sub">${esc(v.karar)}</div></td><td>${fmt(v.ort_hisse,1)}</td><td>${v.fark1==null?"–":pct(v.fark1,2)}</td><td>${v.t1??"–"}</td><td>${v.hafta?v.gecti1+"/"+v.hafta:"–"}</td><td>${v.fark4==null?"–":pct(v.fark4,2)}</td><td>${v.t4??"–"}</td></tr>`).join("")
   + `</tbody></table><div class="meta">Kontrol: aynı hafta tüm likit hisselerin ortalaması (${KN.hafta} hafta, haftalık ort. ${pct(KN.kontrol_r1,2)}). Fark masraf düşülmeden (al-sat masrafı ~%${KN.maliyet}; fark bunu aşmalı). t ≥ 2,5 → umut verici (10 liste birlikte sınandığı için eşik yüksek tutuldu). 4 haftalık t, örtüşmesin diye 4 haftada bir örneklendi.</div></div>
   <details class="wk"><summary><b>Bu tablo nasıl okunur?</b></summary><div class="sub" style="line-height:1.6;margin-top:6px">
   Her pazartesi, o güne kadarki verilerle hangi hisselerin hangi listede olacağı hesaplandı (gelecek görülmeden). Sonra o hisselerin ertesi haftaki getirisi, aynı haftada borsadaki tüm likit hisselerin ortalamasıyla karşılaştırıldı. «Fark» pozitifse liste ortalamadan iyi gitmiş demektir. «t» bu farkın şans olup olmadığını ölçer: 2,5'in altındaysa şanstan ayırt edilemez. ✅ umut verici · ❔ kanıt yok · ❌ ters çalışıyor (o listedeki hisseler ortalamadan kötü gitmiş: «uzak dur» gibi bir listede bu istenen sonuçtur).</div></details>
-  <div class="sub">Test ${fd(KN.ilk)} – ${fd(KN.son)} · üretim ${fd(KN.uretim)} · her cumartesi yenilenir. Hisse listesi bugünün listesidir; geçmiş geleceği garanti etmez.</div>`;
+  <div class="sub">Test ${fd(KN.ilk)} – ${fd(KN.son)} · üretim ${fd(KN.uretim)} · her cumartesi yenilenir. Hisse listesi bugünün listesidir; geçmiş geleceği garanti etmez.</div></details>`;
   $("karne").innerHTML = h;
 }
 
-function showKarne(){
-  $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
+function showKarne(cid, inline){
+  cid = cid || "karne";
+  if (!inline){ $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block"; }
   const K = DATA.karne || {weeks:[], ozet:null};
   let h = "<h3>Canlı karne (gerçek sepetler)</h3>";
   if (!K.weeks.length) h += '<div class="empty">Henüz kayıtlı sepet yok. İlk sepet pazar 20:00\'de oluşur; her sepetin kesin sonucu 4 hafta sonra cuma günü eklenir.</div>';
@@ -574,43 +617,20 @@ function showKarne(){
       <div class="verdict">${K.ozet.hafta<8?"Henüz "+K.ozet.hafta+" sepet tamamlandı: 8 haftadan az veriyle sonuçlar rastlantı olabilir.":"Sonuçlara kontrol grubuyla birlikte bak; tek başına artı getiri, kuralın işe yaradığını göstermez."}</div>`;
     h += K.weeks.slice().reverse().map(w=>weekBlock(w)).join("");
   }
-  h += "<h3>Eski kural: «en iyi 5'i bir hafta tut» geriye dönük testi (artık kullanılmıyor)</h3>";
-  if (BT==="bekle"){ BT="yukleniyor";
-    fetch("backtest.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{BT=j||false; if(tab==="karne") showKarne();}).catch(()=>{BT=false; if(tab==="karne") showKarne();}); }
-  if (BT==="yukleniyor") h += '<div class="empty">Yükleniyor…</div>';
-  else if (!BT) h += '<div class="empty">Henüz geriye dönük test çalıştırılmadı. GitHub → Actions → <b>bist-haftalik-test</b> → Run workflow.</div>';
-  else {
-    const o=BT.ozet;
-    h += `<div class="sub">${esc(o.kapsam||"")} · test üretimi ${fd(BT.uretim)}</div>`;
-    if (o.listeli_hafta){
-      h += `<div class="kgrid"><div class="card"><b>${pct(o.pick_avg,2)}</b><span>seçilenlerin haftalık ort.</span></div>
-        <div class="card"><b>${pct(o.ctrl_avg,2)}</b><span>kontrol: tüm likit hisseler</span></div>
-        <div class="card"><b>${pct(o.idx_avg,2)}</b><span>BIST 100 haftalık ort.</span></div>
-        <div class="card"><b>${o.kontrolu_gecen_hafta}/${o.listeli_hafta}</b><span>haftada kontrolü geçti</span></div>
-        ${o.ic_avg==null?"":`<div class="card"><b>${fmt(o.ic_avg,3)}</b><span>puan–getiri korelasyonu (IC), t=${o.ic_t==null?"–":o.ic_t}, ${o.ic_pozitif_hafta}/${o.ic_hafta} hafta pozitif</span></div>`}
-        <div class="card"><b>%${o.artida_secim}</b><span>artıda biten seçim (${o.secim_sayisi} seçim)</span></div>
-        <div class="card"><b>%${o.stop_orani} / %${o.hedef_orani}</b><span>stop / hedef gören seçim</span></div></div>
-        <div class="verdict">${btVerdict(o)}</div>
-        <div class="sub">Uyarı: hisse listesi bugünün listesidir (borsadan çıkmış hisseler yok); kurallar bu veriye göre ayarlanmadı ama geleceğe dair kanıt da değildir.</div>`;
-      h += "<details class='wk'><summary><b>Hafta hafta sonuçlar</b></summary><table><thead><tr><th>Hafta</th><th>Seçilenler</th><th>Liste</th><th>Kontrol</th><th>BIST100</th></tr></thead><tbody>"
-        + BT.weeks.slice().reverse().map(w=>`<tr><td>${fd(w.week)}</td><td>${w.picks.map(p=>esc(p.sym)+" "+(p.ret>0?"+":"")+p.ret.toFixed(1)).join(", ")||"–"}</td><td>${w.pick_avg==null?"–":pct(w.pick_avg)}</td><td>${pct(w.ctrl_avg)}</td><td>${pct(w.idx)}</td></tr>`).join("")
-        + "</tbody></table></details>";
-    } else h += '<div class="empty">Testte listelenen hafta yok.</div>';
-  }
-  $("karne").innerHTML = h;
+  $(cid).innerHTML = h;
 }
 
 function renderTabs(){
-  const G = {"defter": "Benim", "al": "Sinyaller", "trader": "Sinyaller", "tavan": "Sinyaller", "trade": "Sinyaller", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta", "dus": "Son 1,5 hafta", "kanit": "Kanıt ve haftalık", "hf": "Kanıt ve haftalık", "karne": "Kanıt ve haftalık", "risk": "Diğer", "tum": "Diğer", "dip": "Arşiv", "mom": "Arşiv", "ttest": "Arşiv"};
-  if (!isOwner()) G.hf = "Haftalık";
-  const order = isOwner() ? ["Benim","Kanıt ve haftalık","Sinyaller","Son 1,5 hafta","Diğer","Arşiv"] : ["Benim","Sinyaller","Son 1,5 hafta","Haftalık","Diğer"];
+  const G = {"defter": "Benim", "kanit": "Haftalık", "hf": "Haftalık", "al": "Sinyaller", "tavan": "Sinyaller", "trade": "Sinyaller", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta", "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer"};
+
+  const order = ["Benim","Haftalık","Sinyaller","Son 1,5 hafta","Kaçın","Diğer"];
   const btn = t => {
     const n = t.id==="defter" ? (TS.journal.length?`<small>${TS.journal.length}</small>`:"") : t.special ? "" : `<small>${DATA.stocks.filter(t.filter).length}</small>`;
-    const k = isOwner() && KN && KN.listeler && KN.listeler[t.id];
-    const b = !k ? "" : k.karar==="umut verici" ? " ✅" : k.karar==="ters çalışıyor" ? " ❌" : k.karar==="kanıt yok" ? ' <span title="kanıt yok" style="opacity:.6">?</span>' : "";
+    const o = isOwner() && OG && (OG.siralama||[]).find(r=>r.key===t.id);
+    const b = !o ? "" : (o.durum==="güvenilir" || o.durum==="kaçın (çalışıyor)") ? ' <span title="şu an tutarlı">✅</span>' : o.durum==="şu an çalışmıyor" ? ' <span title="şu an çalışmıyor">⚠️</span>' : "";
     return `<button class="tab" role="tab" aria-selected="${t.id===tab}" data-t="${t.id}">${esc(t.label)}${b}${n}</button>`;
   };
-  $("tabs").innerHTML = order.map(g => `<div class="tgroup${g==="Arşiv"?" arsiv":""}"><div class="gl">${g}</div><div class="row">${TABS.filter(t=>tabVisible(t) && (G[t.id]||"Diğer")===g).map(btn).join("")}</div></div>`).join("");
+  $("tabs").innerHTML = order.filter(g=>TABS.some(t=>tabVisible(t) && G[t.id]===g)).map(g => `<div class="tgroup"><div class="gl">${g}</div><div class="row">${TABS.filter(t=>tabVisible(t) && (G[t.id]||"Diğer")===g).map(btn).join("")}</div></div>`).join("");
   $("tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
     tab=b.dataset.t; sortKey=null; openSym=null; history.replaceState(null,"","#"+tab); renderTabs(); render(); });
 }
@@ -679,6 +699,48 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   const level = bad.length ? "degistir" : kar.length ? "kar" : warn.length ? "dikkat" : "tut";
   return {level, bad, kar, warn, good, stop, trail};
 }
+function withCtx(ctx, fn){ const saved = HOLD; HOLD = Object.assign({}, HOLD, ctx); try { return fn(); } finally { HOLD = saved; } }
+let sanalAdd = false;
+function renderSanal(){
+  const el = $("sanal"); if (!el || !DATA) return;
+  const by = Object.fromEntries(DATA.stocks.map(x=>[x.s,x]));
+  const open = TS.journal.map((j,i)=>Object.assign({i}, j)).filter(j=>!(j.sell>0));
+  let h = `<div class="row2"><h3>📒 Sanal pozisyonlarım</h3><button class="ghost" id="sv_add">${sanalAdd?"Kapat":"+ Sanal al"}</button></div>`;
+  if (sanalAdd) h += `<div class="row2" style="gap:6px;margin:6px 0"><input id="sv_sym" placeholder="Hisse" style="width:40%" autocapitalize="characters"><input id="sv_qty" placeholder="Adet" value="100" inputmode="numeric" style="width:30%"><button id="sv_go">Al</button></div><div class="sub">Şu anki fiyattan sanal olarak alınır; satış planı otomatik kurulur.</div>`;
+  if (!open.length) h += `<div class="sub" style="margin-top:6px">Açık sanal işlemin yok. «+ Sanal al» ile gerçek para koymadan bir hisseyi takibe al; sistem SANFM'deki gibi ne zaman çıkacağını söyler.</div>`;
+  let changed = false;
+  for (const j of open){
+    const base = by[j.sym];
+    if (!base){ h += `<div class="pos"><b>${esc(j.sym)}</b> <span class="sub">listede yok</span></div>`; continue; }
+    const g = GI && DATA.referans_gun < GI.gun ? (GI.hisseler||{})[j.sym] : null;
+    const s = g ? Object.assign({}, base, {p:g.c, d1:g.chg}) : base;
+    const ctx = {sym:j.sym, cost:j.buy, stop:null, date:j.d, plan:j.plan||null};
+    if (!ctx.plan){ ctx.plan = withCtx(ctx, ()=>makePlan(base)); TS.journal[j.i].plan = ctx.plan; changed = true; }
+    const v = withCtx(ctx, ()=>holdVerdict(s));
+    const lab = {tut:"✅ TUT", dikkat:"⚠️ DİKKAT", kar:"💰 KÂR AL", degistir:"🚨 ÇIK"}[v.level];
+    const r = (s.p/j.buy-1)*100 - TS.cost, tl = (s.p-j.buy)*j.qty - j.buy*j.qty*TS.cost/100;
+    const why = (v.bad[0]||v.kar[0]||v.warn[0]||v.good[0]||"");
+    const P = ctx.plan;
+    h += `<div class="pos"><div class="row2"><b>${esc(j.sym)} <span class="sub">${j.qty} adet · ${fmt(j.buy)}</span></b><span class="sb b-${v.level}">${lab}</span></div>
+      <div class="sub">şimdi ${fmt(s.p)} · ${pct(r,1)} · <b class="${tl>=0?"up":"down"}">${fmt(tl,0)} TL</b></div>
+      ${why?`<div class="sub">${esc(why)}</div>`:""}
+      ${P?`<div class="sub">🛑 ${fmt(v.stop)} · 🎯 ${fmt(P.t1)} · ⏳ ${fd(P.deadline)}</div>`:""}
+      <div style="margin-top:4px"><button class="sv_close${v.level==="degistir"||v.level==="kar"?"":" ghost"}" data-i="${j.i}">Kapat</button></div></div>`;
+  }
+  if (changed) saveTS();
+  h += `<div style="margin-top:8px"><a href="#defter" onclick="goTab('defter');return false" class="sub">Tüm sanal işlemler ve robot karşılaştırması →</a></div>`;
+  el.innerHTML = h;
+  $("sv_add").onclick = ()=>{ sanalAdd=!sanalAdd; renderSanal(); };
+  if ($("sv_go")) $("sv_go").onclick = ()=>{
+    const sym=$("sv_sym").value.trim().toUpperCase(), qty=nz($("sv_qty").value); const p=livePrice(sym);
+    if (!sym || !(qty>0)) { alert("Hisse ve adet gerekli."); return; }
+    if (!p) { alert(sym+" listede bulunamadı."); return; }
+    TS.journal.push({d:todayTR(), sym, buy:p, qty, sell:null}); saveTS(); sanalAdd=false; renderSanal(); if (tab==="defter") render(); renderTabs(); };
+  document.querySelectorAll("#sanal .sv_close").forEach(b=>b.onclick=()=>{ const j=TS.journal[+b.dataset.i]; const p=livePrice(j.sym);
+    const a=prompt(`${j.sym} kaç TL'den kapansın?`, p?String(p).replace(".",","):""); if (a===null) return; const v=nz(a); if(!(v>0)) return;
+    j.sell=v; j.dc=todayTR(); saveTS(); renderSanal(); if (tab==="defter") render(); });
+}
+
 function renderHold(){
   const el = $("hold"); if (!el || !DATA) return;
   const by = Object.fromEntries(DATA.stocks.map(x=>[x.s,x]));
@@ -739,10 +801,8 @@ function renderHold(){
     h += `<details style="margin-top:8px"><summary><b>Geçiş geçmişi (${HOLD.history.length})</b></summary><ul>`
       + HOLD.history.slice().reverse().map(x=>`<li>${esc(x.date)}: ${esc(x.from)} → ${esc(x.to)} (${fmt(x.price)} TL)${x.fromCost&&x.exit?` · ${esc(x.from)} sonucu ${pct((x.exit/x.fromCost-1)*100)}`:""}</li>`).join("") + `</ul></details>`;
   }
-  { const st=journalStats(), op=TS.journal.filter(j=>!(j.sell>0)).length;
-    h += `<div style="margin-top:10px;padding:8px;border-radius:8px;background:var(--chip)"><a href="#defter" onclick="goTab('defter');return false"><b>📒 Sanal işlemlerim</b></a> <span class="sub">${st.n||op?`${st.n} kapanmış${st.n?` (toplam ${fmt(st.total,0)} TL)`:""} · ${op} açık`:"gerçek para koymadan dene"}</span></div>`; }
   if (isOwner()) h += `<div class="sub" style="margin-top:8px">Bu panel sadece bu cihazda saklanır. Telegram uyarıları için GitHub'da PORTFOY secret'ına şunu yaz: <code>${esc(HOLD.sym)} ${HOLD.cost?String(HOLD.cost).replace(".",","):"MALİYET"} ADET ${HOLD.plan?String(HOLD.plan.stop0).replace(".",","):"-"} ${HOLD.plan?String(HOLD.plan.t1).replace(".",","):"-"}</code> (stop ve hedef dahil)</div>`;
-  el.innerHTML = h; bindHold();
+  el.innerHTML = h; bindHold(); renderSanal();
 }
 function bindHold(){
   if ($("h_edit")) $("h_edit").onclick = ()=>{ editHold=!editHold; renderHold(); };
@@ -791,8 +851,9 @@ function refreshAll(){
 let USER = null;
 const OWNERS = ["barbarosbaris.eken"];
 const isOwner = () => OWNERS.includes(USER);
-const LITE_HIDE = new Set(["kanit","karne","ttest","dip","mom"]);   // arkadaş görünümünde gizli
-const tabVisible = t => isOwner() || !LITE_HIDE.has(t.id);
+const HIDE_ALL = new Set(["karne","ttest","dip","mom","trader"]);   // sadeleştirme: menüden kaldırıldı
+const LITE_HIDE = new Set(["kanit"]);   // arkadaş görünümünde gizli
+const tabVisible = t => !HIDE_ALL.has(t.id) && (isOwner() || !LITE_HIDE.has(t.id));
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = str => Uint8Array.from(atob(str), c=>c.charCodeAt(0));
 async function pbkdf2(pw, saltBytes, iter){
