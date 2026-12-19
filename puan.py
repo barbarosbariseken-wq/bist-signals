@@ -18,7 +18,7 @@ def uyelik(x):
     return {"al": bool(x.get("al")), "tavan": (x.get("tavan") or 0) >= 2, "trade": bool(x.get("trade")),
             "trader": bool(x.get("trader")), "tir": bool(x.get("tir")), "yatay": bool(x.get("yatay")),
             "kalkis": bool(x.get("kalkis")), "hf": bool(x.get("hf") and x["hf"]["score"] >= 60),
-            "mom": bool(x.get("mom")), "dip": bool(x.get("dip"))}
+            "mom": bool(x.get("mom")), "dip": bool(x.get("dip")), "tut": bool(x.get("tut"))}
 
 
 def parcalar(x, guvenilen):

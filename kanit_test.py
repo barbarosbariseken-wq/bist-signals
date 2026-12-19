@@ -26,8 +26,19 @@ OUT = os.path.join("docs", "kanit.json")
 LISTS = {
     "al": "Al adayları", "trader": "Trader", "tavan": "Tavan serileri", "trade": "Trade", "tir": "Yükselişe geçenler",
     "yatay": "Dipte yatay bekleyenler", "kalkis": "Dipten kalkış", "dus": "Düşüşe devam edenler", "hf": "Bu hafta iyi gider (puan ≥ 60)",
-    "dip": "Dipler", "risk": "Uzak dur", "mom": "Momentum (6 ay, aday)",
+    "dip": "Dipler", "risk": "Uzak dur", "mom": "Momentum (6 ay, aday)", "tut": "Tut listesi",
 }
+
+
+def tut_member(df, idx_ret20):
+    """Sitedeki Tut listesi kuralı: trend sağlam (fiyat > 10g > 20g ort.), hacim >= 5 M TL, 'Benim hissem' kararı TUT."""
+    from site_uret import RISK_MIN, build
+    from tut_karar import karar
+    t = df.attrs.get("sym", "X")
+    x = build(t, df, idx_ret20)
+    if not (x.get("e10") and x.get("e20") and x["p"] > x["e10"] > x["e20"]) or (x.get("hacim") or 0) < 5:
+        return False
+    return karar(x, None, None, RISK_MIN)["seviye"] == "tut"
 
 
 def memberships(df, idx_ret20):
@@ -82,6 +93,11 @@ def memberships(df, idx_ret20):
         t_ = trader_check(df, idx_ret20)
         if t_ and t_["n"] >= TRADER_MIN:
             m.add("trader")
+    except Exception:
+        pass
+    try:
+        if tut_member(df, idx_ret20):
+            m.add("tut")
     except Exception:
         pass
     mom = (float(c.iloc[-22]) / float(c.iloc[-127]) - 1) * 100 if len(c) >= 127 else None

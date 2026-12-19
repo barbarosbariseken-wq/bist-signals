@@ -632,7 +632,8 @@ def candidates(stocks, n=8):
               "trade": lambda x: bool(x.get("trade")), "tir": lambda x: bool(x.get("tir")),
               "yatay": lambda x: bool(x.get("yatay")), "kalkis": lambda x: bool(x.get("kalkis")),
               "hf": lambda x: bool(x.get("hf") and x["hf"]["score"] >= WEEK_MIN), "trader": lambda x: bool(x.get("trader")),
-              "mom": lambda x: bool(x.get("mom")), "dip": lambda x: bool(x.get("dip"))}
+              "mom": lambda x: bool(x.get("mom")), "dip": lambda x: bool(x.get("dip")),
+              "tut": lambda x: bool(x.get("tut"))}
     sources = [t for t in trusted if t in member] or ["hf"]      # öğrenen katman bir şey seçmediyse 4 haftalık sepet
     def check(x, in_list):
         hf = x.get("hf")
@@ -757,10 +758,6 @@ def run():
             guv = json.load(f).get("guvenilen") or []
     except Exception:
         guv = []
-    W = ayar_oku()
-    for x in stocks:
-        pc = parcalar(x, guv)
-        x["buy"] = {"sc": puan(pc, W), "why": neden(pc, W)}
     # TUT listesi: elinde olsa "Benim hissem" paneli TUT derdi (ÇIK / KÂR AL / DİKKAT sinyali yok) ve trend sağlam
     from tut_karar import karar
     for x in stocks:
@@ -770,10 +767,17 @@ def run():
                 continue
             k = karar(x, None, None, RISK_MIN)
             if k["seviye"] == "tut":
-                x["tut"] = {"score": x["buy"]["sc"], "stop": k["stop"], "stop_neden": k["stop_neden"],
+                x["tut"] = {"score": 0, "stop": k["stop"], "stop_neden": k["stop_neden"],
                             "why": k["iyi"] + [f"RSI {x.get('rsi') or 0:.0f}", f"kademeli stop {k['stop']:.2f} ({k['stop_neden']})"]}
         except Exception as e:
             print("tut hesap hatası", x["s"], repr(e))
+    W = ayar_oku()
+    for x in stocks:
+        pc = parcalar(x, guv)
+        x["buy"] = {"sc": puan(pc, W), "why": neden(pc, W)}
+    for x in stocks:
+        if x.get("tut"):
+            x["tut"]["score"] = x["buy"]["sc"]
     ref_date = max(df.index[-1] for df in frames.values())
     mark_new(stocks, load_previous())
     by_sym = {x["s"]: x for x in stocks}

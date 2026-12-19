@@ -11,7 +11,7 @@ from datetime import date
 
 KANIT = os.path.join("docs", "kanit.json")
 OUT = os.path.join("docs", "ogren.json")
-BUY_LISTS = ["al", "tavan", "trade", "tir", "yatay", "kalkis", "hf", "trader", "mom", "dip"]
+BUY_LISTS = ["al", "tavan", "trade", "tir", "yatay", "kalkis", "hf", "trader", "mom", "dip", "tut"]
 AVOID_LISTS = ["risk", "dus"]          # bunlarda listedekilerin KÖTÜ gitmesi istenen sonuçtur
 RECENT = 12
 SHRINK = 8
