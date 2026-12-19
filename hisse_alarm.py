@@ -276,6 +276,13 @@ def run_command(text, hold, data, state, by):
         h["target"] = h.get("target") or plan_for(x, h["cost"])[1]
         say(f"✅ {h['sym']} alış tarihi {d} oldu. Alıştan beri en yüksek kapanış {h['peak']:.2f} (stop buna göre). "
             f"Süre: {SURE_GUN} işlem günü bu tarihten sayılıyor.")
+    elif cmd == "/lot" and len(parts) >= 2 and hold["hisseler"]:
+        l = int(num(parts[1].replace(".", "")) or 0)
+        if l > 0:
+            h = hold["hisseler"][0]
+            h["lot"] = l
+            p = cur_price(h["sym"], by) or h["cost"]
+            say(f"✅ {h['sym']} {l} lot · değer ≈ {l * p:,.0f} TL · kâr/zarar ≈ {l * (p - h['cost']):+,.0f} TL".replace(",", "."))
     elif cmd == "/sermaye" and len(parts) >= 2:
         c = num(parts[1].replace(".", "").replace(" ", ""))
         if c and c > 0:
@@ -294,7 +301,7 @@ def run_command(text, hold, data, state, by):
         say(status_text(hold, data) or "Şu an izlenen hisse yok. Yeni hisse: /gec SEMBOL")
     elif cmd in ("/yardim", "/yardım", "/start", "/help"):
         say("Komutlar:\n/gec PGSUS [fiyat] – o hisseye geçtim\n/sat [fiyat] – sattım, nakitteyim\n/maliyet 6,01 – maliyetimi düzelt\n"
-            "/tarih 16.12 – alış tarihimi düzelt\n/sermaye 100000 – lot hesabı için\n/risk 1 – işlem başına risk %\n"
+            "/tarih 16.12 – alış tarihimi düzelt\n/lot 9130 – kaç lotum var\n/sermaye 100000 – lot hesabı için\n/risk 1 – işlem başına risk %\n"
             "/durum – şu anki durum\n/karne – gerçek işlemlerim\n/gecikme – canlı veri bana ne kazandırırdı?")
 
 
@@ -324,6 +331,8 @@ def status_text(hold, data):
             s["p"], s["d1"] = q[h["sym"]]["c"], q[h["sym"]]["chg"]
         k = karar(s, h["cost"], h["stop"], data["ayar"]["risk_min"], target=h.get("target"), peak=h.get("peak"))
         lvl = {"cik": "🚨 ÇIK", "kar": "💰 KÂR AL", "dikkat": "⚠️ DİKKAT", "tut": "✅ TUT"}[k["seviye"]]
+        if h.get("lot"):
+            lines.append(f"💼 {h['lot']} lot · değer {h['lot'] * s['p']:,.0f} TL · kâr/zarar {h['lot'] * (s['p'] - h['cost']):+,.0f} TL".replace(",", "."))
         lines.append(f"{h['sym']} {s['p']:.2f} TL (gün %{s['d1']:+.1f}) · maliyete göre %{(s['p'] / h['cost'] - 1) * 100:+.1f}\n"
                      f"{lvl} · stop {k['stop']:.2f} ({k['stop_neden']}) · hedef {h.get('target') or 0:.2f}")
     return "\n".join(lines)
@@ -537,7 +546,7 @@ def site_ozet(hold, data, state):
         except Exception:
             bd = 0
         hs.append({"sym": h["sym"], "cost": h.get("cost"), "stop": h.get("stop"), "target": h.get("target"),
-                   "date": h.get("date"), "peak": h.get("peak"), "gun": bd, "sure": SURE_GUN, "durum": prev.get("lvl"),
+                   "date": h.get("date"), "peak": h.get("peak"), "gun": bd, "lot": h.get("lot"), "sure": SURE_GUN, "durum": prev.get("lvl"),
                    "son_fiyat": (by.get(h["sym"]) or {}).get("p")})
     ol = [g for g in hold.get("gecikme", []) if g.get("kayip") is not None]
     k = [g["kayip"] for g in ol]

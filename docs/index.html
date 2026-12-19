@@ -16,8 +16,8 @@ body{margin:0;color:var(--ink);font:15px/1.45 "Inter",system-ui,-apple-system,"S
   var(--bg);background-attachment:fixed;-webkit-font-smoothing:antialiased}
 table,.card b,#xu,.big,.sc,td{font-variant-numeric:tabular-nums}
 h1{background:linear-gradient(90deg,#22c7ff,#19e68c);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:-.02em}
-.card,.tgroup,.desc,.tablebox,.wk,.verdict,:is(#hold,#sanal,#alarm,#srobot),#login .lbox{background:linear-gradient(180deg,var(--card2),var(--card));border-color:var(--line)!important;box-shadow:0 1px 0 rgba(255,255,255,.03) inset}
-:is(#hold,#sanal,#alarm,#srobot){border-top:2px solid var(--accent)!important}
+.card,.tgroup,.desc,.tablebox,.wk,.verdict,:is(#hold,#sanal,#alarm,#srobot,#hedef),#login .lbox{background:linear-gradient(180deg,var(--card2),var(--card));border-color:var(--line)!important;box-shadow:0 1px 0 rgba(255,255,255,.03) inset}
+:is(#hold,#sanal,#alarm,#srobot,#hedef){border-top:2px solid var(--accent)!important}
 #sanal{border-top-color:var(--accent2)!important}
 .card:hover,.tgroup:hover{box-shadow:var(--glow)}
 .tab{transition:all .15s ease}
@@ -90,19 +90,19 @@ details.desc summary{cursor:pointer;color:var(--ink)}details.desc p{margin:8px 0
 #tradebox button.ghost{background:var(--chip);color:var(--ink)}
 .alarm{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 10px;margin-top:8px}
 .layout{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
-:is(#hold,#sanal,#alarm,#srobot){background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:13px}
-:is(#hold,#sanal,#alarm,#srobot) h3{margin:0 0 4px;font-size:16px}
-:is(#hold,#sanal,#alarm,#srobot) .big{font-size:22px;font-weight:700}
-:is(#hold,#sanal,#alarm,#srobot) .badge{display:inline-block;border-radius:8px;padding:4px 10px;font-weight:700;font-size:14px;margin:6px 0}
-:is(#hold,#sanal,#alarm,#srobot) .b-tut{background:rgba(25,230,140,.12);color:var(--up);border:1px solid rgba(25,230,140,.35)}:is(#hold,#sanal,#alarm,#srobot) .b-dikkat{background:rgba(255,181,71,.12);color:var(--warn);border:1px solid rgba(255,181,71,.35)}:is(#hold,#sanal,#alarm,#srobot) .b-degistir{background:rgba(255,77,106,.12);color:var(--down);border:1px solid rgba(255,77,106,.4)}
+:is(#hold,#sanal,#alarm,#srobot,#hedef){background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:13px}
+:is(#hold,#sanal,#alarm,#srobot,#hedef) h3{margin:0 0 4px;font-size:16px}
+:is(#hold,#sanal,#alarm,#srobot,#hedef) .big{font-size:22px;font-weight:700}
+:is(#hold,#sanal,#alarm,#srobot,#hedef) .badge{display:inline-block;border-radius:8px;padding:4px 10px;font-weight:700;font-size:14px;margin:6px 0}
+:is(#hold,#sanal,#alarm,#srobot,#hedef) .b-tut{background:rgba(25,230,140,.12);color:var(--up);border:1px solid rgba(25,230,140,.35)}:is(#hold,#sanal,#alarm,#srobot,#hedef) .b-dikkat{background:rgba(255,181,71,.12);color:var(--warn);border:1px solid rgba(255,181,71,.35)}:is(#hold,#sanal,#alarm,#srobot,#hedef) .b-degistir{background:rgba(255,77,106,.12);color:var(--down);border:1px solid rgba(255,77,106,.4)}
 
-:is(#hold,#sanal,#alarm,#srobot) ul{margin:4px 0 8px;padding-left:18px}
-:is(#hold,#sanal,#alarm,#srobot) .cand{border-top:1px solid var(--line);padding:8px 0}
-:is(#hold,#sanal,#alarm,#srobot) .cand:first-child{border-top:0}
-:is(#hold,#sanal,#alarm,#srobot) button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
-:is(#hold,#sanal,#alarm,#srobot) button.ghost{background:var(--chip);color:var(--ink)}
-:is(#hold,#sanal,#alarm,#srobot) input{width:100%;margin:2px 0 6px}
-:is(#hold,#sanal,#alarm,#srobot) .row2{display:flex;gap:8px;justify-content:space-between;align-items:center}
+:is(#hold,#sanal,#alarm,#srobot,#hedef) ul{margin:4px 0 8px;padding-left:18px}
+:is(#hold,#sanal,#alarm,#srobot,#hedef) .cand{border-top:1px solid var(--line);padding:8px 0}
+:is(#hold,#sanal,#alarm,#srobot,#hedef) .cand:first-child{border-top:0}
+:is(#hold,#sanal,#alarm,#srobot,#hedef) button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
+:is(#hold,#sanal,#alarm,#srobot,#hedef) button.ghost{background:var(--chip);color:var(--ink)}
+:is(#hold,#sanal,#alarm,#srobot,#hedef) input{width:100%;margin:2px 0 6px}
+:is(#hold,#sanal,#alarm,#srobot,#hedef) .row2{display:flex;gap:8px;justify-content:space-between;align-items:center}
 @media (min-width:1200px){.wrap{max-width:1480px}.layout{grid-template-columns:minmax(0,1fr) 340px}#side{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}}
 @media (max-width:1199px){#side{order:-1}}
 .ttl{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
@@ -131,7 +131,7 @@ svg.spark{display:block;margin:6px 0}
 footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
 @media (max-width:640px){.row2top{flex-direction:column-reverse;align-items:stretch;gap:2px}#who{align-self:flex-end;font-size:12px}.hide-s{display:none}th,td{padding:8px 6px}body{font-size:14px}}
 #side{display:flex;flex-direction:column;gap:12px;min-width:0}
-:is(#hold,#sanal,#alarm,#srobot) .b-kar{background:rgba(255,207,92,.12);color:#ffcf5c;border:1px solid rgba(255,207,92,.35)}
+:is(#hold,#sanal,#alarm,#srobot,#hedef) .b-kar{background:rgba(255,207,92,.12);color:#ffcf5c;border:1px solid rgba(255,207,92,.35)}
 #sanal .pos{border-top:1px solid var(--line);padding:8px 0}#sanal .pos:first-of-type{border-top:0}
 #sanal .sb{display:inline-block;border-radius:6px;padding:1px 7px;font-weight:700;font-size:12px}
 
@@ -149,7 +149,7 @@ footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
 }
 @media (max-width:1199px){
  #side{display:contents}
- #hold{order:0}#alarm{order:0}#nav{order:1}.main{order:2}#sanal{order:3}#srobot{order:4}#robot{order:5}
+ #hold{order:0}#hedef{order:0}#alarm{order:0}#nav{order:1}.main{order:2}#sanal{order:3}#srobot{order:4}#robot{order:5}
 }
 #robot{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-top:2px solid #19e68c;border-radius:14px;padding:12px;font-size:13px}
 #robot h3{margin:0 0 6px;font-size:16px}
@@ -162,8 +162,8 @@ footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
 .live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#19e68c;animation:pulse 1.8s infinite;margin-right:6px;vertical-align:middle}
 @keyframes shine{0%{background-position:0% 50%}100%{background-position:200% 50%}}
 h1{background:linear-gradient(90deg,#22c7ff,#19e68c,#7c5cff,#22c7ff)!important;background-size:200% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;animation:shine 8s linear infinite}
-.card,.tgroup,.wk,:is(#hold,#sanal,#alarm,#srobot),#robot{transition:transform .2s ease,box-shadow .2s ease}
-.card:hover,:is(#hold,#sanal,#alarm,#srobot):hover,#robot:hover{transform:translateY(-2px)}
+.card,.tgroup,.wk,:is(#hold,#sanal,#alarm,#srobot,#hedef),#robot{transition:transform .2s ease,box-shadow .2s ease}
+.card:hover,:is(#hold,#sanal,#alarm,#srobot,#hedef):hover,#robot:hover{transform:translateY(-2px)}
 tr.row{transition:background .15s}
 /* ---- kayan bant ---- */
 #tape{overflow:hidden;border-bottom:1px solid var(--line);background:rgba(8,13,22,.85);backdrop-filter:blur(6px);position:sticky;top:0;z-index:20;height:30px}
@@ -219,7 +219,7 @@ tr.row.top td.sym{box-shadow:inset 3px 0 0 #19e68c}
     <p><b>Bilinmeyenler:</b> haber, bilanço, KAP, takas ve sermaye artırımı bilgisi yok. Eşikler tahmindir, listeler tavsiye değildir.</p>
   </details>
   <div id="karne" style="display:none"></div>
-  </div><aside id="side"><div id="hold"></div><div id="alarm" style="display:none"></div><div id="sanal"></div><div id="srobot"></div><div id="robot"></div></aside></div>
+  </div><aside id="side"><div id="hold"></div><div id="hedef"></div><div id="alarm" style="display:none"></div><div id="sanal"></div><div id="srobot"></div><div id="robot"></div></aside></div>
   <footer>Veri: Yahoo Finance günlük kapanışları ve TradingView hisse listesi. Seans içinde güncellenmez; her işlem günü kapanıştan sonra yenilenir. Portföy bilgileri bu sitede yer almaz.</footer>
 </div>
 <script>
@@ -938,7 +938,61 @@ function lotInfo(p, stop){
   const lot = Math.floor(Math.min(cap*rp/100/(p-stop), cap/p));
   return `<div class="sub">📐 <b>${lot} lot</b> (≈${fmt(lot*p,0)} TL) · stop çalışırsa en fazla ${fmt(lot*(p-stop),0)} TL kayıp (sermayenin %${fmt(rp,1)}'i)</div>`;
 }
+// ---------- 🎯 Hedef takibi: portföy değeri, hedefe kalan çarpan ve tavan sayısı ----------
+const HD_DEF = {hedef:1300000, dip:50000, nakit:0, kayit:[]};
+function hedefState(){ TS.hedef = Object.assign({}, HD_DEF, TS.hedef||{}); return TS.hedef; }
+function portfoyDeger(){
+  const H = hedefState();
+  const p = HOLD.sym ? livePrice(HOLD.sym) : null;
+  const srv = ((SV && SV.alarm && SV.alarm.veri && SV.alarm.veri.hisseler) || []).find(x=>x.sym===HOLD.sym);
+  if (!HOLD.lot && srv && srv.lot) HOLD.lot = srv.lot;        // Telegram'da /lot ile girildiyse
+  const hisse = HOLD.lot && p ? HOLD.lot * p : 0;
+  return {hisse, nakit: +H.nakit||0, toplam: hisse + (+H.nakit||0), p};
+}
+function renderHedef(){
+  const el = $("hedef"); if (!el || !DATA || !isOwner()) { if (el) el.style.display="none"; return; }
+  el.style.display = "";
+  const H = hedefState(), v = portfoyDeger(), now = v.toplam;
+  let h = `<div class="row2"><h3>🎯 Hedef: ${fmt(H.hedef,0)} TL</h3><button class="ghost" id="hd_edit">${editHedef?"Kapat":"Ayarla"}</button></div>`;
+  if (editHedef){
+    h += `<label>Hedef (TL)<input id="hd_h" inputmode="numeric" value="${H.hedef}"></label>
+      <label>Başlangıç noktası / dip (TL)<input id="hd_d" inputmode="numeric" value="${H.dip}"></label>
+      <label>Hisse dışı nakit (TL)<input id="hd_n" inputmode="numeric" value="${H.nakit||0}"></label>
+      <div class="sub">Hisse değeri "Benim hissem"deki lot × güncel fiyattan otomatik hesaplanır.</div>
+      <button id="hd_save">Kaydet</button>`;
+  }
+  if (!now){ el.innerHTML = h + `<div class="sub">"Benim hissem" → Düzenle'den lot sayını gir (ve varsa hisse dışı nakdi buradan), ilerleme otomatik hesaplansın.</div>`; bindHedef(); return; }
+  // günlük kayıt (grafik için)
+  const today = todayTR(), K = H.kayit = (H.kayit||[]).filter(k=>k[0]!==today); K.push([today, Math.round(now)]);
+  if (K.length > 400) K.splice(0, K.length-400);
+  if (H._son !== today){ H._son = today; saveTS(); }
+  const lin = Math.min(100, now / H.hedef * 100);
+  const lg = now <= H.dip ? 0 : Math.min(100, Math.log(now/H.dip) / Math.log(H.hedef/H.dip) * 100);
+  const kat = H.hedef / now, tavan = kat > 1 ? Math.ceil(Math.log(kat)/Math.log(1.10)) : 0;
+  const ay = r => kat > 1 ? Math.ceil(Math.log(kat)/Math.log(1+r)) : 0;
+  const ms = [100000, 250000, 500000, 1000000, H.hedef].filter((x,i,a)=>x>H.dip && a.indexOf(x)===i).sort((a,b)=>a-b);
+  const bar = (w, col) => `<div style="height:12px;border-radius:7px;background:var(--line);overflow:hidden;margin:4px 0"><div style="height:100%;width:${Math.max(1,w).toFixed(1)}%;background:${col};transition:width .8s"></div></div>`;
+  h += `<div class="big">${fmt(now,0)} TL <span class="sub" style="font-size:13px">${v.hisse?`${esc(HOLD.sym)} ${fmt(HOLD.lot,0)} lot × ${fmt(v.p)}`:""}${v.nakit?` + nakit ${fmt(v.nakit,0)}`:""}</span></div>
+    <div class="sub">Yolun <b>%${fmt(lg,1)}</b>'i (dip ${fmt(H.dip,0)} → hedef, çarpan olarak)</div>${bar(lg,"linear-gradient(90deg,var(--accent),var(--up))")}
+    <div class="sub">Tutar olarak hedefin %${fmt(lin,1)}'i</div>${bar(lin,"var(--accent)")}
+    <div style="margin-top:6px">Kalan: <b>${fmt(Math.max(0,H.hedef-now),0)} TL</b> · <b>${fmt(kat,1)} kat</b></div>
+    <div class="sub">🚀 Üst üste <b>${tavan} tavan</b> (%10) gerekir · ayda %10 ile ${ay(0.10)} ay · ayda %5 ile ${ay(0.05)} ay (~${fmt(ay(0.05)/12,1)} yıl) · ayda %3 ile ${ay(0.03)} ay</div>
+    <div class="sub" style="margin-top:4px">${ms.map(m=>`${now>=m?"✅":"⬜"} ${m>=1e6?fmt(m/1e6,m%1e6?1:0)+" M":fmt(m/1e3,0)+" bin"}`).join(" · ")}</div>`;
+  if (K.length > 1) h += miniChart(K.map(k=>k[1]), [{v:H.dip}]);
+  h += `<div class="sub" style="margin-top:4px">Gerçekçi hedef: önce bir sonraki kilometre taşı. Büyük kaybı hızla geri almaya çalışmak riski büyütür; stoplara ve lot hesabına sadık kalmak burada en çok işe yarar.</div>`;
+  el.innerHTML = h; bindHedef();
+}
+let editHedef = false;
+function bindHedef(){
+  if ($("hd_edit")) $("hd_edit").onclick = ()=>{ editHedef=!editHedef; renderHedef(); };
+  if ($("hd_save")) $("hd_save").onclick = ()=>{
+    const H = hedefState(), n = id => parseFloat(String($(id).value).replace(/\./g,"").replace(",", "."));
+    const a = n("hd_h"), b = n("hd_d"), c = n("hd_n");
+    if (a>0) H.hedef = a; if (b>0) H.dip = b; H.nakit = c>=0 ? c : 0;
+    editHedef = false; saveTS(); renderHedef(); };
+}
 function renderHold(){
+  renderHedef();
   const el = $("hold"); if (!el || !DATA) return;
   const by = Object.fromEntries(DATA.stocks.map(x=>[x.s,x]));
   let s = by[HOLD.sym];
@@ -948,6 +1002,7 @@ function renderHold(){
       <label>Maliyetin (TL, isteğe bağlı)<input id="h_cost" value="${HOLD.cost??""}"></label>
       <label>Stop (TL, boşsa maliyetin %5 altı)<input id="h_stop" value="${HOLD.stop??""}"></label>
       <label>Alış tarihi<input id="h_date" type="date" value="${HOLD.date||""}"></label>
+      <label>Lot (adet)<input id="h_lot" inputmode="numeric" value="${HOLD.lot??""}"></label>
       <button id="h_save">Kaydet</button>`;
   }
   const g = s && GI && DATA.referans_gun < GI.gun ? gi(s) : null;   // bugünün kapanışı geldiyse kesin kapanışı kullan
@@ -960,7 +1015,7 @@ function renderHold(){
   if ((v.peak && v.peak !== HOLD.peak) || (v.stop && v.stop > (HOLD.maxStop||0))){ HOLD.peak = v.peak; HOLD.maxStop = Math.max(HOLD.maxStop||0, v.stop||0); saveHold(); }
   const label = {tut:"✅ TUT", dikkat:"⚠️ DİKKAT", kar:"💰 KÂRI AL, DÜZELTME BEKLENİYOR", degistir:"🚨 ÇIK / DEĞİŞTİR"}[v.level];
   h += `<div class="big">${esc(s.s)} <span style="font-size:16px">${fmt(s.p)} TL</span></div>
-    <div class="sub">gün ${pct(s.d1)} · 5 gün ${pct(s.d5)} · 20 gün ${pct(s.d20)}${HOLD.cost?` · maliyete göre ${pct((s.p/HOLD.cost-1)*100)}`:""}</div>
+    <div class="sub">gün ${pct(s.d1)} · 5 gün ${pct(s.d5)} · 20 gün ${pct(s.d20)}${HOLD.cost?` · maliyete göre ${pct((s.p/HOLD.cost-1)*100)}`:""}</div>${HOLD.lot?`<div class="sub">💼 ${fmt(HOLD.lot,0)} lot · değer <b>${fmt(HOLD.lot*livePrice(HOLD.sym),0)} TL</b>${HOLD.cost?` · kâr/zarar <b class="${livePrice(HOLD.sym)>=HOLD.cost?"up":"down"}">${fmt(HOLD.lot*(livePrice(HOLD.sym)-HOLD.cost),0)} TL</b>`:""}${HOLD.plan?` · stop çalışırsa ≈ ${fmt(HOLD.lot*((HOLD.maxStop||HOLD.plan.stop0)-HOLD.cost),0)} TL`:""}</div>`:""}
     <div class="badge b-${v.level}">${label}</div>
     <div class="sub">${g ? `🔴 Seans içi: ${esc(g.son)} verisi (~15–20 dk gecikmeli) · bugünkü aralık ${fmt(g.l)}–${fmt(g.h)} TL. Karar kapanışta kesinleşir.` : `Son kapanış (${fd(DATA.referans_gun)}) verisi.`} Son kontrol: ${new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}</div>`;
   if (v.bad.length) h += `<ul>${v.bad.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
@@ -1015,7 +1070,7 @@ function bindHold(){
   if ($("h_save")) $("h_save").onclick = ()=>{
     HOLD.sym = $("h_sym").value.trim().toUpperCase();
     const c = nz($("h_cost").value), st = nz($("h_stop").value);
-    HOLD.cost = c>0?c:null; HOLD.stop = st>0?st:null; HOLD.date = $("h_date").value || null; HOLD.plan = null; editHold=false; saveHold(); renderHold(); };
+    HOLD.cost = c>0?c:null; HOLD.stop = st>0?st:null; HOLD.date = $("h_date").value || null; { const l = parseInt(String($("h_lot").value).replace(/\D/g,"")); HOLD.lot = l>0?l:null; } HOLD.plan = null; editHold=false; saveHold(); renderHold(); };
   document.querySelectorAll("#hold .h_go").forEach(b=>b.onclick=()=>{
     const to=b.dataset.to, p=parseFloat(b.dataset.p);
     const ans = prompt(`${to} hissesine kaç TL'den geçtin?`, String(p).replace(".",","));
@@ -1105,7 +1160,10 @@ const kayipT = (v,d=2) => v==null?"–":`<span class="${v>0?"down":v<0?"up":""}"
 let SV = null;   // sunucudan (Telegram alarmı) gelen, sadece bu hesaba özel bilgi
 async function pullServer(){
   if (!SB_TOK) return;
-  try { const r = await rpc("bist_sunucu_oku", {p_token:SB_TOK}); if (r && !r.hata){ SV = r; renderAlarm(); } } catch(e) {}
+  try { const r = await rpc("bist_sunucu_oku", {p_token:SB_TOK}); if (r && !r.hata){ SV = r;
+    const hs = (r.alarm && r.alarm.veri && r.alarm.veri.hisseler) || [];
+    if (!HOLD.sym && hs[0]) { Object.assign(HOLD, {sym:hs[0].sym, cost:hs[0].cost, date:hs[0].date, lot:hs[0].lot||null, plan:null}); saveHold(); }   // Telegram'daki hisseyi panele al
+    renderAlarm(); if (DATA) renderHold(); } } catch(e) {}
 }
 function renderAlarm(){
   const el = $("alarm"); if (!el) return;
