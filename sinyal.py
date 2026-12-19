@@ -52,6 +52,9 @@ def now_tr():
 
 # ---------- yardımcılar ----------
 def send(text):
+    if os.environ.get("TELEGRAM_SESSIZ"):          # sessiz mod: hesaplama çalışır, mesaj gitmez
+        print("[sessiz] Telegram mesajı gönderilmedi:", text[:120].replace("\n", " "))
+        return
     r = requests.post(
         f"https://api.telegram.org/bot{os.environ['TELEGRAM_TOKEN']}/sendMessage",
         data={"chat_id": os.environ["TELEGRAM_CHAT_ID"], "text": text},

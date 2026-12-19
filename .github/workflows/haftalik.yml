@@ -29,6 +29,7 @@ jobs:
           MODE: ${{ inputs.mode || 'otomatik' }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_SESSIZ: \"1\"
       - name: Siteyi yenile (liste ve karne sitede görünsün)
         continue-on-error: true
         run: python site_uret.py

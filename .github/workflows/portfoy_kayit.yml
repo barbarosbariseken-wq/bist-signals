@@ -25,6 +25,7 @@ jobs:
           SNAPSHOT_KEY: ${{ secrets.SNAPSHOT_KEY }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_SESSIZ: \"1\"
       - name: Şifreli defteri sakla
         if: always()
         run: |
