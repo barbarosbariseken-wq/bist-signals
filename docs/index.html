@@ -414,7 +414,7 @@ function render(){
 let TS_KEY = "bist_trade_v1";
 const TS_DEF = {cost:0.4, capital:0, riskPct:1, dayLimit:0, totalLimit:0, journal:[]};
 let TS = Object.assign({}, TS_DEF);
-function saveTS(){ try { localStorage.setItem(TS_KEY, JSON.stringify(TS)); } catch(e) {} }
+function saveTS(){ try { localStorage.setItem(TS_KEY, JSON.stringify(TS)); } catch(e) {} syncDirty(); }
 const nz = x => { const v = parseFloat(String(x).replace(",", ".")); return isFinite(v) ? v : 0; };
 function lotsFor(s){
   if (!(TS.capital>0) || !(TS.riskPct>0) || !s.trade) return null;
@@ -731,7 +731,7 @@ function renderTabs(){
 let HKEY = "bist_hold_v1";
 let HOLD = {sym:"", cost:null, stop:null, date:null, history:[]};
 let showAlt = false, editHold = false;
-function saveHold(){ try { localStorage.setItem(HKEY, JSON.stringify(HOLD)); } catch(e) {} }
+function saveHold(){ try { localStorage.setItem(HKEY, JSON.stringify(HOLD)); } catch(e) {} syncDirty(); }
 function bizDays(fromIso){
   if (!fromIso) return null; let d=new Date(fromIso+"T12:00:00"), n=0; const end=new Date();
   while (d < end){ d.setDate(d.getDate()+1); const w=d.getDay(); if (w>0 && w<6 && d<=end) n++; }
@@ -1010,6 +1010,7 @@ let lastRefresh = 0;
 function refreshAll(){
   if (Date.now() - lastRefresh < 60*1000) return;
   lastRefresh = Date.now();
+  pullCloud();
   const q = "?t=" + Date.now();
   Promise.all([
     fetch("gunici.json"+q).then(r=>r.ok?r.json():null).catch(()=>null),
@@ -1022,6 +1023,61 @@ function refreshAll(){
   });
 }
 
+
+
+// ---------- Bulut: hesaplar ve cihazlar arası eşitleme (Supabase) ----------
+// Hesaplar ve verin Supabase'de; tablolara doğrudan erişim yok, sadece şifre/oturum kontrollü fonksiyonlar (supabase_kurulum.sql).
+// Bu anahtar herkese açık olacak şekilde tasarlanmış "publishable" anahtardır.
+const SB_URL = "https://smkiahpxmikkpgkcposv.supabase.co", SB_KEY = "sb_publishable_s9Qb4kihzZ-rb2kdf6U5fw_iSp-1n9L";
+let SB_TOK = null, CLOUD_OK = false, syncTimer = null;
+async function rpc(fn, args){
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {method:"POST", headers:{"apikey":SB_KEY, "Content-Type":"application/json"}, body:JSON.stringify(args)});
+  if (!r.ok) throw new Error("bulut " + r.status);
+  const t = await r.text(); return t ? JSON.parse(t) : null;
+}
+const syncKey = () => "bist_sync_t:" + USER;
+function localT(){ try { return +localStorage.getItem(syncKey()) || 0; } catch(e){ return 0; } }
+function setLocalT(t){ try { localStorage.setItem(syncKey(), String(t)); } catch(e) {} }
+function hasLocalData(){ return !!(HOLD.sym || (HOLD.history||[]).length || (TS.journal||[]).length || (TS.hist||[]).length); }
+function applyRemote(v, t){
+  if (v && v.hold) { HOLD = Object.assign({sym:"", cost:null, stop:null, date:null, history:[]}, v.hold); try { localStorage.setItem(HKEY, JSON.stringify(HOLD)); } catch(e) {} }
+  if (v && v.ts) { TS = Object.assign({}, TS_DEF, {journal:[]}, v.ts); try { localStorage.setItem(TS_KEY, JSON.stringify(TS)); } catch(e) {} }
+  setLocalT(t);
+}
+function cloudBadge(msg){ const el = $("cloud"); if (el) el.textContent = msg; }
+function syncDirty(){
+  if (!USER) return;
+  setLocalT(Date.now());
+  if (!SB_TOK) return;
+  clearTimeout(syncTimer); syncTimer = setTimeout(pushCloud, 1200);
+}
+async function pushCloud(){
+  if (!SB_TOK) return;
+  try {
+    const r = await rpc("bist_yaz", {p_token:SB_TOK, p_veri:{hold:HOLD, ts:TS}, p_guncel:localT()});
+    if (r && r.hata === "oturum") { cloudLost(); return; }
+    if (r && !r.kabul) await pullCloud(true);     // başka cihazda daha yeni kayıt var: onu al
+    cloudBadge("☁ eşitlendi");
+  } catch(e) { cloudBadge("☁ çevrimdışı"); }
+}
+async function pullCloud(force){
+  if (!SB_TOK) return false;
+  try {
+    const r = await rpc("bist_oku", {p_token:SB_TOK});
+    if (r && r.hata) { cloudLost(); return false; }
+    if (r.guncel > localT() || (force && r.guncel >= localT())) {
+      applyRemote(r.veri, r.guncel);
+      if (DATA){ renderHold(); if (typeof renderSanal==="function") try{ renderSanal(); }catch(_){} if (tab==="defter") render(); }
+    }
+    cloudBadge("☁ eşitlendi"); return true;
+  } catch(e) { cloudBadge("☁ çevrimdışı"); return false; }
+}
+function cloudLost(){ SB_TOK = null; try { localStorage.removeItem("bist_tok"); } catch(e) {} cloudBadge("☁ oturum kapandı, tekrar giriş yap"); }
+// girişten sonra: bulut ile yerel veriyi birleştir (yeni olan kazanır)
+async function firstSync(res){
+  if (res.guncel > 0 && res.guncel >= localT()) applyRemote(res.veri, res.guncel);
+  else if (hasLocalData()) { if (!localT()) setLocalT(Date.now()); await pushCloud(); }
+}
 
 // ---------- Hesap: giriş / kayıt ----------
 // Not: site statik ve herkese açık; bu giriş, panelleri kişiye ayırır ama gerçek bir güvenlik duvarı değildir.
@@ -1056,8 +1112,9 @@ function loadUserState(u){
   TS = Object.assign({}, TS_DEF, {journal:[]});
   try { const r = localStorage.getItem(HKEY); if (r) HOLD = Object.assign(HOLD, JSON.parse(r)); } catch(e) {}
   try { const r = localStorage.getItem(TS_KEY); if (r) TS = Object.assign(TS, JSON.parse(r)); } catch(e) {}
-  $("who").innerHTML = `👤 ${esc(u)} · <a href="#" id="logout">Çıkış</a>`;
-  $("logout").onclick = e => { e.preventDefault(); try { localStorage.removeItem("bist_session"); } catch(_) {} location.reload(); };
+  $("who").innerHTML = `👤 ${esc(u)} <span id="cloud" class="sub"></span> · <a href="#" id="logout">Çıkış</a>`;
+  $("logout").onclick = async e => { e.preventDefault(); if (SB_TOK) { try { await rpc("bist_cikis", {p_token:SB_TOK}); } catch(_) {} }
+    try { localStorage.removeItem("bist_session"); localStorage.removeItem("bist_tok"); } catch(_) {} location.reload(); };
 }
 function showLogin(msg){
   const ov = $("login"); ov.style.display = "flex";
@@ -1066,17 +1123,30 @@ function showLogin(msg){
     <label>Şifre<input id="l_p" type="password" autocomplete="current-password"></label>
     <div class="lerr">${msg?esc(msg):""}</div>
     <button id="l_go">Giriş</button>
-    <div class="sub" style="margin-top:12px">Hesabın yok mu? <a href="#" id="l_reg">Kayıt ol</a> (hesap bu cihazda oluşturulur)</div></div>`;
+    <div class="sub" style="margin-top:12px">Hesabın yok mu? <a href="#" id="l_reg">Kayıt ol</a> (hesabın her cihazda çalışır)</div></div>`;
   const go = async () => {
     const u = $("l_u").value.trim().toLowerCase(), p = $("l_p").value;
     if (!u || !p) return showLogin("Kullanıcı adı ve şifre gerekli.");
-    const users = await allUsers();
-    const rec = users.find(x => x.u.toLowerCase() === u);
-    if (!rec) return showLogin("Bu kullanıcı adı bulunamadı.");
-    const h = await pbkdf2(p, unb64(rec.salt), rec.iter);
-    if (h !== rec.hash) return showLogin("Şifre yanlış.");
-    try { localStorage.setItem("bist_session", rec.u); } catch(e) {}
-    ov.style.display = "none"; startApp(rec.u);
+    $("l_go").disabled = true; $("l_go").textContent = "Giriliyor…";
+    let res = null, offline = false;
+    try { res = await rpc("bist_giris", {p_u:u, p_p:p}); } catch(e) { offline = true; }
+    if (res && !res.hata) return enter(res.u, res, p);
+    if (res && res.hata === "sifre") return showLogin("Şifre yanlış.");
+    // bulutta yok ya da buluta ulaşılamadı: eski (bu cihaz / users.json) hesabı kontrol et
+    const rec = (await allUsers()).find(x => x.u.toLowerCase() === u);
+    if (!rec) return showLogin(offline ? "Sunucuya ulaşılamadı. İnternet bağlantını kontrol et." : "Bu kullanıcı adı bulunamadı.");
+    if (await pbkdf2(p, unb64(rec.salt), rec.iter) !== rec.hash) return showLogin("Şifre yanlış.");
+    if (!offline) { try { res = await rpc("bist_kayit", {p_u:rec.u, p_p:p}); } catch(e) { res = null; } }   // hesabı buluta taşı
+    if (res && !res.hata) return enter(rec.u, res, p);
+    enter(rec.u, null, p);      // bulut yoksa bu cihazda devam
+  };
+  const enter = async (user, res, p) => {
+    try { localStorage.setItem("bist_session", user); } catch(e) {}
+    ov.style.display = "none";
+    loadUserState(user);
+    if (res) { SB_TOK = res.token; try { localStorage.setItem("bist_tok", res.token); } catch(e) {} await firstSync(res); cloudBadge("☁ eşitlendi"); }
+    else cloudBadge("☁ eşitleme kapalı");
+    startApp(user, true);
   };
   $("l_go").onclick = go;
   $("l_p").onkeydown = e => { if (e.key === "Enter") go(); };
@@ -1084,7 +1154,7 @@ function showLogin(msg){
 }
 function showRegister(msg){
   const ov = $("login");
-  ov.innerHTML = `<div class="lbox"><h2>Kayıt ol</h2><div class="sub" style="margin-bottom:10px">Panelin ve deneme defterin bu hesaba ayrılır. Hesap ve bilgilerin sadece bu cihazda saklanır.</div>
+  ov.innerHTML = `<div class="lbox"><h2>Kayıt ol</h2><div class="sub" style="margin-bottom:10px">Panelin ve sanal işlemlerin bu hesaba ayrılır; hangi cihazdan girersen gir aynısını görürsün.</div>
     <label>Kullanıcı adı<input id="r_u" autocapitalize="none"></label>
     <label>Şifre (en az 6 karakter)<input id="r_p" type="password" autocomplete="new-password"></label>
     <label>Şifre tekrar<input id="r_p2" type="password" autocomplete="new-password"></label>
@@ -1098,11 +1168,13 @@ function showRegister(msg){
     if (p.length < 6) return showRegister("Şifre en az 6 karakter olmalı.");
     if (p !== p2) return showRegister("Şifreler aynı değil.");
     if ((await allUsers()).some(x => x.u.toLowerCase() === u)) return showRegister("Bu kullanıcı adı alınmış.");
-    const salt = crypto.getRandomValues(new Uint8Array(16)), iter = 200000;
-    const rec = {u, salt: b64(salt), hash: await pbkdf2(p, salt, iter), iter};
-    const L = localUsers(); L.push(rec);
-    try { localStorage.setItem("bist_users_v1", JSON.stringify(L)); localStorage.setItem("bist_session", u); } catch(e) {}
-    $("login").style.display = "none"; startApp(u);
+    let res;
+    try { res = await rpc("bist_kayit", {p_u:u, p_p:p}); } catch(e) { return showRegister("Sunucuya ulaşılamadı, biraz sonra tekrar dene."); }
+    if (res.hata === "var") return showRegister("Bu kullanıcı adı alınmış.");
+    if (res.hata) return showRegister("Kullanıcı adı ya da şifre uygun değil.");
+    try { localStorage.setItem("bist_session", res.u); localStorage.setItem("bist_tok", res.token); } catch(e) {}
+    SB_TOK = res.token;
+    $("login").style.display = "none"; loadUserState(res.u); await firstSync(res); startApp(res.u, true);
   };
 }
 
@@ -1137,8 +1209,8 @@ let GI = null;
 fetch("gunici.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ GI=j; if (DATA){ header(); if (tab==="trade"){ renderTabs(); render(); } } }).catch(()=>{});
 const giToday = () => GI && GI.gun === new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Istanbul"}) ? GI : null;
 const gi = s => { const g = giToday(); return g ? g.hisseler[s.s] : null; };
-function startApp(u){
-  loadUserState(u);
+function startApp(u, loaded){
+  if (!loaded) loadUserState(u);
 fetch("data.json?t="+Date.now()).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(d=>{
   DATA=d;
   const h=location.hash.slice(1); if (TABS.some(t=>t.id===h)) tab=h;
@@ -1151,10 +1223,17 @@ fetch("data.json?t="+Date.now()).then(r=>{ if(!r.ok) throw new Error(r.status); 
 });
 }
 (async () => {
-  let sess = null;
-  try { sess = localStorage.getItem("bist_session"); } catch(e) {}
-  if (sess && (await allUsers()).some(x => x.u === sess)) startApp(sess);
-  else showLogin();
+  let sess = null, tok = null;
+  try { sess = localStorage.getItem("bist_session"); tok = localStorage.getItem("bist_tok"); } catch(e) {}
+  if (sess && tok) {
+    loadUserState(sess); SB_TOK = tok;
+    let r = null; try { r = await rpc("bist_oku", {p_token:tok}); } catch(e) {}
+    if (r && r.hata) { cloudLost(); try { localStorage.removeItem("bist_session"); } catch(_) {} return showLogin("Oturumun kapanmış, tekrar giriş yap."); }
+    if (r) { await firstSync(r); cloudBadge("☁ eşitlendi"); } else cloudBadge("☁ çevrimdışı");
+    return startApp(sess, true);
+  }
+  // eski (bulut öncesi) oturum: bir kez şifre ile girip hesabı buluta taşı
+  showLogin(sess ? "Hesapların artık her cihazda çalışıyor: bir kez daha giriş yap." : "");
 })();
 </script>
 </body>
