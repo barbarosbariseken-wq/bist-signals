@@ -1,0 +1,35 @@
+name: bist-acilis-test
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        basla: ["2026-06-25", "2025-12-22"]
+        piyasa: ["0"]
+        cikis: ["iz", "2R"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install yfinance pandas requests
+      - run: python sanal_bot.py gecmis ${{ matrix.basla }}
+        env:
+          SB_PIYASA: ${{ matrix.piyasa }}
+          SB_CIKIS: ${{ matrix.cikis }}
+          SB_GIRIS: acilis
+      - name: Sakla
+        run: |
+          git config user.name "bist-bot"
+          git config user.email "bist-bot@users.noreply.github.com"
+          git add -f docs/sanal_${{ matrix.basla }}*.json
+          if ! git diff --staged --quiet; then
+            git commit -m "açılış testi ${{ matrix.basla }} ${{ matrix.piyasa }} ${{ matrix.cikis }}"
+            for i in 1 2 3 4 5 6; do git pull --rebase && git push && break; sleep $((RANDOM % 20 + 5)); done
+          fi

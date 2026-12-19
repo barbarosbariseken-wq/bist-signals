@@ -20,6 +20,7 @@ import sys
 STRATS = {"al": "Al adayları", "tavan": "Tavan serileri", "trader": "Trader", "tir": "Yükselişe geçenler", "kalkis": "Dipten kalkış",
           "rastgele": "Kontrol: rastgele 5 hisse"}
 PIYASA = os.environ.get("SB_PIYASA", "0") == "1"   # piyasa filtresi: BIST 100 50 günlük ortalamasının altındayken yeni alım yok
+GIRIS = os.environ.get("SB_GIRIS", "kapanis")     # "kapanis": sinyal günü kapanıştan · "acilis": ertesi gün açılıştan (açılış tavandaysa alınamaz, atlanır)
 CIKIS = os.environ.get("SB_CIKIS", "iz")           # "iz" (varsayılan; testte her listede daha iyi): kademeli stop + süre · "2R": stop + 2R hedef + süre
 SIZE = 10_000.0
 COST = 0.4
@@ -57,6 +58,17 @@ def step(state, day, day_idx, members, quotes, liquid, market_ok=True):
     """Bir işlem gününü işler. members: {strateji: [sembol,...]} (likitliğe göre sıralı), quotes: {sembol: (kapanış, atr%)},
     liquid: rastgele kontrol için likit semboller."""
     for key, st in state["s"].items():
+        if GIRIS == "acilis":                          # dünkü sinyaller: bugünün açılışından al
+            for pnd in st.pop("bekleyen", []):
+                q = quotes.get(pnd["s"])
+                if not q or len(q) < 4 or not q[2]:
+                    continue
+                o, prev = q[2], q[3]
+                if prev and o >= prev * 1.095:          # açılış da tavanda: satıcı yok, alınamadı
+                    st["kacan"] = st.get("kacan", 0) + 1
+                    continue
+                stop, tgt = stop_target(o, pnd["atrp"])
+                st["open"].append({"s": pnd["s"], "g": day, "giris": round(o, 4), "stop": stop, "hedef": tgt, "gun": 0, "son": o, "atrp": pnd["atrp"]})
         still = []
         for pos in st["open"]:
             q = quotes.get(pos["s"])
@@ -97,9 +109,12 @@ def step(state, day, day_idx, members, quotes, liquid, market_ok=True):
                 break
             if sym in held or day_idx - st["last_entry"].get(sym, -999) < COOLDOWN or sym not in quotes:
                 continue
-            c, atrp = quotes[sym]
-            stop, tgt = stop_target(c, atrp)
-            st["open"].append({"s": sym, "g": day, "giris": round(c, 4), "stop": stop, "hedef": tgt, "gun": 0, "son": c, "atrp": atrp})
+            c, atrp = quotes[sym][0], quotes[sym][1]
+            if GIRIS == "acilis":
+                st.setdefault("bekleyen", []).append({"s": sym, "atrp": atrp})
+            else:
+                stop, tgt = stop_target(c, atrp)
+                st["open"].append({"s": sym, "g": day, "giris": round(c, 4), "stop": stop, "hedef": tgt, "gun": 0, "son": c, "atrp": atrp})
             st["last_entry"][sym] = day_idx
             n += 1
     state["son_gun"] = day
@@ -134,7 +149,7 @@ def summarize(state):
             "hedef": sum(1 for x in cl if x["neden"] == "hedef"), "stop": sum(1 for x in cl if x["neden"] == "stop"),
             "sure": sum(1 for x in cl if x["neden"] == "süre"),
             "en_iyi": max(nets) if nets else None, "en_kotu": min(nets) if nets else None,
-            "acik": len(st["open"]), "acik_tl": round(unreal, 0),
+            "acik": len(st["open"]), "acik_tl": round(unreal, 0), "kacan": st.get("kacan", 0),
             "ay": mrows, "artida_ay": sum(1 for v in mrows.values() if v["ort"] > 0), "ay_sayisi": len(mrows),
             "acik_liste": [{"s": p["s"], "g": p["g"], "giris": p["giris"], "son": round(p["son"], 4), "stop": p["stop"],
                             "hedef": p["hedef"], "gun": p["gun"], "kz": round((p["son"] / p["giris"] - 1) * 100 - COST, 2)}
@@ -146,7 +161,7 @@ def summarize(state):
 
 def write(path, state, extra):
     body = {"basla": state["basla"], "son_gun": state["son_gun"], "gun_sayisi": state["gun_sayisi"], "kurallar": {
-        "boyut": SIZE, "maliyet": COST, "gunde_en_cok": MAX_NEW, "sure": HOLD_DAYS, "piyasa_filtresi": PIYASA, "cikis": CIKIS}, "ozet": summarize(state)}
+        "boyut": SIZE, "maliyet": COST, "gunde_en_cok": MAX_NEW, "sure": HOLD_DAYS, "piyasa_filtresi": PIYASA, "cikis": CIKIS, "giris": GIRIS}, "ozet": summarize(state)}
     body.update(extra)
     os.makedirs("docs", exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
@@ -229,7 +244,9 @@ def run_past(n_days=125, start=None, out_file=PAST_FILE):
                 atrp = float(atr(dd).iloc[-1]) / last * 100
             except Exception:
                 atrp = None
-            quotes[t] = (last, atrp)
+            op = float(dd["Open"].iloc[-1]) if "Open" in dd else None
+            prev = float(c.iloc[-2]) if len(c) > 1 else None
+            quotes[t] = (last, atrp, op, prev)
             liq.append((avg_tl, t))
             try:
                 if check_daily(dd):
@@ -268,7 +285,7 @@ if __name__ == "__main__":
         arg = sys.argv[2] if len(sys.argv) > 2 else "125"
         if "-" in arg:        # tarih verildiyse: o günden bugüne (örn. 2026-10-15), ayrı dosyaya
             run_past(start=arg, out_file=os.path.join("docs", "sanal_" + arg + ("_tut" if RULE == "tut" else "") + (f"_g{HOLD_DAYS}" if HOLD_DAYS != 10 else "")
-                     + ("_piyasa" if PIYASA else "") + ("_2R" if CIKIS == "2R" else "") + ".json"))
+                     + ("_piyasa" if PIYASA else "") + ("_2R" if CIKIS == "2R" else "") + ("_acilis" if GIRIS == "acilis" else "") + ".json"))
         else:
             run_past(int(arg))
     else:
