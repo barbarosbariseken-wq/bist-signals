@@ -244,6 +244,12 @@ const TABS = [
    desc:"Kısa-orta vadeli işlemcilerin (trader) alım öncesi kontrol listesi: trend yönü, 200 günlük ortalama, RSI, MACD, hacim teyidi, endekse göre güç, kırılıma yakınlık, aşırı uzamamış olma, likidite ve risk/getiri. 10 maddeden en az 8'ini geçenler listede. Giriş = son kapanış, Stop = son 10 günün dibinin biraz altı ya da 2×ATR (en fazla %10), Hedef = riskin 2 katı (2R). Satış kuralı: kapanış stopun altına inerse çık; hedefte yarısını sat, kalanında stopu girişe çek; kapanış 20 günlük ortalamanın altına inerse kalanı da sat.",
    filter:s=>s.trader, score:s=>s.trader.n,
    why:s=>s.trader.checks.map(c=>`${c[1]?"✅":"❌"} ${c[0]}: ${c[2]}`).concat([`📌 Plan: giriş ${fmt(s.trader.giris)} · stop ${fmt(s.trader.stop)} (−%${fmt(s.trader.risk,1)}) · hedef ${fmt(s.trader.hedef)} (+%${fmt(s.trader.risk*2,1)}). Hedefte yarısını sat, stopu girişe çek; kapanış 20 günlük ortalamanın altına inerse kalanı sat.`])},
+  {id:"tut", descLite:"Elinde olsaydı sistemin TUT diyeceği hisseler: trendi sağlam, ÇIK / KÂR AL / DİKKAT sinyali yok.", label:"Tut listesi", scoreLabel:"⭐",
+   extra:[{k:"_us", label:"Stop", get:s=>s.tut?s.tut.stop:null, cell:s=>s.tut?`<span class="down">${fmt(s.tut.stop)}</span>`:"–"},
+          {k:"_ud", label:"Stopa uzaklık", get:s=>s.tut?(s.p/s.tut.stop-1)*100:null, cell:s=>s.tut?"%"+fmt((s.p/s.tut.stop-1)*100,1):"–", cls:"hide-s"}],
+   desc:"\"Benim hissem\" panelinin kurallarıyla, elinde olsaydı TUT kararı alacak hisseler: fiyat 10 ve 20 günlük ortalamaların üstünde (10 > 20), kademeli stopun üstünde, grafik bozulmamış, RSI 40'ın altına düşmemiş, aşırı alım/uzama yok, 1,5 haftadır yerinde saymıyor, düşüş trendi ve yüksek risk yok, günlük hacim en az 5 milyon TL. Elindeki hissenin hâlâ bu listede olması iyi işaret; listeden çıkarsa panel ne diyor, ona bak. Yeni alım için tek başına sinyal değildir (Kanıt testinde henüz sınanmadı).",
+   filter:s=>s.tut, score:s=>s.tut.score,
+   why:s=>s.tut.why},
   {id:"tavan", descLite:"Son günlerde üst üste tavan ya da tavana yakın kapanan hisseler. Seri uzadıkça risk de artar.", label:"Tavan serileri", scoreLabel:"Seri (gün)",
    desc:"Son tamamlanan günden geriye doğru her gün en az %7 yükselerek (tavana yakın / tavan) kapanan hisseler. Tavan günü: ≥ %9,4. Seri uzadıkça tedbir ve ani düşüş riski artar.",
    filter:s=>s.tavan>=minStreak, score:s=>s.tavan, why:s=>[`${s.tavan} gün üst üste, ${s.tavanN} tanesi tavan, toplam %${fmt(s.tavanPct,0)}`]},
@@ -338,7 +344,7 @@ function detail(s, t){
 function animate(...ids){ ids.forEach(id=>{ const e=$(id); if(!e) return; e.classList.remove("anim"); void e.offsetWidth; e.classList.add("anim"); }); }
 
 // ---------- Alınabilirlik: listedeki hisselerden hangisi şu an alıma en uygun ----------
-const BUY_TABS = new Set(["al","tavan","trade","trader","tir","yatay","kalkis","hf","tum"]);
+const BUY_TABS = new Set(["al","tavan","trade","trader","tut","tir","yatay","kalkis","hf","tum"]);
 const MEMB = {al:x=>!!x.al, tavan:x=>(x.tavan||0)>=2, trade:x=>!!x.trade, trader:x=>!!x.trader, tir:x=>!!x.tir, yatay:x=>!!x.yatay, kalkis:x=>!!x.kalkis, hf:x=>!!(x.hf&&x.hf.score>=60)};
 function buyInfo(x){
   if (x.buy) return {sc:x.buy.sc, why:x.buy.why||[]};   // sunucuda hesaplanan ortak puan (puan.py, kendi kendini ayarlar)
@@ -712,7 +718,7 @@ function showKarne(cid, inline){
 }
 
 function renderTabs(){
-  const G = {"defter": "Benim", "kanit": "Haftalık", "hf": "Haftalık", "al": "Sinyaller", "tavan": "Sinyaller", "trade": "Sinyaller", "trader": "Sinyaller", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta", "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer"};
+  const G = {"defter": "Benim", "kanit": "Haftalık", "hf": "Haftalık", "al": "Sinyaller", "tavan": "Sinyaller", "trade": "Sinyaller", "trader": "Sinyaller", "tut": "Sinyaller", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta", "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer"};
 
   const order = ["Benim","Haftalık","Sinyaller","Son 1,5 hafta","Kaçın","Diğer"];
   const btn = t => {
@@ -891,7 +897,7 @@ function renderSRobot(){
   if ((SR.notlar||[]).length) h += `<details><summary class="sub">Robotun günlüğü</summary><ul class="sub">${SR.notlar.map(n=>`<li>${esc(n)}</li>`).join("")}${(SR.son_islemler||[]).slice(0,10).map(t=>`<li>${esc(t.c)} <b>${esc(t.s)}</b> sattı ${pct(t.net,1)} (${fmt(t.kz_tl,0)} TL) · ${esc(t.neden)}</li>`).join("")}</ul></details>`;
   el.innerHTML = h;
 }
-const LISTAD = {genel:"Genel (⭐ en yüksek, liste dışı)", al:"Al adayları", tavan:"Tavan serileri", trader:"Trader", trade:"Trade", tir:"Yükselişe geçenler", yatay:"Dipte yatay", kalkis:"Dipten kalkış", hf:"4 haftalık sepet", mom:"Momentum", dip:"Dipler"};
+const LISTAD = {tut:"Tut listesi", genel:"Genel (⭐ en yüksek, liste dışı)", al:"Al adayları", tavan:"Tavan serileri", trader:"Trader", trade:"Trade", tir:"Yükselişe geçenler", yatay:"Dipte yatay", kalkis:"Dipten kalkış", hf:"4 haftalık sepet", mom:"Momentum", dip:"Dipler"};
 function renderRobot(){
   if (SR===null) loadSR();
   const el = $("robot"); if (!el) return;

@@ -761,6 +761,19 @@ def run():
     for x in stocks:
         pc = parcalar(x, guv)
         x["buy"] = {"sc": puan(pc, W), "why": neden(pc, W)}
+    # TUT listesi: elinde olsa "Benim hissem" paneli TUT derdi (ÇIK / KÂR AL / DİKKAT sinyali yok) ve trend sağlam
+    from tut_karar import karar
+    for x in stocks:
+        x["tut"] = None
+        try:
+            if not (x.get("e10") and x.get("e20") and x["p"] > x["e10"] > x["e20"]) or (x.get("hacim") or 0) < 5:
+                continue
+            k = karar(x, None, None, RISK_MIN)
+            if k["seviye"] == "tut":
+                x["tut"] = {"score": x["buy"]["sc"], "stop": k["stop"], "stop_neden": k["stop_neden"],
+                            "why": k["iyi"] + [f"RSI {x.get('rsi') or 0:.0f}", f"kademeli stop {k['stop']:.2f} ({k['stop_neden']})"]}
+        except Exception as e:
+            print("tut hesap hatası", x["s"], repr(e))
     ref_date = max(df.index[-1] for df in frames.values())
     mark_new(stocks, load_previous())
     by_sym = {x["s"]: x for x in stocks}
