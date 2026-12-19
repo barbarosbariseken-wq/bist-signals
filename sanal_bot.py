@@ -22,7 +22,7 @@ STRATS = {"al": "Al adayları", "tavan": "Tavan serileri", "tir": "Yükselişe g
 SIZE = 10_000.0
 COST = 0.4
 MAX_NEW = 5
-HOLD_DAYS = 20
+HOLD_DAYS = int(os.environ.get("SB_HOLD", "20"))
 COOLDOWN = 5
 LIVE_FILE = os.path.join("docs", "sanal.json")
 PAST_FILE = os.path.join("docs", "sanal_gecmis.json")
@@ -226,7 +226,7 @@ if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "gecmis":
         arg = sys.argv[2] if len(sys.argv) > 2 else "125"
         if "-" in arg:        # tarih verildiyse: o günden bugüne (örn. 2026-10-15), ayrı dosyaya
-            run_past(start=arg, out_file=os.path.join("docs", "sanal_" + arg + ("_tut" if RULE == "tut" else "") + ".json"))
+            run_past(start=arg, out_file=os.path.join("docs", "sanal_" + arg + ("_tut" if RULE == "tut" else "") + (f"_g{HOLD_DAYS}" if HOLD_DAYS != 20 else "") + ".json"))
         else:
             run_past(int(arg))
     else:
