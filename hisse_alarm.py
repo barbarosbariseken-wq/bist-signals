@@ -183,7 +183,19 @@ def handle_commands(hold, data, state):
             if chat != CHAT:
                 continue
             d = cq.get("data", "")
-            texts.append("/sat" if d == "sat" else "/gec " + d[4:] if d.startswith("gec:") else "")
+            if d == "sat":
+                texts.append("/sat")
+            elif d.startswith("gec:"):
+                texts.append("/gec " + d[4:])
+            elif d.startswith("ekle:"):                 # ekle:SYM:LOT
+                _, sy, lt = (d.split(":") + ["", ""])[:3]
+                texts.append(f"/ekle {sy} - {lt}")
+            elif d.startswith("hepsi:"):                # hepsi:SYM.LOT,SYM.LOT
+                for it in d[6:].split(","):
+                    sy, _, lt = it.partition(".")
+                    texts.append(f"/ekle {sy} - {lt}")
+            elif d.startswith("sat:"):
+                texts.append("/sat " + d[4:])
         else:
             m = up.get("message") or {}
             if str(m.get("chat", {}).get("id")) != CHAT:
@@ -240,16 +252,50 @@ def run_command(text, hold, data, state, by):
             f".\nMaliyet {price:.2f} · başlangıç stopu {stop0:.2f} · hedef 1 {tgt:.2f}{lot_text(hold, price, stop0)}\n"
             "Stop fiyat yükseldikçe yukarı taşınır. Maliyet farklıysa: /maliyet 167,50 · tarih farklıysa: /tarih 16.12")
     elif cmd == "/sat":
-        sp = num(parts[1]) if len(parts) > 1 else None
+        args = parts[1:]
+        target_sym = args[0].upper() if args and not num(args[0]) else None
+        if target_sym:
+            args = args[1:]
+        sp = num(args[0]) if args else None
+        if target_sym and not any(h["sym"] == target_sym for h in hold["hisseler"]):
+            say(f"❓ {target_sym} izlenen hisseler arasında yok. İzlenenler: {', '.join(h['sym'] for h in hold['hisseler']) or '-'}")
+            return
         kayit = []
-        for h in hold["hisseler"]:
+        sat = [h for h in hold["hisseler"] if not target_sym or h["sym"] == target_sym]
+        for h in sat:
             t = log_trade(hold, h, sp or cur_price(h["sym"], by), "satış")
             if t:
                 kayit.append(f"{t['sym']} {t['alis']:.2f} → {t['satis']:.2f} (%{t['net']:+.1f})")
-        hold["hisseler"] = []
+        hold["hisseler"] = [h for h in hold["hisseler"] if h not in sat]
+        kalan = ", ".join(h["sym"] for h in hold["hisseler"])
         say(f"💵 Tamam, satıldı olarak işaretlendi: {', '.join(kayit) or 'hisse'}. Karnene işlendi"
-            f"{'' if sp else ' (satış fiyatı ~15 dk gecikmeli son fiyat; farklıysa bir dahaki sefere /sat 6,40 yaz)'}. "
-            "Şu an nakittesin; uyarı göndermiyorum. Yeni hisse: /gec SEMBOL")
+            f"{'' if sp else ' (satış fiyatı ~15 dk gecikmeli son fiyat; farklıysa /sat SEMBOL 6,40 yaz)'}. "
+            + (f"İzlemeye devam: {kalan}." if kalan else "Şu an nakittesin. Portföy önerisi için: /portfoy"))
+    elif cmd == "/ekle" and len(parts) >= 2:
+        sym = parts[1].upper()
+        price = num(parts[2]) if len(parts) > 2 and parts[2] != "-" else None
+        lot = int(num(parts[3].replace(".", "")) or 0) if len(parts) > 3 else 0
+        price = price or cur_price(sym, by)
+        if not price:
+            say(f"❓ {sym} bulunamadı. Örnek: /ekle PGSUS 167,90 100")
+            return
+        ex = [h for h in hold["hisseler"] if h["sym"] == sym]
+        if ex:                                   # aynı hisseye ekleme: ortalama maliyet
+            h = ex[0]
+            if lot and h.get("lot"):
+                h["cost"] = round((h["cost"] * h["lot"] + price * lot) / (h["lot"] + lot), 4)
+                h["lot"] += lot
+            say(f"✅ {sym} güncellendi: ortalama maliyet {h['cost']:.2f}" + (f" · {h['lot']} lot" if h.get("lot") else ""))
+            return
+        stop0, tgt = plan_for(by.get(sym), price)
+        hold["hisseler"].append({"sym": sym, "cost": round(price, 4), "date": str(now().date()), "stop": stop0,
+                                 "target": tgt, "peak": round(price, 4), "lot": lot or None})
+        state.pop(hk(sym), None)
+        say(f"➕ {sym} portföye eklendi: maliyet {price:.2f}" + (f" · {lot} lot (≈{lot * price:,.0f} TL)".replace(",", ".") if lot else "")
+            + f" · başlangıç stopu {stop0:.2f} · hedef 1 {tgt:.2f}. Stop fiyatla yukarı taşınacak. İzlenenler: "
+            + ", ".join(h["sym"] for h in hold["hisseler"]))
+    elif cmd == "/portfoy":
+        say(*portfoy_oneri(hold, data, by))
     elif cmd == "/maliyet" and len(parts) >= 2 and hold["hisseler"]:
         c = num(parts[1])
         if c:
@@ -301,8 +347,34 @@ def run_command(text, hold, data, state, by):
         say(status_text(hold, data) or "Şu an izlenen hisse yok. Yeni hisse: /gec SEMBOL")
     elif cmd in ("/yardim", "/yardım", "/start", "/help"):
         say("Komutlar:\n/gec PGSUS [fiyat] – o hisseye geçtim\n/sat [fiyat] – sattım, nakitteyim\n/maliyet 6,01 – maliyetimi düzelt\n"
-            "/tarih 16.12 – alış tarihimi düzelt\n/lot 9130 – kaç lotum var\n/sermaye 100000 – lot hesabı için\n/risk 1 – işlem başına risk %\n"
+            "/tarih 16.12 – alış tarihimi düzelt\n/lot 9130 – kaç lotum var\n/portfoy – önerilen hisselerle portföy\n/ekle PGSUS 167,9 100 – portföye hisse ekle\n/sat PGSUS [fiyat] – tek hisseyi sat\n/sermaye 100000 – lot hesabı için\n/risk 1 – işlem başına risk %\n"
             "/durum – şu anki durum\n/karne – gerçek işlemlerim\n/gecikme – canlı veri bana ne kazandırırdı?")
+
+
+def portfoy_oneri(hold, data, by, n=3):
+    """Geçiş adaylarından (⭐ sırasıyla) n hisselik portföy: stop çalışırsa sermayenin %risk'i, tek hisseye en fazla 1/n."""
+    held = {h["sym"] for h in hold["hisseler"]}
+    deger = sum((h.get("lot") or 0) * (cur_price(h["sym"], by) or h["cost"]) for h in hold["hisseler"])
+    cap = hold.get("sermaye") or deger
+    if not cap:
+        return ("📦 Portföy önerisi için önce paranı yaz: /sermaye 57000 (ya da elindeki hissenin lotunu: /lot 9130)",)
+    rp = hold.get("risk", 1.0)
+    cands = [a for a in (data or {}).get("adaylar", []) if a["s"] not in held and a.get("stop") and a["stop"] < a["p"]][:n]
+    if not cands:
+        return ("📦 Şu an uygun aday yok.",)
+    tl = lambda v: f"{v:,.0f}".replace(",", ".")
+    lines = [f"📦 Önerilen portföy ({tl(cap)} TL, işlem başına risk %{rp:g}, ⭐ sırasıyla):"]
+    btn, hepsi, top = [], [], 0
+    for i, a in enumerate(cands, 1):
+        lot = int(min(cap * rp / 100 / (a["p"] - a["stop"]), cap / n / a["p"]))
+        top += lot * a["p"]
+        lines.append(f"{i}) {a['s']} {a['p']:.2f} TL · {lot} lot ≈ {tl(lot * a['p'])} TL · stop {a['stop']:.2f} · hedef {a['hedef']:.2f} · ⭐ {a.get('alinabilirlik', '-')} · {', '.join(a.get('kaynak') or [])}")
+        btn.append({"text": f"➕ {a['s']} aldım", "callback_data": f"ekle:{a['s']}:{lot}"})
+        hepsi.append(f"{a['s']}.{lot}")
+    lines.append(f"Toplam ≈ {tl(top)} TL. Aldıklarına bas; fiyatın farklıysa: /ekle SEMBOL fiyat lot")
+    lines.append("Her birinin stopu ayrı izlenir ve fiyatla yukarı taşınır. Yatırım tavsiyesi değildir.")
+    kb = [btn[i:i + 3] for i in range(0, len(btn), 3)] + [[{"text": "✅ Hepsini aldım", "callback_data": "hepsi:" + ",".join(hepsi)}]]
+    return ("\n".join(lines), kb)
 
 
 def karne_text(hold):
@@ -419,7 +491,8 @@ def check_alerts(hold, data, state):
                 body.append("\n🔁 Geçebileceğin hisseler (geçtiysen düğmeye bas, bundan sonra onu izlerim):")
                 body += [f"{i}) {a['s']} {a['p']:.2f} TL · stop {a['stop']:.2f} · hedef {a['hedef']:.2f}{lot_text(hold, a['p'], a['stop'])}" for i, a in enumerate(cands, 1)]
                 buttons = [[{"text": f"➡️ {a['s']}", "callback_data": "gec:" + a["s"]} for a in cands[i:i + 3]] for i in range(0, len(cands), 3)]
-            buttons = (buttons or []) + [[{"text": "💵 Sattım, nakitteyim", "callback_data": "sat"}]]
+            buttons = (buttons or []) + [[{"text": f"💵 {sym} sattım", "callback_data": f"sat:{sym}"}]]
+            body.append("📦 Tek hisse yerine 3 hisselik portföy önerisi için: /portfoy")
             msgs.append("\n".join(body))
             prev["alarm"] = True
             olay.append(lvl)
@@ -545,7 +618,16 @@ def site_ozet(hold, data, state):
             bd = int(_np.busday_count(h.get("date") or str(now().date()), str(now().date())))
         except Exception:
             bd = 0
+        gs = gn = None
+        if by.get(h["sym"]) and h.get("cost"):
+            try:
+                kk = karar(by[h["sym"]], h["cost"], h["stop"], (data or {}).get("ayar", {}).get("risk_min", 40),
+                           days_held=bd, target=h.get("target"), peak=h.get("peak"))
+                gs, gn = kk["stop"], kk["stop_neden"]
+            except Exception:
+                pass
         hs.append({"sym": h["sym"], "cost": h.get("cost"), "stop": h.get("stop"), "target": h.get("target"),
+                   "guncel_stop": gs, "stop_neden": gn,
                    "date": h.get("date"), "peak": h.get("peak"), "gun": bd, "lot": h.get("lot"), "sure": SURE_GUN, "durum": prev.get("lvl"),
                    "son_fiyat": (by.get(h["sym"]) or {}).get("p")})
     ol = [g for g in hold.get("gecikme", []) if g.get("kayip") is not None]

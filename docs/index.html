@@ -944,8 +944,15 @@ function hedefState(){ TS.hedef = Object.assign({}, HD_DEF, TS.hedef||{}); retur
 function portfoyDeger(){
   const H = hedefState();
   const p = HOLD.sym ? livePrice(HOLD.sym) : null;
-  const srv = ((SV && SV.alarm && SV.alarm.veri && SV.alarm.veri.hisseler) || []).find(x=>x.sym===HOLD.sym);
+  const all = (SV && SV.alarm && SV.alarm.veri && SV.alarm.veri.hisseler) || [];
+  const srv = all.find(x=>x.sym===HOLD.sym);
   if (!HOLD.lot && srv && srv.lot) HOLD.lot = srv.lot;        // Telegram'da /lot ile girildiyse
+  // Telegram'da portföy varsa (birden fazla hisse) değer hepsinin toplamı
+  const withLot = all.filter(x=>x.lot);
+  if (withLot.length > 1 || (withLot.length === 1 && withLot[0].sym !== HOLD.sym)){
+    const hisse = withLot.reduce((t,x)=>t + x.lot * (livePrice(x.sym) || x.son_fiyat || x.cost), 0);
+    return {hisse, nakit: +H.nakit||0, toplam: hisse + (+H.nakit||0), p, liste: withLot.map(x=>x.sym)};
+  }
   const hisse = HOLD.lot && p ? HOLD.lot * p : 0;
   return {hisse, nakit: +H.nakit||0, toplam: hisse + (+H.nakit||0), p};
 }
@@ -972,7 +979,7 @@ function renderHedef(){
   const ay = r => kat > 1 ? Math.ceil(Math.log(kat)/Math.log(1+r)) : 0;
   const ms = [100000, 250000, 500000, 1000000, H.hedef].filter((x,i,a)=>x>H.dip && a.indexOf(x)===i).sort((a,b)=>a-b);
   const bar = (w, col) => `<div style="height:12px;border-radius:7px;background:var(--line);overflow:hidden;margin:4px 0"><div style="height:100%;width:${Math.max(1,w).toFixed(1)}%;background:${col};transition:width .8s"></div></div>`;
-  h += `<div class="big">${fmt(now,0)} TL <span class="sub" style="font-size:13px">${v.hisse?`${esc(HOLD.sym)} ${fmt(HOLD.lot,0)} lot × ${fmt(v.p)}`:""}${v.nakit?` + nakit ${fmt(v.nakit,0)}`:""}</span></div>
+  h += `<div class="big">${fmt(now,0)} TL <span class="sub" style="font-size:13px">${v.liste?`portföy: ${esc(v.liste.join(", "))}`:v.hisse?`${esc(HOLD.sym)} ${fmt(HOLD.lot,0)} lot × ${fmt(v.p)}`:""}${v.nakit?` + nakit ${fmt(v.nakit,0)}`:""}</span></div>
     <div class="sub">Yolun <b>%${fmt(lg,1)}</b>'i (dip ${fmt(H.dip,0)} → hedef, çarpan olarak)</div>${bar(lg,"linear-gradient(90deg,var(--accent),var(--up))")}
     <div class="sub">Tutar olarak hedefin %${fmt(lin,1)}'i</div>${bar(lin,"var(--accent)")}
     <div style="margin-top:6px">Kalan: <b>${fmt(Math.max(0,H.hedef-now),0)} TL</b> · <b>${fmt(kat,1)} kat</b></div>
@@ -1174,7 +1181,10 @@ function renderAlarm(){
   const hs = a.hisseler||[], g = a.gecikme||{};
   const when = SV.alarm.guncel ? new Date(SV.alarm.guncel).toLocaleString("tr-TR",{dateStyle:"short",timeStyle:"short"}) : "";
   let h = `<div class="row2"><h3>📡 Telegram alarmı</h3><span class="sub">${esc(when)}</span></div>`;
-  h += hs.length ? hs.map(x=>`<div><b>${esc(x.sym)}</b> izleniyor · maliyet ${fmt(x.cost)} · başlangıç stopu ${fmt(x.stop)} · hedef ${fmt(x.target)}<div class="sub">${x.durum?esc(lv[x.durum]||x.durum)+" · ":""}${x.gun}/${x.sure} işlem günü · değiştirmek için "Buna geçtim" ya da bota /gec</div></div>`).join("")
+  h += hs.length ? hs.map(x=>{ const p = DATA ? livePrice(x.sym) : x.son_fiyat;
+      return `<div style="margin-bottom:4px"><b>${esc(x.sym)}</b> ${x.lot?fmt(x.lot,0)+" lot · ":""}maliyet ${fmt(x.cost)} → ${fmt(p)} ${p&&x.cost?pct((p/x.cost-1)*100,1):""}${x.lot&&p?` · ${fmt(x.lot*p,0)} TL`:""}
+      <div class="sub">${x.durum?esc(lv[x.durum]||x.durum)+" · ":""}🛑 stop <b>${fmt(x.guncel_stop||x.stop)}</b>${x.stop_neden?` (${esc(x.stop_neden)})`:""} · 🎯 ${fmt(x.target)} · ${x.gun}/${x.sure} gün</div></div>`; }).join("")
+      + `<div class="sub">${hs.length>1?"Portföy: her hissenin stopu ayrı izleniyor. ":""}Değiştirmek: bota /gec · eklemek: /portfoy ya da /ekle · tek satış: /sat SEMBOL</div>`
     : `<div class="sub">Şu an izlenen hisse yok (nakittesin). Bota <code>/gec SEMBOL fiyat</code> yaz.</div>`;
   h += `<h3 style="margin-top:10px">⏱ Canlı veri bana ne kazandırırdı?</h3>`;
   if (!g.olculen){
