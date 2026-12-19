@@ -352,7 +352,7 @@ async function openChart(sym, ev){
   if (x && x.tavan>=2) tags.unshift(`Tavan ${x.tavan}`);
   $("chh").innerHTML = `<h3 style="margin:0">${esc(sym)} <span style="font-size:15px">${fmt(p)} TL ${x?pct(x.d1,2):""}</span></h3>
     <div class="sub">${x&&x.buy?`⭐ ${x.buy.sc} · `:""}${tags.map(esc).join(" · ")||""}${x&&x.rsi!=null?` · RSI ${fmt(x.rsi,0)}`:""}${x&&x.atrp?` · günlük hareket %${fmt(x.atrp,1)}`:""}</div>`;
-  $("chr").innerHTML = [["1h","1 hafta (30 dk)"],["1a","1 ay"],["3a","3 ay"],["6a","6 ay"]].map(([k,l])=>`<button data-r="${k}" class="${k===CHS.rng?"on":""}">${l}</button>`).join("")
+  $("chr").innerHTML = [["1g","1 gün (5 dk)"],["1h","1 hafta (30 dk)"],["1a","1 ay"],["3a","3 ay"],["6a","6 ay"]].map(([k,l])=>`<button data-r="${k}" class="${k===CHS.rng?"on":""}">${l}</button>`).join("")
     + `<a class="sub" style="margin-left:auto;align-self:center" href="https://tr.tradingview.com/chart/?symbol=BIST%3A${encodeURIComponent(sym)}" target="_blank" rel="noopener">TradingView'de aç ↗</a>`;
   $("chr").querySelectorAll("button").forEach(b=>b.onclick=()=>{ CHS.rng=b.dataset.r; $("chr").querySelectorAll("button").forEach(z=>z.classList.toggle("on", z===b)); drawChart(); });
   $("chc").innerHTML = `<div class="sub" style="padding:20px">Grafik yükleniyor…</div>`; $("chl").innerHTML=""; $("chn").innerHTML="";
@@ -385,10 +385,11 @@ function drawChart(){
   const el = $("chc"); el.innerHTML = ""; if (CH){ CH.remove(); CH=null; }
   const dark = {background:{type:"solid", color:"transparent"}, textColor:"#8594a8"};
   CH = LightweightCharts.createChart(el, {autoSize:true, layout:dark, grid:{vertLines:{color:"#1c2738"}, horzLines:{color:"#1c2738"}},
-    rightPriceScale:{borderColor:"#1c2738"}, timeScale:{borderColor:"#1c2738", timeVisible: CHS.rng==="1h", secondsVisible:false},
+    rightPriceScale:{borderColor:"#1c2738"}, timeScale:{borderColor:"#1c2738", timeVisible: CHS.rng==="1h" || CHS.rng==="1g", secondsVisible:false},
     localization:{locale:"tr-TR", priceFormatter:v=>fmt(v)}, crosshair:{mode:0}});
-  const intra = CHS.rng==="1h";
-  let rows = intra ? (d.i||[]) : (d.g||[]);
+  const intra = CHS.rng==="1h" || CHS.rng==="1g";
+  let rows = CHS.rng==="1g" ? (d.d&&d.d.length ? d.d : (()=>{ const i=d.i||[]; if(!i.length) return []; const last=new Date((i[i.length-1][0]+3*3600)*1000).toISOString().slice(0,10); return i.filter(r=>new Date((r[0]+3*3600)*1000).toISOString().slice(0,10)===last); })())
+           : intra ? (d.i||[]) : (d.g||[]);
   const TR = 3*3600;   // gün içi zaman damgalarını İstanbul saatine kaydır (grafik UTC gösterir)
   const tm = r => intra ? r[0] + TR : r[0];
   let ema10 = [], ema20 = [];
