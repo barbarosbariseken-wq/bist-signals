@@ -1,18 +1,32 @@
-"""Elimdeki hisse için karar: TUT / DİKKAT / KÂR AL / ÇIK. Sitedeki 'Benim hissem' paneli aynı kuralları JavaScript ile uygular.
-ÇIK    : zarar büyümeden ya da para boşta beklemesin diye çık (stop, grafik bozuldu, izleyen stop, RSI çöktü, düşüş trendi,
-         risk, 5 günde -%8, yavaş yavaş eriyor, 2-3 haftadır yerinde sayıyor).
-KÂR AL : yükseliş uzadı, düzeltme riski arttı; kârı al ve daha sakin bir hisseye geç.
-DİKKAT : ilk zayıflama işaretleri.
-Girdi: docs/data.json'daki hisse kaydı (s), maliyet ve stop (isteğe bağlı)."""
+"""Elimdeki hisse için karar: TUT / DİKKAT / KÂR AL / ÇIK. Sitedeki 'Benim hissem' ve 'Sanal pozisyonlarım' aynı kuralları
+JavaScript ile uygular.
+Kademeli stop (yalnızca yukarı gider): başlangıç stopu · izleyen = en yüksek kapanış - max(1,5xATR, %4) · en yüksek kapanış
+maliyetin %3 üstünü gördüyse en az maliyet+%0,5 · %8 üstünü gördüyse görülen kârın yarısı kilitlenir.
+ÇIK: kapanış <= kademeli stop · grafik bozuldu · RSI<40 ve fiyat<10g ort. · düşüş trendi · risk · 5 günde -%8 · yavaş erime ·
+1,5 hafta (8 gün) yerinde sayma. KÂR AL (sadece maliyete göre %3+ kârdaysan): hedef · RSI>=75 · 20g ort. %15+ üstü · RSI dönüşü.
+Telegram'da alış tarihi bilinmediği için 'en yüksek kapanış' olarak son 10 günün zirvesi kullanılır."""
 
 
 def _spark_stats(s):
     sp = [v for v in (s.get("spark") or []) if v]
-    if len(sp) < 16:
+    if len(sp) < 9:
         return None
     w = sp[-8:]
-    mean = sum(w) / len(w)
-    return {"r8": (sp[-1] / sp[-9] - 1) * 100, "rng8": (max(w) - min(w)) / mean * 100, "r15": (sp[-1] / sp[-16] - 1) * 100}
+    return {"r8": (sp[-1] / sp[-9] - 1) * 100, "rng8": (max(w) - min(w)) / (sum(w) / len(w)) * 100}
+
+
+def kademeli_stop(p, cost, stop0, atrp, peak):
+    tiers = []
+    if stop0:
+        tiers.append((stop0, "başlangıç stopu"))
+    pct = max(1.5 * (atrp or 4.0), 4.0)
+    tiers.append((peak * (1 - pct / 100), f"izleyen: en yüksek kapanışın (%{pct:.0f}) altı"))
+    if cost and peak >= cost * 1.03:
+        tiers.append((cost * 1.005, "başabaş: stop maliyetin üstüne çekildi"))
+    if cost and peak >= cost * 1.08:
+        tiers.append((cost + (peak - cost) * 0.5, "kâr kilidi: görülen kârın yarısı korunuyor"))
+    tiers.sort(key=lambda t: -t[0])
+    return tiers[0]
 
 
 def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None):
@@ -20,18 +34,15 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None):
     p, d1, d5, r, r5 = s["p"], s.get("d1"), s.get("d5"), s.get("rsi"), s.get("rsi5")
     e10, e20, atrp, hi10 = s.get("e10"), s.get("e20"), s.get("atrp"), s.get("hi10")
     st = _spark_stats(s)
-    stop = stop or (cost * 0.95 if cost else None)
-    # ---- ÇIK ----
-    if stop and p <= stop:
-        out.append(f"kapanış {p:.2f} TL, stop seviyende ({stop:.2f}) ya da altında")
+    stop0 = stop or (cost * 0.95 if cost else None)
+    peak = max(hi10 or p, p)
+    eff, why = kademeli_stop(p, cost, stop0, atrp, peak)
+    if p <= eff:
+        out.append(f"kapanış {p:.2f} TL, stop seviyende ({eff:.2f}: {why})")
     if e10 and e20 and p < e20 and e10 < e20:
         out.append("grafik bozuldu: fiyat 20 günlük ortalamanın altına indi ve kısa ortalama uzunun altına döndü")
-    if hi10 and atrp:
-        geri = max(2 * atrp, 6.0)
-        if p <= hi10 * (1 - geri / 100):
-            out.append(f"son 10 günün zirvesinden %{(1 - p / hi10) * 100:.0f} geri çekildi: izleyen stop kırıldı, kalanı koru")
-    if r is not None and r < 40:
-        out.append(f"RSI {r:.0f}: alıcı gücü kalmadı")
+    if r is not None and r < 40 and e10 and p < e10:
+        out.append(f"RSI {r:.0f} ve fiyat 10 günlük ortalamanın altında: yükseliş gücü bitti")
     if s.get("dus"):
         out.append("son 1,5 haftadır düşüş trendinde")
     if s.get("risk") and s["risk"]["score"] >= risk_min:
@@ -39,24 +50,24 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None):
     if d5 is not None and d5 <= -8:
         out.append(f"son 5 günde %{d5:.1f}")
     if st and st["r8"] <= -4 and e10 and p < e10 and not out:
-        out.append(f"yavaş yavaş eriyor: 8 günde %{st['r8']:.1f}, stopa değmeden kaybettiriyor")
-    if st and abs(st["r8"]) <= 3 and st["rng8"] <= 7 and abs(st["r15"]) <= 5:
-        out.append(f"2–3 haftadır yerinde sayıyor (15 günde %{st['r15']:+.1f}): para boşta bekliyor, daha iyi giden hisseye geç")
-    elif days_held is not None and days_held >= 10 and cost and abs(p / cost - 1) <= 0.03:
-        out.append(f"{days_held} işlem günüdür maliyetin ±%3'ünde: para boşta bekliyor")
-    # ---- KÂR AL ----
+        out.append(f"yavaş yavaş eriyor: 8 günde %{st['r8']:.1f}")
+    if st and abs(st["r8"]) <= 3 and st["rng8"] <= 6:
+        out.append(f"1,5 haftadır yerinde sayıyor (8 günde %{st['r8']:+.1f}): para boşta bekliyor")
+    in_profit = bool(cost and p >= cost * 1.03)
     if not out:
+        hot = []
         if target and p >= target:
-            kar.append(f"🎯 hedefine ulaştı ({target:.2f} TL): yarısını sat, kalanın stopunu maliyete çek")
+            kar.append(f"🎯 hedefine ulaştı ({target:.2f} TL): yarısını sat")
         if r is not None and r >= 75:
-            kar.append(f"RSI {r:.0f}: aşırı alım bölgesi, düzeltme ihtimali yüksek")
+            hot.append(f"RSI {r:.0f}: aşırı alım bölgesi")
         if e20 and p >= e20 * 1.15:
-            kar.append(f"fiyat 20 günlük ortalamanın %{(p / e20 - 1) * 100:.0f} üstünde: çok uzadı, ortalamaya dönüş beklenir")
+            hot.append(f"fiyat 20 günlük ortalamanın %{(p / e20 - 1) * 100:.0f} üstünde: çok uzadı")
         if st and st["r8"] >= 15 and r is not None and r5 is not None and r < r5:
-            kar.append(f"8 günde %{st['r8']:.0f} yükseldi ama RSI dönmeye başladı ({r5:.0f} → {r:.0f})")
-        if cost and p >= cost * 1.15 and r is not None and r5 is not None and r5 >= 70 and r < r5:
-            kar.append(f"maliyete göre %{(p / cost - 1) * 100:.0f} kârdasın ve ivme azalıyor")
-    # ---- DİKKAT ----
+            hot.append(f"8 günde %{st['r8']:.0f} yükseldi ama RSI dönmeye başladı ({r5:.0f} → {r:.0f})")
+        if in_profit:
+            kar += [h + "; kârın bir kısmını al" for h in hot]
+        else:
+            dik += [h + ("; kârda değilsin, stopa sadık kal" if cost else "") for h in hot]
     if not out and not kar:
         if e10 and p < e10:
             dik.append("fiyat 10 günlük ortalamanın altına indi: ilk zayıflama işareti")
@@ -66,14 +77,10 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None):
             dik.append(f"bugün %{d1:.1f}")
         elif d5 is not None and d5 <= -4:
             dik.append(f"son 5 günde %{d5:.1f}")
-        if cost and p >= cost * 1.2:
-            dik.append(f"maliyete göre %{(p / cost - 1) * 100:.0f} kârdasın; stopu maliyetin üstüne çekmeyi düşün")
     if s.get("tir"):
         iyi.append("son 1,5 haftadır yükseliş trendinde")
     if e10 and e20 and p > e10 > e20:
         iyi.append("fiyat 10 ve 20 günlük ortalamaların üstünde")
-    if r is not None and 50 <= r < 75:
-        iyi.append(f"RSI {r:.0f}: güçlü, aşırı değil")
     seviye = "cik" if out else "kar" if kar else "dikkat" if dik else "tut"
-    trail = round(hi10 * (1 - max(2 * atrp, 6.0) / 100), 2) if hi10 and atrp else None
-    return {"seviye": seviye, "cik": out, "kar": kar, "dikkat": dik, "iyi": iyi, "stop": stop, "izleyen_stop": trail}
+    return {"seviye": seviye, "cik": out, "kar": kar, "dikkat": dik, "iyi": iyi, "stop": round(eff, 2), "stop_neden": why,
+            "izleyen_stop": round(eff, 2)}

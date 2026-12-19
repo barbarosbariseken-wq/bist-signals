@@ -29,7 +29,7 @@ def held_report(h, s, risk_min):
     pnl = f" | maliyete göre %{(s['p'] / h['cost'] - 1) * 100:+.1f}" if h["cost"] else ""
     lvl = {"cik": "ÇIK", "kar": "KÂR AL", "dikkat": "DİKKAT", "tut": "TUT"}[k["seviye"]]
     status = f"{h['sym']} [{lvl}]: {s['p']:.2f} TL (gün %{s['d1']:+.1f}){pnl}" + (
-        f" | izleyen stop {k['izleyen_stop']:.2f}" if k["izleyen_stop"] else "")
+        f" | stop {k['stop']:.2f}" if k["stop"] else "")
     return flags, status, k["seviye"]
 
 

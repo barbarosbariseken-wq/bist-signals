@@ -177,6 +177,12 @@ tr.row{transition:background .15s}
 .rules2 td:last-child{text-align:right!important;white-space:nowrap!important}
 .mini{display:block;margin:4px 0}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.buy{position:relative;display:inline-block;width:70px;height:18px;border-radius:9px;background:rgba(255,255,255,.06);overflow:hidden;vertical-align:middle}
+.buy i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#1aa8ff,#19e68c);opacity:.55;border-radius:9px}
+.buy em{position:absolute;inset:0;text-align:center;font-style:normal;font-size:11px;font-weight:700;color:#fff;line-height:18px}
+tr.row.top td{background:rgba(25,230,140,.06)}
+tr.row.top td.sym{box-shadow:inset 3px 0 0 #19e68c}
+.star{margin-right:4px;filter:drop-shadow(0 0 4px rgba(255,207,92,.7))}
 </style>
 </head>
 <body>
@@ -208,7 +214,8 @@ tr.row{transition:background .15s}
     <p><b>Dipten kalkış (yeni, sınanıyor):</b> son 1–10 gün önce «Dipte yatay bekleyenler» tanımına uyan (8 günlük dar bant, önce ≥ %20 düşüş, dibe yakın) · bugün kapanış o 8 günlük bandın en yüksek kapanışının %2+ üstünde · fiyat 10 günlük ortalamanın üstünde · son 3 günün en yüksek hacmi 20 günlük ortalamanın ≥ 1,5 katı · bant tepesinden en fazla %20 uzakta. Puan: 40 + hacim gücü (en çok 30) + erkenlik (tepeye yakınlık, en çok 30) − kırılımdan bu yana geçen gün × 3.</p>
     <p><b>Uzak dur (risk puanı, en çok 100; liste ≥ 40) – yeni, sınanmadı:</b> fiyat &lt; EMA20 &lt; EMA50 +25 · fiyat 20 günün en düşüğünde +25 · 20 günde ≤ −%15 +15 · son gün ≤ −%6 +15 · ATR fiyatın %7'sinden büyük +10 · ortalama günlük hacim 1 milyon TL altı +15 · ≥ 3 gün tavan serisi +20 · fiyat EMA20'nin %25 üstünde +15.</p>
     <p><b>Tavan serileri:</b> son tamamlanan günden geriye, her gün kapanış değişimi en az %7 olan gün sayısı. Tavan günü: ≥ %9,4.</p>
-    <p><b>Benim hissem paneli (kararı sistem verir; Telegram uyarısı aynı kuralları kullanır):</b> <i>ÇIK</i>: kapanış maliyet stopunun altında · grafik bozuldu (fiyat 20 günlük ortalamanın altında ve 10 günlük ortalama 20 günlüğün altına dönmüş) · izleyen stop kırıldı (son 10 günün en yüksek kapanışından 2×ATR ya da en az %6 geri çekilme) · RSI &lt; 40 · düşüş trendinde · risk puanı ≥ 40 · 5 günde ≤ −%8 · <b>yavaş eriyor</b> (8 günde ≤ −%4 ve fiyat 10 günlük ortalamanın altında) · <b>yerinde sayıyor</b> (8 günde ±%3, 8 günlük bant ≤ %7, 15 günde ±%5; ya da alış tarihinden beri 10+ işlem günü maliyetin ±%3'ünde). <i>KÂR AL</i>: RSI ≥ 75 · fiyat 20 günlük ortalamanın %15+ üstünde · 8 günde %15+ yükseldi ama RSI dönmeye başladı · maliyete göre %15+ kâr ve RSI 70'in üstünden düşüyor. <i>DİKKAT</i>: fiyat 10 günlük ortalamanın altında · RSI hızla düşüyor · bugün ≤ −%5 ya da 5 günde ≤ −%4 · maliyete göre ≥ %20 kâr. Değilse <i>TUT</i>. ÇIK ve KÂR AL durumunda geçiş adayları açılır: 4 haftalık sepetten (puan ≥ 60); riskli, düşüşte, tavanda, son gün %5'ten fazla düşen, aşırı uzamış ve günlük hareketi %7'yi aşanlar elenir; sakin (düşük oynaklık), hacimli ve trendde olanlar öne alınır; ilk 5.</p>
+    <p><b>Benim hissem ve sanal pozisyonlar (aynı kurallar):</b> <i>Kademeli stop</i> (yalnızca yukarı gider): başlangıç stopu (maliyetin 2×ATR altı, %3–10) · izleyen stop = alıştan beri en yüksek kapanış − max(1,5×ATR, %4) · en yüksek kapanış maliyetin %3 üstünü gördüyse stop en az maliyet + %0,5 · %8 üstünü gördüyse görülen kârın yarısı kilitlenir · hedef 1 sonrası en az maliyet. <i>ÇIK</i>: kapanış ≤ kademeli stop · grafik bozuldu (fiyat &lt; 20g ort. ve 10g &lt; 20g) · RSI &lt; 40 ve fiyat &lt; 10g ort. · düşüş trendi · risk ≥ 40 · 5 günde ≤ −%8 · yavaş eriyor (8 günde ≤ −%4, fiyat &lt; 10g ort.) · 1,5 haftadır (8 gün) yerinde sayıyor (±%3) · 20 işlem gününde hedef 1 gelmedi. <i>KÂR AL</i> (yalnızca maliyete göre en az %3 kârdaysan): hedef 1 · RSI ≥ 75 · fiyat 20g ort. %15+ üstünde · 8 günde %15+ yükseldi ama RSI dönüyor. Kârda değilken bunlar sadece DİKKAT olur. <i>DİKKAT</i>: fiyat &lt; 10g ort. · RSI hızla düşüyor · bugün ≤ −%5 ya da 5 günde ≤ −%4.</p>
+    <p><b>Alınabilirlik (0–100) ve ⭐:</b> 40'tan başlar · şu an güvenilen listedeyse +10 (her biri) · Trader puanı ×1,5 · RSI 50–70 +10, &gt;75 −15, &lt;40 −10 · fiyat 20g ortalamanın %0–10 üstünde +5, %10–15 üstünde −8, %15+ üstünde −20, altında −5 · risk puanının yarısı kadar eksi · günlük hareket %7+ ise −10 · hacim 20 mn TL+ ise +5, 3 mn TL altı −15 · düşüş trendinde −30 · bugün tavanda −10 · bugün −%5 ve altı −10. Her listede puanı 65+ olan en yüksek 3 hisse ⭐ ile işaretlenir ve liste varsayılan olarak bu puana göre sıralanır.</p>
     <p><b>Bilinmeyenler:</b> haber, bilanço, KAP, takas ve sermaye artırımı bilgisi yok. Eşikler tahmindir, listeler tavsiye değildir.</p>
   </details>
   <div id="karne" style="display:none"></div>
@@ -329,6 +336,27 @@ function detail(s, t){
 }
 
 function animate(...ids){ ids.forEach(id=>{ const e=$(id); if(!e) return; e.classList.remove("anim"); void e.offsetWidth; e.classList.add("anim"); }); }
+
+// ---------- Alınabilirlik: listedeki hisselerden hangisi şu an alıma en uygun ----------
+const BUY_TABS = new Set(["al","tavan","trade","trader","tir","yatay","kalkis","hf","tum"]);
+const MEMB = {al:x=>!!x.al, tavan:x=>(x.tavan||0)>=2, trade:x=>!!x.trade, trader:x=>!!x.trader, tir:x=>!!x.tir, yatay:x=>!!x.yatay, kalkis:x=>!!x.kalkis, hf:x=>!!(x.hf&&x.hf.score>=60)};
+function buyInfo(x){
+  let sc = 40; const why = [];
+  const tr = (OG && OG.guvenilen) || [];
+  const inTr = tr.filter(k=>MEMB[k] && MEMB[k](x));
+  if (inTr.length){ sc += 10*inTr.length; why.push("şu an güvenilen listede"); }
+  if (x.trader){ sc += Math.round(x.trader.n*1.5); }
+  if (x.rsi!=null){ if (x.rsi>=50 && x.rsi<=70){ sc+=10; why.push("RSI sağlıklı"); } else if (x.rsi>75){ sc-=15; why.push("aşırı alımda"); } else if (x.rsi<40) sc-=10; }
+  if (x.e20){ const ext=(x.p/x.e20-1)*100; if (ext>15){ sc-=20; why.push("çok uzamış"); } else if (ext>10) sc-=8; else if (ext>=0) sc+=5; else sc-=5; }
+  if (x.risk) sc -= x.risk.score/2;
+  if ((x.atrp||0)>7){ sc-=10; why.push("çok oynak"); }
+  if ((x.hacim||0)>=20) sc+=5; else if ((x.hacim||0)<3){ sc-=15; why.push("hacim düşük"); }
+  if (x.dus) sc-=30;
+  if ((x.d1||0)>=9.4){ sc-=10; why.push("tavanda, almak zor"); }
+  if ((x.d1||0)<=-5) sc-=10;
+  return {sc: Math.max(0, Math.min(100, Math.round(sc))), why};
+}
+
 function render(){
   if (!tabVisible(currentTab())) { tab = "al"; }
   animate("tablebox","karne","desc","tradebox");
@@ -339,10 +367,11 @@ function render(){
   $("karne").style.display="none"; $("tools").style.display=""; $("tablebox").style.display="";
   if (t.id==="hf" && isOwner()){ $("tradebox").style.display="block"; showKarne("tradebox", true); }
   else if (t.id==="trade" && isOwner()){ $("tradebox").style.display="block"; $("tradebox").innerHTML = tradePanel(); bindTrade(); } else $("tradebox").style.display="none";
-  const cols = COLS.concat(t.extra||[]).concat([{k:"_sc", label:t.scoreLabel, get:s=>t.score(s)==null?-1:t.score(s), cell:s=>{
+  const buyCol = BUY_TABS.has(t.id) ? [{k:"_buy", label:"Alınabilirlik", get:s=>buyInfo(s).sc, cell:s=>{ const b=buyInfo(s); return `<span class="buy" title="${esc(b.why.join(", "))}"><i style="width:${b.sc}%"></i><em>${b.sc}</em></span>`; }}] : [];
+  const cols = COLS.concat(t.extra||[]).concat(buyCol).concat([{k:"_sc", label:t.scoreLabel, get:s=>t.score(s)==null?-1:t.score(s), cell:s=>{
       const v=t.score(s); return v==null?"–":`<span class="sc">${t.id==="trader"?v+"/10":v}</span>`; }}]);
   const rows = DATA.stocks.filter(t.filter).filter(s=>!query || s.s.includes(query));
-  const key = sortKey && cols.find(c=>c.k===sortKey) ? sortKey : "_sc";
+  const key = sortKey && cols.find(c=>c.k===sortKey) ? sortKey : (BUY_TABS.has(t.id) ? "_buy" : "_sc");
   const twoKey = !sortKey && t.sortDefault && giToday();
   const col = cols.find(c=>c.k===key);
   const asc = sortKey ? sortAsc : false;
@@ -358,11 +387,12 @@ function render(){
   $("thead").innerHTML = "<tr>"+cols.map(c=>`<th data-k="${c.k}" class="${c.cls||""}${c.k===key?" sorted"+(asc?" asc":""):""}">${esc(c.label)}</th>`).join("")+"</tr>";
   $("thead").querySelectorAll("th").forEach(th=>th.onclick=()=>{
     const k=th.dataset.k; if (sortKey===k) sortAsc=!sortAsc; else {sortKey=k; sortAsc=(k==="s");} render(); });
+  const stars = new Set(BUY_TABS.has(t.id) ? rows.map(x=>[x.s,buyInfo(x).sc]).filter(z=>z[1]>=65).sort((a,b)=>b[1]-a[1]).slice(0,3).map(z=>z[0]) : []);
   const body = (limit?rows.slice(0,limit):rows.slice(0,700)).map(s=>{
     const isNew = (s.yeni||[]).includes(t.id) ? '<span class="new">YENİ</span>' : "";
     const knife = (t.id==="dip" && s.dip.knife) || (t.id==="trade" && s.trade.warn) ? " ⚠" : "";
-    let h = `<tr class="row" data-s="${esc(s.s)}">`+cols.map((c,i)=>{
-      if (i===0) return `<td class="sym">${esc(s.s)}${knife}${isNew}</td>`;
+    let h = `<tr class="row${stars.has(s.s)?" top":""}" data-s="${esc(s.s)}">`+cols.map((c,i)=>{
+      if (i===0) return `<td class="sym">${stars.has(s.s)?'<span class="star" title="Bu listede şu an alıma en uygun">⭐</span>':""}${esc(s.s)}${knife}${isNew}</td>`;
       return `<td class="${c.cls||""}">${c.cell(s)}</td>`;}).join("")+"</tr>";
     if (openSym===s.s) h += `<tr class="det"><td colspan="${cols.length}">${detail(s,t)}</td></tr>`;
     return h;
@@ -701,47 +731,62 @@ function makePlan(s){   // girişte sabitlenen satış planı: stop, hedef 1 (2R
 function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   const bad=[], kar=[], warn=[], good=[];
   const p=s.p, r=s.rsi, r5=s.rsi5, e10=s.e10, e20=s.e20, atrp=s.atrp, hi10=s.hi10;
+  const c=HOLD.cost||null;
   const sp=(s.spark||[]).filter(x=>x);
   let st=null;
-  if (sp.length>=16){ const w=sp.slice(-8), m=w.reduce((a,b)=>a+b,0)/8;
-    st={r8:(sp[sp.length-1]/sp[sp.length-9]-1)*100, rng8:(Math.max(...w)-Math.min(...w))/m*100, r15:(sp[sp.length-1]/sp[sp.length-16]-1)*100}; }
+  if (sp.length>=9){ const w=sp.slice(-8), m=w.reduce((a,b)=>a+b,0)/8;
+    st={r8:(sp[sp.length-1]/sp[sp.length-9]-1)*100, rng8:(Math.max(...w)-Math.min(...w))/m*100}; }
   const P = HOLD.plan;
-  const stop = P ? (P.t1hit ? Math.max(HOLD.cost||0, P.stop0) : P.stop0) : (HOLD.stop || (HOLD.cost ? HOLD.cost*0.95 : null));
-  const geri = atrp ? Math.max(2*atrp, 6) : null;
-  const trail = hi10 && geri ? hi10*(1-geri/100) : null;
   const days = bizDays(HOLD.date);
-  if (stop && p <= stop) bad.push(`kapanış ${fmt(p)} TL, stop seviyende (${fmt(stop)}) ya da altında`);
+  // ---- kademeli (yukarı doğru güncellenen) stop: hiç aşağı inmez ----
+  const since = days!=null ? sp.slice(-(days+1)) : sp.slice(-10);
+  const peak = Math.max(HOLD.peak||0, ...(since.length?since:[p]));
+  const st0 = HOLD.stop || (P ? P.stop0 : (c ? c*0.95 : null));
+  const trailPct = Math.max(1.5*(atrp||4), 4);
+  const tiers = [];
+  if (st0) tiers.push([st0, "başlangıç stopu"]);
+  tiers.push([peak*(1-trailPct/100), `izleyen: alıştan beri en yüksek kapanışın (${fmt(peak)}) %${fmt(trailPct,0)} altı`]);
+  if (c && peak >= c*1.03) tiers.push([c*1.005, `başabaş: kâr %3'ü gördü, stop maliyetin (+masraf) üstüne çekildi`]);
+  if (c && peak >= c*1.08) tiers.push([c+(peak-c)*0.5, `kâr kilidi: görülen kârın yarısı korunuyor`]);
+  if (c && P && P.t1hit) tiers.push([c, "hedef 1 sonrası: en az maliyet"]);
+  if (HOLD.maxStop) tiers.push([HOLD.maxStop, "daha önce ulaşılan stop (aşağı inmez)"]);
+  tiers.sort((a,b)=>b[0]-a[0]);
+  const stop = tiers.length ? tiers[0][0] : null, stopWhy = tiers.length ? tiers[0][1] : "";
+  // ---- ÇIK ----
+  if (stop && p <= stop) bad.push(`kapanış ${fmt(p)} TL, stop seviyende (${fmt(stop)}: ${stopWhy})`);
   if (e10 && e20 && p < e20 && e10 < e20) bad.push("grafik bozuldu: fiyat 20 günlük ortalamanın altına indi, kısa ortalama uzunun altına döndü");
-  if (trail && p <= trail) bad.push(`son 10 günün zirvesinden %${fmt((1-p/hi10)*100,0)} geri çekildi: izleyen stop kırıldı, kalanı koru`);
-  if (r != null && r < 40) bad.push(`RSI ${r}: alıcı gücü kalmadı`);
+  if (r != null && r < 40 && e10 && p < e10) bad.push(`RSI ${r} ve fiyat 10 günlük ortalamanın altında: yükseliş gücü bitti`);
   if (s.dus) bad.push("son 1,5 haftadır düşüş trendinde");
   if (s.risk && s.risk.score >= DATA.ayar.risk_min) bad.push(`risk puanı ${s.risk.score}`);
   if (s.d5 != null && s.d5 <= -8) bad.push(`son 5 günde %${fmt(s.d5,1)}`);
   if (st && st.r8 <= -4 && e10 && p < e10 && !bad.length) bad.push(`yavaş yavaş eriyor: 8 günde %${fmt(st.r8,1)}, stopa değmeden kaybettiriyor`);
-  if (st && Math.abs(st.r8) <= 3 && st.rng8 <= 7 && Math.abs(st.r15) <= 5) bad.push(`2–3 haftadır yerinde sayıyor (15 günde ${pct(st.r15)}): para boşta bekliyor, daha iyi giden hisseye geç`);
-  else if (days != null && days >= 10 && HOLD.cost && Math.abs(p/HOLD.cost-1) <= 0.03) bad.push(`${days} işlem günüdür maliyetin ±%3'ünde: para boşta bekliyor`);
-  if (P && !P.t1hit && todayTR() > P.deadline) bad.push(`süre doldu (${fd(P.deadline)}): 20 işlem gününde hedefe ulaşmadı, para başka yerde daha iyi çalışabilir`);
+  if (st && Math.abs(st.r8) <= 3 && st.rng8 <= 6 && (days==null || days >= 8)) bad.push(`1,5 haftadır yerinde sayıyor (8 günde ${pct(st.r8)}): para boşta bekliyor, daha iyi giden hisseye geç`);
+  else if (days != null && days >= 8 && c && Math.abs(p/c-1) <= 0.03) bad.push(`${days} işlem günüdür maliyetin ±%3'ünde: para boşta bekliyor`);
+  if (P && !P.t1hit && todayTR() > P.deadline) bad.push(`süre doldu (${fd(P.deadline)}): 20 işlem gününde hedefe ulaşmadı`);
+  // ---- KÂR AL: sadece gerçekten kârdaysan ----
+  const inProfit = c && p >= c*1.03;
   if (!bad.length){
-    if (P && !P.t1hit && p >= P.t1) kar.push(`🎯 Hedef 1'e ulaştı (${fmt(P.t1)} TL): yarısını sat, kalanın stopunu maliyete (${fmt(HOLD.cost)}) çek`);
-    if (r != null && r >= 75) kar.push(`RSI ${r}: aşırı alım bölgesi, düzeltme ihtimali yüksek`);
-    if (e20 && p >= e20*1.15) kar.push(`fiyat 20 günlük ortalamanın %${fmt((p/e20-1)*100,0)} üstünde: çok uzadı, ortalamaya dönüş beklenir`);
-    if (st && st.r8 >= 15 && r != null && r5 != null && r < r5) kar.push(`8 günde %${fmt(st.r8,0)} yükseldi ama RSI dönmeye başladı (${r5} → ${r})`);
-    if (HOLD.cost && p >= HOLD.cost*1.15 && r != null && r5 != null && r5 >= 70 && r < r5) kar.push(`maliyete göre %${fmt((p/HOLD.cost-1)*100,0)} kârdasın ve ivme azalıyor`);
+    if (P && !P.t1hit && p >= P.t1) kar.push(`🎯 Hedef 1'e ulaştı (${fmt(P.t1)} TL): yarısını sat`);
+    const hot = [];
+    if (r != null && r >= 75) hot.push(`RSI ${r}: aşırı alım bölgesi`);
+    if (e20 && p >= e20*1.15) hot.push(`fiyat 20 günlük ortalamanın %${fmt((p/e20-1)*100,0)} üstünde: çok uzadı`);
+    if (st && st.r8 >= 15 && r != null && r5 != null && r < r5) hot.push(`8 günde %${fmt(st.r8,0)} yükseldi ama RSI dönmeye başladı (${r5} → ${r})`);
+    if (inProfit) kar.push(...hot.map(x=>x+"; düzeltme ihtimali yüksek, kârın bir kısmını al"));
+    else warn.push(...hot.map(x=>x+(c?"; kârda değilsin, satmaya gerek yok ama stopa sadık kal":"")));
   }
   if (!bad.length && !kar.length){
     if (e10 && p < e10) warn.push("fiyat 10 günlük ortalamanın altına indi: ilk zayıflama işareti");
     if (r != null && r5 != null && (r5 - r >= 15 || (r5 >= 60 && r < 50))) warn.push(`RSI ${r5} → ${r}: ivme hızla kayboluyor`);
     if (s.d1 != null && s.d1 <= -5) warn.push(`bugün %${fmt(s.d1,1)}`);
     else if (s.d5 != null && s.d5 <= -4) warn.push(`son 5 günde %${fmt(s.d5,1)}`);
-    if (HOLD.cost && p >= HOLD.cost*1.2) warn.push(`maliyete göre %${fmt((p/HOLD.cost-1)*100,0)} kârdasın; stopu maliyetin üstüne çekmeyi düşün`);
   }
   if (s.tir) good.push("son 1,5 haftadır yükseliş trendinde");
   if (e10 && e20 && p > e10 && e10 > e20) good.push("fiyat 10 ve 20 günlük ortalamaların üstünde");
   if (r != null && r >= 50 && r < 75) good.push(`RSI ${r}: güçlü, aşırı değil`);
   if (days != null) good.push(`${days} işlem günüdür elinde`);
-  if (P && P.t1hit) good.push("yarısı hedefte satıldı; kalanın stopu maliyette, izleyen stopla taşınıyor");
+  if (c && stop && stop > c) good.push(`stop maliyetin üstünde: bu noktadan sonra zararla çıkmazsın`);
   const level = bad.length ? "degistir" : kar.length ? "kar" : warn.length ? "dikkat" : "tut";
-  return {level, bad, kar, warn, good, stop, trail};
+  return {level, bad, kar, warn, good, stop, stopWhy, tiers, peak, trail:peak*(1-trailPct/100)};
 }
 function withCtx(ctx, fn){ const saved = HOLD; HOLD = Object.assign({}, HOLD, ctx); try { return fn(); } finally { HOLD = saved; } }
 let sanalAdd = false;
@@ -770,9 +815,10 @@ function renderSanal(){
     if (!base){ h += `<div class="pos"><b>${esc(j.sym)}</b> <span class="sub">listede yok</span></div>`; continue; }
     const g = GI && DATA.referans_gun < GI.gun ? (GI.hisseler||{})[j.sym] : null;
     const s = g ? Object.assign({}, base, {p:g.c, d1:g.chg}) : base;
-    const ctx = {sym:j.sym, cost:j.buy, stop:null, date:j.d, plan:j.plan||null};
+    const ctx = {sym:j.sym, cost:j.buy, stop:null, date:j.d, plan:j.plan||null, peak:j.peak||null, maxStop:j.maxStop||null};
     if (!ctx.plan){ ctx.plan = withCtx(ctx, ()=>makePlan(base)); TS.journal[j.i].plan = ctx.plan; changed = true; }
     const v = withCtx(ctx, ()=>holdVerdict(s));
+    if ((v.peak && v.peak !== j.peak) || (v.stop && v.stop > (j.maxStop||0))){ TS.journal[j.i].peak = v.peak; TS.journal[j.i].maxStop = Math.max(j.maxStop||0, v.stop||0); changed = true; }
     const lab = {tut:"✅ TUT", dikkat:"⚠️ DİKKAT", kar:"💰 KÂR AL", degistir:"🚨 ÇIK"}[v.level];
     const r = (s.p/j.buy-1)*100 - TS.cost, tl = (s.p-j.buy)*j.qty - j.buy*j.qty*TS.cost/100;
     const why = (v.bad[0]||v.kar[0]||v.warn[0]||v.good[0]||"");
@@ -832,16 +878,15 @@ function sellRules(s, v){
   const sp=(s.spark||[]).filter(x=>x); const r8 = sp.length>=9 ? (sp[sp.length-1]/sp[sp.length-9]-1)*100 : null; const r15 = sp.length>=16 ? (sp[sp.length-1]/sp[sp.length-16]-1)*100 : null;
   const dist = x => x ? ` <span class="sub">(%${fmt((p/x-1)*100,1)} uzakta)</span>` : "";
   const R = [
-    ["🚨","Stop", v.stop?`kapanış ≤ ${fmt(v.stop)}`:"maliyet girilmedi", v.stop?`${fmt(p)}${dist(v.stop)}`:"–", v.stop && p<=v.stop],
-    ["🚨","İzleyen stop", v.trail?`kapanış ≤ ${fmt(v.trail)}`:"–", v.trail?`${fmt(p)}${dist(v.trail)}`:"–", v.trail && p<=v.trail],
+    ["🚨","Kademeli stop", v.stop?`kapanış ≤ ${fmt(v.stop)}<br>${esc(v.stopWhy)}`:"–", v.stop?`${fmt(p)}${dist(v.stop)}`:"–", v.stop && p<=v.stop],
     ["🚨","Grafik bozulması", "fiyat < 20g ort. ve 10g < 20g", `20g ${fmt(e20)} · 10g ${fmt(e10)}`, e10&&e20&&p<e20&&e10<e20],
-    ["🚨","RSI çöküşü", "RSI < 40", `RSI ${r??"–"}`, r!=null&&r<40],
+    ["🚨","Güç kaybı", "RSI < 40 ve fiyat < 10g ort.", `RSI ${r??"–"}`, r!=null&&r<40&&e10&&p<e10],
     ["🚨","Sert düşüş", "5 günde ≤ −%8", pct(s.d5,1), s.d5!=null&&s.d5<=-8],
-    ["🚨","Yerinde sayma", "8 günde ±%3 ve 15 günde ±%5", `${pct(r8,1)} / ${pct(r15,1)}`, r8!=null&&r15!=null&&Math.abs(r8)<=3&&Math.abs(r15)<=5],
+    ["🚨","Yerinde sayma", "1,5 haftada (8 gün) ±%3", `${pct(r8,1)}`, r8!=null&&Math.abs(r8)<=3],
     ["🚨","Düşüş trendi / risk", `düşüş listesinde ya da risk ≥ ${DATA.ayar.risk_min}`, `risk ${s.risk?s.risk.score:"–"}`, !!s.dus || (s.risk&&s.risk.score>=DATA.ayar.risk_min)],
     ["💰","Hedef 1", HOLD.plan?`kapanış ≥ ${fmt(HOLD.plan.t1)} → yarısını sat`:"–", HOLD.plan?`${fmt(p)}${dist(HOLD.plan.t1)}`:"–", HOLD.plan&&!HOLD.plan.t1hit&&p>=HOLD.plan.t1],
-    ["💰","Aşırı alım", "RSI ≥ 75", `RSI ${r??"–"}`, r!=null&&r>=75],
-    ["💰","Aşırı uzama", e20?`fiyat ≥ ${fmt(e20*1.15)} (20g ort. +%15)`:"–", e20?`${fmt(p)}${dist(e20*1.15)}`:"–", e20&&p>=e20*1.15],
+    ["💰","Aşırı alım (kârdaysan)", "RSI ≥ 75", `RSI ${r??"–"}`, r!=null&&r>=75],
+    ["💰","Aşırı uzama (kârdaysan)", e20?`fiyat ≥ ${fmt(e20*1.15)} (20g ort. +%15)`:"–", e20?`${fmt(p)}${dist(e20*1.15)}`:"–", e20&&p>=e20*1.15],
     ["⚠️","İlk zayıflama", e10?`fiyat < ${fmt(e10)} (10g ort.)`:"–", `${fmt(p)}`, e10&&p<e10],
   ];
   return `<details ${window.innerWidth>=1200?"open":""} style="margin:8px 0"><summary><b>Neye göre satarız / geçeriz?</b> <span class="sub">${R.filter(x=>x[4]).length} kural tetiklendi</span></summary>
@@ -867,6 +912,7 @@ function renderHold(){
   if (!s){ h += `<div class="sub">${esc(HOLD.sym||"")} bu taramada bulunamadı. «Düzenle»den hisse kodunu kontrol et.</div>`; el.innerHTML=h; bindHold(); return; }
   if (HOLD.cost && !HOLD.plan){ HOLD.plan = makePlan(by[HOLD.sym]); saveHold(); }
   const v = holdVerdict(s);
+  if ((v.peak && v.peak !== HOLD.peak) || (v.stop && v.stop > (HOLD.maxStop||0))){ HOLD.peak = v.peak; HOLD.maxStop = Math.max(HOLD.maxStop||0, v.stop||0); saveHold(); }
   const label = {tut:"✅ TUT", dikkat:"⚠️ DİKKAT", kar:"💰 KÂRI AL, DÜZELTME BEKLENİYOR", degistir:"🚨 ÇIK / DEĞİŞTİR"}[v.level];
   h += `<div class="big">${esc(s.s)} <span style="font-size:16px">${fmt(s.p)} TL</span></div>
     <div class="sub">gün ${pct(s.d1)} · 5 gün ${pct(s.d5)} · 20 gün ${pct(s.d20)}${HOLD.cost?` · maliyete göre ${pct((s.p/HOLD.cost-1)*100)}`:""}</div>
@@ -879,11 +925,11 @@ function renderHold(){
   h += `<div class="sub">RSI ${s.rsi??"–"}${s.rsi5!=null?` (5 gün önce ${s.rsi5})`:""} · 10g ort. ${fmt(s.e10)} · 20g ort. ${fmt(s.e20)}</div>`;
   const P = HOLD.plan;
   if (P){
-    const eff = Math.max(v.stop||0, P.t1hit ? (v.trail||0) : 0) || v.stop;
+    const eff = v.stop;
     const toT1 = (P.t1/s.p-1)*100;
     h += `<div style="margin:8px 0;padding:10px;border-radius:10px;background:var(--chip);line-height:1.6">
       <b>📋 Satış planı</b> <span class="sub">(alırken sabitlendi)</span><br>
-      🛑 <b>Stop: ${fmt(eff)} TL</b> <span class="sub">${P.t1hit?"(maliyete çekildi; izleyen stop daha yüksekse o)":`(maliyete göre −%${fmt((1-P.stop0/HOLD.cost)*100,1)})`}</span><br>
+      🛑 <b>Stop: ${fmt(eff)} TL</b> <span class="sub">(${esc(v.stopWhy)}; maliyete göre ${pct((eff/HOLD.cost-1)*100,1)}) · fiyat yükseldikçe yukarı taşınır, asla aşağı inmez</span><br>
       🎯 <b>Hedef 1: ${fmt(P.t1)} TL</b> <span class="sub">${P.t1hit?"✔ ulaşıldı, yarısı satıldı":`(+%${fmt((P.t1/HOLD.cost-1)*100,1)}; buraya gelince yarısını sat · kalan mesafe %${fmt(Math.max(0,toT1),1)})`}</span><br>
       🏁 <b>Kalanı:</b> <span class="sub">${P.t1hit?`izleyen stop ${v.trail?fmt(v.trail)+" TL":""} ya da kapanış 20 günlük ortalamanın (${fmt(s.e20)}) altına inince sat`:"hedeften sonra izleyen stopla taşınır"}</span><br>
       ⏳ <b>Süre:</b> <span class="sub">${fd(P.deadline)}'e kadar hedef gelmezse çık</span>
