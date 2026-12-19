@@ -891,7 +891,7 @@ function renderSRobot(){
   if ((SR.notlar||[]).length) h += `<details><summary class="sub">Robotun günlüğü</summary><ul class="sub">${SR.notlar.map(n=>`<li>${esc(n)}</li>`).join("")}${(SR.son_islemler||[]).slice(0,10).map(t=>`<li>${esc(t.c)} <b>${esc(t.s)}</b> sattı ${pct(t.net,1)} (${fmt(t.kz_tl,0)} TL) · ${esc(t.neden)}</li>`).join("")}</ul></details>`;
   el.innerHTML = h;
 }
-const LISTAD = {al:"Al adayları", tavan:"Tavan serileri", trader:"Trader", trade:"Trade", tir:"Yükselişe geçenler", yatay:"Dipte yatay", kalkis:"Dipten kalkış", hf:"4 haftalık sepet", mom:"Momentum", dip:"Dipler"};
+const LISTAD = {genel:"Genel (⭐ en yüksek, liste dışı)", al:"Al adayları", tavan:"Tavan serileri", trader:"Trader", trade:"Trade", tir:"Yükselişe geçenler", yatay:"Dipte yatay", kalkis:"Dipten kalkış", hf:"4 haftalık sepet", mom:"Momentum", dip:"Dipler"};
 function renderRobot(){
   if (SR===null) loadSR();
   const el = $("robot"); if (!el) return;
@@ -991,7 +991,6 @@ function renderHold(){
   const cands = (DATA.adaylar||[]).filter(a=>a.s!==HOLD.sym).slice(0,5);
   h += `<div style="margin:10px 0 6px" class="row2"><b>${must?"🔁 Daha sakin, devam edebileceğimiz hisseler":"Alternatifler"}</b>${must?"":`<button class="ghost" id="h_alt">${open?"Gizle":"Göster"}</button>`}</div>`;
   if (open){
-    if (!piyasaOK()) h += `<div class="verdict" style="font-size:13px;margin:4px 0">🔻 <b>Piyasa filtresi:</b> BIST 100 50 günlük ortalamasının (${fmt(DATA.piyasa.endeks.sma50,0)}) altında. Bu dönemlerde listeler de rastgele seçim de çoğunlukla kaybettirdi; yeni alım yerine nakitte beklemek daha güvenli olabilir.</div>`;
     h += `<div class="row2 sub" style="gap:6px;margin:4px 0"><span>📐 Lot hesabı:</span><label style="display:flex;gap:4px;align-items:center">Sermaye <input id="h_cap" style="width:90px" inputmode="numeric" value="${TS.capital||""}" placeholder="TL"></label><label style="display:flex;gap:4px;align-items:center">Risk % <input id="h_rp" style="width:44px" inputmode="decimal" value="${TS.riskPct||1}"></label></div>`;
     if (!cands.length) h += `<div class="sub">Şu an kriterlere uyan aday yok. Bekleyip nakitte kalmak da bir seçenektir.</div>`;
     h += cands.map((a,i)=>`<div class="cand"><div class="row2"><b>${i+1}) ${esc(a.s)} · ${fmt(a.p)} TL</b><button data-to="${esc(a.s)}" data-p="${a.p}" class="h_go">Buna geçtim</button></div>
@@ -1274,8 +1273,6 @@ function header(){
   if (e) cards.push(`<div class="card"><b>${e.trend==="yükseliş"?"Yükseliş":"Zayıf"}</b><span>BIST 100 eğilimi · gün ${pct(e.d1)} · 20 gün ${pct(e.d20)}</span></div>`);
   cards.push(`<div class="card"><b><span class="up">${p.yukselen}</span> / <span class="down">${p.dusen}</span></b><span>yükselen / düşen hisse</span></div>`);
   cards.push(`<div class="card"><b>${p.tavan} / ${p.taban}</b><span>tavan / taban (≥ %${fmt(DATA.ayar.tavan_yuzde,1)})</span></div>`);
-  if (e && e.piyasa_ok === false) cards.unshift(`<div class="card" style="border-color:var(--down)!important"><b class="down">🔻 Piyasa filtresi</b><span>BIST 100 50 günlük ort. (${fmt(e.sma50,0)}) altında · yeni alım önerilmiyor</span></div>`);
-  else if (e && e.sma50) cards.unshift(`<div class="card"><b class="up">✅ Piyasa filtresi</b><span>BIST 100 50 günlük ort. (${fmt(e.sma50,0)}) üstünde · alım yapılabilir</span></div>`);
   $("cards").innerHTML = cards.join("");
   // BIST 100 başlık göstergesi: seans içindeyse gün içi değer, değilse kapanış
   const live = GI && GI.endeks && DATA.referans_gun < GI.gun ? GI.endeks : null;

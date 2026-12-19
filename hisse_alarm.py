@@ -409,8 +409,6 @@ def check_alerts(hold, data, state):
             if cands:
                 body.append("\n🔁 Geçebileceğin hisseler (geçtiysen düğmeye bas, bundan sonra onu izlerim):")
                 body += [f"{i}) {a['s']} {a['p']:.2f} TL · stop {a['stop']:.2f} · hedef {a['hedef']:.2f}{lot_text(hold, a['p'], a['stop'])}" for i, a in enumerate(cands, 1)]
-                if not ((data.get("piyasa") or {}).get("endeks") or {}).get("piyasa_ok", True):
-                    body.append("🔻 Piyasa filtresi: BIST 100 50 günlük ortalamasının altında. Yeni alım yerine nakitte beklemek daha güvenli olabilir.")
                 buttons = [[{"text": f"➡️ {a['s']}", "callback_data": "gec:" + a["s"]} for a in cands[i:i + 3]] for i in range(0, len(cands), 3)]
             buttons = (buttons or []) + [[{"text": "💵 Sattım, nakitteyim", "callback_data": "sat"}]]
             msgs.append("\n".join(body))

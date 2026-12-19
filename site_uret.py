@@ -633,28 +633,39 @@ def candidates(stocks, n=8):
               "hf": lambda x: bool(x.get("hf") and x["hf"]["score"] >= WEEK_MIN), "trader": lambda x: bool(x.get("trader")),
               "mom": lambda x: bool(x.get("mom")), "dip": lambda x: bool(x.get("dip"))}
     sources = [t for t in trusted if t in member] or ["hf"]      # öğrenen katman bir şey seçmediyse 4 haftalık sepet
-    out = []
-    for x in stocks:
+    def check(x, in_list):
         hf = x.get("hf")
-        if not any(member[k](x) for k in sources):
-            continue
         if not hf:
             ap = (x.get("atrp") or 4) / 100
             st_ = x["p"] * (1 - min(0.10, max(0.03, 2 * ap)))
             hf = {"score": 50, "why": [], "stop": num(st_), "target": num(x["p"] + 2 * (x["p"] - st_))}
         if x["risk"]["score"] >= RISK_MIN or x.get("dus") or (x["d1"] or 0) >= TAVAN_YUZDE or (x["d1"] or 0) <= -5:
-            continue
+            return None
         if any("çok uzaklaşmış" in w or "çok sert yükselmiş" in w for w in hf["why"]):
-            continue
+            return None
         if (x.get("trade") or {}).get("warn"):
-            continue
+            return None
         atrp = x.get("atrp") or 0
         if atrp > 7:                                   # çok oynak olanlar "sakin" değil
-            continue
+            return None
+        if not in_list and ((x.get("hacim") or 0) < 20 or (x.get("buy") or {}).get("sc", 0) < 50):
+            return None                                # yedek adaylar: hacimli ve ⭐ en az 50
         bonus = (5 if x.get("tir") else 0) + min(5, (x["hacim"] or 0) / 100)      # trend ve hacim (giriş-çıkış kolaylığı)
         calm = max(0.0, atrp - 3) * 3                                           # oynaklık arttıkça puan düşer
         old_sc = hf["score"] + bonus - calm - x["risk"]["score"] / 5
-        out.append(((x.get("buy") or {}).get("sc", 0), old_sc, x, hf))
+        return ((x.get("buy") or {}).get("sc", 0) - (0 if in_list else 1000), old_sc, x, hf)   # liste dışı yedekler sona
+
+    out = []
+    for x in stocks:                               # 1. tur: güvenilen listeler
+        if any(member[k](x) for k in sources):
+            r = check(x, True)
+            if r:
+                out.append(r)
+    if len(out) < n:                               # 2. tur: yetmezse tüm hacimli hisselerden ⭐ sırasıyla (her zaman alınacak bir kağıt)
+        have = {z[2]["s"] for z in out}
+        extra = [r for r in (check(x, False) for x in stocks if x["s"] not in have) if r]
+        extra.sort(key=lambda z: (-z[0], -z[1]))
+        out += extra[:n - len(out)]
     # sıralama: önce alınabilirlik (sitedeki ⭐ ile aynı puan), eşitlikte sakinlik/4 haftalık puan
     out.sort(key=lambda z: (-z[0], -z[1], -(z[2]["hacim"] or 0)))
     out = [(a, x, hf) for a, _, x, hf in out]
@@ -665,8 +676,8 @@ def candidates(stocks, n=8):
             why.append("son 1,5 haftadır yükselişe geçmiş")
         why.append(f"sakinlik: günlük ortalama hareket %{x.get('atrp') or 0:.1f}, risk puanı {x['risk']['score']}, "
                    f"günlük hacim {x['hacim']:.0f} milyon TL")
-        src = [k for k in sources if member[k](x)]
-        res.append({"s": x["s"], "p": x["p"], "puan": hf["score"], "alinabilirlik": sc, "stop": hf["stop"], "hedef": hf["target"],
+        src = [k for k in sources if member[k](x)] or ["genel"]
+        res.append({"s": x["s"], "p": x["p"], "puan": hf["score"], "alinabilirlik": (x.get("buy") or {}).get("sc"), "stop": hf["stop"], "hedef": hf["target"],
                     "atrp": x.get("atrp"), "kaynak": src, "why": why})
     return res
 

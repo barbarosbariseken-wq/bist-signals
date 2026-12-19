@@ -1,7 +1,6 @@
 """Site robotu: bir trader gibi SADECE sitenin söylediklerini uygular (sanal para, 100.000 TL ile başlar).
 - Haftada bir (haftanın ilk işlem günü akşamı) "geçiş adayları" listesinin en üstündeki hisseleri alır:
   bu liste öğrenen katmanın o hafta güvendiği listelerden gelir ve ⭐ alınabilirlik puanına göre sıralıdır.
-- Piyasa filtresi kapalıysa (BIST 100 50 günlük ortalamasının altında) o hafta yeni alım yapmaz, sitenin önerdiği gibi.
 - En fazla 3 pozisyon. Lot: stop çalışırsa sermayenin %1'i kaybedilecek kadar, tek hisseye en fazla sermayenin 1/3'ü.
 - Her akşam elindeki hisseler için "Benim hissem" panelinin kararını uygular (tut_karar.karar, kademeli stop):
   ÇIK -> hepsini satar · KÂR AL -> yarısını satar (bir kez) · 10 işlem günü dolunca satar.
@@ -103,9 +102,7 @@ def run():
         piyasa_ok = ((d.get("piyasa") or {}).get("endeks") or {}).get("piyasa_ok", True)
         equity = st["nakit"] + sum(p["lot"] * p["son"] for p in st["acik"])
         held = {p["s"] for p in st["acik"]}
-        if not piyasa_ok:
-            notes.append(f"{day}: piyasa filtresi kapalı (BIST 100 50 günlük ortalamanın altında), bu hafta alım yok")
-        else:
+        if True:                                     # piyasa filtresi kullanılmıyor: her hafta alım yapılır
             bought = []
             for a in d.get("adaylar", []):
                 if len(st["acik"]) >= MAX_POS:
