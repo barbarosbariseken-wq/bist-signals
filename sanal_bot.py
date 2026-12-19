@@ -49,7 +49,7 @@ def stop_target(entry, atrp):
         return 0.0, 1e12
     pct = min(10.0, max(3.0, 2 * (atrp or 3.0)))
     stop = entry * (1 - pct / 100)
-    if CIKIS == "iz":
+    if CIKIS in ("iz", "gunluk", "gunluk0"):
         return round(stop, 4), 1e12
     return round(stop, 4), round(entry + 2 * (entry - stop), 4)
 
@@ -78,7 +78,21 @@ def step(state, day, day_idx, members, quotes, liquid, market_ok=True):
             c = q[0]
             pos["gun"] += 1
             pos["son"] = c
-            if CIKIS == "iz":                          # sitedeki kademeli stop: yalnızca yukarı
+            if CIKIS in ("gunluk", "gunluk0") and len(q) >= 6 and q[2] and q[4] and pos.get("g") != day:
+                # günlük stop: her sabah açılışa göre o günün seviyesi; kârdan uzaklaştıkça daha geniş pay (gunluk),
+                # ya da sabit pay (gunluk0). Kademeli stopun (dünkü kapanışlara göre) altına asla inmez.
+                op, lo = q[2], q[4]
+                a = pos.get("atrp") or 3.0
+                kar = max(0.0, (op / pos["giris"] - 1) * 100)
+                room = a + (0.5 * kar if CIKIS == "gunluk" else 0.0)
+                level = max(pos["stop"], op * (1 - room / 100))
+                px = op if op <= level else level if lo <= level else None
+                if px is not None:
+                    net = (px / pos["giris"] - 1) * 100 - COST
+                    st["closed"].append({"s": pos["s"], "g": pos["g"], "c": day, "giris": pos["giris"], "cikis": round(px, 4),
+                                         "gun": pos["gun"], "net": round(net, 2), "tl": round(SIZE * net / 100, 0), "neden": "stop"})
+                    continue
+            if CIKIS in ("iz", "gunluk", "gunluk0"):                          # sitedeki kademeli stop: yalnızca yukarı
                 pk = pos["peak"] = max(pos.get("peak", pos["giris"]), c)
                 a = pos.get("atrp") or 3.0
                 ns = pk * (1 - max(1.5 * a, 4.0) / 100)
@@ -246,7 +260,9 @@ def run_past(n_days=125, start=None, out_file=PAST_FILE):
                 atrp = None
             op = float(dd["Open"].iloc[-1]) if "Open" in dd else None
             prev = float(c.iloc[-2]) if len(c) > 1 else None
-            quotes[t] = (last, atrp, op, prev)
+            lo_ = float(dd["Low"].iloc[-1]) if "Low" in dd else None
+            hi_ = float(dd["High"].iloc[-1]) if "High" in dd else None
+            quotes[t] = (last, atrp, op, prev, lo_, hi_)
             liq.append((avg_tl, t))
             try:
                 if check_daily(dd):
@@ -285,7 +301,7 @@ if __name__ == "__main__":
         arg = sys.argv[2] if len(sys.argv) > 2 else "125"
         if "-" in arg:        # tarih verildiyse: o günden bugüne (örn. 2026-10-15), ayrı dosyaya
             run_past(start=arg, out_file=os.path.join("docs", "sanal_" + arg + ("_tut" if RULE == "tut" else "") + (f"_g{HOLD_DAYS}" if HOLD_DAYS != 10 else "")
-                     + ("_piyasa" if PIYASA else "") + ("_2R" if CIKIS == "2R" else "") + ("_kapanis" if GIRIS == "kapanis" else "") + ".json"))
+                     + ("_piyasa" if PIYASA else "") + ("_2R" if CIKIS == "2R" else "_" + CIKIS if CIKIS.startswith("gunluk") else "") + ("_kapanis" if GIRIS == "kapanis" else "") + ".json"))
         else:
             run_past(int(arg))
     else:
