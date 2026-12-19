@@ -194,6 +194,8 @@ tr.row.top td.sym{box-shadow:inset 3px 0 0 #19e68c}
 #chm .lg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:6px}
 #chm .lg i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px}
 .symlink{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+#tip{position:fixed;z-index:70;max-width:280px;background:#0b1220;color:var(--ink);border:1px solid var(--accent);border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.5);pointer-events:none;display:none;text-transform:none;letter-spacing:0;font-weight:400}
+th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underline-offset:4px}
 </style>
 </head>
 <body>
@@ -313,6 +315,62 @@ const TABS = [
    filter:()=>true, score:s=>s.hf?s.hf.score:null, why:s=>[]},
 ];
 
+// sütun başlıklarının açıklamaları (üstüne gelince / dokununca çıkan bilgi bulutu)
+const TIPS = {
+  s:"Hissenin borsa kodu. Koda tıklayınca grafik penceresi açılır; satıra tıklayınca ayrıntılar ve bulunduğu listeler görünür.",
+  p:"Son kapanış fiyatı (TL). Seans içindeysen yanında ~15 dk gecikmeli canlı fiyat gösterilebilir.",
+  d1:"Son işlem gününde yüzde değişim (bir önceki kapanışa göre).",
+  d5:"Son 5 işlem gününde (yaklaşık 1 hafta) yüzde değişim.",
+  d20:"Son 20 işlem gününde (yaklaşık 1 ay) yüzde değişim.",
+  rsi:"RSI (14): son 14 günün yükseliş/düşüş gücü, 0-100. 70 üstü aşırı alım (çok ısınmış), 30 altı aşırı satım. 50-70 arası sağlıklı yükseliş bölgesi.",
+  hacim:"Son 20 günün ortalama günlük işlem hacmi, milyon TL. Düşük hacimli hissede alıp satmak zordur, fiyat kolay oynar.",
+  _buy:"Alınabilirlik (0-100): şu an almak için ne kadar uygun? Güvenilen listelerde olması, RSI'ın sağlıklı bölgede olması, ortalamadan çok kopmamış olması artırır; risk, aşırı oynaklık, düşük hacim, düşüş trendi azaltır. Her hafta kendi kendini sınayıp ayarlıyor. ⭐ = listedeki en uygun 3 hisse (65+).",
+  _kg:"Kırılım: hisse dipteki yatay bandını kaç gün önce yukarı kırdı. 'bugün' en taze sinyaldir.",
+  _kt:"Bant tepesi: dipte yatay beklediği aralığın üst sınırı (TL). Kırılım bu seviyenin üstüne çıkışla oldu; altına geri inerse kırılım bozulmuş sayılır.",
+  _ku:"Tepeden uzaklık: fiyat bant tepesinin yüzde kaç üstünde. Çok uzaklaştıysa (ör. %10+) geç kalınmış olabilir.",
+  _tg:"Giriş: trader planındaki alış fiyatı (son kapanış).",
+  _ts:"Stop: bu fiyatın altına inerse zararı kesip çıkılacak seviye (son 10 günün dibinin biraz altı ya da 2×ATR, en fazla %10).",
+  _th:"Hedef (2R): riskin 2 katı kâr seviyesi. Burada yarısı satılıp stop girişe çekilir.",
+  _tr:"Risk: girişten stopa yüzde kaç kayıp göze alınıyor.",
+  _us:"Stop: kademeli (izleyen) stop. Elinde olsaydı kapanış bunun altına inerse ÇIK derdi. Fiyat yükseldikçe yukarı taşınır.",
+  _ud:"Stopa uzaklık: fiyatın stopa yüzde kaç mesafede olduğu. Küçükse stop yakın, dikkat.",
+  _gr:"Bugün aralık: bugünkü en yüksek ile en düşük arasındaki yüzde fark (gün içi oynaklık).",
+  _gp:"Hacim temposu: bugünkü hacmin, günün bu saatine göre normal hacme oranı. 1'in üstü normalden yoğun.",
+  _gm:"Bugün: gün içi trade için yeterli hareket (marj) olup olmadığı.",
+  _rng:"10 günlük ortalama aralık: son 10 günde bir günün en yüksek ve en düşük fiyatı arasındaki ortalama yüzde fark.",
+  _lot:"Lot: sermaye ve risk ayarına göre kaç adet alınabileceği."
+};
+const SCORE_TIPS = {
+  al:"Puan: sinyalin gücü (kısa ortalamanın uzun ortalamayı kesmesi, hacim artışı vb.). Yüksek daha güçlü.",
+  trader:"Kontrol: trader'ların 10 maddelik kontrol listesinden kaç maddeyi geçtiği. 8 ve üstü listeye girer.",
+  tut:"⭐: Tut listesindeki hisselerin alınabilirlik puanı (sıralama için).",
+  tavan:"Seri (gün): üst üste kaç gün tavan ya da tavana yakın (%9,4+) kapandığı.",
+  tir:"Yükseliş puanı: son 1,5 haftadaki yükselişin düzgünlüğü ve gücü.",
+  yatay:"Puan: dipte yatay bekleyişin kalitesi (ne kadar dar ve uzun bir bant).",
+  kalkis:"Puan: kırılımın gücü (hacim, kapanışın bant tepesine göre yeri).",
+  dus:"Düşüş puanı: son 1,5 haftadaki düşüşün gücü. Yüksekse kaçın.",
+  trade:"Trade puanı: gün içinde alıp satmaya uygunluk (oynaklık + hacim).",
+  mom:"6 ay getiri %: son 6 ayın (son ay hariç) yüzde getirisi.",
+  hf:"Haftalık puan: 4 haftalık sepet için hesaplanan puan (60+ sepete girer).",
+  dip:"Puan: dip bölgesinde olma ve tepki ihtimali.",
+  risk:"Risk puanı: düşüş trendi, sert kayıp, düşük hacim, aşırı oynaklık gibi risk işaretlerinin toplamı. 40+ uzak dur.",
+  tum:"Puan: hissenin genel puanı."
+};
+function tipFor(c, t){ return c.k==="_sc" ? (SCORE_TIPS[t.id] || "Bu listenin sıralama puanı.") : (c.tip || TIPS[c.k] || ""); }
+function bindTips(root){
+  const tip = $("tip");
+  const show = (el)=>{ const txt = el.dataset.tip; if (!txt) return; tip.textContent = txt; tip.style.display = "block";
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = Math.min(Math.max(8, r.left + r.width/2 - w/2), innerWidth - w - 8), y = r.bottom + 8;
+    if (y + h > innerHeight - 8) y = r.top - h - 8;
+    tip.style.left = x + "px"; tip.style.top = y + "px"; };
+  const hide = ()=>{ tip.style.display = "none"; };
+  root.querySelectorAll("[data-tip]").forEach(el=>{
+    el.addEventListener("mouseenter", ()=>show(el)); el.addEventListener("mouseleave", hide);
+    el.addEventListener("touchstart", ()=>{ show(el); clearTimeout(el._tt); el._tt = setTimeout(hide, 3500); }, {passive:true});
+  });
+  addEventListener("scroll", hide, {passive:true, once:true});
+}
 const COLS = [
   {k:"s", label:"Hisse", get:s=>s.s},
   {k:"p", label:"Fiyat", get:s=>s.p, cell:s=>fmt(s.p)},
@@ -491,7 +549,8 @@ function render(){
     const r = typeof x==="string" ? x.localeCompare(y) : x-y;
     return asc ? r : -r;
   });
-  $("thead").innerHTML = "<tr>"+cols.map(c=>`<th data-k="${c.k}" class="${c.cls||""}${c.k===key?" sorted"+(asc?" asc":""):""}">${esc(c.label)}</th>`).join("")+"</tr>";
+  $("thead").innerHTML = "<tr>"+cols.map(c=>{ const tp = tipFor(c, t); return `<th data-k="${c.k}"${tp?` data-tip="${esc(tp)}"`:""} class="${c.cls||""}${c.k===key?" sorted"+(asc?" asc":""):""}">${esc(c.label)}</th>`; }).join("")+"</tr>";
+  bindTips($("thead"));
   $("thead").querySelectorAll("th").forEach(th=>th.onclick=()=>{
     const k=th.dataset.k; if (sortKey===k) sortAsc=!sortAsc; else {sortKey=k; sortAsc=(k==="s");} render(); });
   const stars = new Set(BUY_TABS.has(t.id) ? rows.map(x=>[x.s,buyInfo(x).sc]).filter(z=>z[1]>=65).sort((a,b)=>b[1]-a[1]).slice(0,3).map(z=>z[0]) : []);
@@ -1500,5 +1559,6 @@ fetch("data.json?t="+Date.now()).then(r=>{ if(!r.ok) throw new Error(r.status); 
 </script>
 <div id="chm" onclick="if(event.target===this)closeChart()"><div class="box"><div class="hd"><div id="chh"></div><button class="ghost" onclick="closeChart()">✕</button></div>
 <div class="rng" id="chr"></div><div id="chc"></div><div class="lg" id="chl"></div><div class="sub" id="chn" style="margin-top:6px"></div></div></div>
+<div id="tip"></div>
 </body>
 </html>
