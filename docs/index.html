@@ -97,6 +97,10 @@ details.desc summary{cursor:pointer;color:var(--ink)}details.desc p{margin:8px 0
 .dform input{width:130px;margin-top:2px}
 #karne button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer}
 #karne button.ghost{background:var(--chip);color:var(--ink);padding:4px 8px}
+.wk,.tb,#karne,#tradebox{max-width:100%;min-width:0}
+.wk{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.main{min-width:0}
+@media (max-width:640px){.wk table th,.wk table td{padding:6px 6px;font-size:12px}.dform input{width:120px}}
 .empty{padding:28px;text-align:center;color:var(--mute)}
 svg.spark{display:block;margin:6px 0}
 footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
