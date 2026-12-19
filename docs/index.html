@@ -427,6 +427,7 @@ function detail(s, t){
   const g=[];
   if (s.al) g.push(`<div><span>Günlük sinyal zarar durdur:</span> ${fmt(s.al.stop)} TL (−%${fmt(s.al.stopPct,1)})</div>`);
   if (s.hf) g.push(`<div><span>Örnek durdur / hedef:</span> ${fmt(s.hf.stop)} / ${fmt(s.hf.target)} TL</div>`);
+  { const all = listsOf(s); g.unshift(`<div><span>Kategori:</span> ${all.length ? all.map(x=>`<a href="#${x.id}" onclick="goTabSym('${x.id}','${esc(s.s)}',event)" style="color:${["risk","dus"].includes(x.id)?"var(--down)":"var(--accent)"}">${esc(x.label)}</a>`).join(", ") : "hiçbir listede değil"}</span></div>`); }
   g.push(`<div><span>52 hf dip / zirve:</span> ${fmt(s.lo52)} / ${fmt(s.hi52)} TL</div>`);
   g.push(`<div><span>Zirveden uzaklık:</span> %${s.dd==null?"–":s.dd}</div>`);
   g.push(`<div><span>Aralıktaki yeri:</span> %${s.pos==null?"–":s.pos}</div>`);
