@@ -341,6 +341,7 @@ function animate(...ids){ ids.forEach(id=>{ const e=$(id); if(!e) return; e.clas
 const BUY_TABS = new Set(["al","tavan","trade","trader","tir","yatay","kalkis","hf","tum"]);
 const MEMB = {al:x=>!!x.al, tavan:x=>(x.tavan||0)>=2, trade:x=>!!x.trade, trader:x=>!!x.trader, tir:x=>!!x.tir, yatay:x=>!!x.yatay, kalkis:x=>!!x.kalkis, hf:x=>!!(x.hf&&x.hf.score>=60)};
 function buyInfo(x){
+  if (x.buy) return {sc:x.buy.sc, why:x.buy.why||[]};   // sunucuda hesaplanan ortak puan (puan.py, kendi kendini ayarlar)
   let sc = 40; const why = [];
   const tr = (OG && OG.guvenilen) || [];
   const inTr = tr.filter(k=>MEMB[k] && MEMB[k](x));
@@ -645,6 +646,7 @@ function showTtest(){
 
 
 let KN = null, OG = null;
+fetch("puan_ayar.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ PA=j; if (DATA && tab==="kanit") render(); }).catch(()=>{});
 fetch("ogren.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ OG=j; if (DATA){ renderTabs(); if (tab==="kanit") render(); } }).catch(()=>{});
 fetch("kanit.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ KN=j; if (DATA){ renderTabs(); if (tab==="kanit") render(); } }).catch(()=>{});
 function ogrenBlock(){
@@ -658,6 +660,21 @@ function ogrenBlock(){
   if ((OG.gecmis||[]).length) h += `<details class="wk"><summary><b>Sistem ne zaman neyi değiştirdi</b></summary><ul>${OG.gecmis.slice().reverse().map(g=>`<li>${fd(g.tarih)}: ${g.eklenen.length?"eklendi: "+g.eklenen.map(ad).map(esc).join(", ")+" ":""}${g.cikan.length?"çıkarıldı: "+g.cikan.map(ad).map(esc).join(", "):""}${!g.eklenen.length&&!g.cikan.length?"başlangıç":""}</li>`).join("")}</ul></details>`;
   return h;
 }
+let PA=null;
+function puanBlock(){
+  if (!PA) return "";
+  const ic = v=>v==null?"–":(v>0?"+":"")+v.toFixed(3);
+  const col = d=>d==="tutarlı"?"var(--up)":d==="tutarsız"?"var(--down)":"var(--warn,#e0a030)";
+  const S=PA.son12||{}, T=PA.tum||{}, W=PA.ileri_test||{};
+  const last = (PA.haftalar||[]).slice(-6).reverse();
+  const changed = (PA.parcalar||[]).filter(p=>Math.abs(p.agirlik-1)>=0.15);
+  return `<div class="wk" style="padding:14px"><h3 style="margin:0 0 6px">⭐ Alınabilirlik puanının karnesi <span style="color:${col(PA.durum)}">· ${esc(PA.durum)}</span></h3>
+  <div class="sub">Her hafta o haftanın ⭐'ları (puanı 65+ en yüksek 3 hisse) ertesi hafta ne yaptı? Her cumartesi geçmiş ${T.hafta||0} hafta yeniden sınanır.</div>
+  <p>Son 12 hafta: ⭐'lar piyasaya göre haftada <b>${S.yildiz_fark==null?"–":pct(S.yildiz_fark,2)}</b> · piyasayı geçtiği hafta <b>%${S.yildiz_isabet??"–"}</b> · ilk 10 <b>${S.ilk10_fark==null?"–":pct(S.ilk10_fark,2)}</b> · puan-getiri uyumu (IC) <b>${ic(S.ic)}</b><br>Tüm dönem: ⭐ ${T.yildiz_fark==null?"–":pct(T.yildiz_fark,2)} (t ${T.yildiz_t??"–"}) · IC ${ic(T.ic)}</p>
+  <p><b>Kendi kendine ayar:</b> ${PA.kullan?"✅ Öğrenilmiş ağırlıklar kullanılıyor (ileriye dönük testte eskisinden kötü değil).":"⏸ Öğrenilmiş ağırlıklar ileriye dönük testte eskisini geçemedi, varsayılan ağırlıklar kullanılıyor."} İleri test: eski IC ${ic((W.eski||{}).ic)} / ilk10 ${(W.eski||{}).ilk10_fark==null?"–":pct(W.eski.ilk10_fark,2)} → yeni IC ${ic((W.yeni||{}).ic)} / ilk10 ${(W.yeni||{}).ilk10_fark==null?"–":pct(W.yeni.ilk10_fark,2)}${changed.length?`<br>Ağırlığı değişen parçalar: ${changed.map(p=>`${esc(p.ad)} ×${p.agirlik.toFixed(2)}`).join(" · ")}`:""}</p>
+  <details><summary>Son haftaların ⭐'ları</summary><table><thead><tr><th>Hafta</th><th>Piyasa</th><th>⭐ hisseler (ertesi hafta)</th><th>⭐ fark</th></tr></thead><tbody>${last.map(w=>`<tr><td>${esc(w.week)}</td><td>${pct(w.piyasa,1)}</td><td>${(w.yildizlar||[]).map(z=>`${esc(z.s)} ${pct(z.r1,1)}`).join(", ")||"–"}</td><td>${w.yildiz_fark==null?"–":pct(w.yildiz_fark,1)}</td></tr>`).join("")}</tbody></table>
+  <div class="meta">IC: puan sırası ile ertesi hafta getiri sırası arasındaki uyum (0 = ilgisiz, + = yüksek puan daha iyi gitmiş). Bir parça getiriyi doğru tahmin ediyorsa ağırlığı en çok 2 katına çıkar, ters çalışıyorsa 0'a kadar iner; yönü asla tersine dönmez. Maliyet düşülmemiştir.</div></details></div>`;
+}
 function showKanit(){
   $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
   if (!KN){ $("karne").innerHTML='<div class="empty">Kanıt testi henüz çalışmadı ya da yükleniyor.</div>'; return; }
@@ -667,7 +684,7 @@ function showKanit(){
   const icon = k => k==="umut verici"?"✅":k==="ters çalışıyor"?"❌":k==="az veri"?"…":"❔";
   const good = L.filter(([,v])=>v.karar==="umut verici").map(([,v])=>v.ad);
   const bad = L.filter(([,v])=>v.karar==="ters çalışıyor").map(([,v])=>v.ad);
-  let h = ogrenBlock() + `<details class="wk"><summary><b>Ayrıntılı test tablosu</b></summary><div class="verdict" style="font-size:15px"><b>Özet:</b> ${good.length?`Kontrol grubunu yenen (umut verici ama zayıf kanıt): <b>${good.map(esc).join(", ")}</b>. `:"Hiçbir liste kontrol grubunu anlamlı şekilde yenemedi. "}${bad.length?`Ters çalışan (listedekiler ortalamadan anlamlı derecede KÖTÜ gitmiş): <b>${bad.map(esc).join(", ")}</b>. `:""}Geri kalanlar için kanıt yok: işe yarıyor da olabilir, yaramıyor da; şu anki veriyle ayırt edilemiyor.</div>
+  let h = puanBlock() + ogrenBlock() + `<details class="wk"><summary><b>Ayrıntılı test tablosu</b></summary><div class="verdict" style="font-size:15px"><b>Özet:</b> ${good.length?`Kontrol grubunu yenen (umut verici ama zayıf kanıt): <b>${good.map(esc).join(", ")}</b>. `:"Hiçbir liste kontrol grubunu anlamlı şekilde yenemedi. "}${bad.length?`Ters çalışan (listedekiler ortalamadan anlamlı derecede KÖTÜ gitmiş): <b>${bad.map(esc).join(", ")}</b>. `:""}Geri kalanlar için kanıt yok: işe yarıyor da olabilir, yaramıyor da; şu anki veriyle ayırt edilemiyor.</div>
   <div class="wk"><table><thead><tr><th></th><th>Liste</th><th>Hafta başına ort. hisse</th><th>Ertesi hafta: kontrole göre fark</th><th>t</th><th>Kontrolü geçtiği hafta</th><th>4 hafta: fark</th><th>t</th></tr></thead><tbody>`
   + L.map(([k,v])=>`<tr><td>${icon(v.karar)}</td><td><b>${esc(v.ad)}</b><div class="sub">${esc(v.karar)}</div></td><td>${fmt(v.ort_hisse,1)}</td><td>${v.fark1==null?"–":pct(v.fark1,2)}</td><td>${v.t1??"–"}</td><td>${v.hafta?v.gecti1+"/"+v.hafta:"–"}</td><td>${v.fark4==null?"–":pct(v.fark4,2)}</td><td>${v.t4??"–"}</td></tr>`).join("")
   + `</tbody></table><div class="meta">Kontrol: aynı hafta tüm likit hisselerin ortalaması (${KN.hafta} hafta, haftalık ort. ${pct(KN.kontrol_r1,2)}). Fark masraf düşülmeden (al-sat masrafı ~%${KN.maliyet}; fark bunu aşmalı). t ≥ 2,5 → umut verici (10 liste birlikte sınandığı için eşik yüksek tutuldu). 4 haftalık t, örtüşmesin diye 4 haftada bir örneklendi.</div></div>

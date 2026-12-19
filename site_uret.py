@@ -20,6 +20,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
+from puan import ayar_oku, neden, parcalar, puan
 from dipler import MIN_SCORE as DIP_MIN
 from dipler import score as dip_score
 from fiyat import all_bist
@@ -649,8 +650,11 @@ def candidates(stocks, n=8):
             continue
         bonus = (5 if x.get("tir") else 0) + min(5, (x["hacim"] or 0) / 100)      # trend ve hacim (giriş-çıkış kolaylığı)
         calm = max(0.0, atrp - 3) * 3                                           # oynaklık arttıkça puan düşer
-        out.append((hf["score"] + bonus - calm - x["risk"]["score"] / 5, x, hf))
-    out.sort(key=lambda z: (-z[0], -(z[1]["hacim"] or 0)))
+        old_sc = hf["score"] + bonus - calm - x["risk"]["score"] / 5
+        out.append(((x.get("buy") or {}).get("sc", 0), old_sc, x, hf))
+    # sıralama: önce alınabilirlik (sitedeki ⭐ ile aynı puan), eşitlikte sakinlik/4 haftalık puan
+    out.sort(key=lambda z: (-z[0], -z[1], -(z[2]["hacim"] or 0)))
+    out = [(a, x, hf) for a, _, x, hf in out]
     res = []
     for sc, x, hf in out[:n]:
         why = [w for w in hf["why"] if not w.startswith("DİKKAT")][:4]
@@ -659,7 +663,7 @@ def candidates(stocks, n=8):
         why.append(f"sakinlik: günlük ortalama hareket %{x.get('atrp') or 0:.1f}, risk puanı {x['risk']['score']}, "
                    f"günlük hacim {x['hacim']:.0f} milyon TL")
         src = [k for k in sources if member[k](x)]
-        res.append({"s": x["s"], "p": x["p"], "puan": hf["score"], "stop": hf["stop"], "hedef": hf["target"],
+        res.append({"s": x["s"], "p": x["p"], "puan": hf["score"], "alinabilirlik": sc, "stop": hf["stop"], "hedef": hf["target"],
                     "atrp": x.get("atrp"), "kaynak": src, "why": why})
     return res
 
@@ -732,6 +736,16 @@ def run():
                     f"son 6 ayda (son 1 ay hariç) %{x['momv']:+.0f}: tüm likit hisselerin en güçlü %10'u içinde",
                     "momentum: geçmişte güçlü gidenlerin bir süre daha güçlü gitme eğilimi (akademide en çok sınanmış basit kural)",
                     "son 1 ay bilerek dışarıda: çok kısa vadede tersine dönme eğilimi var"]}
+    # alınabilirlik puanı (⭐) - site, geçiş adayları ve öğrenme testi aynı hesabı kullanır (puan.py)
+    try:
+        with open(os.path.join("docs", "ogren.json"), encoding="utf-8") as f:
+            guv = json.load(f).get("guvenilen") or []
+    except Exception:
+        guv = []
+    W = ayar_oku()
+    for x in stocks:
+        pc = parcalar(x, guv)
+        x["buy"] = {"sc": puan(pc, W), "why": neden(pc, W)}
     ref_date = max(df.index[-1] for df in frames.values())
     mark_new(stocks, load_previous())
     by_sym = {x["s"]: x for x in stocks}
