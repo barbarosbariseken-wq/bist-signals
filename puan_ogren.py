@@ -171,12 +171,15 @@ def main(n_weeks=52):
                and (wf["yeni"]["ilk10_fark"] or 0) >= (wf["eski"]["ilk10_fark"] or 0))
     ic12 = son12.get("ic") or 0
     st12 = son12.get("yildiz_fark") or 0
-    if ic12 > 0.02 and st12 > 0:
-        durum = "tutarlı"
-    elif ic12 < 0 and st12 < 0:
+    t_all = tum.get("yildiz_t") or 0
+    if ic12 < 0 and st12 < 0:
         durum = "tutarsız"
+    elif t_all >= 2 and (tum.get("ic") or 0) > 0.02:
+        durum = "tutarlı"
+    elif (tum.get("ic") or 0) > 0 and st12 > 0:
+        durum = "zayıf ama olumlu"
     else:
-        durum = "karışık"
+        durum = "belirsiz"
     parca = [{"key": k, "ad": PARCA_AD[k], "ic": round(mean([wk["ic"].get(k) for wk in weeks]) or 0, 3),
               "ic12": round(mean([wk["ic"].get(k) for wk in weeks[-12:]]) or 0, 3), "agirlik": w_final[k]} for k in PARCA_AD]
     out = {"tarih": str(last.date()), "durum": durum, "son12": son12, "tum": tum, "ileri_test": wf,
