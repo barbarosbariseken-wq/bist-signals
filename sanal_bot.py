@@ -32,7 +32,12 @@ def new_state(day):
     return {"basla": day, "son_gun": None, "gun_sayisi": 0, "s": {k: {"open": [], "closed": [], "last_entry": {}} for k in STRATS}}
 
 
+RULE = os.environ.get("SB_RULE", "stop")       # "stop" (varsayılan) ya da "tut" (stop/hedef yok, 20 gün tut)
+
+
 def stop_target(entry, atrp):
+    if RULE == "tut":
+        return 0.0, 1e12
     pct = min(10.0, max(3.0, 2 * (atrp or 3.0)))
     stop = entry * (1 - pct / 100)
     return round(stop, 4), round(entry + 2 * (entry - stop), 4)
@@ -221,7 +226,7 @@ if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "gecmis":
         arg = sys.argv[2] if len(sys.argv) > 2 else "125"
         if "-" in arg:        # tarih verildiyse: o günden bugüne (örn. 2026-10-15), ayrı dosyaya
-            run_past(start=arg, out_file=os.path.join("docs", "sanal_" + arg + ".json"))
+            run_past(start=arg, out_file=os.path.join("docs", "sanal_" + arg + ("_tut" if RULE == "tut" else "") + ".json"))
         else:
             run_past(int(arg))
     else:
