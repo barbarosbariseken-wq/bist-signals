@@ -29,13 +29,13 @@ def kademeli_stop(p, cost, stop0, atrp, peak):
     return tiers[0]
 
 
-def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None):
+def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, peak=None):
     out, kar, dik, iyi = [], [], [], []
     p, d1, d5, r, r5 = s["p"], s.get("d1"), s.get("d5"), s.get("rsi"), s.get("rsi5")
     e10, e20, atrp, hi10 = s.get("e10"), s.get("e20"), s.get("atrp"), s.get("hi10")
     st = _spark_stats(s)
     stop0 = stop or (cost * 0.95 if cost else None)
-    peak = max(hi10 or p, p)
+    peak = max(peak, p) if peak else max(hi10 or p, p)     # alıştan beri en yüksek (bilinmiyorsa son 10 gün)
     eff, why = kademeli_stop(p, cost, stop0, atrp, peak)
     if p <= eff:
         out.append(f"kapanış {p:.2f} TL, stop seviyende ({eff:.2f}: {why})")

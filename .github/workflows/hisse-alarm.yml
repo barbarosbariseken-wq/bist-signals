@@ -1,0 +1,39 @@
+name: hisse-alarm
+on:
+  schedule:
+    - cron: "*/5 7-15 * * 1-5"    # seans: 10:00-18:55 TRT, 5 dakikada bir (GitHub birkaç dakika geciktirebilir)
+    - cron: "17 16-23,0-6 * * *"  # seans dışı saatte bir: Telegram komutlarını (geçtim / sattım) okur
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: hisse-alarm
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install requests cryptography pandas yfinance
+      - name: Hisse alarmı + Telegram komutları
+        run: python hisse_alarm.py
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PORTFOY: ${{ secrets.PORTFOY }}
+          SNAPSHOT_KEY: ${{ secrets.SNAPSHOT_KEY }}
+      - name: Sakla (sadece değiştiyse)
+        run: |
+          git config user.name "bist-bot"
+          git config user.email "bist-bot@users.noreply.github.com"
+          git add hisse.enc
+          [ -f uyari_durum.json ] && git add uyari_durum.json || true
+          if ! git diff --staged --quiet; then
+            git commit -m "hisse alarmı [skip ci]"
+            for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+          fi

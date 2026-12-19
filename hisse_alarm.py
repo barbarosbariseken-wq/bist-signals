@@ -1,0 +1,294 @@
+"""Elimdeki hisse için Telegram alarmı + Telegram'dan hisse değiştirme. Her 5 dakikada bir çalışır.
+1) Telegram komutlarını okur (sadece TELEGRAM_CHAT_ID'den gelenler):
+   - ÇIK / KÂR AL mesajındaki düğmeler: "➡️ PGSUS" (o hisseye geçtim), "💵 Sattım" (nakitteyim)
+   - /gec PGSUS [fiyat] · /sat · /maliyet 6,01 · /durum · /yardim
+   - sitedeki "Buna geçtim" düğmesi: /start gec_PGSUS_16790 (fiyat kuruş)
+2) Tuttuğun hisse(ler)i hisse.enc dosyasında ŞİFRELİ saklar (SNAPSHOT_KEY). İlk çalışmada PORTFOY secret'ından başlar.
+3) Gecikmeli canlı fiyatla (TradingView) kararı hesaplar (tut_karar.py, site paneliyle aynı kurallar) ve
+   SADECE olay anında yazar: 🚨 ÇIK · 💰 KÂR AL · ⚡ ani düşüş (-%5, -%8, gün tepesinden -%5). Durum değişmeden tekrar yazmaz."""
+import base64
+import copy
+import hashlib
+import hmac
+import json
+import os
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import requests
+from cryptography.fernet import Fernet, InvalidToken
+
+from tut_karar import karar
+
+TZ = ZoneInfo("Europe/Istanbul")
+FILE = "hisse.enc"
+STATE = "uyari_durum.json"
+TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
+CHAT = str(os.environ.get("TELEGRAM_CHAT_ID", "")).strip()
+API = f"https://api.telegram.org/bot{TOKEN}/"
+KEY = (os.environ.get("SNAPSHOT_KEY") or "").strip()
+
+
+def now():
+    return datetime.now(TZ)
+
+
+def fernet():
+    if not KEY:
+        raise SystemExit("SNAPSHOT_KEY yok")
+    k = hashlib.pbkdf2_hmac("sha256", KEY.encode(), b"bist-hisse-alarm", 200_000)
+    return Fernet(base64.urlsafe_b64encode(k))
+
+
+def load_hold():
+    if os.path.exists(FILE):
+        try:
+            with open(FILE, "rb") as f:
+                return json.loads(fernet().decrypt(f.read()).decode())
+        except InvalidToken:
+            raise SystemExit("hisse.enc açılamadı (SNAPSHOT_KEY değişmiş olabilir)")
+    # ilk çalışma: PORTFOY secret'ından başla
+    from portfoy import parse_portfolio
+    hs = [{"sym": h["sym"], "cost": h["cost"], "date": str(now().date()), "stop": h["stop"], "target": h.get("target")}
+          for h in parse_portfolio(os.environ.get("PORTFOY", ""))]
+    return {"hisseler": hs, "offset": 0}
+
+
+def save_hold(d):
+    with open(FILE, "wb") as f:
+        f.write(fernet().encrypt(json.dumps(d, ensure_ascii=False).encode()))
+
+
+def hk(*parts):
+    return hmac.new((KEY or "bist").encode(), "|".join(parts).encode(), hashlib.sha256).hexdigest()[:20]
+
+
+def load_json(p, default):
+    try:
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return default
+
+
+def tg(method, **payload):
+    try:
+        r = requests.post(API + method, json=payload, timeout=30)
+        return r.json()
+    except Exception as e:
+        print("telegram hatası:", repr(e))
+        return {}
+
+
+def say(text, buttons=None):
+    p = {"chat_id": CHAT, "text": text}
+    if buttons:
+        p["reply_markup"] = {"inline_keyboard": buttons}
+    tg("sendMessage", **p)
+
+
+def quotes(syms):
+    """TradingView'dan son fiyatlar (BIST için ~15 dk gecikmeli): {sym: {c, chg, h, l}}"""
+    if not syms:
+        return {}
+    try:
+        r = requests.post("https://scanner.tradingview.com/turkey/scan", timeout=20, json={
+            "symbols": {"tickers": ["BIST:" + s for s in syms]}, "columns": ["name", "close", "change", "high", "low"]})
+        out = {}
+        for it in r.json().get("data", []):
+            d = it["d"]
+            if d[1]:
+                out[d[0]] = {"c": float(d[1]), "chg": float(d[2] or 0), "h": float(d[3] or d[1]), "l": float(d[4] or d[1])}
+        return out
+    except Exception as e:
+        print("fiyat alınamadı:", repr(e))
+        return {}
+
+
+def num(x):
+    try:
+        return float(str(x).replace(",", "."))
+    except ValueError:
+        return None
+
+
+def plan_for(s, cost):
+    atrp = (s or {}).get("atrp") or 4.0
+    stop0 = min(cost * 0.97, max(cost * (1 - 2 * atrp / 100), cost * 0.90))
+    return round(stop0, 2), round(cost + 2 * (cost - stop0), 2)
+
+
+# ---------- komutlar ----------
+def handle_commands(hold, data, state):
+    by = {s["s"]: s for s in data["stocks"]} if data else {}
+    first = not hold.get("init")
+    args = {"timeout": 0, "allowed_updates": ["message", "callback_query"]}
+    if hold.get("offset"):
+        args["offset"] = hold["offset"] + 1
+    res = tg("getUpdates", **args)
+    changed = False
+    for up in res.get("result", []):
+        hold["offset"] = up["update_id"]
+        changed = True
+        if first:                     # ilk çalışma: eski mesajları komut olarak işleme, sadece atla
+            continue
+        if "callback_query" in up:
+            cq = up["callback_query"]
+            chat = str(cq.get("message", {}).get("chat", {}).get("id"))
+            tg("answerCallbackQuery", callback_query_id=cq["id"])
+            if chat != CHAT:
+                continue
+            text = {"sat": "/sat"}.get(cq.get("data", ""), "/gec " + cq.get("data", "")[4:] if cq.get("data", "").startswith("gec:") else "")
+        else:
+            m = up.get("message") or {}
+            if str(m.get("chat", {}).get("id")) != CHAT:
+                continue
+            text = (m.get("text") or "").strip()
+        if text.startswith("/start gec_"):
+            parts = text.split("_")
+            text = f"/gec {parts[1]} {int(parts[2]) / 100 if len(parts) > 2 and parts[2].isdigit() else ''}"
+        parts = text.split()
+        if not parts:
+            continue
+        cmd = parts[0].lower().split("@")[0]
+        if cmd == "/gec" and len(parts) >= 2:
+            sym = parts[1].upper()
+            price = num(parts[2]) if len(parts) > 2 else None
+            if not price:
+                q = quotes([sym]).get(sym)
+                price = q["c"] if q else (by.get(sym) or {}).get("p")
+            if not price:
+                say(f"❓ {sym} bulunamadı. Örnek: /gec PGSUS 167,90")
+                continue
+            old = [h["sym"] for h in hold["hisseler"]]
+            stop0, tgt = plan_for(by.get(sym), price)
+            hold["hisseler"] = [{"sym": sym, "cost": round(price, 4), "date": str(now().date()), "stop": stop0, "target": tgt, "peak": round(price, 4)}]
+            state.pop(hk(sym), None)
+            say(f"✅ Tamam, artık {sym} hissesini izliyorum" + (f" ({', '.join(old)} bırakıldı)" if old else "") +
+                f".\nMaliyet {price:.2f} · başlangıç stopu {stop0:.2f} · hedef 1 {tgt:.2f}\n"
+                "Stop fiyat yükseldikçe yukarı taşınır. Maliyet farklıysa: /maliyet 167,50")
+        elif cmd == "/sat":
+            old = [h["sym"] for h in hold["hisseler"]]
+            hold["hisseler"] = []
+            say(f"💵 Tamam, {', '.join(old) or 'hisse'} satıldı olarak işaretlendi. Şu an nakittesin; uyarı göndermiyorum. Yeni hisse: /gec SEMBOL")
+        elif cmd == "/maliyet" and len(parts) >= 2 and hold["hisseler"]:
+            c = num(parts[1])
+            if c:
+                h = hold["hisseler"][0]
+                h["cost"] = c
+                h["stop"], h["target"] = plan_for(by.get(h["sym"]), c)
+                h["peak"] = max(h.get("peak") or c, c)
+                say(f"✅ {h['sym']} maliyeti {c:.2f} oldu · başlangıç stopu {h['stop']:.2f} · hedef 1 {h['target']:.2f}")
+        elif cmd == "/durum":
+            say(status_text(hold, data) or "Şu an izlenen hisse yok. Yeni hisse: /gec SEMBOL")
+        elif cmd in ("/yardim", "/yardım", "/start", "/help"):
+            say("Komutlar:\n/gec PGSUS [fiyat] – o hisseye geçtim\n/sat – sattım, nakitteyim\n/maliyet 6,01 – maliyetimi düzelt\n/durum – şu anki durum")
+    if first:
+        hold["init"] = True
+        changed = True
+    return changed
+
+
+def status_text(hold, data):
+    if not hold["hisseler"] or not data:
+        return ""
+    by = {s["s"]: s for s in data["stocks"]}
+    q = quotes([h["sym"] for h in hold["hisseler"]])
+    lines = []
+    for h in hold["hisseler"]:
+        s = copy.deepcopy(by.get(h["sym"]) or {})
+        if not s:
+            continue
+        if h["sym"] in q:
+            s["p"], s["d1"] = q[h["sym"]]["c"], q[h["sym"]]["chg"]
+        k = karar(s, h["cost"], h["stop"], data["ayar"]["risk_min"], target=h.get("target"), peak=h.get("peak"))
+        lvl = {"cik": "🚨 ÇIK", "kar": "💰 KÂR AL", "dikkat": "⚠️ DİKKAT", "tut": "✅ TUT"}[k["seviye"]]
+        lines.append(f"{h['sym']} {s['p']:.2f} TL (gün %{s['d1']:+.1f}) · maliyete göre %{(s['p'] / h['cost'] - 1) * 100:+.1f}\n"
+                     f"{lvl} · stop {k['stop']:.2f} ({k['stop_neden']}) · hedef {h.get('target') or 0:.2f}")
+    return "\n".join(lines)
+
+
+# ---------- alarmlar ----------
+def check_alerts(hold, data, state):
+    if not hold["hisseler"] or not data:
+        return False
+    by = {s["s"]: s for s in data["stocks"]}
+    q = quotes([h["sym"] for h in hold["hisseler"]])
+    today = str(now().date())
+    open_now = now().weekday() < 5 and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
+    changed = False
+    for h in hold["hisseler"]:
+        sym = h["sym"]
+        base = by.get(sym)
+        if not base:
+            continue
+        s = copy.deepcopy(base)
+        g = q.get(sym)
+        live = bool(g) and (open_now or data.get("referans_gun", "") < today)
+        if live:
+            s["p"], s["d1"] = g["c"], g["chg"]
+        if h.get("peak") and data.get("referans_gun", "") >= h.get("date", ""):
+            if base["p"] > h["peak"]:                      # zirveyi kapanışlarla güncelle (alıştan beri)
+                h["peak"] = base["p"]
+                changed = True
+        k = karar(s, h["cost"], h["stop"], data["ayar"]["risk_min"], target=h.get("target"), peak=h.get("peak"))
+        key = hk(sym)
+        prev = state.get(key, {})
+        old = json.dumps(prev, sort_keys=True)
+        when = now().strftime("%H:%M") + (" (~15 dk gecikmeli)" if live else "")
+        head = f"{sym}: {s['p']:.2f} TL (gün %{s['d1']:+.1f}) · maliyete göre %{(s['p'] / h['cost'] - 1) * 100:+.1f} · {when}"
+        msgs, buttons = [], None
+        lvl = k["seviye"]
+        if lvl in ("cik", "kar") and prev.get("lvl") != lvl:
+            body = [("🚨 ÇIK: " if lvl == "cik" else "💰 KÂR AL: ") + head] + [f"• {x}" for x in (k["cik"] if lvl == "cik" else k["kar"])]
+            body.append(f"Stop: {k['stop']:.2f} ({k['stop_neden']})")
+            cands = [a for a in data.get("adaylar", []) if a["s"] != sym][:5]
+            if cands:
+                body.append("\n🔁 Geçebileceğin hisseler (geçtiysen düğmeye bas, bundan sonra onu izlerim):")
+                body += [f"{i}) {a['s']} {a['p']:.2f} TL · stop {a['stop']:.2f} · hedef {a['hedef']:.2f}" for i, a in enumerate(cands, 1)]
+                buttons = [[{"text": f"➡️ {a['s']}", "callback_data": "gec:" + a["s"]} for a in cands[i:i + 3]] for i in range(0, len(cands), 3)]
+            buttons = (buttons or []) + [[{"text": "💵 Sattım, nakitteyim", "callback_data": "sat"}]]
+            msgs.append("\n".join(body))
+        if lvl in ("cik", "kar") or not live:
+            prev["lvl"] = lvl
+        elif prev.get("lvl") in ("cik", "kar") and lvl == "tut":
+            prev["lvl"] = lvl
+        if live and open_now:
+            if prev.get("day") != today:
+                prev["day"], prev["dus"] = today, []
+            fired = prev.setdefault("dus", [])
+            checks = []
+            if g["chg"] <= -8:
+                checks.append(("d8", f"⚡ {sym} sert düşüyor: gün içi %{g['chg']:.1f} ({g['c']:.2f} TL)"))
+            elif g["chg"] <= -5:
+                checks.append(("d5", f"⚡ {sym} bir anda düştü: gün içi %{g['chg']:.1f} ({g['c']:.2f} TL)"))
+            if g["h"] and (g["h"] - g["c"]) / g["h"] * 100 >= 5:
+                checks.append(("t5", f"⚡ {sym} gün içi tepeden geri çekildi: {g['h']:.2f} → {g['c']:.2f} (%{(g['c'] / g['h'] - 1) * 100:.1f})"))
+            for code, text in checks:
+                if code not in fired:
+                    fired.append(code)
+                    msgs.append(text + f"\nStop {k['stop']:.2f} · durum: {({'cik': 'ÇIK', 'kar': 'KÂR AL', 'dikkat': 'DİKKAT', 'tut': 'TUT'})[lvl]}")
+        state[key] = prev
+        if msgs:
+            say("\n\n".join(msgs) + "\n\nYatırım tavsiyesi değildir.", buttons)
+        changed = changed or json.dumps(prev, sort_keys=True) != old
+    return changed
+
+
+def main():
+    data = load_json(os.path.join("docs", "data.json"), None)
+    hold = load_hold()
+    first = not os.path.exists(FILE)
+    state = load_json(STATE, {})
+    c1 = handle_commands(hold, data, state)
+    c2 = check_alerts(hold, data, state)
+    if first or c1 or c2:
+        save_hold(hold)
+    if c1 or c2:
+        with open(STATE, "w", encoding="utf-8") as f:
+            json.dump(state, f, separators=(",", ":"))
+    print("izlenen:", len(hold["hisseler"]), "| komut:", c1, "| durum değişti:", c2)
+
+
+if __name__ == "__main__":
+    main()

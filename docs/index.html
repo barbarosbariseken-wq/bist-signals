@@ -979,6 +979,10 @@ function bindHold(){
     HOLD.history.push({date:new Date().toLocaleDateString("tr-TR"), from:HOLD.sym, fromCost:HOLD.cost, exit: old?old.p:null, to, price});
     HOLD.sym = to; HOLD.cost = price; HOLD.stop = null; HOLD.date = todayTR(); HOLD.plan = null;
     showAlt=false; saveHold(); renderHold();
+    if (isOwner()){   // Telegram'daki alarmı da yeni hisseye çevir (bota "Başlat"a basman yeterli)
+      const kurus = Math.round(price*100);
+      setTimeout(()=>{ location.href = `https://t.me/BistIstanbulSinyal_bot?start=gec_${encodeURIComponent(to)}_${kurus}`; }, 150);
+    }
   });
 }
 
