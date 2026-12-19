@@ -30,6 +30,7 @@ KEY = (os.environ.get("SNAPSHOT_KEY") or "").strip()
 DELAY_MIN = int(os.environ.get("VERI_GECIKME_DK", "15"))   # ücretsiz veri ~15 dk gecikmeli; gerçek zamanlı veride 0
 OPEN_MUTE_MIN = 30      # açılıştan sonraki ilk 30 dk: ÇIK yok, sadece ⚡ bilgi (sert kırılma hariç)
 CONFIRM_CHECKS = 2      # gün içi ÇIK için stop altında üst üste 2 kontrol (~10 dk)
+SURE_GUN = 10          # bu kadar iş günü içinde hedef 1 gelmezse ÇIK (süre testinde en iyi)
 SEVERE_PCT = 2.0        # stopun %2'den fazla altı (açılışta %4) ya da gün içi -%8: beklemeden ÇIK
 
 
@@ -230,6 +231,10 @@ def check_alerts(hold, data, state):
             h["cost"] = base["p"]
             h["stop"], h["target"] = plan_for(base, base["p"])
             changed = True
+        if not h.get("target") or not h.get("stop"):           # PORTFOY'da boş bırakıldıysa planı hesapla
+            st0, t0 = plan_for(base, h["cost"])
+            h["stop"], h["target"] = h.get("stop") or st0, h.get("target") or t0
+            changed = True
         s = copy.deepcopy(base)
         g = q.get(sym)
         live = bool(g) and (open_now or data.get("referans_gun", "") < today)
@@ -246,6 +251,15 @@ def check_alerts(hold, data, state):
         when = now().strftime("%H:%M") + (f" (~{DELAY_MIN} dk gecikmeli)" if live and DELAY_MIN else "")
         head = f"{sym}: {s['p']:.2f} TL (gün %{s['d1']:+.1f}) · maliyete göre %{(s['p'] / h['cost'] - 1) * 100:+.1f} · {when}"
         msgs, buttons = [], None
+        try:
+            import numpy as _np
+            bd = int(_np.busday_count(h.get("date") or today, today))
+        except Exception:
+            bd = 0
+        tgt = h.get("target")
+        if bd >= SURE_GUN and not (tgt and s["p"] >= tgt):
+            k["cik"].append(f"süre doldu: {SURE_GUN} işlem gününde hedef 1 ({tgt or 0:.2f}) gelmedi, para boşta beklemesin")
+            k["seviye"] = "cik"
         lvl = k["seviye"]
         names = {"cik": "ÇIK", "kar": "KÂR AL", "dikkat": "DİKKAT", "tut": "TUT"}
         mins = now().hour * 60 + now().minute - DELAY_MIN          # verinin ait olduğu dakika

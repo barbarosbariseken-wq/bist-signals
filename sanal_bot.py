@@ -3,7 +3,7 @@ Stratejiler: Al adayları, Tavan serileri (2+ gün), Yükselişe geçenler, Dipt
 Kurallar (hepsine aynı):
   - Giriş: hisse listeye girdiği günün kapanışından. Strateji başına günde en fazla 5 yeni işlem (en likitler),
     her işlem 10.000 TL. Aynı hisseye 5 işlem günü içinde yeniden girilmez; açık pozisyon varken girilmez.
-  - Stop: girişin 2×ATR altı (en az %3, en fazla %10). Hedef: girişin 2R üstü (R = giriş - stop). Süre: 20 işlem günü.
+  - Stop: girişin 2×ATR altı (en az %3, en fazla %10). Hedef: girişin 2R üstü (R = giriş - stop). Süre: 10 işlem günü.
   - Çıkış günlük kapanışlara bakılarak yapılır (stop/hedef/süre). Her işlemden %0,4 alış-satış masrafı düşülür.
 Modlar:
   python sanal_bot.py            -> CANLI: docs/data.json'u okuyup bugünü işler, docs/sanal.json'a yazar
@@ -22,7 +22,7 @@ STRATS = {"al": "Al adayları", "tavan": "Tavan serileri", "tir": "Yükselişe g
 SIZE = 10_000.0
 COST = 0.4
 MAX_NEW = 5
-HOLD_DAYS = int(os.environ.get("SB_HOLD", "20"))
+HOLD_DAYS = int(os.environ.get("SB_HOLD", "10"))   # süre testi (25.06-18.12): 10 gün her listede 15 ve 20 günden iyi
 COOLDOWN = 5
 LIVE_FILE = os.path.join("docs", "sanal.json")
 PAST_FILE = os.path.join("docs", "sanal_gecmis.json")
@@ -226,7 +226,7 @@ if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "gecmis":
         arg = sys.argv[2] if len(sys.argv) > 2 else "125"
         if "-" in arg:        # tarih verildiyse: o günden bugüne (örn. 2026-10-15), ayrı dosyaya
-            run_past(start=arg, out_file=os.path.join("docs", "sanal_" + arg + ("_tut" if RULE == "tut" else "") + (f"_g{HOLD_DAYS}" if HOLD_DAYS != 20 else "") + ".json"))
+            run_past(start=arg, out_file=os.path.join("docs", "sanal_" + arg + ("_tut" if RULE == "tut" else "") + (f"_g{HOLD_DAYS}" if HOLD_DAYS != 10 else "") + ".json"))
         else:
             run_past(int(arg))
     else:
