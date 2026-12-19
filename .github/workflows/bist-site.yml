@@ -24,6 +24,9 @@ jobs:
       - name: Sanal işlem robotu (canlı)
         run: python sanal_bot.py
         continue-on-error: true
+      - name: Hisse grafikleri (günlük 6 ay + 30 dk 5 gün)
+        run: python grafik_uret.py
+        continue-on-error: true
       - name: Site robotu (trader gibi, sitenin söylediklerini uygular)
         run: python site_robot.py
         continue-on-error: true
@@ -35,6 +38,7 @@ jobs:
             git add docs/data.json
             [ -f docs/sanal.json ] && git add docs/sanal.json
             [ -f docs/site_robot.json ] && git add docs/site_robot.json
+            [ -d docs/grafik ] && git add docs/grafik
             if ! git diff --staged --quiet; then
               git commit -m "site verisi"
               git pull --rebase
