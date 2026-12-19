@@ -623,7 +623,7 @@ function ogrenBlock(){
   const tr = OG.guvenilen||[];
   let h = `<div class="verdict" style="font-size:15px">🧠 <b>Sistem şu an şunlara güveniyor:</b> ${tr.length?tr.map(k=>"<b>"+esc(ad(k))+"</b>").join(", "):"hiçbiri (yeterince tutarlı liste yok; geçiş adayları 4 haftalık sepetten seçiliyor)"}.<br><span class="sub">Her cumartesi yeniden ölçülür. Son 12 hafta ve son 1 yılda borsa ortalamasını tutarlı şekilde geçen listeler seçilir; «Benim hissem» panelindeki geçiş adayları bu listelerden gelir.</span></div>`;
   h += `<div class="wk"><table><thead><tr><th>Liste</th><th>Durum</th><th>Son 12 hafta</th><th>Son 1 yıl</th></tr></thead><tbody>`
-    + OG.siralama.filter(r=>!["trader","mom","dip"].includes(r.key)).map(r=>`<tr><td>${esc(r.ad)}</td><td>${r.durum==="güvenilir"||r.durum==="kaçın (çalışıyor)"?"✅ ":r.durum==="şu an çalışmıyor"?"⚠️ ":""}${esc(r.durum)}</td><td>${pct(r.son12,2)}</td><td>${pct(r.tum,2)}</td></tr>`).join("")
+    + OG.siralama.filter(r=>!["mom","dip"].includes(r.key)).map(r=>`<tr><td>${esc(r.ad)}</td><td>${r.durum==="güvenilir"||r.durum==="kaçın (çalışıyor)"?"✅ ":r.durum==="şu an çalışmıyor"?"⚠️ ":""}${esc(r.durum)}</td><td>${pct(r.son12,2)}</td><td>${pct(r.tum,2)}</td></tr>`).join("")
     + `</tbody></table><div class="meta">Sayılar: listedeki hisselerin 4 haftada borsa ortalamasından ne kadar iyi (+) ya da kötü (−) gittiği. «Kaçın» listelerinde eksi iyidir.</div></div>`;
   if ((OG.gecmis||[]).length) h += `<details class="wk"><summary><b>Sistem ne zaman neyi değiştirdi</b></summary><ul>${OG.gecmis.slice().reverse().map(g=>`<li>${fd(g.tarih)}: ${g.eklenen.length?"eklendi: "+g.eklenen.map(ad).map(esc).join(", ")+" ":""}${g.cikan.length?"çıkarıldı: "+g.cikan.map(ad).map(esc).join(", "):""}${!g.eklenen.length&&!g.cikan.length?"başlangıç":""}</li>`).join("")}</ul></details>`;
   return h;
@@ -665,7 +665,7 @@ function showKarne(cid, inline){
 }
 
 function renderTabs(){
-  const G = {"defter": "Benim", "kanit": "Haftalık", "hf": "Haftalık", "al": "Sinyaller", "tavan": "Sinyaller", "trade": "Sinyaller", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta", "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer"};
+  const G = {"defter": "Benim", "kanit": "Haftalık", "hf": "Haftalık", "al": "Sinyaller", "tavan": "Sinyaller", "trade": "Sinyaller", "trader": "Sinyaller", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta", "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer"};
 
   const order = ["Benim","Haftalık","Sinyaller","Son 1,5 hafta","Kaçın","Diğer"];
   const btn = t => {
@@ -960,7 +960,7 @@ function refreshAll(){
 let USER = null;
 const OWNERS = ["barbarosbaris.eken"];
 const isOwner = () => OWNERS.includes(USER);
-const HIDE_ALL = new Set(["karne","ttest","dip","mom","trader"]);   // sadeleştirme: menüden kaldırıldı
+const HIDE_ALL = new Set(["karne","ttest","dip","mom"]);   // sadeleştirme: menüden kaldırıldı
 const LITE_HIDE = new Set(["kanit"]);   // arkadaş görünümünde gizli
 const tabVisible = t => !HIDE_ALL.has(t.id) && (isOwner() || !LITE_HIDE.has(t.id));
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
