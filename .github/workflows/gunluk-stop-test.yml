@@ -11,7 +11,7 @@ jobs:
       matrix:
         basla: ["2026-06-25", "2025-12-22"]
         piyasa: ["0"]
-        cikis: ["gunluk", "gunluk0"]
+        cikis: ["gunluk_k", "gunluk_t"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

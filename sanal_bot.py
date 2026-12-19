@@ -49,7 +49,7 @@ def stop_target(entry, atrp):
         return 0.0, 1e12
     pct = min(10.0, max(3.0, 2 * (atrp or 3.0)))
     stop = entry * (1 - pct / 100)
-    if CIKIS in ("iz", "gunluk", "gunluk0"):
+    if CIKIS in ("iz", "gunluk", "gunluk0", "gunluk_k", "gunluk_t"):
         return round(stop, 4), 1e12
     return round(stop, 4), round(entry + 2 * (entry - stop), 4)
 
@@ -78,7 +78,7 @@ def step(state, day, day_idx, members, quotes, liquid, market_ok=True):
             c = q[0]
             pos["gun"] += 1
             pos["son"] = c
-            if CIKIS in ("gunluk", "gunluk0") and len(q) >= 6 and q[2] and q[4] and pos.get("g") != day:
+            if CIKIS.startswith("gunluk") and len(q) >= 6 and q[2] and q[4] and pos.get("g") != day:
                 # günlük stop: her sabah açılışa göre o günün seviyesi; kârdan uzaklaştıkça daha geniş pay (gunluk),
                 # ya da sabit pay (gunluk0). Kademeli stopun (dünkü kapanışlara göre) altına asla inmez.
                 op, lo = q[2], q[4]
@@ -86,7 +86,13 @@ def step(state, day, day_idx, members, quotes, liquid, market_ok=True):
                 kar = max(0.0, (op / pos["giris"] - 1) * 100)
                 room = a + (0.5 * kar if CIKIS == "gunluk" else 0.0)
                 level = max(pos["stop"], op * (1 - room / 100))
-                px = op if op <= level else level if lo <= level else None
+                if CIKIS == "gunluk_k":                # dökme koruması 1: fitil sayılmaz, sadece KAPANIŞ seviyenin altındaysa çık
+                    px = c if c <= level else None
+                elif CIKIS == "gunluk_t":              # dökme koruması 2: iki kademe. Sert çizgi (seviyenin 0,5xATR altı) gün içinde
+                    hard = level * (1 - 0.5 * a / 100) # delinirse hemen çık; yumuşak çizgi (seviye) sadece kapanışta geçerli
+                    px = op if op <= hard else hard if lo <= hard else c if c <= level else None
+                else:
+                    px = op if op <= level else level if lo <= level else None
                 if px is not None:
                     net = (px / pos["giris"] - 1) * 100 - COST
                     st["closed"].append({"s": pos["s"], "g": pos["g"], "c": day, "giris": pos["giris"], "cikis": round(px, 4),
