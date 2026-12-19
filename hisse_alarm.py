@@ -665,6 +665,73 @@ def site_yaz(hold, data, state):
     return False
 
 
+# ---------- 🔴 Canlı sekmesi: seans içinde 5 dakikalık mumlar + anlık TUT / ÇIK / KÂR AL ----------
+def canli_yaz(hold, data):
+    """Elindeki hisseler + ilk 3 geçiş adayı için bugünün 5 dk mumlarını ve kararı Supabase'e (sadece senin hesabına) yazar.
+    Seans içinde her çalışmada; seans dışında günde bir kez (son seansın grafiği kalsın diye)."""
+    if not KEY or not data:
+        return False
+    today = str(now().date())
+    mins = now().hour * 60 + now().minute
+    seans = now().weekday() < 5 and 9 * 60 + 55 <= mins <= 18 * 60 + 30
+    if not seans and hold.get("canli_gun") == today:
+        return False
+    by = {x["s"]: x for x in data["stocks"]}
+    held = {h["sym"]: h for h in hold["hisseler"]}
+    syms = list(held) + [a["s"] for a in data.get("adaylar", []) if a["s"] not in held][:3]
+    if not syms:
+        return False
+    import pandas as pd
+    import yfinance as yf
+    try:
+        df = yf.download([x + ".IS" for x in syms], period="1d", interval="5m", group_by="ticker", auto_adjust=True, progress=False, threads=True)
+    except Exception as e:
+        print("canlı mum alınamadı:", repr(e))
+        return False
+    out = []
+    for sym in syms:
+        try:
+            d = df[sym + ".IS"] if isinstance(df.columns, pd.MultiIndex) else df
+            d = d.dropna(subset=["Close"])
+        except Exception:
+            continue
+        base = by.get(sym)
+        if base is None or d.empty:
+            continue
+        idx = d.index if d.index.tz is not None else d.index.tz_localize("UTC")
+        bars = [[int(t.timestamp()), round(float(o), 4), round(float(hh), 4), round(float(lo), 4), round(float(c), 4), int(v or 0)]
+                for t, o, hh, lo, c, v in zip(idx, d["Open"], d["High"], d["Low"], d["Close"], d["Volume"].fillna(0))]
+        s_ = copy.deepcopy(base)
+        last = bars[-1][4]
+        bar_day = str(idx[-1].tz_convert(TZ).date())
+        prev = base["p"] if data.get("referans_gun", "") < bar_day else (base.get("spark") or [None, base["p"]])[-2]
+        s_["p"] = last
+        s_["d1"] = round((last / prev - 1) * 100, 2) if prev else base.get("d1")
+        h = held.get(sym)
+        try:
+            k = karar(s_, h["cost"] if h else None, h["stop"] if h else None, data["ayar"]["risk_min"],
+                      days_held=bd_held(h) if h else None, target=h.get("target") if h else None, peak=h.get("peak") if h else None)
+        except Exception:
+            k = {"seviye": None, "stop": None, "stop_neden": "", "cik": [], "kar": [], "dikkat": [], "iyi": []}
+        out.append({"sym": sym, "tutulan": bool(h), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev,
+                    "seviye": k["seviye"], "stop": k["stop"], "stop_neden": k["stop_neden"], "cik": k["cik"][:3], "kar": k["kar"][:3],
+                    "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "cost": h.get("cost") if h else None,
+                    "lot": h.get("lot") if h else None, "target": h.get("target") if h else None})
+    if not out:
+        return False
+    secret = hmac.new(KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest()
+    try:
+        ok = sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "canli",
+                                        "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gecikme_dk": DELAY_MIN, "hisseler": out}})
+    except Exception as e:
+        print("canlı yazılamadı:", repr(e)[:200])
+        return False
+    if ok and not seans:
+        hold["canli_gun"] = today
+        return True
+    return False
+
+
 def main():
     data = load_json(os.path.join("docs", "data.json"), None)
     hold = load_hold()
@@ -685,7 +752,12 @@ def main():
         c3 = True
     hold["gecikme"] = hold.get("gecikme", [])[-300:]
     c4 = site_yaz(hold, data, state)
-    c2 = c2 or c3 or c4
+    try:
+        c5 = canli_yaz(hold, data)
+    except Exception as e:
+        print("canlı hata:", repr(e))
+        c5 = False
+    c2 = c2 or c3 or c4 or c5
     if first or c1 or c2:
         save_hold(hold)
     if c1 or c2:

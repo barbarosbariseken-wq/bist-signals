@@ -196,6 +196,7 @@ tr.row.top td.sym{box-shadow:inset 3px 0 0 #19e68c}
 .symlink{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 #tip{position:fixed;z-index:70;max-width:280px;background:#0b1220;color:var(--ink);border:1px solid var(--accent);border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.5);pointer-events:none;display:none;text-transform:none;letter-spacing:0;font-weight:400}
 th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underline-offset:4px}
+.live-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff4d6a;animation:pulse 1.6s infinite;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -297,6 +298,7 @@ const TABS = [
    filter:s=>s.mom, score:s=>s.mom.score, why:s=>s.mom.why},
   {id:"defter", special:true, label:"📒 Sanal işlemlerim", descLite:"Gerçek para koymadan önce alım-satımlarını burada dene. Satış fiyatını boş bırakırsan işlem açık kalır ve anlık kârını/zararını görürsün.",
    desc:"Üstte robotun dört listeyi kendi kendine denediği sanal hesaplar ve hangisinin daha tutarlı olduğu; altta senin kendi denemelerin. Kendi işlemlerinde satış fiyatını boş bırakırsan işlem açık kalır ve anlık kâr/zararı görünür."},
+  {id:"canli", special:true, label:"🔴 Canlı", desc:"Seans içinde elindeki hisselerin ve ilk 3 geçiş adayının 5 dakikalık mumları, oluştukça çizilir (~15 dk gecikmeli; sistem 5 dakikada bir günceller, bu sayfa dakikada bir kendini yeniler). Her kartta o anki fiyata göre TUT / DİKKAT / KÂR AL / ÇIK kararı, stop ve nedenleri var. Seans dışında son seansın grafiği görünür.", descLite:"Seans içinde hisselerinin canlı grafiği ve anlık kararı."},
   {id:"kanit", label:"Kanıt", special:true,
    desc:"Her liste geçmişte gerçekten işe yaradı mı? Listedeki hisseler, aynı dönemde borsadaki ortalama hisseden iyi mi gitti, buna bakar. Sistem her cumartesi bunu yeniden ölçer ve son dönemde tutarlı olan listelere güvenir."},
   {id:"hf", descLite:"Her pazar seçilen ve 4 hafta takip edilen hisseler.", label:"4 haftalık sepet", scoreLabel:"Puan",
@@ -528,7 +530,7 @@ function render(){
   const t = currentTab();
   $("rules").style.display = isOwner() ? "" : "none";
   $("desc").innerHTML = t.id==="trade" ? (isOwner() ? tradeDesc() : esc(t.descLite)) : esc(!isOwner() && t.descLite ? t.descLite : t.desc);
-  if (t.special){ $("tradebox").style.display="none"; if (t.id==="defter") return showDefter(); if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
+  if (t.special){ $("tradebox").style.display="none"; if (t.id==="defter") return showDefter(); if (t.id==="canli") return showCanli(); if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
   $("karne").style.display="none"; $("tools").style.display=""; $("tablebox").style.display="";
   if (t.id==="hf" && isOwner()){ $("tradebox").style.display="block"; showKarne("tradebox", true); }
   else if (t.id==="trade" && isOwner()){ $("tradebox").style.display="block"; $("tradebox").innerHTML = tradePanel(); bindTrade(); } else $("tradebox").style.display="none";
@@ -852,6 +854,54 @@ function puanBlock(){
   <details><summary>Son haftaların ⭐'ları</summary><table><thead><tr><th>Hafta</th><th>Piyasa</th><th>⭐ hisseler (ertesi hafta)</th><th>⭐ fark</th></tr></thead><tbody>${last.map(w=>`<tr><td>${esc(w.week)}</td><td>${pct(w.piyasa,1)}</td><td>${(w.yildizlar||[]).map(z=>`${esc(z.s)} ${pct(z.r1,1)}`).join(", ")||"–"}</td><td>${w.yildiz_fark==null?"–":pct(w.yildiz_fark,1)}</td></tr>`).join("")}</tbody></table>
   <div class="meta">IC: puan sırası ile ertesi hafta getiri sırası arasındaki uyum (0 = ilgisiz, + = yüksek puan daha iyi gitmiş). Bir parça getiriyi doğru tahmin ediyorsa ağırlığı en çok 2 katına çıkar, ters çalışıyorsa 0'a kadar iner; yönü asla tersine dönmez. Maliyet düşülmemiştir.</div></details></div>`;
 }
+// ---------- 🔴 Canlı sekmesi ----------
+let CL_CHARTS = [], CL_SIG = null, CL_TIMER = null;
+function showCanli(){
+  $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
+  if (!CL_TIMER) CL_TIMER = setInterval(async ()=>{ if (tab!=="canli") return; await pullServer(); const v = SV && SV.canli; const sig = v && v.guncel; if (sig !== CL_SIG) showCanli(); }, 60000);
+  const v = SV && SV.canli && SV.canli.veri;
+  CL_CHARTS.forEach(c=>{ try{ c.remove(); }catch(_){} }); CL_CHARTS = [];
+  if (!SB_TOK) { $("karne").innerHTML = `<div class="wk" style="padding:14px">Canlı sekmesi için hesabınla giriş yapmış olman gerekiyor.</div>`; return; }
+  if (!v) { $("karne").innerHTML = `<div class="wk" style="padding:14px">Henüz canlı veri yok. Seans açıldıktan sonra (10:00) alarm sistemi 5 dakikada bir buraya mum gönderecek. ${SV===null?"Yükleniyor…":""}</div>`; if (SV===null) pullServer().then(()=>{ if (tab==="canli" && SV && SV.canli) showCanli(); }); return; }
+  CL_SIG = SV.canli.guncel;
+  const lv = {cik:["🚨 ÇIK","var(--down)"], kar:["💰 KÂR AL","var(--warn)"], dikkat:["⚠️ DİKKAT","var(--warn)"], tut:["✅ TUT","var(--up)"]};
+  const when = new Date(v.zaman).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
+  let h = `<div class="row2" style="margin-bottom:8px"><div>${v.seans?`<span class="live-dot"></span> <b>Seans açık</b>`:`<b>Seans kapalı</b> · son seans`} · son güncelleme ${esc(when)}${v.gecikme_dk?` · veri ~${v.gecikme_dk} dk gecikmeli`:""}</div><button class="ghost" id="cl_r">Yenile</button></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));gap:12px">`;
+  v.hisseler.forEach((x,i)=>{
+    const L = lv[x.seviye] || ["–","var(--mute)"];
+    const why = x.seviye==="cik"?x.cik : x.seviye==="kar"?x.kar : x.seviye==="dikkat"?x.dikkat : x.iyi;
+    const kz = x.cost ? (x.p/x.cost-1)*100 : null;
+    h += `<div class="wk" style="padding:12px;border-color:${x.tutulan?L[1]:"var(--line)"}">
+      <div class="row2"><div><b style="font-size:17px">${symLink(x.sym)}</b> ${fmt(x.p)} TL ${pct(x.d1,2)} ${x.tutulan?`<span class="sub">· elinde${x.lot?` ${fmt(x.lot,0)} lot`:""}</span>`:`<span class="sub">· aday</span>`}</div>
+      <b style="color:${L[1]}">${L[0]}</b></div>
+      <div class="sub">🛑 stop ${fmt(x.stop)}${x.stop_neden?` (${esc(x.stop_neden)})`:""}${x.cost?` · maliyet ${fmt(x.cost)} ${pct(kz,1)}${x.lot?` · ${fmt(x.lot*(x.p-x.cost),0)} TL`:""}`:""}${x.target?` · 🎯 ${fmt(x.target)}`:""}</div>
+      <div id="cl_${i}" style="height:220px;margin-top:6px"></div>
+      ${why&&why.length?`<ul class="sub" style="margin:6px 0 0 16px">${why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}</div>`;
+  });
+  h += `</div>`;
+  $("karne").innerHTML = h;
+  $("cl_r").onclick = async ()=>{ $("cl_r").textContent="…"; await pullServer(); showCanli(); };
+  loadLWC().then(()=>{
+    if (tab!=="canli") return;
+    v.hisseler.forEach((x,i)=>{
+      const el = $("cl_"+i); if (!el || !x.bars || !x.bars.length) { if (el) el.innerHTML = `<div class="sub">Mum yok.</div>`; return; }
+      const ch = LightweightCharts.createChart(el, {autoSize:true, layout:{background:{type:"solid",color:"transparent"}, textColor:"#8594a8"},
+        grid:{vertLines:{color:"#1c2738"}, horzLines:{color:"#1c2738"}}, rightPriceScale:{borderColor:"#1c2738"},
+        timeScale:{borderColor:"#1c2738", timeVisible:true, secondsVisible:false}, localization:{locale:"tr-TR", priceFormatter:p=>fmt(p)}});
+      CL_CHARTS.push(ch);
+      const cs = ch.addCandlestickSeries({upColor:"#19e68c", downColor:"#ff4d6a", borderVisible:false, wickUpColor:"#19e68c", wickDownColor:"#ff4d6a"});
+      cs.setData(x.bars.map(r=>({time:r[0]+3*3600, open:r[1], high:r[2], low:r[3], close:r[4]})));
+      const vs = ch.addHistogramSeries({priceFormat:{type:"volume"}, priceScaleId:"v", lastValueVisible:false, priceLineVisible:false});
+      ch.priceScale("v").applyOptions({scaleMargins:{top:0.8, bottom:0}});
+      vs.setData(x.bars.map(r=>({time:r[0]+3*3600, value:r[5], color:r[4]>=r[1]?"rgba(25,230,140,.35)":"rgba(255,77,106,.35)"})));
+      if (x.stop) cs.createPriceLine({price:x.stop, color:"#ff4d6a", lineWidth:1, lineStyle:2, axisLabelVisible:true, title:"stop"});
+      if (x.cost) cs.createPriceLine({price:x.cost, color:"#22c7ff", lineWidth:1, lineStyle:2, axisLabelVisible:true, title:"maliyet"});
+      if (x.onceki) cs.createPriceLine({price:x.onceki, color:"#8594a8", lineWidth:1, lineStyle:1, axisLabelVisible:false, title:"dünkü kapanış"});
+      ch.timeScale().fitContent();
+    });
+  });
+}
 function showKanit(){
   $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
   if (!KN){ $("karne").innerHTML='<div class="empty">Kanıt testi henüz çalışmadı ya da yükleniyor.</div>'; return; }
@@ -889,7 +939,7 @@ function showKarne(cid, inline){
 }
 
 function renderTabs(){
-  const G = {"defter": "Benim", "kanit": "Haftalık", "hf": "Haftalık", "al": "Sinyaller", "tavan": "Sinyaller", "trade": "Sinyaller", "trader": "Sinyaller", "tut": "Sinyaller", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta", "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer"};
+  const G = {"defter": "Benim", "canli": "Benim", "kanit": "Haftalık", "hf": "Haftalık", "al": "Sinyaller", "tavan": "Sinyaller", "trade": "Sinyaller", "trader": "Sinyaller", "tut": "Sinyaller", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta", "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer"};
 
   const order = ["Benim","Haftalık","Sinyaller","Son 1,5 hafta","Kaçın","Diğer"];
   const btn = t => {
@@ -1407,7 +1457,7 @@ let USER = null;
 const OWNERS = ["barbarosbaris.eken"];
 const isOwner = () => OWNERS.includes(USER);
 const HIDE_ALL = new Set(["karne","ttest","dip","mom"]);   // sadeleştirme: menüden kaldırıldı
-const LITE_HIDE = new Set(["kanit"]);   // arkadaş görünümünde gizli
+const LITE_HIDE = new Set(["kanit","canli"]);   // arkadaş görünümünde gizli
 const tabVisible = t => !HIDE_ALL.has(t.id) && (isOwner() || !LITE_HIDE.has(t.id));
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = str => Uint8Array.from(atob(str), c=>c.charCodeAt(0));
