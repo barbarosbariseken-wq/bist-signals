@@ -162,7 +162,7 @@ def run_live():
 
 
 # ---------- GEÇMİŞ ----------
-def run_past(n_days=125):
+def run_past(n_days=125, start=None, out_file=PAST_FILE):
     import pandas as pd
     from fiyat import all_bist
     from sinyal import SYMBOLS, atr, check_daily
@@ -172,7 +172,8 @@ def run_past(n_days=125):
     uni = all_bist()
     tickers = sorted(uni) if uni else [t[:-3] for t in SYMBOLS]
     frames = download_frames(tickers, "2y")
-    days = sorted({d for df in frames.values() for d in df.index})[-n_days:]
+    days = sorted({d for df in frames.values() for d in df.index})
+    days = [d for d in days if d >= pd.Timestamp(start)] if start else days[-n_days:]
     state = new_state(str(days[0].date()))
     pos_of = {t: {d: i for i, d in enumerate(df.index)} for t, df in frames.items()}
     for di, day in enumerate(days):
@@ -211,13 +212,17 @@ def run_past(n_days=125):
         step(state, str(day.date()), di, members, quotes, liquid)
         if di % 10 == 0:
             print(day.date(), {k: len(v) for k, v in members.items()}, {k: len(s["closed"]) for k, s in state["s"].items()})
-    write(PAST_FILE, state, {"mod": "geçmiş", "uretim": str(pd.Timestamp.now().date())})
+    write(out_file, state, {"mod": "geçmiş", "uretim": str(pd.Timestamp.now().date())})
     print(json.dumps({k: {x: v[x] for x in ("n", "isabet", "ort", "toplam_tl", "t", "artida_ay", "ay_sayisi")}
                       for k, v in summarize(state).items()}, ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "gecmis":
-        run_past(int(sys.argv[2]) if len(sys.argv) > 2 else 125)
+        arg = sys.argv[2] if len(sys.argv) > 2 else "125"
+        if "-" in arg:        # tarih verildiyse: o günden bugüne (örn. 2026-10-15), ayrı dosyaya
+            run_past(start=arg, out_file=os.path.join("docs", "sanal_" + arg + ".json"))
+        else:
+            run_past(int(arg))
     else:
         run_live()

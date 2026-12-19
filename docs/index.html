@@ -381,28 +381,28 @@ function livePrice(sym){
   return g ? g.c : x.p;
 }
 
-let SB = {canli:"bekle", gecmis:"bekle"};
+let SB = {canli:"bekle", gecmis:"bekle", ekim:"bekle"};
 function loadSB(){
-  for (const [k,f] of [["canli","sanal.json"],["gecmis","sanal_gecmis.json"]]){
+  for (const [k,f] of [["canli","sanal.json"],["gecmis","sanal_gecmis.json"],["ekim","sanal_2026-10-15.json"]]){
     if (SB[k] !== "bekle") continue; SB[k] = "yukleniyor";
     fetch(f+"?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{SB[k]=j||false; if(tab==="defter") render();}).catch(()=>{SB[k]=false; if(tab==="defter") render();});
   }
 }
-let sbView = "gecmis";
+let sbView = "ekim";
 function robotBlock(){
   loadSB();
   const D = SB[sbView];
   let h = `<div class="wk"><div class="row2" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:16px">🤖 Robot kendi kendine deniyor</b>
-    <span><button class="${sbView==="gecmis"?"":"ghost"}" id="sb_g">Son 6 ay (geçmiş)</button> <button class="${sbView==="canli"?"":"ghost"}" id="sb_c">Canlı (bugünden itibaren)</button></span></div>
+    <span><button class="${sbView==="ekim"?"":"ghost"}" id="sb_e">15 Ekim'den beri</button> <button class="${sbView==="gecmis"?"":"ghost"}" id="sb_g">Son 6 ay</button> <button class="${sbView==="canli"?"":"ghost"}" id="sb_c">Canlı (bugünden itibaren)</button></span></div>
     <div class="sub" style="margin:4px 0 8px">Her liste için ayrı sanal hesap: listeye giren hisseyi kapanıştan «alır» (günde en fazla 5, her biri 10.000 TL), aynı kurallarla satar: stop (2×ATR, %3–10), hedef (riskin 2 katı), en fazla 20 işlem günü. %0,4 masraf düşülür. Karşılaştırma: her gün rastgele 5 hisse alan kontrol hesabı.</div>`;
   if (D==="yukleniyor" || D==="bekle") h += `<div class="sub">Yükleniyor…</div>`;
-  else if (!D) h += `<div class="sub">${sbView==="gecmis"?"Geçmiş simülasyon henüz hazır değil (her pazar yenilenir).":"Canlı deneme bir sonraki akşam taramasında başlayacak."}</div>`;
+  else if (!D) h += `<div class="sub">${sbView==="canli"?"Canlı deneme bir sonraki akşam taramasında başlayacak.":"Bu simülasyon henüz hazır değil (her pazar yenilenir)."}</div>`;
   else {
     const O = D.ozet, keys = Object.keys(O);
     const ctrl = O.rastgele || {};
     const rows = keys.filter(k=>k!=="rastgele").sort((a,b)=>(O[b].ort??-99)-(O[a].ort??-99)).concat(["rastgele"]);
     const best = rows.find(k=>k!=="rastgele" && O[k].n>=20 && O[k].ort!=null && ctrl.ort!=null && O[k].ort>ctrl.ort && O[k].ort>0 && O[k].t!=null && O[k].t>=2);
-    h += `<div class="verdict">${D.mod==="geçmiş"?`${fd(D.basla)} – ${fd(D.son_gun)} arası ${D.gun_sayisi} işlem günü yeniden oynatıldı.`:`${fd(D.basla)}'den beri ${D.gun_sayisi} işlem günü.`} `
+    h += `<div class="verdict">${D.mod==="geçmiş"?`${fd(D.basla)} – ${fd(D.son_gun)} arası ${D.gun_sayisi} işlem günü yeniden oynatıldı.${sbView==="ekim"?" (Eylül çöküşü sonrası; başlangıç tarihi sonuca bakılarak seçildiği için biraz iyimser olabilir.)":""}`:`${fd(D.basla)}'den beri ${D.gun_sayisi} işlem günü.`} `
       + (best ? `En tutarlı görünen: <b>${esc(O[best].ad)}</b>: işlem başına ${pct(O[best].ort,2)}, kontrolün (${pct(ctrl.ort,2)}) üstünde, ${O[best].artida_ay}/${O[best].ay_sayisi} ay artıda.`
               : `Şu an hiçbir liste rastgele seçimi açıkça (yeterli işlem ve t ≥ 2 ile) geçmiyor.`) + `</div>`;
     h += `<table><thead><tr><th>Liste</th><th>İşlem</th><th>Kazandıran</th><th>İşlem başı</th><th>Toplam</th><th>Artıda ay</th><th class="hide-s">Hedef / stop / süre</th><th class="hide-s">t</th><th>Açık</th></tr></thead><tbody>`
@@ -465,6 +465,7 @@ function showDefter(){
     ${TS.journal.length?`<button id="j_clear" class="ghost" style="margin-top:6px">Tüm defteri sil</button>`:""}</details>`;
   $("karne").innerHTML = h;
   if ($("sb_g")) $("sb_g").onclick = ()=>{ sbView="gecmis"; render(); };
+  if ($("sb_e")) $("sb_e").onclick = ()=>{ sbView="ekim"; render(); };
   if ($("sb_c")) $("sb_c").onclick = ()=>{ sbView="canli"; render(); };
   // olaylar
   const bind = (id, fn) => { const e=$(id); if (e) e.onchange = () => { fn(e.value); saveTS(); render(); }; };

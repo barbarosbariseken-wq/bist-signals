@@ -26,11 +26,12 @@ jobs:
       - run: python sanal_bot.py gecmis "$DAYS"
         env:
           DAYS: ${{ inputs.days || '125' }}
+      - run: python sanal_bot.py gecmis 2026-10-15
       - name: Sakla
         run: |
           git config user.name "bist-bot"
           git config user.email "bist-bot@users.noreply.github.com"
-          git add -f docs/sanal_gecmis.json
+          git add -f docs/sanal_gecmis.json docs/sanal_2026-10-15.json
           if ! git diff --staged --quiet; then
             git commit -m "sanal geçmiş"
             git pull --rebase
