@@ -391,6 +391,66 @@ def gecikme_rapor(hold, gun=None):
     return "\n".join(lines)
 
 
+# ---------- siteye özel bilgi: Supabase'de sadece sahibin hesabına (supabase_sunucu.sql) ----------
+SB_URL = "https://smkiahpxmikkpgkcposv.supabase.co"
+SB_KEY = "sb_publishable_s9Qb4kihzZ-rb2kdf6U5fw_iSp-1n9L"     # herkese açık olacak şekilde tasarlanmış anahtar
+SAHIP = "barbarosbaris.eken"
+
+
+def sb_rpc(fn, args):
+    r = requests.post(f"{SB_URL}/rest/v1/rpc/{fn}", json=args, timeout=20,
+                      headers={"apikey": SB_KEY, "Content-Type": "application/json"})
+    r.raise_for_status()
+    return r.json() if r.text else None
+
+
+def site_ozet(hold, data, state):
+    by = {s["s"]: s for s in (data or {}).get("stocks", [])}
+    hs = []
+    for h in hold["hisseler"]:
+        prev = state.get(hk(h["sym"]), {})
+        try:
+            import numpy as _np
+            bd = int(_np.busday_count(h.get("date") or str(now().date()), str(now().date())))
+        except Exception:
+            bd = 0
+        hs.append({"sym": h["sym"], "cost": h.get("cost"), "stop": h.get("stop"), "target": h.get("target"),
+                   "date": h.get("date"), "peak": h.get("peak"), "gun": bd, "sure": SURE_GUN, "durum": prev.get("lvl"),
+                   "son_fiyat": (by.get(h["sym"]) or {}).get("p")})
+    ol = [g for g in hold.get("gecikme", []) if g.get("kayip") is not None]
+    k = [g["kayip"] for g in ol]
+    gec = {"olculen": len(ol), "bekleyen": sum(1 for g in hold.get("gecikme", []) if "gercek" not in g),
+           "ort": round(sum(k) / len(k), 2) if k else None, "toplam": round(sum(k), 2) if k else None,
+           "zararli": sum(1 for x in k if x > 0), "en_kotu": max(k) if k else None,
+           "son": [{"t": g["t"], "sym": g["sym"], "olay": g["olay"], "erken": g["erken"], "gercek": g["gercek"],
+                    "kayip": g["kayip"], "dk": g["dk"]} for g in ol[-20:]][::-1]}
+    return {"hisseler": hs, "gecikme": gec, "zaman": now().isoformat(timespec="minutes")}
+
+
+def site_yaz(hold, data, state):
+    if not KEY:
+        return False
+    secret = hmac.new(KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest()
+    oz = site_ozet(hold, data, state)
+    sig = hashlib.sha256(json.dumps({k: v for k, v in oz.items() if k != "zaman"}, sort_keys=True).encode()).hexdigest()[:16]
+    if hold.get("sb_sig") == sig and hold.get("sb_gun") == str(now().date()):
+        return False                                       # değişiklik yok
+    try:
+        if not hold.get("sb_kayitli"):
+            if not sb_rpc("bist_sunucu_kaydol", {"p_secret": secret}):
+                print("Supabase: sunucu anahtarı kabul edilmedi (başka bir anahtar kayıtlı)")
+                return False
+            hold["sb_kayitli"] = True
+        ok = sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "alarm", "p_veri": oz})
+        if ok:
+            hold["sb_sig"], hold["sb_gun"] = sig, str(now().date())
+            return True
+        print("Supabase: yazma reddedildi")
+    except Exception as e:
+        print("Supabase yazılamadı (SQL kurulmamış olabilir):", repr(e)[:200])
+    return False
+
+
 def main():
     data = load_json(os.path.join("docs", "data.json"), None)
     hold = load_hold()
@@ -410,7 +470,8 @@ def main():
         hold["rapor_hafta"] = hafta
         c3 = True
     hold["gecikme"] = hold.get("gecikme", [])[-300:]
-    c2 = c2 or c3
+    c4 = site_yaz(hold, data, state)
+    c2 = c2 or c3 or c4
     if first or c1 or c2:
         save_hold(hold)
     if c1 or c2:
