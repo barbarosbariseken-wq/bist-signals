@@ -20,11 +20,13 @@ jobs:
           cache: pip
       - run: pip install yfinance pandas requests
       - run: python kanit_test.py 52
+      - name: Öğren (hangi listeler güvenilir)
+        run: python ogren.py
       - name: Sakla
         run: |
           git config user.name "bist-bot"
           git config user.email "bist-bot@users.noreply.github.com"
-          git add -f docs/kanit.json
+          git add -f docs/kanit.json docs/ogren.json
           if ! git diff --staged --quiet; then
             git commit -m "kanıt testi"
             git pull --rebase

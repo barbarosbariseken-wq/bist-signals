@@ -173,7 +173,13 @@ def main(n_weeks=52):
             verdict = "ters çalışıyor"
         else:
             verdict = "kanıt yok"
-        res[key] = {"ad": name, "hafta": len(ex1), "ort_hisse": round(sum(nmem) / len(nmem), 1) if nmem else 0,
+        seri = []
+        for w in weeks:
+            if key in w["l"]:
+                l = w["l"][key]
+                e4 = (l["r4"] - w["ctrl4"]) if l["r4"] is not None and w["ctrl4"] is not None else None
+                seri.append([w["week"], round(l["r1"] - w["ctrl1"], 2), None if e4 is None else round(e4, 2), l["n"]])
+        res[key] = {"seri": seri, "ad": name, "hafta": len(ex1), "ort_hisse": round(sum(nmem) / len(nmem), 1) if nmem else 0,
                     "r1": round(sum(raw1) / len(raw1), 2) if raw1 else None,
                     "fark1": None if m1 is None else round(m1, 2), "t1": t1,
                     "gecti1": sum(1 for x in ex1 if x > 0),

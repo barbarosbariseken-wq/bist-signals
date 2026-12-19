@@ -615,13 +615,29 @@ def build_karne(by_sym):
 
 
 def candidates(stocks, n=8):
-    """'Şuna geçebilirsin' adayları: tek umut veren liste (Bu hafta iyi gider puanı >= 60, 4 hafta tutma) içinden,
+    """'Şuna geçebilirsin' adayları: öğrenen katmanın (ogren.py) şu an güvendiği listelerden (yoksa 4 haftalık sepetten),
     riskli/düşen/aşırı uzamış/tavanda olanlar çıkarılmış, puana göre sıralı."""
+    trusted = []
+    try:
+        with open(os.path.join("docs", "ogren.json"), encoding="utf-8") as f:
+            trusted = json.load(f).get("guvenilen") or []
+    except Exception:
+        pass
+    member = {"al": lambda x: bool(x.get("al")), "tavan": lambda x: (x.get("tavan") or 0) >= 2,
+              "trade": lambda x: bool(x.get("trade")), "tir": lambda x: bool(x.get("tir")),
+              "yatay": lambda x: bool(x.get("yatay")), "kalkis": lambda x: bool(x.get("kalkis")),
+              "hf": lambda x: bool(x.get("hf") and x["hf"]["score"] >= WEEK_MIN), "trader": lambda x: bool(x.get("trader")),
+              "mom": lambda x: bool(x.get("mom")), "dip": lambda x: bool(x.get("dip"))}
+    sources = [t for t in trusted if t in member] or ["hf"]      # öğrenen katman bir şey seçmediyse 4 haftalık sepet
     out = []
     for x in stocks:
         hf = x.get("hf")
-        if not hf or hf["score"] < WEEK_MIN:
+        if not any(member[k](x) for k in sources):
             continue
+        if not hf:
+            ap = (x.get("atrp") or 4) / 100
+            st_ = x["p"] * (1 - min(0.10, max(0.03, 2 * ap)))
+            hf = {"score": 50, "why": [], "stop": num(st_), "target": num(x["p"] + 2 * (x["p"] - st_))}
         if x["risk"]["score"] >= RISK_MIN or x.get("dus") or (x["d1"] or 0) >= TAVAN_YUZDE or (x["d1"] or 0) <= -5:
             continue
         if any("çok uzaklaşmış" in w or "çok sert yükselmiş" in w for w in hf["why"]):
@@ -633,18 +649,18 @@ def candidates(stocks, n=8):
             continue
         bonus = (5 if x.get("tir") else 0) + min(5, (x["hacim"] or 0) / 100)      # trend ve hacim (giriş-çıkış kolaylığı)
         calm = max(0.0, atrp - 3) * 3                                           # oynaklık arttıkça puan düşer
-        out.append((hf["score"] + bonus - calm - x["risk"]["score"] / 5, x))
+        out.append((hf["score"] + bonus - calm - x["risk"]["score"] / 5, x, hf))
     out.sort(key=lambda z: (-z[0], -(z[1]["hacim"] or 0)))
     res = []
-    for sc, x in out[:n]:
-        hf = x["hf"]
+    for sc, x, hf in out[:n]:
         why = [w for w in hf["why"] if not w.startswith("DİKKAT")][:4]
         if x.get("tir"):
             why.append("son 1,5 haftadır yükselişe geçmiş")
         why.append(f"sakinlik: günlük ortalama hareket %{x.get('atrp') or 0:.1f}, risk puanı {x['risk']['score']}, "
                    f"günlük hacim {x['hacim']:.0f} milyon TL")
+        src = [k for k in sources if member[k](x)]
         res.append({"s": x["s"], "p": x["p"], "puan": hf["score"], "stop": hf["stop"], "hedef": hf["target"],
-                    "atrp": x.get("atrp"), "why": why})
+                    "atrp": x.get("atrp"), "kaynak": src, "why": why})
     return res
 
 
