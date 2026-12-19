@@ -27,6 +27,10 @@ TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
 CHAT = str(os.environ.get("TELEGRAM_CHAT_ID", "")).strip()
 API = f"https://api.telegram.org/bot{TOKEN}/"
 KEY = (os.environ.get("SNAPSHOT_KEY") or "").strip()
+DELAY_MIN = int(os.environ.get("VERI_GECIKME_DK", "15"))   # ücretsiz veri ~15 dk gecikmeli; gerçek zamanlı veride 0
+OPEN_MUTE_MIN = 30      # açılıştan sonraki ilk 30 dk: ÇIK yok, sadece ⚡ bilgi (sert kırılma hariç)
+CONFIRM_CHECKS = 2      # gün içi ÇIK için stop altında üst üste 2 kontrol (~10 dk)
+SEVERE_PCT = 2.0        # stopun %2'den fazla altı (açılışta %4) ya da gün içi -%8: beklemeden ÇIK
 
 
 def now():
@@ -239,13 +243,30 @@ def check_alerts(hold, data, state):
         key = hk(sym)
         prev = state.get(key, {})
         old = json.dumps(prev, sort_keys=True)
-        when = now().strftime("%H:%M") + (" (~15 dk gecikmeli)" if live else "")
+        when = now().strftime("%H:%M") + (f" (~{DELAY_MIN} dk gecikmeli)" if live and DELAY_MIN else "")
         head = f"{sym}: {s['p']:.2f} TL (gün %{s['d1']:+.1f}) · maliyete göre %{(s['p'] / h['cost'] - 1) * 100:+.1f} · {when}"
         msgs, buttons = [], None
         lvl = k["seviye"]
+        names = {"cik": "ÇIK", "kar": "KÂR AL", "dikkat": "DİKKAT", "tut": "TUT"}
+        mins = now().hour * 60 + now().minute - DELAY_MIN          # verinin ait olduğu dakika
+        intraday = live and open_now
+        if prev.get("day") != today:
+            prev["day"], prev["dus"], prev["pend"] = today, [], 0
+        # --- gün içi ÇIK filtresi: açılış gürültüsü + teyit; sert kırılmada beklemeden ---
+        if intraday and lvl == "cik":
+            opening = mins < 10 * 60 + OPEN_MUTE_MIN
+            sev = SEVERE_PCT * (2 if opening else 1)                # açılışta sert kırılma eşiği iki kat (stopun %4 altı)
+            severe = s["p"] < k["stop"] * (1 - sev / 100) or (s["d1"] or 0) <= -8
+            prev["pend"] = prev.get("pend", 0) + 1
+            if not severe and (opening or prev["pend"] < CONFIRM_CHECKS):
+                lvl = "dikkat"                                     # henüz teyit yok: sadece bekle
+        elif intraday:
+            prev["pend"] = 0
         if lvl in ("cik", "kar") and prev.get("lvl") != lvl:
             body = [("🚨 ÇIK: " if lvl == "cik" else "💰 KÂR AL: ") + head] + [f"• {x}" for x in (k["cik"] if lvl == "cik" else k["kar"])]
             body.append(f"Stop: {k['stop']:.2f} ({k['stop_neden']})")
+            if intraday and lvl == "cik":
+                body.append("(gün içi teyitli: fiyat stopun altında kaldı" + (", sert kırılma" if prev.get("pend", 0) < CONFIRM_CHECKS else "") + ")")
             cands = [a for a in data.get("adaylar", []) if a["s"] != sym][:5]
             if cands:
                 body.append("\n🔁 Geçebileceğin hisseler (geçtiysen düğmeye bas, bundan sonra onu izlerim):")
@@ -253,25 +274,33 @@ def check_alerts(hold, data, state):
                 buttons = [[{"text": f"➡️ {a['s']}", "callback_data": "gec:" + a["s"]} for a in cands[i:i + 3]] for i in range(0, len(cands), 3)]
             buttons = (buttons or []) + [[{"text": "💵 Sattım, nakitteyim", "callback_data": "sat"}]]
             msgs.append("\n".join(body))
-        if lvl in ("cik", "kar") or not live:
-            prev["lvl"] = lvl
-        elif prev.get("lvl") in ("cik", "kar") and lvl == "tut":
-            prev["lvl"] = lvl
-        if live and open_now:
-            if prev.get("day") != today:
-                prev["day"], prev["dus"] = today, []
+            prev["alarm"] = True
+        # --- ani düşüş (günde bir kez her biri) ---
+        if intraday:
             fired = prev.setdefault("dus", [])
             checks = []
             if g["chg"] <= -8:
                 checks.append(("d8", f"⚡ {sym} sert düşüyor: gün içi %{g['chg']:.1f} ({g['c']:.2f} TL)"))
             elif g["chg"] <= -5:
                 checks.append(("d5", f"⚡ {sym} bir anda düştü: gün içi %{g['chg']:.1f} ({g['c']:.2f} TL)"))
-            if g["h"] and (g["h"] - g["c"]) / g["h"] * 100 >= 5:
+            prevc = g["c"] / (1 + g["chg"] / 100) if g["chg"] > -100 else g["c"]
+            if g["h"] and g["h"] > prevc * 1.015 and (g["h"] - g["c"]) / g["h"] * 100 >= 5:   # gün içinde yükselip geri verdiyse
                 checks.append(("t5", f"⚡ {sym} gün içi tepeden geri çekildi: {g['h']:.2f} → {g['c']:.2f} (%{(g['c'] / g['h'] - 1) * 100:.1f})"))
             for code, text in checks:
                 if code not in fired:
                     fired.append(code)
-                    msgs.append(text + f"\nStop {k['stop']:.2f} · durum: {({'cik': 'ÇIK', 'kar': 'KÂR AL', 'dikkat': 'DİKKAT', 'tut': 'TUT'})[lvl]}")
+                    extra = " · panikle satma, teyit bekleniyor" if lvl != "cik" else ""
+                    msgs.append(text + f"\nStop {k['stop']:.2f} · durum: {names[lvl]}{extra}")
+                    prev["alarm"] = True
+        # --- toparlanma: alarm sonrası stopun üstüne ve düşüşün çoğunu geri aldıysa ---
+        if prev.get("alarm") and lvl != "cik" and s["p"] >= k["stop"] and (s["d1"] or 0) > -2.5:
+            msgs.append(f"✅ {sym} toparladı: {s['p']:.2f} TL (gün %{s['d1']:+.1f}) · stop {k['stop']:.2f} üstünde · durum {names[lvl]}"
+                        + ("" if live else " (kapanışa göre)"))
+            prev["alarm"] = False
+        if lvl in ("cik", "kar") or not intraday:
+            prev["lvl"] = lvl
+        elif prev.get("lvl") in ("cik", "kar") and lvl in ("tut", "dikkat"):
+            prev["lvl"] = lvl
         state[key] = prev
         if msgs:
             say("\n\n".join(msgs) + "\n\nYatırım tavsiyesi değildir.", buttons)
