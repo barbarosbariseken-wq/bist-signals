@@ -1,0 +1,949 @@
+{
+ "tarih": "2026-12-18",
+ "durum": "tutarlı",
+ "son12": {
+  "hafta": 12,
+  "yildiz_fark": 0.66,
+  "yildiz_t": 0.33,
+  "yildiz_isabet": 75,
+  "ilk10_fark": 0.96,
+  "ic": 0.036
+ },
+ "tum": {
+  "hafta": 52,
+  "yildiz_fark": 0.42,
+  "yildiz_t": 0.67,
+  "yildiz_isabet": 50,
+  "ilk10_fark": 0.81,
+  "ic": 0.028
+ },
+ "ileri_test": {
+  "eski": {
+   "hafta": 44,
+   "yildiz_fark": 0.56,
+   "yildiz_t": 0.77,
+   "yildiz_isabet": 52,
+   "ilk10_fark": 0.81,
+   "ic": 0.023
+  },
+  "yeni": {
+   "hafta": 44,
+   "yildiz_fark": 0.56,
+   "yildiz_t": 0.77,
+   "yildiz_isabet": 52,
+   "ilk10_fark": 0.76,
+   "ic": 0.027
+  }
+ },
+ "kullan": false,
+ "agirlik": {
+  "liste": 1.32,
+  "trader": 1.34,
+  "rsi": 1.1,
+  "uzama": 1.17,
+  "risk": 1.68,
+  "oynak": 2.0,
+  "hacim": 0.96,
+  "dus": 1.37,
+  "tavanda": 1.08,
+  "dusen_gun": 2.0
+ },
+ "parcalar": [
+  {
+   "key": "liste",
+   "ad": "şu an güvenilen listede",
+   "ic": 0.018,
+   "ic12": 0.028,
+   "agirlik": 1.32
+  },
+  {
+   "key": "trader",
+   "ad": "Trader puanı",
+   "ic": 0.019,
+   "ic12": 0.026,
+   "agirlik": 1.34
+  },
+  {
+   "key": "rsi",
+   "ad": "RSI",
+   "ic": 0.006,
+   "ic12": 0.024,
+   "agirlik": 1.1
+  },
+  {
+   "key": "uzama",
+   "ad": "ortalamadan uzaklık",
+   "ic": 0.01,
+   "ic12": 0.002,
+   "agirlik": 1.17
+  },
+  {
+   "key": "risk",
+   "ad": "risk puanı",
+   "ic": 0.039,
+   "ic12": 0.071,
+   "agirlik": 1.68
+  },
+  {
+   "key": "oynak",
+   "ad": "oynaklık",
+   "ic": 0.069,
+   "ic12": 0.09,
+   "agirlik": 2.0
+  },
+  {
+   "key": "hacim",
+   "ad": "hacim",
+   "ic": -0.002,
+   "ic12": 0.008,
+   "agirlik": 0.96
+  },
+  {
+   "key": "dus",
+   "ad": "düşüş trendi",
+   "ic": 0.021,
+   "ic12": -0.008,
+   "agirlik": 1.37
+  },
+  {
+   "key": "tavanda",
+   "ad": "bugün tavanda",
+   "ic": 0.004,
+   "ic12": -0.026,
+   "agirlik": 1.08
+  },
+  {
+   "key": "dusen_gun",
+   "ad": "bugün sert düşüş",
+   "ic": 0.08,
+   "ic12": 0.13,
+   "agirlik": 2.0
+  }
+ ],
+ "guvenilen": [
+  "tavan",
+  "trader"
+ ],
+ "haftalar": [
+  {
+   "week": "2026-06-15",
+   "piyasa": 2.29,
+   "yildizlar": [
+    {
+     "s": "AGESA",
+     "puan": 85,
+     "r1": 3.4,
+     "ex": 1.11
+    },
+    {
+     "s": "RGYAS",
+     "puan": 85,
+     "r1": -2.68,
+     "ex": -4.96
+    },
+    {
+     "s": "ALARK",
+     "puan": 84,
+     "r1": -3.18,
+     "ex": -5.46
+    }
+   ],
+   "yildiz_fark": -3.1,
+   "ilk10_fark": 1.15,
+   "ic": 0.044,
+   "ogrenilmis": {
+    "yildiz_fark": -3.1,
+    "ilk10_fark": 1.15,
+    "ic": 0.045
+   }
+  },
+  {
+   "week": "2026-06-22",
+   "piyasa": -2.14,
+   "yildizlar": [
+    {
+     "s": "BASGZ",
+     "puan": 85,
+     "r1": -4.88,
+     "ex": -2.74
+    },
+    {
+     "s": "DEVA",
+     "puan": 85,
+     "r1": -0.99,
+     "ex": 1.15
+    },
+    {
+     "s": "HLGYO",
+     "puan": 85,
+     "r1": -0.99,
+     "ex": 1.15
+    }
+   ],
+   "yildiz_fark": -0.14,
+   "ilk10_fark": -1.07,
+   "ic": 0.02,
+   "ogrenilmis": {
+    "yildiz_fark": -0.14,
+    "ilk10_fark": -1.07,
+    "ic": 0.018
+   }
+  },
+  {
+   "week": "2026-06-29",
+   "piyasa": 0.51,
+   "yildizlar": [
+    {
+     "s": "DMSAS",
+     "puan": 84,
+     "r1": -14.11,
+     "ex": -14.62
+    },
+    {
+     "s": "LILAK",
+     "puan": 84,
+     "r1": -2.73,
+     "ex": -3.24
+    },
+    {
+     "s": "MANAS",
+     "puan": 84,
+     "r1": 0.53,
+     "ex": 0.03
+    }
+   ],
+   "yildiz_fark": -5.94,
+   "ilk10_fark": -1.81,
+   "ic": -0.089,
+   "ogrenilmis": {
+    "yildiz_fark": -5.94,
+    "ilk10_fark": -1.81,
+    "ic": -0.076
+   }
+  },
+  {
+   "week": "2026-07-06",
+   "piyasa": -2.6,
+   "yildizlar": [
+    {
+     "s": "GLYHO",
+     "puan": 85,
+     "r1": -8.01,
+     "ex": -5.41
+    },
+    {
+     "s": "ALKLC",
+     "puan": 84,
+     "r1": 8.31,
+     "ex": 10.91
+    },
+    {
+     "s": "CCOLA",
+     "puan": 84,
+     "r1": -1.57,
+     "ex": 1.03
+    }
+   ],
+   "yildiz_fark": 2.18,
+   "ilk10_fark": -0.09,
+   "ic": -0.006,
+   "ogrenilmis": {
+    "yildiz_fark": 2.18,
+    "ilk10_fark": -0.09,
+    "ic": 0.005
+   }
+  },
+  {
+   "week": "2026-07-13",
+   "piyasa": 0.73,
+   "yildizlar": [
+    {
+     "s": "AKSEN",
+     "puan": 85,
+     "r1": 15.09,
+     "ex": 14.36
+    },
+    {
+     "s": "TRENJ",
+     "puan": 85,
+     "r1": -6.94,
+     "ex": -7.66
+    },
+    {
+     "s": "AYGAZ",
+     "puan": 84,
+     "r1": 8.54,
+     "ex": 7.81
+    }
+   ],
+   "yildiz_fark": 4.84,
+   "ilk10_fark": 1.16,
+   "ic": -0.035,
+   "ogrenilmis": {
+    "yildiz_fark": 4.84,
+    "ilk10_fark": 1.16,
+    "ic": -0.03
+   }
+  },
+  {
+   "week": "2026-07-20",
+   "piyasa": -0.17,
+   "yildizlar": [
+    {
+     "s": "BOSSA",
+     "puan": 85,
+     "r1": -1.44,
+     "ex": -1.27
+    },
+    {
+     "s": "AKSA",
+     "puan": 84,
+     "r1": -2.59,
+     "ex": -2.42
+    },
+    {
+     "s": "AYDEM",
+     "puan": 84,
+     "r1": -6.89,
+     "ex": -6.73
+    }
+   ],
+   "yildiz_fark": -3.47,
+   "ilk10_fark": 1.87,
+   "ic": -0.103,
+   "ogrenilmis": {
+    "yildiz_fark": -3.47,
+    "ilk10_fark": 1.87,
+    "ic": -0.095
+   }
+  },
+  {
+   "week": "2026-07-27",
+   "piyasa": -4.62,
+   "yildizlar": [
+    {
+     "s": "ANHYT",
+     "puan": 84,
+     "r1": 8.59,
+     "ex": 13.21
+    },
+    {
+     "s": "ARMGD",
+     "puan": 84,
+     "r1": -11.31,
+     "ex": -6.7
+    },
+    {
+     "s": "EBEBK",
+     "puan": 84,
+     "r1": 1.97,
+     "ex": 6.59
+    }
+   ],
+   "yildiz_fark": 4.37,
+   "ilk10_fark": 1.48,
+   "ic": 0.023,
+   "ogrenilmis": {
+    "yildiz_fark": 4.37,
+    "ilk10_fark": 1.48,
+    "ic": 0.038
+   }
+  },
+  {
+   "week": "2026-08-03",
+   "piyasa": 1.53,
+   "yildizlar": [
+    {
+     "s": "AKSA",
+     "puan": 85,
+     "r1": -3.54,
+     "ex": -5.07
+    },
+    {
+     "s": "AGHOL",
+     "puan": 84,
+     "r1": -0.68,
+     "ex": -2.21
+    },
+    {
+     "s": "BIMAS",
+     "puan": 84,
+     "r1": -1.15,
+     "ex": -2.68
+    }
+   ],
+   "yildiz_fark": -3.32,
+   "ilk10_fark": 1.06,
+   "ic": -0.06,
+   "ogrenilmis": {
+    "yildiz_fark": -3.32,
+    "ilk10_fark": 1.06,
+    "ic": -0.057
+   }
+  },
+  {
+   "week": "2026-08-10",
+   "piyasa": 1.03,
+   "yildizlar": [
+    {
+     "s": "AKSGY",
+     "puan": 85,
+     "r1": -0.1,
+     "ex": -1.13
+    },
+    {
+     "s": "DOAS",
+     "puan": 85,
+     "r1": -4.52,
+     "ex": -5.55
+    },
+    {
+     "s": "ALBRK",
+     "puan": 84,
+     "r1": -1.08,
+     "ex": -2.11
+    }
+   ],
+   "yildiz_fark": -2.93,
+   "ilk10_fark": -4.09,
+   "ic": -0.079,
+   "ogrenilmis": {
+    "yildiz_fark": -2.93,
+    "ilk10_fark": -4.09,
+    "ic": -0.063
+   }
+  },
+  {
+   "week": "2026-08-17",
+   "piyasa": 1.16,
+   "yildizlar": [
+    {
+     "s": "AKSGY",
+     "puan": 84,
+     "r1": 1.84,
+     "ex": 0.68
+    },
+    {
+     "s": "BAHKM",
+     "puan": 84,
+     "r1": 3.72,
+     "ex": 2.56
+    },
+    {
+     "s": "BOBET",
+     "puan": 84,
+     "r1": -1.22,
+     "ex": -2.38
+    }
+   ],
+   "yildiz_fark": 0.29,
+   "ilk10_fark": 0.86,
+   "ic": 0.068,
+   "ogrenilmis": {
+    "yildiz_fark": 0.29,
+    "ilk10_fark": 0.86,
+    "ic": 0.072
+   }
+  },
+  {
+   "week": "2026-08-24",
+   "piyasa": 0.71,
+   "yildizlar": [
+    {
+     "s": "ALBRK",
+     "puan": 85,
+     "r1": 4.83,
+     "ex": 4.12
+    },
+    {
+     "s": "BIMAS",
+     "puan": 85,
+     "r1": -0.24,
+     "ex": -0.95
+    },
+    {
+     "s": "FMIZP",
+     "puan": 85,
+     "r1": -4.33,
+     "ex": -5.04
+    }
+   ],
+   "yildiz_fark": -0.62,
+   "ilk10_fark": -0.59,
+   "ic": 0.019,
+   "ogrenilmis": {
+    "yildiz_fark": -0.62,
+    "ilk10_fark": -0.59,
+    "ic": 0.011
+   }
+  },
+  {
+   "week": "2026-08-31",
+   "piyasa": -5.91,
+   "yildizlar": [
+    {
+     "s": "BIOEN",
+     "puan": 84,
+     "r1": -5.66,
+     "ex": 0.24
+    },
+    {
+     "s": "EGEGY",
+     "puan": 84,
+     "r1": -21.9,
+     "ex": -15.99
+    },
+    {
+     "s": "RGYAS",
+     "puan": 84,
+     "r1": -4.0,
+     "ex": 1.91
+    }
+   ],
+   "yildiz_fark": -4.61,
+   "ilk10_fark": 0.29,
+   "ic": 0.105,
+   "ogrenilmis": {
+    "yildiz_fark": -4.61,
+    "ilk10_fark": 0.29,
+    "ic": 0.11
+   }
+  },
+  {
+   "week": "2026-09-07",
+   "piyasa": 1.68,
+   "yildizlar": [
+    {
+     "s": "BORSK",
+     "puan": 84,
+     "r1": -1.83,
+     "ex": -3.51
+    },
+    {
+     "s": "TRCAS",
+     "puan": 84,
+     "r1": 0.57,
+     "ex": -1.11
+    },
+    {
+     "s": "ALARK",
+     "puan": 82,
+     "r1": 4.82,
+     "ex": 3.14
+    }
+   ],
+   "yildiz_fark": -0.49,
+   "ilk10_fark": 2.64,
+   "ic": 0.064,
+   "ogrenilmis": {
+    "yildiz_fark": -0.49,
+    "ilk10_fark": 2.64,
+    "ic": 0.07
+   }
+  },
+  {
+   "week": "2026-09-14",
+   "piyasa": -14.97,
+   "yildizlar": [
+    {
+     "s": "BIMAS",
+     "puan": 85,
+     "r1": -2.87,
+     "ex": 12.11
+    },
+    {
+     "s": "KONYA",
+     "puan": 85,
+     "r1": -9.57,
+     "ex": 5.41
+    },
+    {
+     "s": "AVPGY",
+     "puan": 84,
+     "r1": -3.31,
+     "ex": 11.67
+    }
+   ],
+   "yildiz_fark": 9.73,
+   "ilk10_fark": 8.74,
+   "ic": 0.382,
+   "ogrenilmis": {
+    "yildiz_fark": 9.73,
+    "ilk10_fark": 8.74,
+    "ic": 0.381
+   }
+  },
+  {
+   "week": "2026-09-21",
+   "piyasa": -7.39,
+   "yildizlar": [
+    {
+     "s": "AHGAZ",
+     "puan": 84,
+     "r1": 5.99,
+     "ex": 13.37
+    },
+    {
+     "s": "LOGO",
+     "puan": 84,
+     "r1": -2.44,
+     "ex": 4.95
+    },
+    {
+     "s": "ANSGR",
+     "puan": 82,
+     "r1": -8.34,
+     "ex": -0.95
+    }
+   ],
+   "yildiz_fark": 5.79,
+   "ilk10_fark": 4.45,
+   "ic": 0.263,
+   "ogrenilmis": {
+    "yildiz_fark": 5.79,
+    "ilk10_fark": 4.45,
+    "ic": 0.24
+   }
+  },
+  {
+   "week": "2026-09-28",
+   "piyasa": -5.77,
+   "yildizlar": [
+    {
+     "s": "GMTAS",
+     "puan": 82,
+     "r1": 2.42,
+     "ex": 8.18
+    },
+    {
+     "s": "HUNER",
+     "puan": 82,
+     "r1": 3.9,
+     "ex": 9.66
+    },
+    {
+     "s": "KRDMD",
+     "puan": 82,
+     "r1": -7.84,
+     "ex": -2.07
+    }
+   ],
+   "yildiz_fark": 5.26,
+   "ilk10_fark": 2.08,
+   "ic": 0.186,
+   "ogrenilmis": {
+    "yildiz_fark": 5.26,
+    "ilk10_fark": 2.08,
+    "ic": 0.172
+   }
+  },
+  {
+   "week": "2026-10-05",
+   "piyasa": 0.82,
+   "yildizlar": [
+    {
+     "s": "AHGAZ",
+     "puan": 85,
+     "r1": 6.1,
+     "ex": 5.28
+    },
+    {
+     "s": "ENERY",
+     "puan": 84,
+     "r1": 4.69,
+     "ex": 3.88
+    },
+    {
+     "s": "PCILT",
+     "puan": 84,
+     "r1": -6.0,
+     "ex": -6.82
+    }
+   ],
+   "yildiz_fark": 0.78,
+   "ilk10_fark": -0.53,
+   "ic": -0.072,
+   "ogrenilmis": {
+    "yildiz_fark": 0.78,
+    "ilk10_fark": -0.53,
+    "ic": -0.03
+   }
+  },
+  {
+   "week": "2026-10-12",
+   "piyasa": -8.42,
+   "yildizlar": [
+    {
+     "s": "ALBRK",
+     "puan": 84,
+     "r1": -3.71,
+     "ex": 4.71
+    },
+    {
+     "s": "CCOLA",
+     "puan": 82,
+     "r1": -8.24,
+     "ex": 0.18
+    },
+    {
+     "s": "DOCO",
+     "puan": 82,
+     "r1": 2.61,
+     "ex": 11.03
+    }
+   ],
+   "yildiz_fark": 5.31,
+   "ilk10_fark": 3.72,
+   "ic": 0.304,
+   "ogrenilmis": {
+    "yildiz_fark": 5.31,
+    "ilk10_fark": 3.72,
+    "ic": 0.285
+   }
+  },
+  {
+   "week": "2026-10-19",
+   "piyasa": -11.1,
+   "yildizlar": [
+    {
+     "s": "DOCO",
+     "puan": 84,
+     "r1": 5.7,
+     "ex": 16.79
+    },
+    {
+     "s": "AKFYE",
+     "puan": 82,
+     "r1": -6.89,
+     "ex": 4.21
+    },
+    {
+     "s": "ETILR",
+     "puan": 82,
+     "r1": -2.97,
+     "ex": 8.13
+    }
+   ],
+   "yildiz_fark": 9.71,
+   "ilk10_fark": 8.92,
+   "ic": 0.278,
+   "ogrenilmis": {
+    "yildiz_fark": 9.71,
+    "ilk10_fark": 7.71,
+    "ic": 0.241
+   }
+  },
+  {
+   "week": "2026-10-26",
+   "piyasa": -5.08,
+   "yildizlar": [
+    {
+     "s": "DOCO",
+     "puan": 84,
+     "r1": -0.68,
+     "ex": 4.4
+    },
+    {
+     "s": "SANKO",
+     "puan": 77,
+     "r1": -3.85,
+     "ex": 1.23
+    }
+   ],
+   "yildiz_fark": 2.82,
+   "ilk10_fark": 0.37,
+   "ic": 0.069,
+   "ogrenilmis": {
+    "yildiz_fark": 2.82,
+    "ilk10_fark": 0.37,
+    "ic": 0.07
+   }
+  },
+  {
+   "week": "2026-11-02",
+   "piyasa": 10.75,
+   "yildizlar": [
+    {
+     "s": "DOCO",
+     "puan": 82,
+     "r1": 3.37,
+     "ex": -7.38
+    },
+    {
+     "s": "DOAS",
+     "puan": 72,
+     "r1": -9.65,
+     "ex": -20.4
+    },
+    {
+     "s": "GMTAS",
+     "puan": 69,
+     "r1": -14.02,
+     "ex": -24.77
+    }
+   ],
+   "yildiz_fark": -17.52,
+   "ilk10_fark": -8.72,
+   "ic": -0.319,
+   "ogrenilmis": {
+    "yildiz_fark": -17.52,
+    "ilk10_fark": -8.72,
+    "ic": -0.264
+   }
+  },
+  {
+   "week": "2026-11-09",
+   "piyasa": 3.53,
+   "yildizlar": [
+    {
+     "s": "TAVHL",
+     "puan": 85,
+     "r1": 2.63,
+     "ex": -0.9
+    },
+    {
+     "s": "BRSAN",
+     "puan": 84,
+     "r1": -6.52,
+     "ex": -10.05
+    },
+    {
+     "s": "ENJSA",
+     "puan": 84,
+     "r1": 0.25,
+     "ex": -3.28
+    }
+   ],
+   "yildiz_fark": -4.74,
+   "ilk10_fark": -2.95,
+   "ic": -0.358,
+   "ogrenilmis": {
+    "yildiz_fark": -4.74,
+    "ilk10_fark": -2.95,
+    "ic": -0.316
+   }
+  },
+  {
+   "week": "2026-11-16",
+   "piyasa": -3.91,
+   "yildizlar": [
+    {
+     "s": "AKSA",
+     "puan": 84,
+     "r1": -3.62,
+     "ex": 0.29
+    },
+    {
+     "s": "DOCO",
+     "puan": 84,
+     "r1": -2.92,
+     "ex": 0.99
+    },
+    {
+     "s": "ENERY",
+     "puan": 84,
+     "r1": -1.03,
+     "ex": 2.88
+    }
+   ],
+   "yildiz_fark": 1.39,
+   "ilk10_fark": -0.76,
+   "ic": -0.078,
+   "ogrenilmis": {
+    "yildiz_fark": 1.39,
+    "ilk10_fark": -0.76,
+    "ic": -0.061
+   }
+  },
+  {
+   "week": "2026-11-23",
+   "piyasa": -4.45,
+   "yildizlar": [
+    {
+     "s": "HKTM",
+     "puan": 82,
+     "r1": -5.04,
+     "ex": -0.59
+    },
+    {
+     "s": "ZRGYO",
+     "puan": 77,
+     "r1": -0.11,
+     "ex": 4.34
+    }
+   ],
+   "yildiz_fark": 1.87,
+   "ilk10_fark": 4.02,
+   "ic": -0.003,
+   "ogrenilmis": {
+    "yildiz_fark": 1.87,
+    "ilk10_fark": 4.02,
+    "ic": 0.023
+   }
+  },
+  {
+   "week": "2026-11-30",
+   "piyasa": -2.29,
+   "yildizlar": [
+    {
+     "s": "AKSA",
+     "puan": 85,
+     "r1": -10.68,
+     "ex": -8.39
+    },
+    {
+     "s": "BRSAN",
+     "puan": 82,
+     "r1": -0.22,
+     "ex": 2.07
+    },
+    {
+     "s": "FRIGO",
+     "puan": 82,
+     "r1": -7.5,
+     "ex": -5.21
+    }
+   ],
+   "yildiz_fark": -3.84,
+   "ilk10_fark": 2.0,
+   "ic": 0.081,
+   "ogrenilmis": {
+    "yildiz_fark": -3.84,
+    "ilk10_fark": 2.0,
+    "ic": 0.111
+   }
+  },
+  {
+   "week": "2026-12-07",
+   "piyasa": -2.47,
+   "yildizlar": [
+    {
+     "s": "ENERY",
+     "puan": 85,
+     "r1": 3.75,
+     "ex": 6.22
+    },
+    {
+     "s": "AHGAZ",
+     "puan": 84,
+     "r1": 0.38,
+     "ex": 2.85
+    },
+    {
+     "s": "ALARK",
+     "puan": 84,
+     "r1": -8.14,
+     "ex": -5.67
+    }
+   ],
+   "yildiz_fark": 1.13,
+   "ilk10_fark": -1.08,
+   "ic": 0.083,
+   "ogrenilmis": {
+    "yildiz_fark": 1.13,
+    "ilk10_fark": -1.08,
+    "ic": 0.057
+   }
+  }
+ ]
+}
