@@ -539,8 +539,11 @@ def index_info():
             return None, None
         ret20 = (float(ic.iloc[-1]) / float(ic.iloc[-21]) - 1) * 100
         above = float(ic.iloc[-1]) > float(ic.ewm(span=20, adjust=False).mean().iloc[-1])
+        sma50 = float(ic.rolling(50).mean().iloc[-1]) if len(ic) >= 50 else None
         info = {"deger": num(ic.iloc[-1]), "d1": num((float(ic.iloc[-1]) / float(ic.iloc[-2]) - 1) * 100),
-                "d20": num(ret20), "trend": "yükseliş" if above else "zayıf"}
+                "d20": num(ret20), "trend": "yükseliş" if above else "zayıf",
+                # piyasa filtresi: BIST 100 50 günlük ortalamasının altındaysa yeni alım önerilmez
+                "sma50": num(sma50) if sma50 else None, "piyasa_ok": sma50 is None or float(ic.iloc[-1]) >= sma50}
         return ret20, info
     except Exception as e:
         print("endeks alınamadı:", repr(e))

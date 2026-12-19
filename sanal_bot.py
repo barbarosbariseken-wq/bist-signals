@@ -17,8 +17,10 @@ import os
 import random
 import sys
 
-STRATS = {"al": "Al adayları", "tavan": "Tavan serileri", "tir": "Yükselişe geçenler", "kalkis": "Dipten kalkış",
+STRATS = {"al": "Al adayları", "tavan": "Tavan serileri", "trader": "Trader", "tir": "Yükselişe geçenler", "kalkis": "Dipten kalkış",
           "rastgele": "Kontrol: rastgele 5 hisse"}
+PIYASA = os.environ.get("SB_PIYASA", "0") == "1"   # piyasa filtresi: BIST 100 50 günlük ortalamasının altındayken yeni alım yok
+CIKIS = os.environ.get("SB_CIKIS", "2R")           # "2R": stop + 2R hedef + süre · "iz": kademeli (izleyen) stop + süre, hedef yok
 SIZE = 10_000.0
 COST = 0.4
 MAX_NEW = 5
@@ -32,6 +34,12 @@ def new_state(day):
     return {"basla": day, "son_gun": None, "gun_sayisi": 0, "s": {k: {"open": [], "closed": [], "last_entry": {}} for k in STRATS}}
 
 
+def fill_state(state):
+    for k in STRATS:                                   # sonradan eklenen stratejiler (örn. Trader)
+        state["s"].setdefault(k, {"open": [], "closed": [], "last_entry": {}})
+    return state
+
+
 RULE = os.environ.get("SB_RULE", "stop")       # "stop" (varsayılan) ya da "tut" (stop/hedef yok, 20 gün tut)
 
 
@@ -40,10 +48,12 @@ def stop_target(entry, atrp):
         return 0.0, 1e12
     pct = min(10.0, max(3.0, 2 * (atrp or 3.0)))
     stop = entry * (1 - pct / 100)
+    if CIKIS == "iz":
+        return round(stop, 4), 1e12
     return round(stop, 4), round(entry + 2 * (entry - stop), 4)
 
 
-def step(state, day, day_idx, members, quotes, liquid):
+def step(state, day, day_idx, members, quotes, liquid, market_ok=True):
     """Bir işlem gününü işler. members: {strateji: [sembol,...]} (likitliğe göre sıralı), quotes: {sembol: (kapanış, atr%)},
     liquid: rastgele kontrol için likit semboller."""
     for key, st in state["s"].items():
@@ -56,6 +66,15 @@ def step(state, day, day_idx, members, quotes, liquid):
             c = q[0]
             pos["gun"] += 1
             pos["son"] = c
+            if CIKIS == "iz":                          # sitedeki kademeli stop: yalnızca yukarı
+                pk = pos["peak"] = max(pos.get("peak", pos["giris"]), c)
+                a = pos.get("atrp") or 3.0
+                ns = pk * (1 - max(1.5 * a, 4.0) / 100)
+                if pk >= pos["giris"] * 1.03:
+                    ns = max(ns, pos["giris"] * 1.005)
+                if pk >= pos["giris"] * 1.08:
+                    ns = max(ns, pos["giris"] + (pk - pos["giris"]) / 2)
+                pos["stop"] = round(max(pos["stop"], ns), 4)
             why = "stop" if c <= pos["stop"] else "hedef" if c >= pos["hedef"] else "süre" if pos["gun"] >= HOLD_DAYS else None
             if why:
                 net = (c / pos["giris"] - 1) * 100 - COST
@@ -69,6 +88,8 @@ def step(state, day, day_idx, members, quotes, liquid):
             cands = rnd.sample(liquid, min(MAX_NEW * 3, len(liquid))) if liquid else []
         else:
             cands = members.get(key, [])
+        if PIYASA and not market_ok:
+            continue                                   # piyasa düşüşte: yeni alım yok
         held = {p["s"] for p in st["open"]}
         n = 0
         for sym in cands:
@@ -78,7 +99,7 @@ def step(state, day, day_idx, members, quotes, liquid):
                 continue
             c, atrp = quotes[sym]
             stop, tgt = stop_target(c, atrp)
-            st["open"].append({"s": sym, "g": day, "giris": round(c, 4), "stop": stop, "hedef": tgt, "gun": 0, "son": c})
+            st["open"].append({"s": sym, "g": day, "giris": round(c, 4), "stop": stop, "hedef": tgt, "gun": 0, "son": c, "atrp": atrp})
             st["last_entry"][sym] = day_idx
             n += 1
     state["son_gun"] = day
@@ -125,7 +146,7 @@ def summarize(state):
 
 def write(path, state, extra):
     body = {"basla": state["basla"], "son_gun": state["son_gun"], "gun_sayisi": state["gun_sayisi"], "kurallar": {
-        "boyut": SIZE, "maliyet": COST, "gunde_en_cok": MAX_NEW, "sure": HOLD_DAYS}, "ozet": summarize(state)}
+        "boyut": SIZE, "maliyet": COST, "gunde_en_cok": MAX_NEW, "sure": HOLD_DAYS, "piyasa_filtresi": PIYASA, "cikis": CIKIS}, "ozet": summarize(state)}
     body.update(extra)
     os.makedirs("docs", exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
@@ -151,6 +172,7 @@ def run_live():
     elif state["son_gun"] and state["son_gun"] > day:
         print("Veri eski, işlem yok.")
         return
+    fill_state(state)
     before = copy.deepcopy(state)
     liq = sorted(stocks, key=lambda s: -(s.get("hacim") or 0))
     members = {
@@ -158,10 +180,12 @@ def run_live():
         "tavan": [s["s"] for s in liq if (s.get("tavan") or 0) >= 2],
         "tir": [s["s"] for s in liq if s.get("tir")],
         "kalkis": [s["s"] for s in liq if s.get("kalkis")],
+        "trader": [s["s"] for s in liq if s.get("trader")],
     }
     quotes = {s["s"]: (s["p"], s.get("atrp")) for s in stocks if s.get("p")}
     liquid = sorted(s["s"] for s in stocks if (s.get("hacim") or 0) >= 3)
-    step(state, day, state["gun_sayisi"], members, quotes, liquid)
+    market_ok = ((d.get("piyasa") or {}).get("endeks") or {}).get("piyasa_ok", True)
+    step(state, day, state["gun_sayisi"], members, quotes, liquid, market_ok)
     write(LIVE_FILE, state, {"_state": state, "_onceki": before, "mod": "canlı"})
     print(f"Canlı sanal işlem: {day} işlendi ({state['gun_sayisi']}. gün)")
 
@@ -171,7 +195,9 @@ def run_past(n_days=125, start=None, out_file=PAST_FILE):
     import pandas as pd
     from fiyat import all_bist
     from sinyal import SYMBOLS, atr, check_daily
-    from site_uret import TAVAN_NEAR, base_breakout, download_frames, trend_class
+    import yfinance as yf
+    from haftalik import INDEX_SYMBOL
+    from site_uret import TAVAN_NEAR, TRADER_MIN, base_breakout, clean, download_frames, trader_check, trend_class
     from tavan_serisi import analyze as tavan_analyze
 
     uni = all_bist()
@@ -179,10 +205,18 @@ def run_past(n_days=125, start=None, out_file=PAST_FILE):
     frames = download_frames(tickers, "2y")
     days = sorted({d for df in frames.values() for d in df.index})
     days = [d for d in days if d >= pd.Timestamp(start)] if start else days[-n_days:]
+    raw = yf.download(INDEX_SYMBOL, period="2y", interval="1d", auto_adjust=True, progress=False)
+    if isinstance(raw.columns, pd.MultiIndex):
+        raw.columns = raw.columns.get_level_values(0)
+    ix = clean(raw)["Close"].astype(float)
+    ix_sma = ix.rolling(50).mean()
     state = new_state(str(days[0].date()))
     pos_of = {t: {d: i for i, d in enumerate(df.index)} for t, df in frames.items()}
     for di, day in enumerate(days):
-        quotes, liq, mem = {}, [], {k: [] for k in ("al", "tavan", "tir", "kalkis")}
+        quotes, liq, mem = {}, [], {k: [] for k in ("al", "tavan", "tir", "kalkis", "trader")}
+        ib = ix[ix.index <= day]
+        idx_ret20 = (float(ib.iloc[-1]) / float(ib.iloc[-21]) - 1) * 100 if len(ib) > 21 else None
+        market_ok = not (len(ib) > 50 and float(ib.iloc[-1]) < float(ix_sma[ix_sma.index <= day].iloc[-1]))
         for t, df in frames.items():
             i = pos_of[t].get(day)
             if i is None or i < 60:
@@ -202,6 +236,13 @@ def run_past(n_days=125, start=None, out_file=PAST_FILE):
                     mem["al"].append((avg_tl, t))
             except Exception:
                 pass
+            try:
+                if avg_tl >= 10_000_000:
+                    tc = trader_check(dd, idx_ret20)
+                    if tc and tc["n"] >= TRADER_MIN:
+                        mem["trader"].append((avg_tl, t))
+            except Exception:
+                pass
             tv = tavan_analyze(c, near=TAVAN_NEAR)
             if tv and tv["streak"] >= 2:
                 mem["tavan"].append((avg_tl, t))
@@ -214,7 +255,7 @@ def run_past(n_days=125, start=None, out_file=PAST_FILE):
                 pass
         members = {k: [t for _, t in sorted(v, reverse=True)] for k, v in mem.items()}
         liquid = sorted(t for a, t in liq if a >= 3_000_000)
-        step(state, str(day.date()), di, members, quotes, liquid)
+        step(state, str(day.date()), di, members, quotes, liquid, market_ok)
         if di % 10 == 0:
             print(day.date(), {k: len(v) for k, v in members.items()}, {k: len(s["closed"]) for k, s in state["s"].items()})
     write(out_file, state, {"mod": "geçmiş", "uretim": str(pd.Timestamp.now().date())})
@@ -226,7 +267,8 @@ if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "gecmis":
         arg = sys.argv[2] if len(sys.argv) > 2 else "125"
         if "-" in arg:        # tarih verildiyse: o günden bugüne (örn. 2026-10-15), ayrı dosyaya
-            run_past(start=arg, out_file=os.path.join("docs", "sanal_" + arg + ("_tut" if RULE == "tut" else "") + (f"_g{HOLD_DAYS}" if HOLD_DAYS != 10 else "") + ".json"))
+            run_past(start=arg, out_file=os.path.join("docs", "sanal_" + arg + ("_tut" if RULE == "tut" else "") + (f"_g{HOLD_DAYS}" if HOLD_DAYS != 10 else "")
+                     + ("_piyasa" if PIYASA else "") + ("_iz" if CIKIS == "iz" else "") + ".json"))
         else:
             run_past(int(arg))
     else:
