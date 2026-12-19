@@ -21,7 +21,7 @@ STRATS = {"al": "Al adayları", "tavan": "Tavan serileri", "trader": "Trader", "
           "rastgele": "Kontrol: rastgele 5 hisse"}
 PIYASA = os.environ.get("SB_PIYASA", "0") == "1"   # piyasa filtresi: BIST 100 50 günlük ortalamasının altındayken yeni alım yok
 GIRIS = os.environ.get("SB_GIRIS", "acilis")     # "kapanis": sinyal günü kapanıştan · "acilis": ertesi gün açılıştan (açılış tavandaysa alınamaz, atlanır)
-CIKIS = os.environ.get("SB_CIKIS", "gunluk")           # "iz" (varsayılan; testte her listede daha iyi): kademeli stop + süre · "2R": stop + 2R hedef + süre
+CIKIS = os.environ.get("SB_CIKIS", "gunluk")       # "gunluk" (varsayılan): açılışa göre gün stopu + kademeli stop · "iz": sadece kapanışta kademeli stop · "2R": sabit hedef
 SIZE = 10_000.0
 COST = 0.4
 MAX_NEW = 5
