@@ -29,7 +29,19 @@ def kademeli_stop(p, cost, stop0, atrp, peak):
     return tiers[0]
 
 
-def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, peak=None):
+def gunluk_stop(acilis, eff, atrp, cost=None):
+    """Günün stop seviyesi (her sabah açılışa göre): açılış - günlük ortalama hareket (ATR%) - kârın yarısı kadar ek pay.
+    Kademeli stopun altına inmez; gün içinde fiyat buraya inerse ÇIK. Testte (6 ay ve 1 yıl, ertesi gün açılıştan alım)
+    kapanışta kontrol edilen kademeli stoptan iyi ya da ona denk çıktı, kazanan işlem oranı ~%36'dan ~%48'e çıktı.
+    Fitilleri yok sayıp kapanışı beklemek ('dökme koruması') testte iki dönemde de daha KÖTÜ sonuç verdi."""
+    if not acilis:
+        return None
+    kar = max(0.0, (acilis / cost - 1) * 100) if cost else 0.0
+    room = (atrp or 3.0) + 0.5 * kar
+    return round(max(eff, acilis * (1 - room / 100)), 4)
+
+
+def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, peak=None, acilis=None):
     out, kar, dik, iyi = [], [], [], []
     p, d1, d5, r, r5 = s["p"], s.get("d1"), s.get("d5"), s.get("rsi"), s.get("rsi5")
     e10, e20, atrp, hi10 = s.get("e10"), s.get("e20"), s.get("atrp"), s.get("hi10")
@@ -37,8 +49,11 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
     stop0 = stop or (cost * 0.95 if cost else None)
     peak = max(peak, p) if peak else max(hi10 or p, p)     # alıştan beri en yüksek (bilinmiyorsa son 10 gün)
     eff, why = kademeli_stop(p, cost, stop0, atrp, peak)
+    gs = gunluk_stop(acilis, eff, atrp, cost) if acilis and days_held != 0 else None
     if p <= eff:
-        out.append(f"kapanış {p:.2f} TL, stop seviyende ({eff:.2f}: {why})")
+        out.append(f"fiyat {p:.2f} TL, stop seviyende ({eff:.2f}: {why})")
+    elif gs and p <= gs:
+        out.append(f"fiyat {p:.2f} TL, bugünkü stop seviyesinin altında ({gs:.2f}: açılış {acilis:.2f} - günlük hareket payı)")
     if e10 and e20 and p < e20 and e10 < e20:
         out.append("grafik bozuldu: fiyat 20 günlük ortalamanın altına indi ve kısa ortalama uzunun altına döndü")
     if r is not None and r < 40 and e10 and p < e10:
@@ -83,4 +98,5 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
         iyi.append("fiyat 10 ve 20 günlük ortalamaların üstünde")
     seviye = "cik" if out else "kar" if kar else "dikkat" if dik else "tut"
     return {"seviye": seviye, "cik": out, "kar": kar, "dikkat": dik, "iyi": iyi, "stop": round(eff, 2), "stop_neden": why,
-            "izleyen_stop": round(eff, 2)}
+            "izleyen_stop": round(eff, 2), "gunluk_stop": round(gs, 2) if gs else None,
+            "bugun_stop": round(max(eff, gs or 0), 2)}

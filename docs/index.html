@@ -998,7 +998,13 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   tiers.sort((a,b)=>b[0]-a[0]);
   const stop = tiers.length ? tiers[0][0] : null, stopWhy = tiers.length ? tiers[0][1] : "";
   // ---- ÇIK ----
-  if (stop && p <= stop) bad.push(`kapanış ${fmt(p)} TL, stop seviyende (${fmt(stop)}: ${stopWhy})`);
+  // günlük stop: her sabah açılışa göre o günün seviyesi (açılış − günlük hareket − kârın yarısı kadar ek pay), kademeli stopun altına inmez
+  const giL = GI && DATA && DATA.referans_gun < GI.gun ? (GI.hisseler||{})[s.s] : null;
+  const acilis = giL && giL.o ? giL.o : (s.o && (!HOLD.date || HOLD.date < DATA.referans_gun) ? s.o : null);
+  let gunStop = null;
+  if (acilis && stop){ const kr = c ? Math.max(0,(acilis/c-1)*100) : 0; gunStop = Math.max(stop, acilis*(1-((atrp||3)+0.5*kr)/100)); }
+  if (stop && p <= stop) bad.push(`fiyat ${fmt(p)} TL, stop seviyende (${fmt(stop)}: ${stopWhy})`);
+  else if (gunStop && p <= gunStop) bad.push(`fiyat ${fmt(p)} TL, bugünkü stop seviyesinin altında (${fmt(gunStop)}: açılış ${fmt(acilis)} − günlük hareket payı)`);
   if (e10 && e20 && p < e20 && e10 < e20) bad.push("grafik bozuldu: fiyat 20 günlük ortalamanın altına indi, kısa ortalama uzunun altına döndü");
   if (r != null && r < 40 && e10 && p < e10) bad.push(`RSI ${r} ve fiyat 10 günlük ortalamanın altında: yükseliş gücü bitti`);
   if (s.dus) bad.push("son 1,5 haftadır düşüş trendinde");
@@ -1031,7 +1037,7 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   if (days != null) good.push(`${days} işlem günüdür elinde`);
   if (c && stop && stop > c) good.push(`stop maliyetin üstünde: bu noktadan sonra zararla çıkmazsın`);
   const level = bad.length ? "degistir" : kar.length ? "kar" : warn.length ? "dikkat" : "tut";
-  return {level, bad, kar, warn, good, stop, stopWhy, tiers, peak, trail:peak*(1-trailPct/100)};
+  return {level, bad, kar, warn, good, stop, stopWhy, tiers, peak, trail:peak*(1-trailPct/100), gunStop, acilis, bugunStop: Math.max(stop||0, gunStop||0)||null};
 }
 function withCtx(ctx, fn){ const saved = HOLD; HOLD = Object.assign({}, HOLD, ctx); try { return fn(); } finally { HOLD = saved; } }
 let sanalAdd = false;
@@ -1143,6 +1149,7 @@ function sellRules(s, v){
   const dist = x => x ? ` <span class="sub">(%${fmt((p/x-1)*100,1)} uzakta)</span>` : "";
   const R = [
     ["🚨","Kademeli stop", v.stop?`kapanış ≤ ${fmt(v.stop)}<br>${esc(v.stopWhy)}`:"–", v.stop?`${fmt(p)}${dist(v.stop)}`:"–", v.stop && p<=v.stop],
+    ["🚨","Bugünkü stop", v.gunStop?`gün içinde ≤ ${fmt(v.gunStop)}<br>açılış ${fmt(v.acilis)} − günlük hareket payı (kârın yarısı kadar ek pay)`:"açılış belli olunca hesaplanır", v.gunStop?`${fmt(p)}${dist(v.gunStop)}`:"–", v.gunStop && p<=v.gunStop],
     ["🚨","Grafik bozulması", "fiyat < 20g ort. ve 10g < 20g", `20g ${fmt(e20)} · 10g ${fmt(e10)}`, e10&&e20&&p<e20&&e10<e20],
     ["🚨","Güç kaybı", "RSI < 40 ve fiyat < 10g ort.", `RSI ${r??"–"}`, r!=null&&r<40&&e10&&p<e10],
     ["🚨","Sert düşüş", "5 günde ≤ −%8", pct(s.d5,1), s.d5!=null&&s.d5<=-8],
@@ -1264,6 +1271,7 @@ function renderHold(){
     h += `<div style="margin:8px 0;padding:10px;border-radius:10px;background:var(--chip);line-height:1.6">
       <b>📋 Satış planı</b> <span class="sub">(alırken sabitlendi)</span><br>
       🛑 <b>Stop: ${fmt(eff)} TL</b> <span class="sub">(${esc(v.stopWhy)}; maliyete göre ${pct((eff/HOLD.cost-1)*100,1)}) · fiyat yükseldikçe yukarı taşınır, asla aşağı inmez</span><br>
+      ${v.gunStop && v.gunStop > eff ? `📅 <b>Bugünkü stop: ${fmt(v.gunStop)} TL</b> <span class="sub">(açılış ${fmt(v.acilis)} − günlük hareket payı; gün içinde buraya inerse çık)</span><br>` : v.acilis ? `<span class="sub">📅 Bugünkü seviye (açılış ${fmt(v.acilis)} − pay) kademeli stopun altında kaldı; geçerli stop ${fmt(eff)}.</span><br>` : ""}
       🎯 <b>Hedef 1: ${fmt(P.t1)} TL</b> <span class="sub">${P.t1hit?"✔ ulaşıldı, yarısı satıldı":`(+%${fmt((P.t1/HOLD.cost-1)*100,1)}; buraya gelince yarısını sat · kalan mesafe %${fmt(Math.max(0,toT1),1)})`}</span><br>
       🏁 <b>Kalanı:</b> <span class="sub">${P.t1hit?`izleyen stop ${v.trail?fmt(v.trail)+" TL":""} ya da kapanış 20 günlük ortalamanın (${fmt(s.e20)}) altına inince sat`:"hedeften sonra izleyen stopla taşınır"}</span><br>
       ⏳ <b>Süre:</b> <span class="sub">${fd(P.deadline)}'e kadar hedef gelmezse çık</span>

@@ -98,12 +98,13 @@ def quotes(syms):
         return {}
     try:
         r = requests.post("https://scanner.tradingview.com/turkey/scan", timeout=20, json={
-            "symbols": {"tickers": ["BIST:" + s for s in syms]}, "columns": ["name", "close", "change", "high", "low"]})
+            "symbols": {"tickers": ["BIST:" + s for s in syms]}, "columns": ["name", "close", "change", "high", "low", "open"]})
         out = {}
         for it in r.json().get("data", []):
             d = it["d"]
             if d[1]:
-                out[d[0]] = {"c": float(d[1]), "chg": float(d[2] or 0), "h": float(d[3] or d[1]), "l": float(d[4] or d[1])}
+                out[d[0]] = {"c": float(d[1]), "chg": float(d[2] or 0), "h": float(d[3] or d[1]), "l": float(d[4] or d[1]),
+                             "o": float(d[5]) if len(d) > 5 and d[5] else None}
         return out
     except Exception as e:
         print("fiyat alınamadı:", repr(e))
@@ -401,12 +402,14 @@ def status_text(hold, data):
             continue
         if h["sym"] in q:
             s["p"], s["d1"] = q[h["sym"]]["c"], q[h["sym"]]["chg"]
-        k = karar(s, h["cost"], h["stop"], data["ayar"]["risk_min"], target=h.get("target"), peak=h.get("peak"))
+        k = karar(s, h["cost"], h["stop"], data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"), peak=h.get("peak"),
+                  acilis=(q.get(h["sym"]) or {}).get("o") or (s.get("o") if (data or {}).get("referans_gun", "") >= h.get("date", "") else None))
         lvl = {"cik": "🚨 ÇIK", "kar": "💰 KÂR AL", "dikkat": "⚠️ DİKKAT", "tut": "✅ TUT"}[k["seviye"]]
         if h.get("lot"):
             lines.append(f"💼 {h['lot']} lot · değer {h['lot'] * s['p']:,.0f} TL · kâr/zarar {h['lot'] * (s['p'] - h['cost']):+,.0f} TL".replace(",", "."))
         lines.append(f"{h['sym']} {s['p']:.2f} TL (gün %{s['d1']:+.1f}) · maliyete göre %{(s['p'] / h['cost'] - 1) * 100:+.1f}\n"
-                     f"{lvl} · stop {k['stop']:.2f} ({k['stop_neden']}) · hedef {h.get('target') or 0:.2f}")
+                     f"{lvl} · bugünkü stop {k['bugun_stop']:.2f}" + (" (açılışa göre)" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else f" ({k['stop_neden']})")
+                     + f" · kademeli stop {k['stop']:.2f} · hedef {h.get('target') or 0:.2f}")
     return "\n".join(lines)
 
 
@@ -449,7 +452,8 @@ def check_alerts(hold, data, state):
             if base["p"] > h["peak"]:                      # zirveyi kapanışlarla güncelle (alıştan beri)
                 h["peak"] = base["p"]
                 changed = True
-        k = karar(s, h["cost"], h["stop"], data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"), peak=h.get("peak"))
+        acilis = g.get("o") if (live and g) else (base.get("o") if data.get("referans_gun", "") >= h.get("date", "") else None)
+        k = karar(s, h["cost"], h["stop"], data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"), peak=h.get("peak"), acilis=acilis)
         key = hk(sym)
         prev = state.get(key, {})
         old = json.dumps(prev, sort_keys=True)
@@ -475,7 +479,7 @@ def check_alerts(hold, data, state):
         if intraday and lvl == "cik":
             opening = mins < 10 * 60 + OPEN_MUTE_MIN
             sev = SEVERE_PCT * (2 if opening else 1)                # açılışta sert kırılma eşiği iki kat (stopun %4 altı)
-            severe = s["p"] < k["stop"] * (1 - sev / 100) or (s["d1"] or 0) <= -8
+            severe = s["p"] < k["bugun_stop"] * (1 - sev / 100) or (s["d1"] or 0) <= -8
             prev["pend"] = prev.get("pend", 0) + 1
             if not severe and (opening or prev["pend"] < CONFIRM_CHECKS):
                 lvl = "dikkat"                                     # henüz teyit yok: sadece bekle
@@ -483,7 +487,7 @@ def check_alerts(hold, data, state):
             prev["pend"] = 0
         if lvl in ("cik", "kar") and prev.get("lvl") != lvl:
             body = [("🚨 ÇIK: " if lvl == "cik" else "💰 KÂR AL: ") + head] + [f"• {x}" for x in (k["cik"] if lvl == "cik" else k["kar"])]
-            body.append(f"Stop: {k['stop']:.2f} ({k['stop_neden']})")
+            body.append(f"Stop: {k['bugun_stop']:.2f} " + (f"(bugünkü seviye: açılış {acilis:.2f} - günlük hareket payı)" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else f"({k['stop_neden']})"))
             if intraday and lvl == "cik":
                 body.append("(gün içi teyitli: fiyat stopun altında kaldı" + (", sert kırılma" if prev.get("pend", 0) < CONFIRM_CHECKS else "") + ")")
             cands = [a for a in data.get("adaylar", []) if a["s"] != sym][:5]
@@ -511,7 +515,7 @@ def check_alerts(hold, data, state):
                 if code not in fired:
                     fired.append(code)
                     extra = " · panikle satma, teyit bekleniyor" if lvl != "cik" else ""
-                    msgs.append(text + f"\nStop {k['stop']:.2f} · durum: {names[lvl]}{extra}")
+                    msgs.append(text + f"\nBugünkü stop {k['bugun_stop']:.2f} · durum: {names[lvl]}{extra}")
                     prev["alarm"] = True
                     olay.append(code)
         # --- toparlanma: alarm sonrası stopun üstüne ve düşüşün çoğunu geri aldıysa ---
@@ -622,8 +626,8 @@ def site_ozet(hold, data, state):
         if by.get(h["sym"]) and h.get("cost"):
             try:
                 kk = karar(by[h["sym"]], h["cost"], h["stop"], (data or {}).get("ayar", {}).get("risk_min", 40),
-                           days_held=bd, target=h.get("target"), peak=h.get("peak"))
-                gs, gn = kk["stop"], kk["stop_neden"]
+                           days_held=bd, target=h.get("target"), peak=h.get("peak"), acilis=by[h["sym"]].get("o"))
+                gs, gn = kk["bugun_stop"], ("bugünkü seviye: açılışa göre" if kk.get("gunluk_stop") and kk["gunluk_stop"] > kk["stop"] else kk["stop_neden"])
             except Exception:
                 pass
         hs.append({"sym": h["sym"], "cost": h.get("cost"), "stop": h.get("stop"), "target": h.get("target"),
@@ -710,11 +714,13 @@ def canli_yaz(hold, data):
         h = held.get(sym)
         try:
             k = karar(s_, h["cost"] if h else None, h["stop"] if h else None, data["ayar"]["risk_min"],
-                      days_held=bd_held(h) if h else None, target=h.get("target") if h else None, peak=h.get("peak") if h else None)
+                      days_held=bd_held(h) if h else None, target=h.get("target") if h else None, peak=h.get("peak") if h else None,
+                      acilis=bars[0][1] if h else None)
         except Exception:
             k = {"seviye": None, "stop": None, "stop_neden": "", "cik": [], "kar": [], "dikkat": [], "iyi": []}
         out.append({"sym": sym, "tutulan": bool(h), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev,
-                    "seviye": k["seviye"], "stop": k["stop"], "stop_neden": k["stop_neden"], "cik": k["cik"][:3], "kar": k["kar"][:3],
+                    "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
+                    "stop_neden": ("bugünkü seviye: açılış - günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k["stop_neden"]), "cik": k["cik"][:3], "kar": k["kar"][:3],
                     "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "cost": h.get("cost") if h else None,
                     "lot": h.get("lot") if h else None, "target": h.get("target") if h else None})
     if not out:

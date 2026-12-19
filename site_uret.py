@@ -445,7 +445,9 @@ def build(sym, df, idx_ret20):
         "lo52": num(lo52), "hi52": num(hi52),
         "tavan": streak, "tavanN": tv["tavans"] if tv else 0, "tavanPct": num(tv["total_pct"], 0) if tv else None,
         "spark": [num(x) for x in c.iloc[-SPARK_DAYS:].tolist()],
-        "o": num(float(df["Open"].iloc[-1])) if "Open" in df else None,      # son günün açılışı (robotun ertesi gün açılıştan alımı için)
+        "o": num(float(df["Open"].iloc[-1])) if "Open" in df else None,
+        "dl": num(float(df["Low"].iloc[-1])) if "Low" in df else None,      # son günün en düşüğü (robotun günlük stopu için)
+        "dh": num(float(df["High"].iloc[-1])) if "High" in df else None,      # son günün açılışı (robotun ertesi gün açılıştan alımı için)
         **tech,
         "al": None, "hf": None, "hf_pick": None, "dip": None, "tir": None, "yatay": None, "dus": None, "trade": None, "mom": None, "trader": None, "kalkis": None,
     }
