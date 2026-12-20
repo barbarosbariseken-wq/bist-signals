@@ -1149,6 +1149,8 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   if (c && peak >= c*1.08) tiers.push([c+(peak-c)*0.5, `kâr kilidi: görülen kârın yarısı korunuyor`]);
   if (c && P && P.t1hit) tiers.push([c, "hedef 1 sonrası: en az maliyet"]);
   if (HOLD.maxStop) tiers.push([HOLD.maxStop, "daha önce ulaşılan stop (aşağı inmez)"]);
+  { const sv = ((SV && SV.alarm && SV.alarm.veri && SV.alarm.veri.hisseler) || []).find(x=>x.sym===HOLD.sym);
+    if (sv && sv.stop_kilit) tiers.push([+sv.stop_kilit, "🔒 kilitli stop: bugüne kadar ulaşılan en yüksek seviye (aşağı inmez)"]); }
   tiers.sort((a,b)=>b[0]-a[0]);
   const stop = tiers.length ? tiers[0][0] : null, stopWhy = tiers.length ? tiers[0][1] : "";
   // ---- ÇIK ----

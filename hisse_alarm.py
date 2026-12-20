@@ -474,7 +474,7 @@ def status_text(hold, data):
             continue
         if h["sym"] in q:
             s["p"], s["d1"] = q[h["sym"]]["c"], q[h["sym"]]["chg"]
-        k = karar(s, h["cost"], h["stop"], data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"), peak=h.get("peak"),
+        k = karar(s, h["cost"], stop0(h), data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"), peak=h.get("peak"),
                   acilis=(q.get(h["sym"]) or {}).get("o") or (s.get("o") if (data or {}).get("referans_gun", "") >= h.get("date", "") else None))
         lvl = {"cik": "🚨 ÇIK", "kar": "💰 KÂR AL", "dikkat": "⚠️ DİKKAT", "tut": "✅ TUT"}[k["seviye"]]
         if h.get("lot"):
@@ -486,6 +486,11 @@ def status_text(hold, data):
 
 
 # ---------- alarmlar ----------
+def stop0(h):
+    """Stop sadece yukarı gider: başlangıç stopu ile bugüne kadar ulaşılan en yüksek stopun (kilit) büyüğü."""
+    return max(h.get("stop") or 0, h.get("stop_kilit") or 0) or None
+
+
 def bd_held(h):
     try:
         import numpy as _np
@@ -530,7 +535,12 @@ def check_alerts(hold, data, state):
                 h["peak"] = base["p"]
                 changed = True
         acilis = g.get("o") if (live and g) else (base.get("o") if data.get("referans_gun", "") >= h.get("date", "") else None)
-        k = karar(s, h["cost"], h["stop"], data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"), peak=h.get("peak"), acilis=acilis)
+        k = karar(s, h["cost"], stop0(h), data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"), peak=h.get("peak"), acilis=acilis)
+        # 🔒 stop sadece yukarı: kademeli stop her kontrolde, bugünkü (açılışa göre) stop gün kapanınca kilitlenir
+        kil = max(h.get("stop_kilit") or 0, k["stop"] if s["p"] > k["stop"] else 0, (k["bugun_stop"] if not (live and open_now) and s["p"] > k["bugun_stop"] else 0))
+        if kil > (h.get("stop_kilit") or 0) + 1e-9:
+            h["stop_kilit"] = round(kil, 4)
+            changed = True
         key = hk(sym)
         prev = state.get(key, {})
         old = json.dumps(prev, sort_keys=True)
@@ -769,13 +779,13 @@ def site_ozet(hold, data, state):
         yk = []
         if by.get(h["sym"]) and h.get("cost"):
             try:
-                kk = karar(by[h["sym"]], h["cost"], h["stop"], (data or {}).get("ayar", {}).get("risk_min", 40),
+                kk = karar(by[h["sym"]], h["cost"], stop0(h), (data or {}).get("ayar", {}).get("risk_min", 40),
                            days_held=bd, target=h.get("target"), peak=h.get("peak"), acilis=by[h["sym"]].get("o"))
                 yk = kk.get("yakin", [])
                 gs, gn = kk["bugun_stop"], ("bugünkü seviye: açılışa göre" if kk.get("gunluk_stop") and kk["gunluk_stop"] > kk["stop"] else kk["stop_neden"])
             except Exception:
                 pass
-        hs.append({"sym": h["sym"], "cost": h.get("cost"), "stop": h.get("stop"), "target": h.get("target"),
+        hs.append({"sym": h["sym"], "cost": h.get("cost"), "stop": h.get("stop"), "stop_kilit": h.get("stop_kilit"), "target": h.get("target"),
                    "guncel_stop": gs, "stop_neden": gn, "yakin": yk,
                    "date": h.get("date"), "peak": h.get("peak"), "gun": bd, "lot": h.get("lot"), "sure": SURE_GUN, "durum": prev.get("lvl"),
                    "son_fiyat": (by.get(h["sym"]) or {}).get("p")})
@@ -923,7 +933,7 @@ def canli_yaz(hold, data):
         cand = next((a for a in data.get("adaylar", []) if a["s"] == sym), None)
         try:
             if h:
-                k = karar(s_, h["cost"], h["stop"], data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"),
+                k = karar(s_, h["cost"], stop0(h), data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"),
                           peak=h.get("peak"), acilis=bars[0][1])
             else:   # aday: "bugün alsaydım" gözüyle (elinde tutma süresine bağlı kurallar uygulanmaz)
                 k = karar(s_, base["p"], (cand or {}).get("stop"), data["ayar"]["risk_min"], days_held=0,
