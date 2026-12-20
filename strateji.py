@@ -1,0 +1,60 @@
+"""📈 Alım stratejileri (ajanlar): her biri günlük mumlardan, o günün KAPANIŞINA kadar olan veriyle "yarın açılışta al" sinyali üretir.
+Hem strateji_lab.py (geçmiş testi) hem ajan_canli.py (canlı sanal portföyler) aynı fonksiyonları kullanır."""
+import numpy as np
+import pandas as pd
+
+from destek_direnc import seviyeler
+
+AD = {
+    "kirilim": "🚀 Direnç kırılımı",
+    "zirve": "🏔️ 52 hafta zirvesi + hacim",
+    "sikisma": "🗜️ Sıkışma sonrası kırılım",
+    "guc": "💪 Göreli güç lideri",
+    "geri": "↘️ Trendde geri çekilme (RSI2)",
+    "bosluk": "⤴️ Boşlukla açılıp tutunma",
+}
+ACIKLAMA = {
+    "kirilim": "Yükseliş trendinde (10g ort. > 20g ort.), dün direncin altında kapanan hisse bugün direncin üstünde kapandı.",
+    "zirve": "52 haftanın en yüksek kapanışı, hacim 20 günlük ortalamanın en az 1,5 katı.",
+    "sikisma": "Bollinger bandı son 6 ayın en dar %20'sindeyken fiyat 20 günlük zirvenin üstünde kapandı.",
+    "guc": "Son 3 ayda BIST 100'ü en çok geçen, 50g ortalamanın üstündeki hisseler (haftada bir, cuma kapanışına göre).",
+    "geri": "Uzun vadeli yükselişte (fiyat 100g ortalamanın üstünde) 2 günlük RSI 10'un altına düştü: kısa geri çekilme.",
+    "bosluk": "Dünün en yükseğinin %1 üstünde açılıp gün içi aralığının üst çeyreğinde kapandı, hacim ortalamanın 1,5 katı.",
+}
+
+
+def rsi(c, n):
+    d = c.diff()
+    up, dn = d.clip(lower=0).ewm(alpha=1 / n, adjust=False).mean(), (-d.clip(upper=0)).ewm(alpha=1 / n, adjust=False).mean()
+    return 100 - 100 / (1 + up / dn.replace(0, np.nan))
+
+
+def gostergeler(df, xu=None):
+    """df: Open/High/Low/Close/Volume (günlük). Her gün için sinyal bayrakları (o günün kapanışında bilinir)."""
+    o, h, l, c, v = (df[k].astype(float) for k in ("Open", "High", "Low", "Close", "Volume"))
+    f = pd.DataFrame(index=df.index)
+    e10, e20, e50 = c.ewm(span=10, adjust=False).mean(), c.ewm(span=20, adjust=False).mean(), c.ewm(span=50, adjust=False).mean()
+    sma100 = c.rolling(100).mean()
+    v20 = v.rolling(20).mean().shift(1)
+    f["trend"] = e10 > e20
+    f["zirve"] = (c >= c.shift(1).rolling(250, min_periods=200).max()) & (v >= 1.5 * v20)
+    bw = (c.rolling(20).std() / c.rolling(20).mean())
+    dar = bw.shift(1) <= bw.shift(1).rolling(120, min_periods=80).quantile(0.2)
+    f["sikisma"] = dar & (c > h.shift(1).rolling(20).max())
+    f["geri"] = (c > sma100) & (rsi(c, 2) < 10)
+    rng = (h - l).replace(0, np.nan)
+    f["bosluk"] = (o > h.shift(1) * 1.01) & (c > o) & ((c - l) / rng >= 0.75) & (v >= 1.5 * v20)
+    rel = c.pct_change(60) * 100
+    if xu is not None:
+        rel = rel - (xu.pct_change(60) * 100).reindex(c.index).ffill()
+    f["guc_puan"] = rel.where(c > e50)
+    return f
+
+
+def kirilim_mi(h, l, c, i):
+    """i günü: dünkü verilere göre en yakın direnci (dün altında) bugün üstünde kapanış + yükseliş trendi. h,l,c numpy."""
+    if i < 60:
+        return False
+    sv = seviyeler(h[:i], l[:i], c[:i])
+    R = sv["direnc"][0]["fiyat"] if sv["direnc"] else None
+    return bool(R and c[i] > R >= c[i - 1])
