@@ -318,6 +318,12 @@ const TABS = [
    desc:"\"Benim hissem\" panelinin kurallarıyla, elinde olsaydı TUT kararı alacak hisseler: fiyat 10 ve 20 günlük ortalamaların üstünde (10 > 20), kademeli stopun üstünde, grafik bozulmamış, RSI 40'ın altına düşmemiş, aşırı alım/uzama yok, 1,5 haftadır yerinde saymıyor, düşüş trendi ve yüksek risk yok, günlük hacim en az 5 milyon TL. Elindeki hissenin hâlâ bu listede olması iyi işaret; listeden çıkarsa panel ne diyor, ona bak. Yeni alım için tek başına sinyal değildir (Kanıt testinde henüz sınanmadı).",
    filter:s=>s.tut, score:s=>s.tut.score,
    why:s=>s.tut.why},
+  {id:"haftalik", label:"Haftalık yükselebilecekler", scoreLabel:"Olasılık",
+   descLite:"Geçmişte haftalık en çok kazandıran hisselerin yükselişten önceki ortak özelliklerini taşıyan hisseler (her cumartesi yenilenir).",
+   desc:"Geçmiş haftalarda en çok kazandıran %10'luk hisselerin, yükselişten önceki cuma kapanışındaki ortak özellikleri öğrenildi; bu özellikleri en çok taşıyan 10 hisse. Pazartesi açılışta alıp cuma kapanışta satma varsayımıyla, modelin görmediği haftalarda sınandı.",
+   extra:[{k:"_hn", label:"Neden", get:s=>0, cell:s=>{ const x = HWM[s.s]; return x && x.nedenler && x.nedenler.length ? `<span class="sub">${esc(x.nedenler.join(" · "))}</span>` : "–"; }, cls:"hide-s"}],
+   filter:s=>!!HWM[s.s], score:s=>HWM[s.s]?HWM[s.s]["olasilik_%"]:0,
+   why:s=>(HWM[s.s]&&HWM[s.s].nedenler)||[]},
   {id:"tavan", descLite:"Son günlerde üst üste tavan ya da tavana yakın kapanan hisseler. Seri uzadıkça risk de artar.", label:"Tavan serileri", scoreLabel:"Seri (gün)",
    desc:"Son tamamlanan günden geriye doğru her gün en az %7 yükselerek (tavana yakın / tavan) kapanan hisseler. Tavan günü: ≥ %9,4. Seri uzadıkça tedbir ve ani düşüş riski artar.",
    filter:s=>s.tavan>=minStreak, score:s=>s.tavan, why:s=>[`${s.tavan} gün üst üste, ${s.tavanN} tanesi tavan, toplam %${fmt(s.tavanPct,0)}`]},
@@ -598,6 +604,7 @@ function render(){
   $("rules").style.display = isOwner() ? "" : "none";
   { const tx = t.id==="trade" ? null : (!isOwner() && t.descLite ? t.descLite : t.desc);
     if (t.id==="trade") $("desc").innerHTML = isOwner() ? tradeDesc() : esc(t.descLite);
+    else if (t.id==="haftalik") $("desc").innerHTML = haftalikDesc();
     else { const ilk = (tx||"").split(/(?<=[.:])\s/)[0]; const kalan = (tx||"").slice(ilk.length).trim();
       $("desc").innerHTML = kalan ? `<details><summary>${esc(ilk)} <span class="sub">ayrıntı</span></summary><div style="margin-top:6px">${esc(kalan)}</div></details>` : esc(tx||""); } }
   if (t.special){ $("tradebox").style.display="none"; if (t.id==="defter") return showDefter(); if (t.id==="canli") return showCanli(); if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
@@ -896,6 +903,18 @@ function showTtest(){
 
 let KN = null, OG = null;
 fetch("puan_ayar.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ PA=j; if (DATA && tab==="kanit") render(); }).catch(()=>{});
+let HW = null, HWM = {};   // 📅 haftalık yükselebilecekler (haftalik_ogren.py)
+fetch("haftalik.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ HW=j; HWM={}; ((j&&j.secim)||[]).forEach(x=>HWM[x.s]=x); if (DATA){ renderTabs(); if (tab==="haftalik"||tab==="kanit") render(); } }).catch(()=>{});
+function haftalikDesc(){
+  if (!HW) return "Henüz öğrenilmedi: ilk sonuç cumartesi akşamı (ya da test çalışınca) gelir.";
+  const T = HW.test || {}, du = HW.durum;
+  const rozet = du==="güvenilir" ? `<b style="color:var(--up)">✅ Testten geçti</b>` : du==="umut verici" ? `<b style="color:var(--warn)">🟡 Umut verici, henüz kanıtlanmadı</b>` : `<b style="color:var(--down)">⚠️ Testte tutmadı: liste sadece bilgi amaçlı</b>`;
+  const g = (HW.gecmis||[]);
+  const gk = g.length ? `<div class="sub" style="margin-top:4px">📒 Gerçek karne (seçildikten sonraki hafta): ${g.slice(-6).reverse().map(x=>`${fd(x.secim_tarihi)}: ${pct(x["secim_ort_%"],1)} (tümü ${pct(x["hepsi_ort_%"],1)})`).join(" · ")}</div>` : `<div class="sub" style="margin-top:4px">📒 Gerçek karne: ilk hafta bitince burada görünecek.</div>`;
+  return `<details><summary>${rozet} · ${fd(HW.secim_tarihi)} kapanışına göre, bu hafta için ${(HW.secim||[]).length} hisse <span class="sub">ayrıntı</span></summary>
+    <div style="margin-top:6px">Sınama (modelin görmediği ${T.sinama_hafta} hafta): seçilen 10 hisse haftada ortalama <b>${pct(T["secim_ort_%"],2)}</b>, tüm hisseler <b>${pct(T["hepsi_ort_%"],2)}</b> (fark ${pct(T["fark_%"],2)}, t=${fmt(T.t,1)}; ${T["yenen_hafta_%"]}% haftada önde). En çok kazandıranlara isabet %${fmt(T["isabet_%"],1)} (rastgele %${fmt(T["taban_isabet_%"],1)}). Masraf düşülü; pazartesi açılış alış, cuma kapanış satış.</div>
+    <div style="margin-top:6px"><b>Haftalık kazananların yükselişten önceki ortak özellikleri:</b><ul style="margin:4px 0 0 16px">${(HW.ortak||[]).slice(0,6).map(o=>`<li>${esc(o.ad)}: en iyi dilim ${fmt(o.en_iyi_dilim[0],2)}–${fmt(o.en_iyi_dilim[1],2)} → kazanan olma oranı %${fmt(o["dilim_kazanma_%"],1)} (ortalamanın ${fmt(o.kaldirac,2)} katı)</li>`).join("")}</ul></div></details>${gk}`;
+}
 fetch("ogren.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ OG=j; if (DATA){ renderTabs(); if (tab==="kanit") render(); } }).catch(()=>{});
 fetch("kanit.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ KN=j; if (DATA){ renderTabs(); if (tab==="kanit") render(); } }).catch(()=>{});
 function ogrenBlock(){
@@ -1010,7 +1029,7 @@ function showKanit(){
   const icon = k => k==="umut verici"?"✅":k==="ters çalışıyor"?"❌":k==="az veri"?"…":"❔";
   const good = L.filter(([,v])=>v.karar==="umut verici").map(([,v])=>v.ad);
   const bad = L.filter(([,v])=>v.karar==="ters çalışıyor").map(([,v])=>v.ad);
-  let h = gecisBlock() + puanBlock() + ogrenBlock() + `<details class="wk"><summary><b>Ayrıntılı test tablosu</b></summary><div class="verdict" style="font-size:15px"><b>Özet:</b> ${good.length?`Kontrol grubunu yenen (umut verici ama zayıf kanıt): <b>${good.map(esc).join(", ")}</b>. `:"Hiçbir liste kontrol grubunu anlamlı şekilde yenemedi. "}${bad.length?`Ters çalışan (listedekiler ortalamadan anlamlı derecede KÖTÜ gitmiş): <b>${bad.map(esc).join(", ")}</b>. `:""}Geri kalanlar için kanıt yok: işe yarıyor da olabilir, yaramıyor da; şu anki veriyle ayırt edilemiyor.</div>
+  let h = (HW ? `<div class="wk"><b>📅 Haftalık yükselebilecekler testi</b><div style="margin-top:6px">${haftalikDesc()}</div></div>` : "") + gecisBlock() + puanBlock() + ogrenBlock() + `<details class="wk"><summary><b>Ayrıntılı test tablosu</b></summary><div class="verdict" style="font-size:15px"><b>Özet:</b> ${good.length?`Kontrol grubunu yenen (umut verici ama zayıf kanıt): <b>${good.map(esc).join(", ")}</b>. `:"Hiçbir liste kontrol grubunu anlamlı şekilde yenemedi. "}${bad.length?`Ters çalışan (listedekiler ortalamadan anlamlı derecede KÖTÜ gitmiş): <b>${bad.map(esc).join(", ")}</b>. `:""}Geri kalanlar için kanıt yok: işe yarıyor da olabilir, yaramıyor da; şu anki veriyle ayırt edilemiyor.</div>
   <div class="wk"><table><thead><tr><th></th><th>Liste</th><th>Hafta başına ort. hisse</th><th>Ertesi hafta: kontrole göre fark</th><th>t</th><th>Kontrolü geçtiği hafta</th><th>4 hafta: fark</th><th>t</th></tr></thead><tbody>`
   + L.map(([k,v])=>`<tr><td>${icon(v.karar)}</td><td><b>${esc(v.ad)}</b><div class="sub">${esc(v.karar)}</div></td><td>${fmt(v.ort_hisse,1)}</td><td>${v.fark1==null?"–":pct(v.fark1,2)}</td><td>${v.t1??"–"}</td><td>${v.hafta?v.gecti1+"/"+v.hafta:"–"}</td><td>${v.fark4==null?"–":pct(v.fark4,2)}</td><td>${v.t4??"–"}</td></tr>`).join("")
   + `</tbody></table><div class="meta">Kontrol: aynı hafta tüm likit hisselerin ortalaması (${KN.hafta} hafta, haftalık ort. ${pct(KN.kontrol_r1,2)}). Fark masraf düşülmeden (al-sat masrafı ~%${KN.maliyet}; fark bunu aşmalı). t ≥ 2,5 → umut verici (10 liste birlikte sınandığı için eşik yüksek tutuldu). 4 haftalık t, örtüşmesin diye 4 haftada bir örneklendi.</div></div>
@@ -1039,7 +1058,7 @@ function showKarne(cid, inline){
 
 function renderTabs(){
   // sade menü: kanıtı olan listeler önde; testte şu an çalışmayan/belirsiz olanlar "Arşiv"de (kapalı)
-  const G = {"defter": "Benim", "canli": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler",
+  const G = {"defter": "Benim", "canli": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler",
              "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer", "kanit": "Diğer",
              "tir": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta",
              "al": "Arşiv", "yatay": "Arşiv", "trade": "Arşiv", "hf": "Arşiv"};
@@ -1049,7 +1068,7 @@ function renderTabs(){
   const order = ["Benim","Öneriler","Son 1,5 hafta","Kaçın","Diğer","Arşiv"];
   const btn = t => {
     const n = t.id==="defter" ? (TS.journal.length?`<small>${TS.journal.length}</small>`:"") : t.special ? "" : `<small>${DATA.stocks.filter(t.filter).length}</small>`;
-    const o = isOwner() && OG && (OG.siralama||[]).find(r=>r.key===t.id);
+    const o = t.id==="haftalik" ? (HW ? {durum: HW.durum==="güvenilir" ? "güvenilir" : HW.durum==="belirsiz" ? "şu an çalışmıyor" : ""} : null) : isOwner() && OG && (OG.siralama||[]).find(r=>r.key===t.id);
     const b = !o ? "" : (o.durum==="güvenilir" || o.durum==="kaçın (çalışıyor)") ? ' <span title="şu an tutarlı">✅</span>' : o.durum==="şu an çalışmıyor" ? ' <span title="şu an çalışmıyor">⚠️</span>' : "";
     return `<button class="tab" role="tab" aria-selected="${t.id===tab}" data-t="${t.id}">${esc(t.label)}${b}${n}</button>`;
   };

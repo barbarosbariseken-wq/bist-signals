@@ -1,13 +1,8 @@
 name: bist-haftalik
 on:
   schedule:
-    - cron: "0 17 * * 0"    # Pazar 20:00 TRT: gelecek hafta için "bu hafta iyi gider" listesi
-    - cron: "30 15 * * 5"   # Cuma 18:30 TRT: haftalık karne
+    - cron: "37 17 * * 6"    # Cumartesi 20:37 TRT: cuma kapanışına göre bu haftanın seçimi + öğrenme + karne
   workflow_dispatch:
-    inputs:
-      mode:
-        description: "otomatik, liste veya karne"
-        default: "otomatik"
 permissions:
   contents: write
 concurrency:
@@ -16,33 +11,21 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install yfinance pandas requests
-      - run: python haftalik.py "$MODE"
-        env:
-          MODE: ${{ inputs.mode || 'otomatik' }}
-          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          TELEGRAM_SESSIZ: \"1\"
-      - name: Siteyi yenile (liste ve karne sitede görünsün)
-        continue-on-error: true
-        run: python site_uret.py
-      - name: Kayıtları sakla
-        if: always()
+      - run: pip install yfinance pandas numpy requests
+      - run: python -u haftalik_ogren.py 104
+      - name: Sakla
         run: |
           git config user.name "bist-bot"
           git config user.email "bist-bot@users.noreply.github.com"
-          for f in weekly.csv weekly_results.csv weekly_control.csv docs/data.json; do
-            [ -f "$f" ] && git add -f "$f"
-          done
+          git add -f docs/haftalik.json
           if ! git diff --staged --quiet; then
-            git commit -m "haftalik"
-            git pull --rebase
-            git push
+            git commit -m "haftalık yükselebilecekler"
+            for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
           fi
