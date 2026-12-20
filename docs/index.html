@@ -21,8 +21,8 @@ body{margin:0;color:var(--ink);font:15px/1.45 "Inter",system-ui,-apple-system,"S
   var(--bg);background-attachment:fixed;-webkit-font-smoothing:antialiased}
 table,.card b,#xu,.big,.sc,td{font-variant-numeric:tabular-nums}
 h1{background:linear-gradient(90deg,#22c7ff,#19e68c);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:-.02em}
-.card,.tgroup,.desc,.tablebox,.wk,.verdict,:is(#hold,#sanal,#alarm,#srobot,#hedef),#login .lbox{background:linear-gradient(180deg,var(--card2),var(--card));border-color:var(--line)!important;box-shadow:0 1px 0 rgba(255,255,255,.03) inset}
-:is(#hold,#sanal,#alarm,#srobot,#hedef){border-top:2px solid var(--accent)!important}
+.card,.tgroup,.desc,.tablebox,.wk,.verdict,:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant),#login .lbox{background:linear-gradient(180deg,var(--card2),var(--card));border-color:var(--line)!important;box-shadow:0 1px 0 rgba(255,255,255,.03) inset}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant){border-top:2px solid var(--accent)!important}
 #sanal{border-top-color:var(--accent2)!important}
 .card:hover,.tgroup:hover{box-shadow:var(--glow)}
 .tab{transition:all .15s ease}
@@ -95,19 +95,19 @@ details.desc summary{cursor:pointer;color:var(--ink)}details.desc p{margin:8px 0
 #tradebox button.ghost{background:var(--chip);color:var(--ink)}
 .alarm{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 10px;margin-top:8px}
 .layout{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
-:is(#hold,#sanal,#alarm,#srobot,#hedef){background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:13px}
-:is(#hold,#sanal,#alarm,#srobot,#hedef) h3{margin:0 0 4px;font-size:16px}
-:is(#hold,#sanal,#alarm,#srobot,#hedef) .big{font-size:22px;font-weight:700}
-:is(#hold,#sanal,#alarm,#srobot,#hedef) .badge{display:inline-block;border-radius:8px;padding:4px 10px;font-weight:700;font-size:14px;margin:6px 0}
-:is(#hold,#sanal,#alarm,#srobot,#hedef) .b-tut{background:rgba(25,230,140,.12);color:var(--up);border:1px solid rgba(25,230,140,.35)}:is(#hold,#sanal,#alarm,#srobot,#hedef) .b-dikkat{background:rgba(255,181,71,.12);color:var(--warn);border:1px solid rgba(255,181,71,.35)}:is(#hold,#sanal,#alarm,#srobot,#hedef) .b-degistir{background:rgba(255,77,106,.12);color:var(--down);border:1px solid rgba(255,77,106,.4)}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant){background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:13px}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant) h3{margin:0 0 4px;font-size:16px}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant) .big{font-size:22px;font-weight:700}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant) .badge{display:inline-block;border-radius:8px;padding:4px 10px;font-weight:700;font-size:14px;margin:6px 0}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant) .b-tut{background:rgba(25,230,140,.12);color:var(--up);border:1px solid rgba(25,230,140,.35)}:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant) .b-dikkat{background:rgba(255,181,71,.12);color:var(--warn);border:1px solid rgba(255,181,71,.35)}:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant) .b-degistir{background:rgba(255,77,106,.12);color:var(--down);border:1px solid rgba(255,77,106,.4)}
 
-:is(#hold,#sanal,#alarm,#srobot,#hedef) ul{margin:4px 0 8px;padding-left:18px}
-:is(#hold,#sanal,#alarm,#srobot,#hedef) .cand{border-top:1px solid var(--line);padding:8px 0}
-:is(#hold,#sanal,#alarm,#srobot,#hedef) .cand:first-child{border-top:0}
-:is(#hold,#sanal,#alarm,#srobot,#hedef) button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
-:is(#hold,#sanal,#alarm,#srobot,#hedef) button.ghost{background:var(--chip);color:var(--ink)}
-:is(#hold,#sanal,#alarm,#srobot,#hedef) input{width:100%;margin:2px 0 6px}
-:is(#hold,#sanal,#alarm,#srobot,#hedef) .row2{display:flex;gap:8px;justify-content:space-between;align-items:center}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant) ul{margin:4px 0 8px;padding-left:18px}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant) .cand{border-top:1px solid var(--line);padding:8px 0}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant) .cand:first-child{border-top:0}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant) button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant) button.ghost{background:var(--chip);color:var(--ink)}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant) input{width:100%;margin:2px 0 6px}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant) .row2{display:flex;gap:8px;justify-content:space-between;align-items:center}
 @media (min-width:1200px){.wrap{max-width:1480px}.layout{grid-template-columns:minmax(0,1fr) 340px}#side{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}}
 @media (max-width:1199px){#side{order:-1}}
 .ttl{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
@@ -136,7 +136,7 @@ svg.spark{display:block;margin:6px 0}
 footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
 @media (max-width:640px){.row2top{flex-direction:column-reverse;align-items:stretch;gap:2px}#who{align-self:flex-end;font-size:12px}.hide-s{display:none}th,td{padding:8px 6px}body{font-size:14px}}
 #side{display:flex;flex-direction:column;gap:12px;min-width:0}
-:is(#hold,#sanal,#alarm,#srobot,#hedef) .b-kar{background:rgba(255,207,92,.12);color:#ffcf5c;border:1px solid rgba(255,207,92,.35)}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant) .b-kar{background:rgba(255,207,92,.12);color:#ffcf5c;border:1px solid rgba(255,207,92,.35)}
 #sanal .pos{border-top:1px solid var(--line);padding:8px 0}#sanal .pos:first-of-type{border-top:0}
 #sanal .sb{display:inline-block;border-radius:6px;padding:1px 7px;font-weight:700;font-size:12px}
 
@@ -154,7 +154,7 @@ footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
 }
 @media (max-width:1199px){
  #side{display:contents}
- #hold{order:0}#hedef{order:0}#alarm{order:0}#nav{order:1}.main{order:2}#sanal{order:3}#srobot{order:4}#robot{order:5}
+ #hold{order:0}#hedef{order:0}#alarm{order:0}#lejant{order:0}#nav{order:1}.main{order:2}#sanal{order:3}#srobot{order:4}#robot{order:5}
 }
 #robot{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-top:2px solid #19e68c;border-radius:14px;padding:12px;font-size:13px}
 #robot h3{margin:0 0 6px;font-size:16px}
@@ -167,8 +167,8 @@ footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
 .live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#19e68c;animation:pulse 1.8s infinite;margin-right:6px;vertical-align:middle}
 @keyframes shine{0%{background-position:0% 50%}100%{background-position:200% 50%}}
 h1{background:linear-gradient(90deg,#22c7ff,#19e68c,#7c5cff,#22c7ff)!important;background-size:200% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;animation:shine 8s linear infinite}
-.card,.tgroup,.wk,:is(#hold,#sanal,#alarm,#srobot,#hedef),#robot{transition:transform .2s ease,box-shadow .2s ease}
-.card:hover,:is(#hold,#sanal,#alarm,#srobot,#hedef):hover,#robot:hover{transform:translateY(-2px)}
+.card,.tgroup,.wk,:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant),#robot{transition:transform .2s ease,box-shadow .2s ease}
+.card:hover,:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant):hover,#robot:hover{transform:translateY(-2px)}
 tr.row{transition:background .15s}
 /* ---- kayan bant ---- */
 #tape{overflow:hidden;border-bottom:1px solid var(--line);background:rgba(8,13,22,.85);backdrop-filter:blur(6px);position:sticky;top:0;z-index:20;height:30px}
@@ -209,6 +209,11 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
 .byline{font-size:11px;letter-spacing:.4px;color:var(--mute);opacity:.85}
 #sig{position:fixed;left:12px;bottom:8px;font-size:11px;color:var(--mute);opacity:.55;z-index:5;pointer-events:none;letter-spacing:.3px}
 @media (max-width:900px){#sig{display:none}}
+#lejant summary{cursor:pointer;list-style:none}
+#lejant summary::-webkit-details-marker{display:none}
+#lejant .lj{display:grid;grid-template-columns:118px 1fr;gap:8px;font-size:12.5px;padding:6px 0;border-top:1px solid var(--line)}
+#lejant .lj:first-of-type{margin-top:8px}
+#lejant .lj span{color:var(--mute);line-height:1.4}
 </style>
 </head>
 <body>
@@ -245,7 +250,13 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
     <p><b>Bilinmeyenler:</b> haber, bilanço, KAP, takas ve sermaye artırımı bilgisi yok. Eşikler tahmindir, listeler tavsiye değildir.</p>
   </details>
   <div id="karne" style="display:none"></div>
-  </div><aside id="side"><div id="hold"></div><div id="hedef"></div><div id="alarm" style="display:none"></div><div id="sanal"></div><div id="srobot"></div></aside></div>
+  </div><aside id="side"><div id="hold"></div><div id="hedef"></div><div id="alarm" style="display:none"></div><div id="lejant"><details open><summary><b>🧭 Durumlar ne demek?</b></summary>
+<div class="lj"><b style="color:var(--up)">✅ TUT</b><span>Her şey yolunda: trend sağlam, stop uzakta. Bir şey yapma, stop fiyatla birlikte yukarı taşınır.</span></div>
+<div class="lj"><b style="color:var(--warn)">⚠️ DİKKAT</b><span>İlk zayıflık işareti (10 günlük ortalamanın altı, RSI hızla düşüyor…). Henüz satma, stopa sadık kal.</span></div>
+<div class="lj"><b style="color:#ff9f43">🟠 ÇIK'a yaklaşıyor</b><span>Bir ÇIK koşuluna çok az kaldı (stop, 20g ortalama, RSI&nbsp;40, −%8&nbsp;…). Henüz ÇIK değil; satış planını hazır tut.</span></div>
+<div class="lj"><b style="color:var(--warn)">💰 KÂR AL</b><span>Hedefe ulaştı ya da çok ısındı ve kârdasın: yarısını sat, kalanı kademeli stopla devam etsin.</span></div>
+<div class="lj"><b style="color:var(--down)">🚨 ÇIK</b><span>Stop kırıldı ya da grafik bozuldu: sat. Testlerde ÇIK'ı beklemeden uygulamak kaybı küçülttü.</span></div>
+<div class="sub" style="margin-top:4px">Sistem otomatik satmaz; uyarı verir, karar senin. Yatırım tavsiyesi değildir.</div></details></div><div id="sanal"></div><div id="srobot"></div></aside></div>
   <footer>Veri: Yahoo Finance günlük kapanışları ve TradingView hisse listesi. Seans içinde güncellenmez; her işlem günü kapanıştan sonra yenilenir. Portföy bilgileri bu sitede yer almaz.</footer>
 </div>
 <script>
