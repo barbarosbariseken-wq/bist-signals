@@ -755,6 +755,38 @@ CANLI_V = 4      # hesaplama değişince seans dışında da kartlar yeniden yaz
 
 
 _YF = None
+FIRSAT_PUAN = 85        # ⭐ alınabilirlik en az bu kadar
+FIRSAT_GUN = (1.0, 6.0) # bugün en az %1 yukarıda ama tavana koşmuyor (%6'yı geçmemiş)
+
+
+def firsat_tara(data, held):
+    """Robotun en sevdiği adaylar içinde, gerçek zamanlı fiyata göre 'şimdi yükselişe geçiyor' diyebileceğimiz hisseler.
+    İnce eleme: ⭐ ≥ 85, ÇIK riski yüksek değil, canlı kararda TUT ve ÇIK'a yakınlık yok, bugün açılışın üstünde ve %1..%6 artıda,
+    gün içi tepeden %1,5'ten fazla geri vermemiş. Sadece seans içinde ve gerçek zamanlı veriyle."""
+    by = {x["s"]: x for x in data["stocks"]}
+    ad = [a for a in data.get("adaylar", []) if a["s"] not in held and (a.get("alinabilirlik") or 0) >= FIRSAT_PUAN
+          and (a.get("cik_risk") is None or a["cik_risk"] < 60)][:8]
+    if not ad or DELAY_MIN:
+        return []
+    q = quotes([a["s"] for a in ad])
+    out = []
+    for a in ad:
+        g, base = q.get(a["s"]), by.get(a["s"])
+        if not g or not base or not g.get("o"):
+            continue
+        if not (FIRSAT_GUN[0] <= g["chg"] <= FIRSAT_GUN[1]) or g["c"] <= g["o"] or (g["h"] and g["c"] < g["h"] * 0.985):
+            continue
+        s_ = copy.deepcopy(base)
+        s_["p"], s_["d1"] = g["c"], g["chg"]
+        try:
+            k = karar(s_, g["c"], a.get("stop"), data["ayar"]["risk_min"], days_held=0, target=a.get("hedef"), peak=g["c"], acilis=g["o"])
+        except Exception:
+            continue
+        if k["seviye"] != "tut" or k.get("yakin_kod"):
+            continue
+        out.append({"sym": a["s"], "p": g["c"], "d1": round(g["chg"], 2), "puan": a.get("alinabilirlik"), "stop": a.get("stop"),
+                    "hedef": a.get("hedef"), "kaynak": a.get("kaynak") or [], "neden": (a.get("why") or [])[:3]})
+    return out
 
 
 def canli_mum(q):
@@ -782,13 +814,13 @@ def canli_yaz(hold, data):
     by = {x["s"]: x for x in data["stocks"]}
     held = {h["sym"]: h for h in hold["hisseler"]}
     syms = list(held)
-    if not syms:
-        return False
     import pandas as pd
     import yfinance as yf
     global _YF
     try:
-        if not _YF or time.time() - _YF[0] > 300 or _YF[1] != syms:
+        if not syms:
+            _YF = (time.time(), syms, None)
+        elif not _YF or time.time() - _YF[0] > 300 or _YF[1] != syms:
             _YF = (time.time(), syms, yf.download([x + ".IS" for x in syms], period="1d", interval="5m", group_by="ticker", auto_adjust=True, progress=False, threads=True))
         df = _YF[2]
     except Exception as e:
@@ -835,12 +867,18 @@ def canli_yaz(hold, data):
                     "stop_neden": ("bugünkü seviye: açılış - günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k["stop_neden"]), "cik": k["cik"][:3], "kar": k["kar"][:3],
                     "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "yakin": k.get("yakin", [])[:4], "cost": h.get("cost") if h else None,
                     "lot": h.get("lot") if h else None, "target": h.get("target") if h else None})
-    if not out:
+    firsat = []
+    if seans and 10 * 60 + 15 <= mins <= 17 * 60 + 45:      # açılışın ilk 15 dk gürültüsünde ve kapanışa yakın öneri yok
+        try:
+            firsat = firsat_tara(data, held)
+        except Exception as e:
+            print("fırsat taraması hatası:", repr(e)[:200])
+    if not out and not firsat and not seans:
         return False
     secret = hmac.new(KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest()
     try:
         ok = sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "canli",
-                                        "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gecikme_dk": DELAY_MIN, "hisseler": out}})
+                                        "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat}})
     except Exception as e:
         print("canlı yazılamadı:", repr(e)[:200])
         return False

@@ -229,6 +229,16 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
 #lejant .lj{display:grid;grid-template-columns:118px 1fr;gap:8px;font-size:12.5px;padding:6px 0;border-top:1px solid var(--line)}
 #lejant .lj:first-of-type{margin-top:8px}
 #lejant .lj span{color:var(--mute);line-height:1.4}
+
+/* ---- 🔔 açılır uyarılar ---- */
+#pops{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:10px;width:min(460px,94vw);pointer-events:none}
+.pop{pointer-events:auto;background:#0b1220;border:2px solid var(--pc);border-radius:16px;padding:14px 16px;box-shadow:0 0 0 4px rgba(0,0,0,.4),0 0 28px var(--pc);animation:popIn .35s ease, popPulse 1.6s ease-in-out 4}
+.pop h4{margin:0 0 4px;font-size:18px;color:var(--pc)}
+.pop .pb{font-size:13.5px;line-height:1.45}
+.pop .pr{display:flex;gap:8px;margin-top:10px;justify-content:flex-end}
+.pop .pr button{font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 12px;cursor:pointer}.pop .pr button:last-child{background:var(--pc);color:#081018;border-color:var(--pc);font-weight:700}
+@keyframes popIn{from{opacity:0;transform:translateY(-16px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes popPulse{0%,100%{box-shadow:0 0 0 4px rgba(0,0,0,.4),0 0 14px var(--pc)}50%{box-shadow:0 0 0 4px rgba(0,0,0,.4),0 0 44px var(--pc)}}
 </style>
 </head>
 <body>
@@ -1654,7 +1664,9 @@ function loadUserState(u){
   TS = Object.assign({}, TS_DEF, {journal:[]});
   try { const r = localStorage.getItem(HKEY); if (r) HOLD = Object.assign(HOLD, JSON.parse(r)); } catch(e) {}
   try { const r = localStorage.getItem(TS_KEY); if (r) TS = Object.assign(TS, JSON.parse(r)); } catch(e) {}
-  $("who").innerHTML = `👤 ${esc(u)} <span id="cloud" class="sub"></span> · <a href="#" id="logout">Çıkış</a>`;
+  $("who").innerHTML = `👤 ${esc(u)} <span id="cloud" class="sub"></span>${OWNERS.includes(u)?` · <a href="#" id="popset" title="Hisse durumu değişince ve güçlü fırsatta ekranda uyarı + ses">🔔 Uyarılar</a>`:""} · <a href="#" id="logout">Çıkış</a>`;
+  if ($("popset")) $("popset").onclick = e => { e.preventDefault(); popAyar(); };
+  if (OWNERS.includes(u)) popBaslat();
   $("logout").onclick = async e => { e.preventDefault(); if (SB_TOK) { try { await rpc("bist_cikis", {p_token:SB_TOK}); } catch(_) {} }
     try { localStorage.removeItem("bist_session"); localStorage.removeItem("bist_tok"); } catch(_) {} location.reload(); };
 }
@@ -1782,6 +1794,88 @@ fetch("data.json?t="+Date.now()).then(r=>{ if(!r.ok) throw new Error(r.status); 
 <div class="rng" id="chr"></div><div id="chc"></div><div class="lg" id="chl"></div><div class="sub" id="chn" style="margin-top:6px"></div></div></div>
 <div id="tip"></div>
 <div id="sig">© Barbaros Barış Eken · BIST Tarama</div>
+<div id="pops"></div>
+<script>
+// ---------- 🔔 açılır uyarılar: elindeki hissenin durumu değişince ve robotun sıkı elediği güçlü fırsatta ----------
+let POP_T = null, POP_TITLE = null, POP_FLASH = null;
+const popGet = () => { try { return JSON.parse(localStorage.getItem("bist_pop")||"{}"); } catch(_){ return {}; } };
+const popSet = o => { try { localStorage.setItem("bist_pop", JSON.stringify(o)); } catch(_){} };
+function popSes(){
+  if (popGet().sessiz) return;
+  try { const A = new (window.AudioContext||window.webkitAudioContext)();
+    [0, .22, .44].forEach((t,i)=>{ const o=A.createOscillator(), g=A.createGain(); o.type="sine"; o.frequency.value=[880,660,990][i];
+      g.gain.setValueAtTime(.0001, A.currentTime+t); g.gain.exponentialRampToValueAtTime(.25, A.currentTime+t+.02); g.gain.exponentialRampToValueAtTime(.0001, A.currentTime+t+.2);
+      o.connect(g); g.connect(A.destination); o.start(A.currentTime+t); o.stop(A.currentTime+t+.22); }); } catch(_){}
+}
+function popBaslik(t){
+  if (POP_FLASH) clearInterval(POP_FLASH);
+  POP_TITLE = POP_TITLE || document.title; let k = 0;
+  POP_FLASH = setInterval(()=>{ document.title = (k++ % 2) ? POP_TITLE : t; }, 900);
+}
+function popBitir(){ if (POP_FLASH){ clearInterval(POP_FLASH); POP_FLASH=null; } if (POP_TITLE) document.title = POP_TITLE; }
+addEventListener("focus", ()=>{ if (!document.querySelector("#pops .pop")) popBitir(); });
+function popGoster(renk, baslik, govde, sym){
+  const el = document.createElement("div"); el.className = "pop"; el.style.setProperty("--pc", renk);
+  el.innerHTML = `<h4>${baslik}</h4><div class="pb">${govde}</div><div class="pr">${sym?`<button class="ghost" data-a="g">📈 Grafik</button>`:""}<button data-a="k">Tamam</button></div>`;
+  el.querySelector('[data-a="k"]').onclick = ()=>{ el.remove(); if (!document.querySelector("#pops .pop")) popBitir(); };
+  const g = el.querySelector('[data-a="g"]'); if (g) g.onclick = ()=>{ openChart(sym); };
+  $("pops").prepend(el);
+  while ($("pops").children.length > 4) $("pops").lastChild.remove();
+  popSes(); popBaslik("🔔 " + baslik.replace(/<[^>]+>/g,""));
+  if (window.Notification && Notification.permission === "granted" && document.hidden){
+    try { const n = new Notification(baslik.replace(/<[^>]+>/g,""), {body: govde.replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim(), icon:"icon-512.png", tag: (sym||"")+baslik}); n.onclick = ()=>{ focus(); n.close(); }; } catch(_){}
+  }
+}
+function popKontrol(){
+  const v = SV && SV.canli && SV.canli.veri; if (!v) return;
+  const P = popGet(); P.d = P.d || {}; P.f = P.f || {};
+  const bugun = todayTR();
+  const LV = {cik:["🚨","ÇIK","#ff4d6a"], kar:["💰","KÂR AL","#ffb547"], dikkat:["⚠️","DİKKAT","#ffb547"], tut:["✅","TUT","#19e68c"]};
+  (v.hisseler||[]).filter(x=>x.tutulan).forEach(x=>{
+    const yk = x.seviye!=="cik" && x.yakin && x.yakin.length;
+    const now = (x.seviye||"") + (yk?"+yakin":"");
+    const once = P.d[x.sym];
+    P.d[x.sym] = now;
+    if (once === undefined || once === now) return;
+    const L = LV[x.seviye] || ["🔔", x.seviye||"?", "#22c7ff"];
+    const neden = x.seviye==="cik"?x.cik : x.seviye==="kar"?x.kar : x.seviye==="dikkat"?x.dikkat : yk?x.yakin : x.iyi;
+    const baslik = yk && x.seviye!=="cik" ? `🟠 ${esc(x.sym)} ÇIK'a yaklaşıyor` : `${L[0]} ${esc(x.sym)} artık ${L[1]}`;
+    popGoster(yk && x.seviye!=="cik" ? "#ff9f43" : L[2], baslik,
+      `<b>${fmt(x.p)} TL</b> ${pct(x.d1,2)} · stop ${fmt(x.stop)}${x.target?` · 🎯 ${fmt(x.target)}`:""}
+       ${neden&&neden.length?`<ul style="margin:6px 0 0 16px">${neden.slice(0,3).map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}
+       <div class="sub" style="margin-top:4px">Önceki durum: ${esc(((LV[(once||"").split("+")[0]]||[,"–"])[1]) + ((once||"").includes("+yakin")?" (ÇIK'a yakın)":""))}</div>`, x.sym);
+  });
+  if (P.f.gun !== bugun) P.f = {gun: bugun, s: []};
+  (v.firsat||[]).forEach(f=>{
+    if (P.f.s.includes(f.sym)) return;
+    P.f.s.push(f.sym);
+    popGoster("#19e68c", `🚀 Fırsat: ${esc(f.sym)} yükselişe geçiyor`,
+      `<b>${fmt(f.p)} TL</b> ${pct(f.d1,2)} · ⭐ ${f.puan} · stop ${fmt(f.stop)} · hedef ${fmt(f.hedef)}
+       ${f.neden&&f.neden.length?`<ul style="margin:6px 0 0 16px">${f.neden.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}
+       <div class="sub" style="margin-top:4px">Sıkı eleme: ⭐ ≥ 85, canlı kararda TUT, bugün açılışın üstünde ve %1–6 artıda, tepeden geri vermemiş. Yatırım tavsiyesi değildir.</div>`, f.sym);
+  });
+  popSet(P);
+}
+function popBaslat(){
+  if (POP_T) return;
+  const tur = async ()=>{ try { await pullServer(); popKontrol(); } catch(_){} };
+  setTimeout(tur, 3000);
+  POP_T = setInterval(tur, 30000);
+}
+function popAyar(){
+  const P = popGet();
+  const izin = window.Notification ? Notification.permission : "yok";
+  popGoster("#22c7ff", "🔔 Uyarılar açık",
+    `Site açıkken 30 saniyede bir bakıyorum. <b>Hissenin durumu değişince</b> (TUT → 🟠 / ⚠️ / 🚨 ÇIK / 💰 KÂR AL ve geri) ve robotun <b>sıkı elediği bir fırsat</b> çıkınca burada büyük bir kutu açılır, ses çalar, sekme başlığı yanıp söner.
+     <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+       <button id="pp_n" class="ghost">${izin==="granted"?"✔ Masaüstü bildirimi açık":"🖥 Masaüstü bildirimi aç"}</button>
+       <button id="pp_s" class="ghost">${P.sessiz?"🔇 Ses kapalı (aç)":"🔊 Ses açık (kapat)"}</button></div>
+     <div class="sub" style="margin-top:6px">Masaüstü bildirimi: başka pencerede çalışırken de köşede çıkar.</div>`);
+  const box = $("pops").firstChild;
+  box.querySelector("#pp_n").onclick = async ()=>{ if (window.Notification){ await Notification.requestPermission(); } box.remove(); popAyar(); };
+  box.querySelector("#pp_s").onclick = ()=>{ const q = popGet(); q.sessiz = !q.sessiz; popSet(q); box.remove(); popAyar(); };
+}
+</script>
 <script>
 // geniş ekranda (≥1600px) hedef, durumlar ve site robotu soldaki boş sütuna geçer
 function placePanels(){
