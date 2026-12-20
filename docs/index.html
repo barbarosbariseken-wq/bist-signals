@@ -343,6 +343,7 @@ const TIPS = {
   _gm:"Bugün: gün içi trade için yeterli hareket (marj) olup olmadığı.",
   _rng:"10 günlük ortalama aralık: son 10 günde bir günün en yüksek ve en düşük fiyatı arasındaki ortalama yüzde fark.",
   _lot:"Lot: sermaye ve risk ayarına göre kaç adet alınabileceği.",
+  _yk:"ÇIK'a yakın: hisse TUT'tayken ÇIK koşullarından birine (stop, 20 günlük ortalama, RSI 40, 5 günde −%8, risk 40) günlük hareketinin yarısı kadar (en az %1) yaklaştı.",
   _cr:"ÇIK riski: bugün alsaydın 3 gün içinde sistemin ÇIK demesi olasılığı. Geçmişte 'alınabilir, TUT' görünüp kısa sürede ÇIK'a dönen hisselerin ortak özelliklerinden her hafta yeniden öğreniliyor. Kırmızı = en riskli %20 (geçiş adaylarından elenir)."
 };
 const SCORE_TIPS = {
@@ -891,9 +892,10 @@ function showCanli(){
     const kz = x.cost ? (x.p/x.cost-1)*100 : null;
     h += `<div class="wk" style="padding:12px;border-color:${x.tutulan?L[1]:"var(--line)"}">
       <div class="row2"><div><b style="font-size:17px">${symLink(x.sym)}</b> ${fmt(x.p)} TL ${pct(x.d1,2)} ${x.tutulan?`<span class="sub">· elinde${x.lot?` ${fmt(x.lot,0)} lot`:""}</span>`:`<span class="sub">· aday</span>`}</div>
-      <b style="color:${L[1]}">${L[0]}</b></div>
+      <b style="color:${L[1]}">${L[0]}${x.seviye!=="cik"&&x.yakin&&x.yakin.length?` <span style="color:#ff9f43">· 🟠 ÇIK'a yakın</span>`:""}</b></div>
       <div class="sub">🛑 stop ${fmt(x.stop)}${x.stop_neden?` (${esc(x.stop_neden)})`:""}${x.cost?` · maliyet ${fmt(x.cost)} ${pct(kz,1)}${x.lot?` · ${fmt(x.lot*(x.p-x.cost),0)} TL`:""}`:""}${x.target?` · 🎯 ${fmt(x.target)}`:""}</div>
       <div id="cl_${i}" style="height:220px;margin-top:6px"></div>
+      ${x.seviye!=="cik"&&x.yakin&&x.yakin.length?`<ul style="margin:6px 0 0 16px;color:#ff9f43;font-size:12.5px">${x.yakin.map(w=>`<li>🟠 ${esc(w)}</li>`).join("")}</ul>`:""}
       ${why&&why.length?`<ul class="sub" style="margin:6px 0 0 16px">${why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}</div>`;
   });
   h += `</div>`;
@@ -1063,7 +1065,18 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   if (days != null) good.push(`${days} işlem günüdür elinde`);
   if (c && stop && stop > c) good.push(`stop maliyetin üstünde: bu noktadan sonra zararla çıkmazsın`);
   const level = bad.length ? "degistir" : kar.length ? "kar" : warn.length ? "dikkat" : "tut";
-  return {level, bad, kar, warn, good, stop, stopWhy, tiers, peak, trail:peak*(1-trailPct/100), gunStop, acilis, bugunStop: Math.max(stop||0, gunStop||0)||null};
+  // 🟠 ÇIK'a yaklaşma (tut_karar.py ile aynı): pay = günlük hareketin yarısı, en az %1
+  const yakin = [];
+  if (!bad.length){
+    const pay = Math.max(1, 0.5*(atrp||3)), bs = Math.max(stop||0, gunStop||0), d5 = s.d5, rmin = DATA.ayar.risk_min;
+    if (bs && (p/bs-1)*100 <= pay) yakin.push(`stopa %${fmt((p/bs-1)*100,1)} kaldı (stop ${fmt(bs)})`);
+    if (e10 && e20 && e10 < e20*1.005 && p < e20*(1+pay/100)) yakin.push(`20 günlük ortalamaya %${fmt((p/e20-1)*100,1)} uzakta (${fmt(e20)}) ve kısa ortalama uzunu aşağı kesmek üzere: altında kapanırsa grafik bozulur`);
+    if (r!=null && r < 46 && e10 && p < e10*(1+pay/100)) yakin.push(`RSI ${fmt(r,0)} (40 altı ÇIK) ve fiyat 10 günlük ortalamaya %${fmt((p/e10-1)*100,1)} uzakta`);
+    if (d5!=null && d5 > -8 && d5 <= -6) yakin.push(`son 5 günde %${fmt(d5,1)} (−%8 ÇIK)`);
+    if (s.risk && s.risk.score >= rmin-8 && s.risk.score < rmin) yakin.push(`risk puanı ${s.risk.score} (${rmin} ÇIK)`);
+    if (st && Math.abs(st.r8) <= 3.5 && st.rng8 <= 7 && days!=null && days >= 6 && days < 8) yakin.push(`${days} gündür yerinde sayıyor (8 günde ÇIK)`);
+  }
+  return {level, bad, kar, warn, good, yakin, stop, stopWhy, tiers, peak, trail:peak*(1-trailPct/100), gunStop, acilis, bugunStop: Math.max(stop||0, gunStop||0)||null};
 }
 function withCtx(ctx, fn){ const saved = HOLD; HOLD = Object.assign({}, HOLD, ctx); try { return fn(); } finally { HOLD = saved; } }
 let sanalAdd = false;
@@ -1288,6 +1301,7 @@ function renderHold(){
   if (v.bad.length) h += `<ul>${v.bad.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
   if (v.kar.length) h += `<ul>${v.kar.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
   if (v.warn.length) h += `<ul>${v.warn.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+  if (v.yakin && v.yakin.length) h += `<div style="margin-top:6px;padding:8px 10px;border:1px solid #ff9f43;border-radius:10px;color:#ff9f43"><b>🟠 ÇIK'a yaklaşıyor</b> <span class="sub">(henüz ÇIK değil; satış planını hazır tut)</span><ul style="margin:4px 0 0 16px">${v.yakin.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`;
   if (!v.bad.length && v.good.length) h += `<ul>${v.good.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
   h += `<div class="sub">RSI ${s.rsi??"–"}${s.rsi5!=null?` (5 gün önce ${s.rsi5})`:""} · 10g ort. ${fmt(s.e10)} · 20g ort. ${fmt(s.e20)}</div>`;
   const P = HOLD.plan;
@@ -1444,6 +1458,7 @@ function renderAlarm(){
   let h = `<div class="row2"><h3>📡 Telegram alarmı</h3><span class="sub">${esc(when)}</span></div>`;
   h += hs.length ? hs.map(x=>{ const p = DATA ? livePrice(x.sym) : x.son_fiyat;
       return `<div style="margin-bottom:4px"><b>${symLink(x.sym)}</b> ${x.lot?fmt(x.lot,0)+" lot · ":""}maliyet ${fmt(x.cost)} → ${fmt(p)} ${p&&x.cost?pct((p/x.cost-1)*100,1):""}${x.lot&&p?` · ${fmt(x.lot*p,0)} TL`:""}
+      ${x.yakin&&x.yakin.length?`<div style="color:#ff9f43;font-size:12.5px">🟠 ÇIK'a yakın: ${x.yakin.map(esc).join(" · ")}</div>`:""}
       <div class="sub">${x.durum?esc(lv[x.durum]||x.durum)+" · ":""}🛑 stop <b>${fmt(x.guncel_stop||x.stop)}</b>${x.stop_neden?` (${esc(x.stop_neden)})`:""} · 🎯 ${fmt(x.target)} · ${x.gun}/${x.sure} gün</div></div>`; }).join("")
       + `<div class="sub">${hs.length>1?"Portföy: her hissenin stopu ayrı izleniyor. ":""}Değiştirmek: bota /gec · eklemek: /portfoy ya da /ekle · tek satış: /sat SEMBOL</div>`
     : `<div class="sub">Şu an izlenen hisse yok (nakittesin). Bota <code>/gec SEMBOL fiyat</code> yaz.</div>`;

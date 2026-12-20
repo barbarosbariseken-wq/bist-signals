@@ -97,6 +97,26 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
     if e10 and e20 and p > e10 > e20:
         iyi.append("fiyat 10 ve 20 günlük ortalamaların üstünde")
     seviye = "cik" if out else "kar" if kar else "dikkat" if dik else "tut"
-    return {"seviye": seviye, "cik": out, "kar": kar, "dikkat": dik, "iyi": iyi, "stop": round(eff, 2), "stop_neden": why,
+    # 🟠 ÇIK'a yaklaşma: henüz ÇIK yokken, ÇIK koşullarından birine az kaldıysa (gecikmeli veride önceden haber vermek için).
+    # Pay: hissenin günlük hareketinin (ATR) yarısı, en az %1 — yani "15-20 dakikalık normal bir oynamayla oraya varabilir".
+    yakin = []
+    if not out:
+        pay = max(1.0, 0.5 * (atrp or 3.0))
+        bs = max(eff, gs or 0)
+        dist = (p / bs - 1) * 100 if bs else None
+        if dist is not None and dist <= pay:
+            yakin.append(("stop", f"stopa %{dist:.1f} kaldı (stop {bs:.2f})"))
+        if e10 and e20 and e10 < e20 * 1.005 and p < e20 * (1 + pay / 100):
+            yakin.append(("grafik", f"20 günlük ortalamaya (%{(p / e20 - 1) * 100:.1f} uzakta, {e20:.2f}) yaklaştı ve kısa ortalama uzunu aşağı kesmek üzere: altında kapanırsa grafik bozulur"))
+        if r is not None and r < 46 and e10 and p < e10 * (1 + pay / 100):
+            yakin.append(("rsi", f"RSI {r:.0f} (40 altı ÇIK) ve fiyat 10 günlük ortalamaya %{(p / e10 - 1) * 100:.1f} uzakta"))
+        if d5 is not None and -8 < d5 <= -6:
+            yakin.append(("d5", f"son 5 günde %{d5:.1f} (−%8 ÇIK)"))
+        if s.get("risk") and risk_min - 8 <= s["risk"]["score"] < risk_min:
+            yakin.append(("risk", f"risk puanı {s['risk']['score']} ({risk_min} ÇIK)"))
+        if st and abs(st["r8"]) <= 3.5 and st["rng8"] <= 7 and days_held is not None and 6 <= days_held < 8:
+            yakin.append(("yatay", f"{days_held} gündür yerinde sayıyor (8 günde ÇIK)"))
+    return {"seviye": seviye, "cik": out, "kar": kar, "dikkat": dik, "iyi": iyi, "yakin": [t for _, t in yakin],
+            "yakin_kod": [c for c, _ in yakin], "stop": round(eff, 2), "stop_neden": why,
             "izleyen_stop": round(eff, 2), "gunluk_stop": round(gs, 2) if gs else None,
             "bugun_stop": round(max(eff, gs or 0), 2)}

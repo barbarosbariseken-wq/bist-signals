@@ -518,6 +518,15 @@ def check_alerts(hold, data, state):
                     msgs.append(text + f"\nBugünkü stop {k['bugun_stop']:.2f} · durum: {names[lvl]}{extra}")
                     prev["alarm"] = True
                     olay.append(code)
+        # --- 🟠 ÇIK'a yaklaşma (gün içinde ve akşam kapanışa göre; her koşul günde bir kez) ---
+        if lvl != "cik" and k.get("yakin_kod"):
+            if prev.get("yk_gun") != today:
+                prev["yk_gun"], prev["yk"] = today, []
+            yeni = [(c, t) for c, t in zip(k["yakin_kod"], k["yakin"]) if c not in prev["yk"]]
+            if yeni:
+                prev["yk"] += [c for c, _ in yeni]
+                msgs.append(f"🟠 {sym} ÇIK'a yaklaşıyor ({s['p']:.2f} TL, {when}):\n" + "\n".join(f"• {t}" for _, t in yeni)
+                            + "\nHenüz ÇIK değil; satış planını hazır tut." + (" Fiyat ~15 dk gecikmeli: gerçekte daha yakın olabilir." if live and DELAY_MIN else ""))
         # --- toparlanma: alarm sonrası stopun üstüne ve düşüşün çoğunu geri aldıysa ---
         if prev.get("alarm") and lvl != "cik" and s["p"] >= k["stop"] and (s["d1"] or 0) > -2.5:
             msgs.append(f"✅ {sym} toparladı: {s['p']:.2f} TL (gün %{s['d1']:+.1f}) · stop {k['stop']:.2f} üstünde · durum {names[lvl]}"
@@ -623,15 +632,17 @@ def site_ozet(hold, data, state):
         except Exception:
             bd = 0
         gs = gn = None
+        yk = []
         if by.get(h["sym"]) and h.get("cost"):
             try:
                 kk = karar(by[h["sym"]], h["cost"], h["stop"], (data or {}).get("ayar", {}).get("risk_min", 40),
                            days_held=bd, target=h.get("target"), peak=h.get("peak"), acilis=by[h["sym"]].get("o"))
+                yk = kk.get("yakin", [])
                 gs, gn = kk["bugun_stop"], ("bugünkü seviye: açılışa göre" if kk.get("gunluk_stop") and kk["gunluk_stop"] > kk["stop"] else kk["stop_neden"])
             except Exception:
                 pass
         hs.append({"sym": h["sym"], "cost": h.get("cost"), "stop": h.get("stop"), "target": h.get("target"),
-                   "guncel_stop": gs, "stop_neden": gn,
+                   "guncel_stop": gs, "stop_neden": gn, "yakin": yk,
                    "date": h.get("date"), "peak": h.get("peak"), "gun": bd, "lot": h.get("lot"), "sure": SURE_GUN, "durum": prev.get("lvl"),
                    "son_fiyat": (by.get(h["sym"]) or {}).get("p")})
     ol = [g for g in hold.get("gecikme", []) if g.get("kayip") is not None]
@@ -670,7 +681,7 @@ def site_yaz(hold, data, state):
 
 
 # ---------- 🔴 Canlı sekmesi: seans içinde 5 dakikalık mumlar + anlık TUT / ÇIK / KÂR AL ----------
-CANLI_V = 2      # hesaplama değişince seans dışında da kartlar yeniden yazılsın
+CANLI_V = 3      # hesaplama değişince seans dışında da kartlar yeniden yazılsın
 
 
 def canli_yaz(hold, data):
@@ -728,7 +739,7 @@ def canli_yaz(hold, data):
         out.append({"sym": sym, "tutulan": bool(h), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev,
                     "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
                     "stop_neden": ("bugünkü seviye: açılış - günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k["stop_neden"]), "cik": k["cik"][:3], "kar": k["kar"][:3],
-                    "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "cost": h.get("cost") if h else None,
+                    "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "yakin": k.get("yakin", [])[:4], "cost": h.get("cost") if h else None,
                     "lot": h.get("lot") if h else None, "target": h.get("target") if h else None})
     if not out:
         return False
