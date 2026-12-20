@@ -909,12 +909,13 @@ def sr_canli(sr, p, bars):
     desteği kırarsa o seviye direnç olur, alttaki destek devreye girer (rol değişimi). Gün içi tepe/dip de gösterilir."""
     if not sr:
         return None
-    lv = sorted([dict(x, ad=k) for k, x in sr.items() if x], key=lambda x: x["f"])
+    lv = sorted([dict(x, ad=k) for k, x in sr.items() if isinstance(x, dict) and x.get("f")], key=lambda x: x["f"])
     ust = [x for x in lv if x["f"] > p]
     alt = [x for x in lv if x["f"] <= p]
     R = dict(ust[0], kirildi=ust[0]["ad"].startswith("S")) if ust else None
     S = dict(alt[-1], kirildi=alt[-1]["ad"].startswith("R")) if alt else None
     out = {"R": R, "S": S, "R2": ust[1] if len(ust) > 1 else None, "S2": alt[-2] if len(alt) > 1 else None}
+    out["kisa"] = [z for z in (sr.get("kisa") or []) if isinstance(z, dict) and z.get("f")]
     if bars:
         out["gun_tepe"] = max(b[2] for b in bars)
         out["gun_dip"] = min(b[3] for b in bars)
