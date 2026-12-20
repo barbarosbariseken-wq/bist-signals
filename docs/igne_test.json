@@ -64,6 +64,27 @@
     "satis": 86.5,
     "bosuna_satis": 45.8,
     "kotu_kuyruk": -2.0
+   },
+   "I": {
+    "ort": -0.276,
+    "medyan": -0.175,
+    "satis": 86.2,
+    "bosuna_satis": 46.0,
+    "kotu_kuyruk": -2.0
+   },
+   "J": {
+    "ort": -0.235,
+    "medyan": -0.201,
+    "satis": 88.5,
+    "bosuna_satis": 45.9,
+    "kotu_kuyruk": -2.0
+   },
+   "K": {
+    "ort": -0.213,
+    "medyan": -0.124,
+    "satis": 89.7,
+    "bosuna_satis": 46.1,
+    "kotu_kuyruk": -1.979
    }
   },
   "dunku_dip": {
@@ -128,6 +149,27 @@
     "satis": 89.3,
     "bosuna_satis": 34.5,
     "kotu_kuyruk": -2.0
+   },
+   "I": {
+    "ort": -0.364,
+    "medyan": -0.204,
+    "satis": 92.9,
+    "bosuna_satis": 36.6,
+    "kotu_kuyruk": -2.0
+   },
+   "J": {
+    "ort": -0.348,
+    "medyan": -0.272,
+    "satis": 92.2,
+    "bosuna_satis": 35.8,
+    "kotu_kuyruk": -1.771
+   },
+   "K": {
+    "ort": -0.326,
+    "medyan": -0.164,
+    "satis": 95.2,
+    "bosuna_satis": 36.8,
+    "kotu_kuyruk": -1.523
    }
   }
  },
