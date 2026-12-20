@@ -1,0 +1,86 @@
+{
+ "gun_sayisi": 120,
+ "ayrim_gunu": "2026-10-16",
+ "model_auc_test": 0.691,
+ "tum_donem": {
+  "tümü": {
+   "n": 13507,
+   "ort": -2.24,
+   "medyan": -3.31,
+   "isabet": 22.1,
+   "t": -38.85
+  },
+  "güvenilen listede (Trader/Tavan)": {
+   "n": 2467,
+   "ort": -2.48,
+   "medyan": -4.08,
+   "isabet": 26.2,
+   "t": -16.97
+  },
+  "Trader": {
+   "n": 2270,
+   "ort": -2.34,
+   "medyan": -3.9,
+   "isabet": 26.2,
+   "t": -16.0
+  },
+  "Tavan serisi": {
+   "n": 202,
+   "ort": -3.89,
+   "medyan": -6.64,
+   "isabet": 28.2,
+   "t": -5.65
+  },
+  "güvenilen + aday filtreleri": {
+   "n": 2202,
+   "ort": -2.32,
+   "medyan": -3.85,
+   "isabet": 26.1,
+   "t": -15.75
+  }
+ },
+ "son_ucte_bir": {
+  "tümü": {
+   "n": 3451,
+   "ort": -3.04,
+   "medyan": -3.77,
+   "isabet": 18.7,
+   "t": -28.89
+  },
+  "ÇIK riski düşük (en riskli %20 elendi)": {
+   "n": 1846,
+   "ort": -3.26,
+   "medyan": -4.16,
+   "isabet": 20.9,
+   "t": -24.56
+  },
+  "ÇIK riski yüksek (elenenler)": {
+   "n": 1605,
+   "ort": -2.8,
+   "medyan": -3.23,
+   "isabet": 16.3,
+   "t": -16.73
+  },
+  "güvenilen listede": {
+   "n": 375,
+   "ort": -3.3,
+   "medyan": -4.7,
+   "isabet": 24.5,
+   "t": -9.54
+  },
+  "güvenilen + ÇIK riski düşük": {
+   "n": 296,
+   "ort": -3.19,
+   "medyan": -4.32,
+   "isabet": 24.0,
+   "t": -10.2
+  },
+  "güvenilen + risk düşük + aday filtreleri (site adayları gibi)": {
+   "n": 279,
+   "ort": -3.17,
+   "medyan": -4.29,
+   "isabet": 23.7,
+   "t": -10.75
+  }
+ }
+}
