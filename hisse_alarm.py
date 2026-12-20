@@ -36,6 +36,7 @@ CONFIRM_CHECKS = 2      # (eski, sayım) — artık süreye bakılıyor:
 CONFIRM_MIN = 10        # gün içi ÇIK: koşul 10 dk sürerse (dökme/iğneye kurban olmamak için); sert kırılmada beklemeden
 IZLE_SN = 10            # sürekli izlemede kontrol aralığı (saniye)
 IZ = {}                 # hızlı düşüş takibi için son fiyatlar (sadece bellekte): {sym: [(t, fiyat), ...]}
+SINIR = set()           # ÇIK sınırında, 5 dk mum kapanışı beklenen hisseler (site aynı şeyi göstersin)
 LIVE_BARS = {}          # canlı fiyattan kurulan 5 dk mumlar: {sym: {bucket_ts: [o, h, l, c]}}
 SURE_GUN = 10          # bu kadar iş günü içinde hedef 1 gelmezse ÇIK (süre testinde en iyi)
 SEVERE_PCT = 2.0        # stopun %2'den fazla altı (açılışta %4) ya da gün içi -%8: beklemeden ÇIK
@@ -488,7 +489,8 @@ def check_alerts(hold, data, state):
     if not hold["hisseler"] or not data:
         return False
     by = {s["s"]: s for s in data["stocks"]}
-    q = quotes([h["sym"] for h in hold["hisseler"]])
+    q = quotes([h["sym"] for h in hold["hisseler"]] + ["XU100"])
+    XU = q.pop("XU100", None)            # BIST 100: hisse tek başına mı düşüyor, piyasayla mı?
     today = str(now().date())
     open_now = now().weekday() < 5 and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
     if open_now and DELAY_MIN == 0:
@@ -540,33 +542,64 @@ def check_alerts(hold, data, state):
         if prev.get("day") != today:
             prev["day"], prev["dus"], prev["pend"], prev["pend_t"], prev["pend_msg"] = today, [], 0, None, False
         # --- gün içi ÇIK filtresi: açılış gürültüsü + teyit; sert kırılmada beklemeden ---
+        # --- gün içi ÇIK teyidi (iğne testi, 150 hisse · 60 gün · 4.055 olay sonucuna göre):
+        #     • bekledikçe kayıp büyüyor: "10 dk bekle" en kötü kuraldı → artık 5 dk mum kapanışı yeterli
+        #     • endeks yukarıdayken stopu delen hisse tek başına zayıf (ertesi gün ort. -%1,7) → beklemeden ÇIK
+        #     • stopun %2 altına sert kırılma → beklemeden ÇIK
+        #     • iğne (uzun alt fitille stopun üstünde kapanan mum) → ÇIK yok, haber verilir
+        cur_b = int(time.time() // 300 * 300)
+        lb = LIVE_BARS.get(sym, {})
         if intraday and lvl == "cik":
-            opening = mins < 10 * 60 + OPEN_MUTE_MIN
-            sev = SEVERE_PCT * (2 if opening else 1)                # açılışta sert kırılma eşiği iki kat (stopun %4 altı)
+            sev = SEVERE_PCT
             severe = s["p"] < k["bugun_stop"] * (1 - sev / 100) or (s["d1"] or 0) <= -8
-            if not prev.get("pend_t"):
+            yeni_delis = not prev.get("pend_t")
+            if yeni_delis:
                 prev["pend_t"] = now().isoformat(timespec="seconds")
+                prev["pend_b"] = cur_b
+                prev["tek"] = bool(XU and XU.get("o") and XU["c"] >= XU["o"])
+            kapanis = [lb[b][3] for b in sorted(lb) if prev.get("pend_b", cur_b) <= b < cur_b]
             bekledi = (now() - datetime.fromisoformat(prev["pend_t"])).total_seconds() / 60
-            prev["pend"] = 1 if bekledi < CONFIRM_MIN else CONFIRM_CHECKS
-            if not severe and (opening or bekledi < CONFIRM_MIN):
-                lvl = "dikkat"                                     # henüz teyit yok: anında haber ver, ÇIK için bekle
+            altta_kapandi = (kapanis and kapanis[-1] < k["bugun_stop"]) or (not lb and bekledi >= 5)
+            prev["teyit"] = "sert kırılma" if severe else "endeks yukarıdayken tek başına kırdı" if prev.get("tek") else "5 dk mum stopun altında kapandı" if altta_kapandi else ""
+            prev["pend"] = CONFIRM_CHECKS if prev["teyit"] else 1
+            if prev["teyit"]:
+                SINIR.discard(sym)
+            if not prev["teyit"]:
+                lvl = "dikkat"                                     # mum kapanışı bekleniyor: anında haber ver
+                SINIR.add(sym)
                 if not prev.get("pend_msg"):
                     prev["pend_msg"] = True
                     neden = (k["cik"] or ["ÇIK koşulu oluştu"])[0]
+                    kalan = max(0, int((cur_b + 300 - time.time()) // 60))
                     msgs.append(f"⏳ {sym} ÇIK sınırında: {s['p']:.2f} TL (gün %{s['d1']:+.1f}) · bugünkü stop {k['bugun_stop']:.2f}\n• {neden}\n"
-                                + ("Açılışın ilk 30 dakikası: dökme olabilir, " if opening else "")
-                                + f"{CONFIRM_MIN} dk böyle kalırsa ÇIK diyeceğim; stopun %{sev:.0f} altına sert kırılırsa hemen.")
+                                + (f"• BIST 100 de düşüşte (%{XU['chg']:+.1f}): piyasa geneli\n" if XU and XU.get("o") and XU["c"] < XU["o"] else "")
+                                + f"Bu 5 dk'lık mum (~{kalan + 1} dk sonra) stopun altında kapanırsa ÇIK diyeceğim; stopun %{sev:.0f} altına inerse hemen.")
                     prev["alarm"] = True
                     olay.append("sinir")
-        elif intraday:
-            if prev.get("pend_msg") and lvl != "cik":
-                msgs.append(f"↩️ {sym} ÇIK sınırından geri döndü: {s['p']:.2f} TL · stop {k['bugun_stop']:.2f} üstünde · durum {names[lvl]}")
-            prev["pend"], prev["pend_t"], prev["pend_msg"] = 0, None, False
+        elif intraday and prev.get("pend_t"):
+            # fiyat stopun üstüne çıktı; ama karar mum kapanışında: 5 dk mum üstte kapanmadan "geri döndü" deme (titremesin)
+            son = [lb[b] for b in sorted(lb) if prev.get("pend_b", cur_b) <= b < cur_b]
+            bekledi = (now() - datetime.fromisoformat(prev["pend_t"])).total_seconds() / 60
+            if son and son[-1][3] < k["bugun_stop"] and prev.get("lvl") != "cik":
+                # mum stopun altında kapandı, fiyat şu an biraz üstte olsa da kural kapanışa bakar → ÇIK
+                lvl = "cik"
+                prev["teyit"] = "5 dk mum stopun altında kapandı"
+                k["cik"] = k["cik"] or [f"5 dk mum {son[-1][3]:.2f} TL'de, bugünkü stopun ({k['bugun_stop']:.2f}) altında kapandı"]
+            elif (son and son[-1][3] >= k["bugun_stop"]) or (not lb and bekledi >= 5):
+              if prev.get("pend_msg"):
+                igne = ""
+                if son:
+                    o_, h_, l_, c_ = son[-1]
+                    if h_ > l_ and l_ < k["bugun_stop"] <= c_ and (min(o_, c_) - l_) / (h_ - l_) >= 0.5:
+                        igne = f"\n🪡 İğne: stopun altına {l_:.2f}'e kadar indi ama uzun alt fitille üstte kapandı (stop avı gibi). Yeni dikkat seviyesi iğnenin dibi {l_:.2f}."
+                msgs.append(f"↩️ {sym} ÇIK sınırından geri döndü: {s['p']:.2f} TL · 5 dk mum stopun ({k['bugun_stop']:.2f}) üstünde kapandı · durum {names[lvl]}" + igne)
+              prev["pend"], prev["pend_t"], prev["pend_msg"], prev["tek"] = 0, None, False, False
+              SINIR.discard(sym)
         if lvl in ("cik", "kar") and prev.get("lvl") != lvl:
             body = [("🚨 ÇIK: " if lvl == "cik" else "💰 KÂR AL: ") + head] + [f"• {x}" for x in (k["cik"] if lvl == "cik" else k["kar"])]
             body.append(f"Stop: {k['bugun_stop']:.2f} " + (f"(bugünkü seviye: açılış {acilis:.2f} - günlük hareket payı)" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else f"({k['stop_neden']})"))
             if intraday and lvl == "cik":
-                body.append("(gün içi teyitli: fiyat stopun altında kaldı" + (", sert kırılma" if prev.get("pend", 0) < CONFIRM_CHECKS else f", {CONFIRM_MIN} dk boyunca") + ")")
+                body.append(f"(gün içi teyit: {prev.get('teyit') or 'stop kırıldı'})")
             cands = [a for a in data.get("adaylar", []) if a["s"] != sym][:5]
             if cands:
                 body.append("\n🔁 Geçebileceğin hisseler (geçtiysen düğmeye bas, bundan sonra onu izlerim):")
@@ -578,6 +611,8 @@ def check_alerts(hold, data, state):
             body.append("📦 Tek hisse yerine 3 hisselik portföy önerisi için: /portfoy")
             msgs.append("\n".join(body))
             prev["alarm"] = True
+            prev["pend_msg"] = False
+            prev["cik_b"] = cur_b
             olay.append(lvl)
         # --- 🟠 ÇIK'a yaklaşma (gün içinde ve akşam kapanışa göre; her koşul günde bir kez) ---
         if lvl != "cik" and k.get("yakin_kod"):
@@ -598,7 +633,8 @@ def check_alerts(hold, data, state):
             prev["yk_aktif"] = False
             msgs.append(f"✅ {sym} ÇIK'a yakınlıktan çıktı ({s['p']:.2f} TL): koşullar düzeldi, durum {names[lvl]} · stop {k['bugun_stop']:.2f}")
         # --- toparlanma: alarm sonrası stopun üstüne ve düşüşün çoğunu geri aldıysa ---
-        if prev.get("alarm") and prev.get("lvl") == "cik" and lvl != "cik" and s["p"] >= k["stop"] and (s["d1"] or 0) > -2.5:
+        ust_kapanis = (not intraday) or not lb or any(prev.get("cik_b", 0) <= b < cur_b and lb[b][3] >= k["bugun_stop"] for b in lb)
+        if prev.get("alarm") and prev.get("lvl") == "cik" and lvl != "cik" and s["p"] >= k["stop"] and (s["d1"] or 0) > -2.5 and ust_kapanis:
             msgs.append(f"✅ {sym} yeniden {names[lvl]}, toparladı: {s['p']:.2f} TL (gün %{s['d1']:+.1f}) · stop {k['stop']:.2f} üstünde · durum {names[lvl]}"
                         + ("" if live else " (kapanışa göre)"))
             prev["alarm"] = False
@@ -864,6 +900,9 @@ def canli_yaz(hold, data):
                           target=(cand or {}).get("hedef"), peak=base["p"])
         except Exception:
             k = {"seviye": None, "stop": None, "stop_neden": "", "cik": [], "kar": [], "dikkat": [], "iyi": []}
+        if h and sym in SINIR and k["seviye"] == "cik":       # Telegram'la aynı: mum kapanışı beklenirken ÇIK değil
+            k["seviye"] = "dikkat"
+            k["dikkat"] = ["⏳ ÇIK sınırında: 5 dk mum stopun altında kapanırsa ÇIK"] + k.get("dikkat", [])
         out.append({"sym": sym, "tutulan": bool(h), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev,
                     "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
                     "stop_neden": ("bugünkü seviye: açılış - günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k["stop_neden"]), "cik": k["cik"][:3], "kar": k["kar"][:3],
