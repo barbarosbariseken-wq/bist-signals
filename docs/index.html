@@ -1293,6 +1293,31 @@ function bindHedef(){
     if (a>0) H.hedef = a; if (b>0) H.dip = b; H.nakit = c>=0 ? c : 0;
     editHedef = false; saveTS(); renderHedef(); };
 }
+// ✂️ kısmi / tam satış: panel güncellenir, Telegram alarmı da aynı işlemi kaydeder (bot bağlantısı)
+let BUYWITH = null;
+function sellPart(half){
+  const s = DATA.stocks.find(x=>x.s===HOLD.sym), cur = livePrice(HOLD.sym) || (s&&s.p);
+  const ans = prompt(half ? `${HOLD.sym} yarısını kaçtan sattın? (TL)` : `${HOLD.sym} kaçtan sattın? (TL)`, String(cur).replace(".", ","));
+  if (ans === null) return;
+  const px = parseFloat(String(ans).replace(",", ".")); if (!(px > 0)) return alert("Fiyat anlaşılamadı.");
+  const lotS = HOLD.lot ? (half ? Math.floor(HOLD.lot/2) : HOLD.lot) : null;
+  HOLD.history = HOLD.history || [];
+  HOLD.history.push({date: todayTR(), from: HOLD.sym, fromCost: HOLD.cost, exit: px, half, lot: lotS});
+  const sym = HOLD.sym;
+  if (half){ if (HOLD.lot) HOLD.lot -= lotS; if (HOLD.plan) HOLD.plan.t1hit = true; HOLD.half = true;
+    BUYWITH = lotS ? {nakit: lotS*px, from: sym} : null; }
+  else { BUYWITH = lotS ? {nakit: lotS*px, from: sym} : null;
+    Object.assign(HOLD, {sym:"", cost:null, stop:null, date:null, lot:null, plan:null, peak:null, maxStop:null}); showAlt = true; }
+  saveHold(); renderHold();
+  if (isOwner()) setTimeout(()=>{ location.href = `https://t.me/BistIstanbulSinyal_bot?start=${half?"yari":"sat"}_${encodeURIComponent(sym)}_${Math.round(px*100)}`; }, 200);
+}
+function buyWithBox(){
+  const n = BUYWITH.nakit, cands = (DATA.adaylar||[]).filter(a=>a.s!==BUYWITH.from && a.s!==HOLD.sym).slice(0,3);
+  return `<div style="margin-top:8px;padding:10px;border:1px solid var(--accent);border-radius:10px">
+    <div class="row2"><b>💡 ${fmt(n,0)} TL ile ne aldın?</b><a href="#" id="bw_x" class="sub">kapat</a></div>
+    <div class="sub">${esc(BUYWITH.from)} satışından gelen parayla alabileceklerin (⭐ sırasıyla). Aldığına bas; Telegram alarmı onu da izlemeye başlar.</div>
+    ${cands.map(a=>{ const lot = Math.floor(n/a.p); return `<div class="row2" style="margin-top:6px"><span><b>${symLink(a.s)}</b> ${fmt(a.p)} TL · ${lot} lot ≈ ${fmt(lot*a.p,0)} TL · stop ${fmt(a.stop)}</span><button class="ghost" data-bw="${esc(a.s)}|${a.p}|${lot}">Bunu aldım</button></div>`; }).join("")}</div>`;
+}
 function renderHold(){
   renderHedef();
   const el = $("hold"); if (!el || !DATA) return;
@@ -1309,7 +1334,7 @@ function renderHold(){
   }
   const g = s && GI && DATA.referans_gun < GI.gun ? gi(s) : null;   // bugünün kapanışı geldiyse kesin kapanışı kullan
   if (s && g){ s = Object.assign({}, s, {p:g.c, d1:g.chg}); }
-  if (!HOLD.sym){ h += `<div class="sub">Henüz hisse girmedin. «Düzenle»ye basıp elindeki hissenin kodunu ve maliyetini yaz.</div>`; el.innerHTML=h; bindHold(); return; }
+  if (!HOLD.sym){ h += BUYWITH ? buyWithBox() : `<div class="sub">Henüz hisse girmedin. «Düzenle»ye basıp elindeki hissenin kodunu ve maliyetini yaz.</div>`; el.innerHTML=h; bindHold(); return; }
   if (!s){ h += `<div class="sub">${esc(HOLD.sym||"")} bu taramada bulunamadı. «Düzenle»den hisse kodunu kontrol et.</div>`; el.innerHTML=h; bindHold(); return; }
   if (HOLD.cost && !HOLD.plan){ HOLD.plan = makePlan(by[HOLD.sym]); saveHold(); }
   if (HOLD.plan && HOLD.date){ const dl = addBizDays(HOLD.date, SURE_GUN); if (HOLD.plan.deadline !== dl){ HOLD.plan.deadline = dl; saveHold(); } }
@@ -1337,7 +1362,9 @@ function renderHold(){
       🎯 <b>Hedef 1: ${fmt(P.t1)} TL</b> <span class="sub">${P.t1hit?"✔ ulaşıldı, yarısı satıldı":`(+%${fmt((P.t1/HOLD.cost-1)*100,1)}; buraya gelince yarısını sat · kalan mesafe %${fmt(Math.max(0,toT1),1)})`}</span><br>
       🏁 <b>Kalanı:</b> <span class="sub">${P.t1hit?`izleyen stop ${v.trail?fmt(v.trail)+" TL":""} ya da kapanış 20 günlük ortalamanın (${fmt(s.e20)}) altına inince sat`:"hedeften sonra izleyen stopla taşınır"}</span><br>
       ⏳ <b>Süre:</b> <span class="sub">${fd(P.deadline)}'e kadar hedef gelmezse çık</span>
-      ${!P.t1hit && s.p >= P.t1 ? `<br><button id="h_half" style="margin-top:6px">Yarısını sattım</button>` : ""}
+      ${(v.level==="kar" || s.p >= P.t1) && !P.t1hit ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button id="h_half">✂️ Yarısını sattım</button><button class="ghost" id="h_full">💵 Hepsini sattım</button></div>`
+        : v.level==="cik" ? `<div style="margin-top:8px"><button id="h_full">💵 Sattım</button></div>` : ""}
+      ${BUYWITH ? buyWithBox() : ""}
       <div style="margin-top:4px"><a href="#" id="h_replan" class="sub">Planı bugünkü verilere göre yeniden kur</a></div></div>`;
   } else if (HOLD.cost == null) {
     h += `<div class="sub" style="margin:6px 0">Maliyetini «Düzenle»den girersen satış planın (stop, hedef, süre) otomatik oluşur.</div>`;
@@ -1369,7 +1396,12 @@ function bindHold(){
   if ($("h_alt")) $("h_alt").onclick = ()=>{ showAlt=!showAlt; renderHold(); };
   const capSave = ()=>{ const c = nz(String($("h_cap").value).replace(/\./g,"")), r = nz($("h_rp").value); TS.capital = c>0?c:0; TS.riskPct = r>0&&r<=5?r:1; saveTS(); renderHold(); };
   if ($("h_cap")) { $("h_cap").onchange = capSave; $("h_rp").onchange = capSave; }
-  if ($("h_half")) $("h_half").onclick = ()=>{ HOLD.plan.t1hit = true; saveHold(); renderHold(); };
+  if ($("h_half")) $("h_half").onclick = ()=>sellPart(true);
+  if ($("h_full")) $("h_full").onclick = ()=>sellPart(false);
+  document.querySelectorAll("[data-bw]").forEach(b=>b.onclick=()=>{ const [sym,p,lot] = b.dataset.bw.split("|");
+    BUYWITH = null; renderHold();
+    if (isOwner()) location.href = `https://t.me/BistIstanbulSinyal_bot?start=ekle_${encodeURIComponent(sym)}_${Math.round(+p*100)}_${lot}`; });
+  if ($("bw_x")) $("bw_x").onclick = ()=>{ BUYWITH = null; renderHold(); };
   if ($("h_replan")) $("h_replan").onclick = e=>{ e.preventDefault(); HOLD.plan = null; saveHold(); renderHold(); };
   if ($("h_save")) $("h_save").onclick = ()=>{
     HOLD.sym = $("h_sym").value.trim().toUpperCase();
