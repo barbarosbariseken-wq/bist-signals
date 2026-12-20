@@ -170,7 +170,9 @@ def main():
         r = []
         for hf, g in x.groupby("hafta"):
             sec = g.nlargest(n, "puan")
-            r.append({"hafta": hf, "sec": sec["getiri"].mean(), "hepsi": g["getiri"].mean(), "isabet": sec["kazanan"].mean()})
+            rc = sec["getiri"].rank(ascending=False).corr(pd.Series(range(1, len(sec) + 1), index=sec.index), method="spearman")
+            r.append({"hafta": hf, "sec": sec["getiri"].mean(), "hepsi": g["getiri"].mean(), "isabet": sec["kazanan"].mean(),
+                      "ilk3": sec["getiri"].iloc[:3].mean(), "son7": sec["getiri"].iloc[3:].mean(), "sira_kor": rc})
         return pd.DataFrame(r)
     sp = sepet(te)
     fark = sp["sec"] - sp["hepsi"]
@@ -179,7 +181,9 @@ def main():
             "secim_ort_%": round(float(sp["sec"].mean()), 2), "hepsi_ort_%": round(float(sp["hepsi"].mean()), 2),
             "fark_%": round(float(fark.mean()), 2), "t": round(t, 2), "isabet_%": round(100 * float(sp["isabet"].mean()), 1),
             "taban_isabet_%": round(100 * float(te["kazanan"].mean()), 1), "yenen_hafta_%": round(100 * float((fark > 0).mean()), 1),
-            "secim_medyan_%": round(float(sp["sec"].median()), 2)}
+            "secim_medyan_%": round(float(sp["sec"].median()), 2),
+            "ilk3_ort_%": round(float(sp["ilk3"].mean()), 2), "son7_ort_%": round(float(sp["son7"].mean()), 2),
+            "ilk3_onde_%": round(100 * float((sp["ilk3"] > sp["son7"]).mean()), 1), "sira_kor": round(float(sp["sira_kor"].mean()), 3)}
     guvenilir = test["fark_%"] > 0.3 and t >= 2.0 and test["yenen_hafta_%"] >= 55
     durum = "güvenilir" if guvenilir else ("umut verici" if test["fark_%"] > 0 and t >= 1.0 else "belirsiz")
 
@@ -197,27 +201,33 @@ def main():
     sd["olasilik"] = 1 / (1 + np.exp(-sd["puan"]))
     top = sd.nlargest(N_SEC, "puan")
     eslesme = lambda r: [o["ad"] for o in ortak[:6] if o["en_iyi_dilim"][0] <= r[o["oz"]] <= o["en_iyi_dilim"][1]][:3]
-    secim = [{"s": r["s"], "olasilik_%": round(100 * r["olasilik"], 1), "nedenler": eslesme(r)} for _, r in top.iterrows()]
+    secim = [{"sira": i + 1, "s": r["s"], "olasilik_%": round(100 * r["olasilik"], 1), "nedenler": eslesme(r)} for i, (_, r) in enumerate(top.iterrows())]
 
     # ileriye dönük karne: geçen haftanın seçimi bu hafta ne yaptı?
     eski = json.load(open(OUT)) if os.path.exists(OUT) else {}
     gecmis = eski.get("gecmis", [])
     if eski.get("secim") and eski.get("secim_tarihi"):
         bas = pd.Timestamp(eski["secim_tarihi"])
-        r, hep = [], []
-        for x in eski["secim"]:
+        r, hep, tek = [], [], []
+        for i, x in enumerate(eski["secim"]):
             d = gun.get(x["s"])
             if d is None:
                 continue
             g = d[d.index > bas]
             if len(g) >= 3:
-                r.append((g["Close"].iloc[min(4, len(g) - 1)] / g["Open"].iloc[0] - 1) * 100 - MASRAF)
+                v = (g["Close"].iloc[min(4, len(g) - 1)] / g["Open"].iloc[0] - 1) * 100 - MASRAF
+                r.append(v)
+                tek.append({"sira": x.get("sira", i + 1), "s": x["s"], "getiri_%": round(float(v), 2)})
         for s, d in gun.items():
             g = d[d.index > bas]
             if len(g) >= 3:
                 hep.append((g["Close"].iloc[min(4, len(g) - 1)] / g["Open"].iloc[0] - 1) * 100 - MASRAF)
         if r and not any(x["secim_tarihi"] == eski["secim_tarihi"] for x in gecmis):
-            gecmis.append({"secim_tarihi": eski["secim_tarihi"], "secim_ort_%": round(float(np.mean(r)), 2), "hepsi_ort_%": round(float(np.mean(hep)), 2), "n": len(r)})
+            ts = pd.DataFrame(tek)
+            kor = float(ts["sira"].corr(ts["getiri_%"].rank(ascending=False), method="spearman")) if len(ts) > 3 else None
+            gecmis.append({"secim_tarihi": eski["secim_tarihi"], "secim_ort_%": round(float(np.mean(r)), 2), "hepsi_ort_%": round(float(np.mean(hep)), 2), "n": len(r),
+                           "ilk3_ort_%": round(float(ts[ts.sira <= 3]["getiri_%"].mean()), 2), "son7_ort_%": round(float(ts[ts.sira > 3]["getiri_%"].mean()), 2),
+                           "sira_kor": None if kor is None or kor != kor else round(kor, 2), "hisseler": tek})
     son_gun = max(x["gun"] for x in son) if son else str(date.today())
     out = {"guncel": str(date.today()), "secim_tarihi": son_gun, "durum": durum, "test": test, "ortak": ortak[:8], "secim": secim,
            "gecmis": gecmis[-52:], "kurgu": "cuma kapanışı özellikleri → pazartesi açılış alış, cuma kapanış satış, %0,4 masraf; öğrenme ilk %60 hafta, sınama son %40"}

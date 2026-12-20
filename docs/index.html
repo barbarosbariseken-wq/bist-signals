@@ -321,7 +321,8 @@ const TABS = [
   {id:"haftalik", label:"Haftalık yükselebilecekler", scoreLabel:"Olasılık",
    descLite:"Geçmişte haftalık en çok kazandıran hisselerin yükselişten önceki ortak özelliklerini taşıyan hisseler (her cumartesi yenilenir).",
    desc:"Geçmiş haftalarda en çok kazandıran %10'luk hisselerin, yükselişten önceki cuma kapanışındaki ortak özellikleri öğrenildi; bu özellikleri en çok taşıyan 10 hisse. Pazartesi açılışta alıp cuma kapanışta satma varsayımıyla, modelin görmediği haftalarda sınandı.",
-   extra:[{k:"_hn", label:"Neden", get:s=>0, cell:s=>{ const x = HWM[s.s]; return x && x.nedenler && x.nedenler.length ? `<span class="sub">${esc(x.nedenler.join(" · "))}</span>` : "–"; }, cls:"hide-s"}],
+   extra:[{k:"_hr", label:"Sıra", get:s=>HWM[s.s]?-HWM[s.s].sira:null, cell:s=>HWM[s.s]?`<b>${HWM[s.s].sira}.</b>`:"–"},
+          {k:"_hn", label:"Neden", get:s=>0, cell:s=>{ const x = HWM[s.s]; return x && x.nedenler && x.nedenler.length ? `<span class="sub">${esc(x.nedenler.join(" · "))}</span>` : "–"; }, cls:"hide-s"}],
    filter:s=>!!HWM[s.s], score:s=>HWM[s.s]?HWM[s.s]["olasilik_%"]:0,
    why:s=>(HWM[s.s]&&HWM[s.s].nedenler)||[]},
   {id:"tavan", descLite:"Son günlerde üst üste tavan ya da tavana yakın kapanan hisseler. Seri uzadıkça risk de artar.", label:"Tavan serileri", scoreLabel:"Seri (gün)",
@@ -904,15 +905,16 @@ function showTtest(){
 let KN = null, OG = null;
 fetch("puan_ayar.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ PA=j; if (DATA && tab==="kanit") render(); }).catch(()=>{});
 let HW = null, HWM = {};   // 📅 haftalık yükselebilecekler (haftalik_ogren.py)
-fetch("haftalik.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ HW=j; HWM={}; ((j&&j.secim)||[]).forEach(x=>HWM[x.s]=x); if (DATA){ renderTabs(); if (tab==="haftalik"||tab==="kanit") render(); } }).catch(()=>{});
+fetch("haftalik.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ HW=j; HWM={}; ((j&&j.secim)||[]).forEach((x,i)=>{ x.sira = x.sira || i+1; HWM[x.s]=x; }); if (DATA){ renderTabs(); if (tab==="haftalik"||tab==="kanit") render(); } }).catch(()=>{});
 function haftalikDesc(){
   if (!HW) return "Henüz öğrenilmedi: ilk sonuç cumartesi akşamı (ya da test çalışınca) gelir.";
   const T = HW.test || {}, du = HW.durum;
   const rozet = du==="güvenilir" ? `<b style="color:var(--up)">✅ Testten geçti</b>` : du==="umut verici" ? `<b style="color:var(--warn)">🟡 Umut verici, henüz kanıtlanmadı</b>` : `<b style="color:var(--down)">⚠️ Testte tutmadı: liste sadece bilgi amaçlı</b>`;
   const g = (HW.gecmis||[]);
-  const gk = g.length ? `<div class="sub" style="margin-top:4px">📒 Gerçek karne (seçildikten sonraki hafta): ${g.slice(-6).reverse().map(x=>`${fd(x.secim_tarihi)}: ${pct(x["secim_ort_%"],1)} (tümü ${pct(x["hepsi_ort_%"],1)})`).join(" · ")}</div>` : `<div class="sub" style="margin-top:4px">📒 Gerçek karne: ilk hafta bitince burada görünecek.</div>`;
+  const gk = g.length ? `<div class="sub" style="margin-top:4px">📒 Gerçek karne (seçildikten sonraki hafta): ${g.slice(-6).reverse().map(x=>`<details style="display:inline-block;margin-right:10px"><summary>${fd(x.secim_tarihi)}: ${pct(x["secim_ort_%"],1)} (tümü ${pct(x["hepsi_ort_%"],1)}${x["ilk3_ort_%"]!=null?` · ilk 3 ${pct(x["ilk3_ort_%"],1)}`:""})</summary>${(x.hisseler||[]).map(h=>`${h.sira}. ${esc(h.s)} ${pct(h["getiri_%"],1)}`).join(" · ")}</details>`).join("")}</div>` : `<div class="sub" style="margin-top:4px">📒 Gerçek karne: hafta bitince (cumartesi) burada sıra sıra görünecek: 1. sıradaki gerçekten en iyisi miydi?</div>`;
   return `<details><summary>${rozet} · ${fd(HW.secim_tarihi)} kapanışına göre, bu hafta için ${(HW.secim||[]).length} hisse <span class="sub">ayrıntı</span></summary>
     <div style="margin-top:6px">Sınama (modelin görmediği ${T.sinama_hafta} hafta): seçilen 10 hisse haftada ortalama <b>${pct(T["secim_ort_%"],2)}</b>, tüm hisseler <b>${pct(T["hepsi_ort_%"],2)}</b> (fark ${pct(T["fark_%"],2)}, t=${fmt(T.t,1)}; haftaların %${fmt(T["yenen_hafta_%"],0)}'inde önde). En çok kazandıranlara isabet %${fmt(T["isabet_%"],1)} (rastgele %${fmt(T["taban_isabet_%"],1)}). Masraf düşülü; pazartesi açılış alış, cuma kapanış satış.</div>
+    ${T["ilk3_ort_%"]!=null?`<div style="margin-top:6px">📊 <b>Sıralama testi:</b> listenin ilk 3'ü haftada ort. ${pct(T["ilk3_ort_%"],2)}, 4–10. sıralar ${pct(T["son7_ort_%"],2)}; ilk 3 haftaların %${fmt(T["ilk3_onde_%"],0)}'inde önde · sıra–getiri uyumu ${fmt(T.sira_kor,2)} (0 = sıra rastgele, 1 = birebir). ${T["ilk3_ort_%"] > T["son7_ort_%"] && T.sira_kor > 0.05 ? "Sıra anlamlı görünüyor." : "Sıra henüz anlam taşımıyor: 10'unu eşit görmek daha doğru."}</div>`:""}
     <div style="margin-top:6px"><b>Haftalık kazananların yükselişten önceki ortak özellikleri:</b><ul style="margin:4px 0 0 16px">${(HW.ortak||[]).slice(0,6).map(o=>`<li>${esc(o.ad)}: en iyi dilim ${o.en_iyi_dilim[1] > Math.abs(o.en_iyi_dilim[0])*3+10 ? fmt(o.en_iyi_dilim[0],2)+" ve üstü" : o.en_iyi_dilim[0] < -Math.abs(o.en_iyi_dilim[1])*3-10 ? fmt(o.en_iyi_dilim[1],2)+" ve altı" : fmt(o.en_iyi_dilim[0],2)+"–"+fmt(o.en_iyi_dilim[1],2)} → kazanan olma oranı %${fmt(o["dilim_kazanma_%"],1)} (ortalamanın ${fmt(o.kaldirac,2)} katı)</li>`).join("")}</ul></div></details>${gk}`;
 }
 fetch("ogren.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ OG=j; if (DATA){ renderTabs(); if (tab==="kanit") render(); } }).catch(()=>{});
