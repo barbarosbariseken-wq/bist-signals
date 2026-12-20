@@ -943,9 +943,12 @@ function renderTabs(){
   // sade menü: kanıtı olan listeler önde; testte şu an çalışmayan/belirsiz olanlar "Arşiv"de (kapalı)
   const G = {"defter": "Benim", "canli": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler",
              "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer", "kanit": "Diğer",
-             "al": "Arşiv", "tir": "Arşiv", "kalkis": "Arşiv", "yatay": "Arşiv", "trade": "Arşiv", "hf": "Arşiv"};
+             "tir": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta",
+             "al": "Arşiv", "yatay": "Arşiv", "trade": "Arşiv", "hf": "Arşiv"};
+  // arşivdeki bir liste Kanıt testinde "güvenilir" çıkarsa kendiliğinden arşivden çıkar (her cumartesi güncellenir)
+  ((OG && OG.siralama) || []).forEach(r=>{ if (G[r.key]==="Arşiv" && r.durum==="güvenilir") G[r.key] = "Öneriler"; });
 
-  const order = ["Benim","Öneriler","Kaçın","Diğer","Arşiv"];
+  const order = ["Benim","Öneriler","Son 1,5 hafta","Kaçın","Diğer","Arşiv"];
   const btn = t => {
     const n = t.id==="defter" ? (TS.journal.length?`<small>${TS.journal.length}</small>`:"") : t.special ? "" : `<small>${DATA.stocks.filter(t.filter).length}</small>`;
     const o = isOwner() && OG && (OG.siralama||[]).find(r=>r.key===t.id);
@@ -954,7 +957,7 @@ function renderTabs(){
   };
   $("tabs").innerHTML = order.filter(g=>TABS.some(t=>tabVisible(t) && G[t.id]===g)).map(g => {
     const items = TABS.filter(t=>tabVisible(t) && (G[t.id]||"Diğer")===g).map(btn).join("");
-    if (g === "Arşiv") return `<details class="tgroup"${G[tab]==="Arşiv"?" open":""}><summary class="gl" style="cursor:pointer" title="Kanıt testinde şu an çalışmayan ya da belirsiz çıkan listeler">Arşiv</summary><div class="row">${items}</div></details>`;
+    if (g === "Arşiv") return `<details class="tgroup"${G[tab]==="Arşiv"?" open":""}><summary class="gl" style="cursor:pointer" title="Kanıt testinde şu an çalışmayan ya da belirsiz çıkan listeler; testte güvenilir çıkan kendiliğinden buradan çıkar">Arşiv</summary><div class="row">${items}</div></details>`;
     return `<div class="tgroup"><div class="gl">${g}</div><div class="row">${items}</div></div>`; }).join("");
   $("tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
     tab=b.dataset.t; sortKey=null; openSym=null; history.replaceState(null,"","#"+tab); renderTabs(); render(); });
