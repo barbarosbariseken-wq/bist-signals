@@ -197,6 +197,7 @@ tr.row.top td.sym{box-shadow:inset 3px 0 0 #19e68c}
 #tip{position:fixed;z-index:70;max-width:280px;background:#0b1220;color:var(--ink);border:1px solid var(--accent);border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.5);pointer-events:none;display:none;text-transform:none;letter-spacing:0;font-weight:400}
 th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underline-offset:4px}
 .live-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff4d6a;animation:pulse 1.6s infinite;vertical-align:middle}
+:is(#hold,#hedef,#alarm,#sanal,#srobot):empty{display:none}
 </style>
 </head>
 <body>
@@ -233,7 +234,7 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
     <p><b>Bilinmeyenler:</b> haber, bilanço, KAP, takas ve sermaye artırımı bilgisi yok. Eşikler tahmindir, listeler tavsiye değildir.</p>
   </details>
   <div id="karne" style="display:none"></div>
-  </div><aside id="side"><div id="hold"></div><div id="hedef"></div><div id="alarm" style="display:none"></div><div id="sanal"></div><div id="srobot"></div><div id="robot"></div></aside></div>
+  </div><aside id="side"><div id="hold"></div><div id="hedef"></div><div id="alarm" style="display:none"></div><div id="sanal"></div><div id="srobot"></div></aside></div>
   <footer>Veri: Yahoo Finance günlük kapanışları ve TradingView hisse listesi. Seans içinde güncellenmez; her işlem günü kapanıştan sonra yenilenir. Portföy bilgileri bu sitede yer almaz.</footer>
 </div>
 <script>
@@ -244,7 +245,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">"
 const fmt = (x, d=2) => x == null ? "–" : Number(x).toLocaleString("tr-TR", {minimumFractionDigits:d, maximumFractionDigits:d});
 const pct = (x, d=1) => x == null ? "–" : `<span class="${x>0?"up":x<0?"down":""}">${x>0?"+":x<0?"−":""}${fmt(Math.abs(x), d)}%</span>`;
 
-let limit = 50, DATA = null, tab = "al", sortKey = null, sortAsc = false, query = "", openSym = null, minStreak = 2;
+let limit = 50, DATA = null, tab = "trader", sortKey = null, sortAsc = false, query = "", openSym = null, minStreak = 2;
 
 const TABS = [
   {id:"al", descLite:"Kısa vadeli ortalaması uzun vadelisini yeni yukarı kesen, hacmi artan hisseler.", label:"Al adayları", scoreLabel:"Haftalık puan",
@@ -525,7 +526,7 @@ function buyInfo(x){
 }
 
 function render(){
-  if (!tabVisible(currentTab())) { tab = "al"; }
+  if (!tabVisible(currentTab())) { tab = "trader"; }
   animate("tablebox","karne","desc","tradebox");
   const t = currentTab();
   $("rules").style.display = isOwner() ? "" : "none";
@@ -939,16 +940,22 @@ function showKarne(cid, inline){
 }
 
 function renderTabs(){
-  const G = {"defter": "Benim", "canli": "Benim", "kanit": "Haftalık", "hf": "Haftalık", "al": "Sinyaller", "tavan": "Sinyaller", "trade": "Sinyaller", "trader": "Sinyaller", "tut": "Sinyaller", "tir": "Son 1,5 hafta", "yatay": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta", "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer"};
+  // sade menü: kanıtı olan listeler önde; testte şu an çalışmayan/belirsiz olanlar "Arşiv"de (kapalı)
+  const G = {"defter": "Benim", "canli": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler",
+             "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer", "kanit": "Diğer",
+             "al": "Arşiv", "tir": "Arşiv", "kalkis": "Arşiv", "yatay": "Arşiv", "trade": "Arşiv", "hf": "Arşiv"};
 
-  const order = ["Benim","Haftalık","Sinyaller","Son 1,5 hafta","Kaçın","Diğer"];
+  const order = ["Benim","Öneriler","Kaçın","Diğer","Arşiv"];
   const btn = t => {
     const n = t.id==="defter" ? (TS.journal.length?`<small>${TS.journal.length}</small>`:"") : t.special ? "" : `<small>${DATA.stocks.filter(t.filter).length}</small>`;
     const o = isOwner() && OG && (OG.siralama||[]).find(r=>r.key===t.id);
     const b = !o ? "" : (o.durum==="güvenilir" || o.durum==="kaçın (çalışıyor)") ? ' <span title="şu an tutarlı">✅</span>' : o.durum==="şu an çalışmıyor" ? ' <span title="şu an çalışmıyor">⚠️</span>' : "";
     return `<button class="tab" role="tab" aria-selected="${t.id===tab}" data-t="${t.id}">${esc(t.label)}${b}${n}</button>`;
   };
-  $("tabs").innerHTML = order.filter(g=>TABS.some(t=>tabVisible(t) && G[t.id]===g)).map(g => `<div class="tgroup"><div class="gl">${g}</div><div class="row">${TABS.filter(t=>tabVisible(t) && (G[t.id]||"Diğer")===g).map(btn).join("")}</div></div>`).join("");
+  $("tabs").innerHTML = order.filter(g=>TABS.some(t=>tabVisible(t) && G[t.id]===g)).map(g => {
+    const items = TABS.filter(t=>tabVisible(t) && (G[t.id]||"Diğer")===g).map(btn).join("");
+    if (g === "Arşiv") return `<details class="tgroup"${G[tab]==="Arşiv"?" open":""}><summary class="gl" style="cursor:pointer" title="Kanıt testinde şu an çalışmayan ya da belirsiz çıkan listeler">Arşiv</summary><div class="row">${items}</div></details>`;
+    return `<div class="tgroup"><div class="gl">${g}</div><div class="row">${items}</div></div>`; }).join("");
   $("tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
     tab=b.dataset.t; sortKey=null; openSym=null; history.replaceState(null,"","#"+tab); renderTabs(); render(); });
 }
