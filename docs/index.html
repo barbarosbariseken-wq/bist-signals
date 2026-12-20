@@ -275,13 +275,13 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
     <p><b>Bilinmeyenler:</b> haber, bilanço, KAP, takas ve sermaye artırımı bilgisi yok. Eşikler tahmindir, listeler tavsiye değildir.</p>
   </details>
   <div id="karne" style="display:none"></div>
-  </div><aside id="side"><div id="hold"></div><div id="hedef"></div><div id="alarm" style="display:none"></div><div id="lejant"><details open><summary><b>🧭 Durumlar ne demek?</b></summary>
+  </div><aside id="side"><div id="hold"></div><div id="hedef"></div><div id="alarm" style="display:none"></div><div id="srobot"></div><div id="lejant"><details open><summary><b>🧭 Durumlar ne demek?</b></summary>
 <div class="lj"><b style="color:var(--up)">✅ TUT</b><span>Her şey yolunda: trend sağlam, stop uzakta. Bir şey yapma, stop fiyatla birlikte yukarı taşınır.</span></div>
 <div class="lj"><b style="color:var(--warn)">⚠️ DİKKAT</b><span>İlk zayıflık işareti (10 günlük ortalamanın altı, RSI hızla düşüyor…). Henüz satma, stopa sadık kal.</span></div>
 <div class="lj"><b style="color:#ff9f43">🟠 ÇIK'a yaklaşıyor</b><span>Bir ÇIK koşuluna çok az kaldı (stop, 20g ortalama, RSI&nbsp;40, −%8&nbsp;…). Henüz ÇIK değil; satış planını hazır tut.</span></div>
 <div class="lj"><b style="color:var(--warn)">💰 KÂR AL</b><span>Hedefe ulaştı ya da çok ısındı ve kârdasın: yarısını sat, kalanı kademeli stopla devam etsin.</span></div>
 <div class="lj"><b style="color:var(--down)">🚨 ÇIK</b><span>Stop kırıldı ya da grafik bozuldu: sat. Testlerde ÇIK'ı beklemeden uygulamak kaybı küçülttü.</span></div>
-<div class="sub" style="margin-top:4px">Sistem otomatik satmaz; uyarı verir, karar senin. Yatırım tavsiyesi değildir.</div></details></div><div id="sanal"></div><div id="srobot"></div></aside></div>
+<div class="sub" style="margin-top:4px">Sistem otomatik satmaz; uyarı verir, karar senin. Yatırım tavsiyesi değildir.</div></details></div><div id="sanal"></div></aside></div>
   <footer>Veri: Yahoo Finance günlük kapanışları ve TradingView hisse listesi. Seans içinde güncellenmez; her işlem günü kapanıştan sonra yenilenir. Portföy bilgileri bu sitede yer almaz.</footer>
 </div>
 <script>
@@ -1881,10 +1881,10 @@ function popAyar(){
 function placePanels(){
   const wide = innerWidth >= 1600, L = document.getElementById("side2"), R = document.getElementById("side");
   if (!L || !R) return;
-  const ids = ["hedef","lejant","srobot"];
+  const ids = ["hedef","srobot","lejant"];
   if (wide){ ids.forEach(id => { const e=document.getElementById(id); if (e && e.parentNode!==L) L.appendChild(e); }); }
   else {
-    const order = ["hold","hedef","alarm","lejant","sanal","srobot"];
+    const order = ["hold","hedef","alarm","srobot","lejant","sanal"];
     ids.forEach(id => { const e=document.getElementById(id); if (!e || e.parentNode===R) return;
       const after = order.slice(order.indexOf(id)+1).map(x=>document.getElementById(x)).find(x=>x && x.parentNode===R);
       R.insertBefore(e, after||null); });
