@@ -261,7 +261,8 @@ const TABS = [
    why:s=>s.trader.checks.map(c=>`${c[1]?"✅":"❌"} ${c[0]}: ${c[2]}`).concat([`📌 Plan: giriş ${fmt(s.trader.giris)} · stop ${fmt(s.trader.stop)} (−%${fmt(s.trader.risk,1)}) · hedef ${fmt(s.trader.hedef)} (+%${fmt(s.trader.risk*2,1)}). Hedefte yarısını sat, stopu girişe çek; kapanış 20 günlük ortalamanın altına inerse kalanı sat.`])},
   {id:"tut", descLite:"Elinde olsaydı sistemin TUT diyeceği hisseler: trendi sağlam, ÇIK / KÂR AL / DİKKAT sinyali yok.", label:"Tut listesi", scoreLabel:"⭐",
    extra:[{k:"_us", label:"Stop", get:s=>s.tut?s.tut.stop:null, cell:s=>s.tut?`<span class="down">${fmt(s.tut.stop)}</span>`:"–"},
-          {k:"_ud", label:"Stopa uzaklık", get:s=>s.tut?(s.p/s.tut.stop-1)*100:null, cell:s=>s.tut?"%"+fmt((s.p/s.tut.stop-1)*100,1):"–", cls:"hide-s"}],
+          {k:"_ud", label:"Stopa uzaklık", get:s=>s.tut?(s.p/s.tut.stop-1)*100:null, cell:s=>s.tut?"%"+fmt((s.p/s.tut.stop-1)*100,1):"–", cls:"hide-s"},
+          {k:"_cr", label:"ÇIK riski", get:s=>s.cik_risk, cell:s=>s.cik_risk==null?"–":`<span class="${s.cik_risk>=(GC&&GC.esik?GC.esik*100:99)?"down":""}">%${s.cik_risk}</span>`}],
    desc:"\"Benim hissem\" panelinin kurallarıyla, elinde olsaydı TUT kararı alacak hisseler: fiyat 10 ve 20 günlük ortalamaların üstünde (10 > 20), kademeli stopun üstünde, grafik bozulmamış, RSI 40'ın altına düşmemiş, aşırı alım/uzama yok, 1,5 haftadır yerinde saymıyor, düşüş trendi ve yüksek risk yok, günlük hacim en az 5 milyon TL. Elindeki hissenin hâlâ bu listede olması iyi işaret; listeden çıkarsa panel ne diyor, ona bak. Yeni alım için tek başına sinyal değildir (Kanıt testinde henüz sınanmadı).",
    filter:s=>s.tut, score:s=>s.tut.score,
    why:s=>s.tut.why},
@@ -341,7 +342,8 @@ const TIPS = {
   _gp:"Hacim temposu: bugünkü hacmin, günün bu saatine göre normal hacme oranı. 1'in üstü normalden yoğun.",
   _gm:"Bugün: gün içi trade için yeterli hareket (marj) olup olmadığı.",
   _rng:"10 günlük ortalama aralık: son 10 günde bir günün en yüksek ve en düşük fiyatı arasındaki ortalama yüzde fark.",
-  _lot:"Lot: sermaye ve risk ayarına göre kaç adet alınabileceği."
+  _lot:"Lot: sermaye ve risk ayarına göre kaç adet alınabileceği.",
+  _cr:"ÇIK riski: bugün alsaydın 3 gün içinde sistemin ÇIK demesi olasılığı. Geçmişte 'alınabilir, TUT' görünüp kısa sürede ÇIK'a dönen hisselerin ortak özelliklerinden her hafta yeniden öğreniliyor. Kırmızı = en riskli %20 (geçiş adaylarından elenir)."
 };
 const SCORE_TIPS = {
   al:"Puan: sinyalin gücü (kısa ortalamanın uzun ortalamayı kesmesi, hacim artışı vb.). Yüksek daha güçlü.",
@@ -841,6 +843,20 @@ function ogrenBlock(){
   return h;
 }
 let PA=null;
+let GC = null;
+fetch("gecis.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ GC=j; if (DATA && tab==="kanit") render(); }).catch(()=>{});
+function gecisBlock(){
+  if (!GC) return "";
+  const T = GC.test||{};
+  const top = (GC.dilimler||[]).slice(0,5);
+  return `<div class="wk" style="padding:14px"><h3 style="margin:0 0 6px">🔁 TUT → ÇIK geçişleri: aldıktan sonra neden hemen ÇIK geliyor?</h3>
+  <div class="sub">Son ${GC.gun_sayisi} işlem gününde "bugün alınabilir, TUT" görünen ${fmt(GC.ornek,0)} durum incelendi; <b>%${fmt(GC.cik_orani,1)}</b>'i ${GC.ufuk} gün içinde ÇIK'a döndü. Her cumartesi yeniden öğrenilir.</div>
+  <p><b>En sık nedenler:</b> ${(GC.nedenler||[]).slice(0,5).map(n=>`${esc(n.ad)} %${fmt(n.pay,0)}`).join(" · ")}</p>
+  <p><b>Önceden haber veren ölçümler</b> (5 dilimde, düşükten yükseğe ÇIK oranı):</p>
+  <table style="width:100%;font-size:12px"><tbody>${top.map(d=>`<tr><td>${esc(d.ad)}</td><td>${d.cik_orani.map((r,i)=>`<span style="padding:1px 5px;border-radius:5px;background:rgba(255,77,106,${Math.min(.6,(r||0)/100*2)})">%${r==null?"–":fmt(r,0)}</span>`).join(" ")}</td><td class="sub">sınırlar: ${d.sinirlar.map(v=>fmt(v,1)).join(" / ")}</td></tr>`).join("")}</tbody></table>
+  <p><b>Model testi</b> (eski günlerle öğrenip yeni günlerde denendi): en riskli %20'de ÇIK oranı <b>%${T.riskli_cik??"–"}</b>, diğerlerinde <b>%${T.diger_cik??"–"}</b> · 3 günlük getiri ${T.riskli_r3==null?"–":pct(T.riskli_r3,2)} / ${T.diger_r3==null?"–":pct(T.diger_r3,2)} · AUC ${T.auc??"–"}<br>
+  ${GC.kullan?"✅ İşe yarıyor: geçiş adaylarından en riskli %20 eleniyor; Tut listesinde ve adaylarda ÇIK riski görünüyor.":"⏸ Model henüz yeterince ayırt edici değil: risk sadece bilgi olarak gösteriliyor, eleme yapılmıyor."}</p></div>`;
+}
 function puanBlock(){
   if (!PA) return "";
   const ic = v=>v==null?"–":(v>0?"+":"")+v.toFixed(3);
@@ -912,7 +928,7 @@ function showKanit(){
   const icon = k => k==="umut verici"?"✅":k==="ters çalışıyor"?"❌":k==="az veri"?"…":"❔";
   const good = L.filter(([,v])=>v.karar==="umut verici").map(([,v])=>v.ad);
   const bad = L.filter(([,v])=>v.karar==="ters çalışıyor").map(([,v])=>v.ad);
-  let h = puanBlock() + ogrenBlock() + `<details class="wk"><summary><b>Ayrıntılı test tablosu</b></summary><div class="verdict" style="font-size:15px"><b>Özet:</b> ${good.length?`Kontrol grubunu yenen (umut verici ama zayıf kanıt): <b>${good.map(esc).join(", ")}</b>. `:"Hiçbir liste kontrol grubunu anlamlı şekilde yenemedi. "}${bad.length?`Ters çalışan (listedekiler ortalamadan anlamlı derecede KÖTÜ gitmiş): <b>${bad.map(esc).join(", ")}</b>. `:""}Geri kalanlar için kanıt yok: işe yarıyor da olabilir, yaramıyor da; şu anki veriyle ayırt edilemiyor.</div>
+  let h = gecisBlock() + puanBlock() + ogrenBlock() + `<details class="wk"><summary><b>Ayrıntılı test tablosu</b></summary><div class="verdict" style="font-size:15px"><b>Özet:</b> ${good.length?`Kontrol grubunu yenen (umut verici ama zayıf kanıt): <b>${good.map(esc).join(", ")}</b>. `:"Hiçbir liste kontrol grubunu anlamlı şekilde yenemedi. "}${bad.length?`Ters çalışan (listedekiler ortalamadan anlamlı derecede KÖTÜ gitmiş): <b>${bad.map(esc).join(", ")}</b>. `:""}Geri kalanlar için kanıt yok: işe yarıyor da olabilir, yaramıyor da; şu anki veriyle ayırt edilemiyor.</div>
   <div class="wk"><table><thead><tr><th></th><th>Liste</th><th>Hafta başına ort. hisse</th><th>Ertesi hafta: kontrole göre fark</th><th>t</th><th>Kontrolü geçtiği hafta</th><th>4 hafta: fark</th><th>t</th></tr></thead><tbody>`
   + L.map(([k,v])=>`<tr><td>${icon(v.karar)}</td><td><b>${esc(v.ad)}</b><div class="sub">${esc(v.karar)}</div></td><td>${fmt(v.ort_hisse,1)}</td><td>${v.fark1==null?"–":pct(v.fark1,2)}</td><td>${v.t1??"–"}</td><td>${v.hafta?v.gecti1+"/"+v.hafta:"–"}</td><td>${v.fark4==null?"–":pct(v.fark4,2)}</td><td>${v.t4??"–"}</td></tr>`).join("")
   + `</tbody></table><div class="meta">Kontrol: aynı hafta tüm likit hisselerin ortalaması (${KN.hafta} hafta, haftalık ort. ${pct(KN.kontrol_r1,2)}). Fark masraf düşülmeden (al-sat masrafı ~%${KN.maliyet}; fark bunu aşmalı). t ≥ 2,5 → umut verici (10 liste birlikte sınandığı için eşik yüksek tutuldu). 4 haftalık t, örtüşmesin diye 4 haftada bir örneklendi.</div></div>
@@ -1301,7 +1317,7 @@ function renderHold(){
     h += `<div class="row2 sub" style="gap:6px;margin:4px 0"><span>📐 Lot hesabı:</span><label style="display:flex;gap:4px;align-items:center">Sermaye <input id="h_cap" style="width:90px" inputmode="numeric" value="${TS.capital||""}" placeholder="TL"></label><label style="display:flex;gap:4px;align-items:center">Risk % <input id="h_rp" style="width:44px" inputmode="decimal" value="${TS.riskPct||1}"></label></div>`;
     if (!cands.length) h += `<div class="sub">Şu an kriterlere uyan aday yok. Bekleyip nakitte kalmak da bir seçenektir.</div>`;
     h += cands.map((a,i)=>`<div class="cand"><div class="row2"><b>${i+1}) ${symLink(a.s)} · ${fmt(a.p)} TL</b><button data-to="${esc(a.s)}" data-p="${a.p}" class="h_go">Buna geçtim</button></div>
-      <div class="sub">⭐ ${a.alinabilirlik??"–"} · günlük hareket %${a.atrp==null?"–":fmt(a.atrp,1)} · örnek stop ${fmt(a.stop)} · hedef ${fmt(a.hedef)} · en fazla 10 iş günü</div>${lotInfo(a.p, a.stop)}
+      <div class="sub">⭐ ${a.alinabilirlik??"–"}${a.cik_risk!=null?` · <span title="Geçmişte benzer hisselerin 3 gün içinde ÇIK'a dönme oranı">ÇIK riski %${a.cik_risk}</span>`:""} · günlük hareket %${a.atrp==null?"–":fmt(a.atrp,1)} · örnek stop ${fmt(a.stop)} · hedef ${fmt(a.hedef)} · en fazla 10 iş günü</div>${lotInfo(a.p, a.stop)}
       <ul>${a.why.slice(0,3).map(w=>`<li>${esc(w)}</li>`).join("")}</ul></div>`).join("");
     if (isOwner()) h += `<div class="sub">Nasıl seçildi: öğrenen katmanın şu an güvendiği listelerden (${esc(((OG&&OG.guvenilen)||[]).join(", ")||"4 haftalık sepet")}), ⭐ alınabilirlik puanına göre sıralı; riskli, düşüşte, tavanda, aşırı uzamış ve günlük hareketi %7'yi aşan çok oynak olanlar elendi, sakin ve hacimli olanlar öne alındı. Hepsini değil, birini seçeceksen puana ve hacme bak. Yatırım tavsiyesi değildir.</div>`;
   }

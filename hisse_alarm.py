@@ -369,7 +369,7 @@ def portfoy_oneri(hold, data, by, n=3):
     for i, a in enumerate(cands, 1):
         lot = int(min(cap * rp / 100 / (a["p"] - a["stop"]), cap / n / a["p"]))
         top += lot * a["p"]
-        lines.append(f"{i}) {a['s']} {a['p']:.2f} TL · {lot} lot ≈ {tl(lot * a['p'])} TL · stop {a['stop']:.2f} · hedef {a['hedef']:.2f} · ⭐ {a.get('alinabilirlik', '-')} · {', '.join(a.get('kaynak') or [])}")
+        lines.append(f"{i}) {a['s']} {a['p']:.2f} TL · {lot} lot ≈ {tl(lot * a['p'])} TL · stop {a['stop']:.2f} · hedef {a['hedef']:.2f} · ⭐ {a.get('alinabilirlik', '-')}" + (f" · ÇIK riski %{a['cik_risk']}" if a.get("cik_risk") is not None else "") + f" · {', '.join(a.get('kaynak') or [])}")
         btn.append({"text": f"➕ {a['s']} aldım", "callback_data": f"ekle:{a['s']}:{lot}"})
         hepsi.append(f"{a['s']}.{lot}")
     lines.append(f"Toplam ≈ {tl(top)} TL. Aldıklarına bas; fiyatın farklıysa: /ekle SEMBOL fiyat lot")

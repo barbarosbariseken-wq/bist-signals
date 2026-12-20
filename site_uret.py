@@ -621,7 +621,7 @@ def build_karne(by_sym):
     return {"weeks": out, "ozet": ozet}
 
 
-def candidates(stocks, n=8):
+def candidates(stocks, n=8, gecis=None):
     """'Şuna geçebilirsin' adayları: öğrenen katmanın (ogren.py) şu an güvendiği listelerden (yoksa 4 haftalık sepetten),
     riskli/düşen/aşırı uzamış/tavanda olanlar çıkarılmış, puana göre sıralı."""
     trusted = []
@@ -637,7 +637,11 @@ def candidates(stocks, n=8):
               "mom": lambda x: bool(x.get("mom")), "dip": lambda x: bool(x.get("dip")),
               "tut": lambda x: bool(x.get("tut"))}
     sources = [t for t in trusted if t in member] or ["hf"]      # öğrenen katman bir şey seçmediyse 4 haftalık sepet
+    esik = 100 * gecis["esik"] if gecis and gecis.get("kullan") else None
+
     def check(x, in_list):
+        if esik is not None and x.get("cik_risk") is not None and x["cik_risk"] >= esik:
+            return None                                # aldıktan hemen sonra ÇIK'a dönme riski yüksek (en riskli %20)
         hf = x.get("hf")
         if not hf:
             ap = (x.get("atrp") or 4) / 100
@@ -681,7 +685,7 @@ def candidates(stocks, n=8):
         why.append(f"sakinlik: günlük ortalama hareket %{x.get('atrp') or 0:.1f}, risk puanı {x['risk']['score']}, "
                    f"günlük hacim {x['hacim']:.0f} milyon TL")
         src = [k for k in sources if member[k](x)] or ["genel"]
-        res.append({"s": x["s"], "p": x["p"], "puan": hf["score"], "alinabilirlik": (x.get("buy") or {}).get("sc"), "stop": hf["stop"], "hedef": hf["target"],
+        res.append({"s": x["s"], "p": x["p"], "puan": hf["score"], "alinabilirlik": (x.get("buy") or {}).get("sc"), "cik_risk": x.get("cik_risk"), "stop": hf["stop"], "hedef": hf["target"],
                     "atrp": x.get("atrp"), "kaynak": src, "why": why})
     return res
 
@@ -760,6 +764,20 @@ def run():
             guv = json.load(f).get("guvenilen") or []
     except Exception:
         guv = []
+    # ÇIK riski: geçmişte "bugün alınabilir, TUT" görünüp 3 gün içinde ÇIK'a dönen hisselerin ortak özelliklerinden
+    # öğrenilen model (gecis_ogren.py, her cumartesi). Her hisseye 3 gün içinde ÇIK olasılığı (%) yazılır.
+    GECIS = None
+    try:
+        with open(os.path.join("docs", "gecis.json"), encoding="utf-8") as f:
+            GECIS = json.load(f)
+        from gecis_ogren import risk_of
+        for x in stocks:
+            try:
+                x["cik_risk"] = round(100 * risk_of(x, GECIS))
+            except Exception:
+                x["cik_risk"] = None
+    except Exception:
+        GECIS = None
     # TUT listesi: elinde olsa "Benim hissem" paneli TUT derdi (ÇIK / KÂR AL / DİKKAT sinyali yok) ve trend sağlam
     from tut_karar import karar
     for x in stocks:
@@ -770,7 +788,8 @@ def run():
             k = karar(x, None, None, RISK_MIN)
             if k["seviye"] == "tut":
                 x["tut"] = {"score": 0, "stop": k["stop"], "stop_neden": k["stop_neden"],
-                            "why": k["iyi"] + [f"RSI {x.get('rsi') or 0:.0f}", f"kademeli stop {k['stop']:.2f} ({k['stop_neden']})"]}
+                            "why": k["iyi"] + [f"RSI {x.get('rsi') or 0:.0f}", f"kademeli stop {k['stop']:.2f} ({k['stop_neden']})"]
+                                   + ([f"3 gün içinde ÇIK'a dönme riski %{x['cik_risk']} (geçmişteki benzer hisselere göre)"] if x.get("cik_risk") is not None else [])}
         except Exception as e:
             print("tut hesap hatası", x["s"], repr(e))
     W = ayar_oku()
@@ -795,7 +814,7 @@ def run():
                  "tavana_yakin": TAVAN_NEAR},
         "piyasa": market_summary(stocks, idx_info),
         "karne": karne,
-        "adaylar": candidates(stocks),
+        "adaylar": candidates(stocks, gecis=GECIS),
         "stocks": stocks,
     }
     os.makedirs("docs", exist_ok=True)
