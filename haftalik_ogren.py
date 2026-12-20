@@ -86,6 +86,15 @@ def indir(syms, **kw):
     return out
 
 
+def sira_uyum(tahmin_sira, getiri):
+    """Spearman: tahmin edilen sıra ile gerçek getiri sırası ne kadar uyuşuyor (1 = birebir, 0 = rastgele). scipy gerektirmez."""
+    a = pd.Series(tahmin_sira, dtype=float).rank().values
+    b = (-pd.Series(getiri, dtype=float)).rank().values
+    if len(a) < 3 or np.std(a) == 0 or np.std(b) == 0:
+        return np.nan
+    return float(np.corrcoef(a, b)[0, 1])
+
+
 def lojistik(X, y, l2=1.0, it=400, lr=0.1):
     w = np.zeros(X.shape[1]); b = 0.0
     for _ in range(it):
@@ -170,7 +179,7 @@ def main():
         r = []
         for hf, g in x.groupby("hafta"):
             sec = g.nlargest(n, "puan")
-            rc = sec["getiri"].rank(ascending=False).corr(pd.Series(range(1, len(sec) + 1), index=sec.index), method="spearman")
+            rc = sira_uyum(range(1, len(sec) + 1), sec["getiri"].values)
             r.append({"hafta": hf, "sec": sec["getiri"].mean(), "hepsi": g["getiri"].mean(), "isabet": sec["kazanan"].mean(),
                       "ilk3": sec["getiri"].iloc[:3].mean(), "son7": sec["getiri"].iloc[3:].mean(), "sira_kor": rc})
         return pd.DataFrame(r)
@@ -224,7 +233,7 @@ def main():
                 hep.append((g["Close"].iloc[min(4, len(g) - 1)] / g["Open"].iloc[0] - 1) * 100 - MASRAF)
         if r and not any(x["secim_tarihi"] == eski["secim_tarihi"] for x in gecmis):
             ts = pd.DataFrame(tek)
-            kor = float(ts["sira"].corr(ts["getiri_%"].rank(ascending=False), method="spearman")) if len(ts) > 3 else None
+            kor = sira_uyum(ts["sira"].values, ts["getiri_%"].values) if len(ts) > 3 else None
             gecmis.append({"secim_tarihi": eski["secim_tarihi"], "secim_ort_%": round(float(np.mean(r)), 2), "hepsi_ort_%": round(float(np.mean(hep)), 2), "n": len(r),
                            "ilk3_ort_%": round(float(ts[ts.sira <= 3]["getiri_%"].mean()), 2), "son7_ort_%": round(float(ts[ts.sira > 3]["getiri_%"].mean()), 2),
                            "sira_kor": None if kor is None or kor != kor else round(kor, 2), "hisseler": tek})
