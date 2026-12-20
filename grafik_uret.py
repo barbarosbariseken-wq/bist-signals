@@ -71,6 +71,19 @@ def main():
         if df is not None:
             for ts, row in df.iterrows():
                 g.append([str(pd.Timestamp(ts).date()), r(row["Open"]), r(row["High"]), r(row["Low"]), r(row["Close"]), int(row["Volume"] or 0)])
+        # gün içi mumlar resmi kapanışa varmadan bitebilir (Yahoo son dakikaları atlıyor): o günün resmi kapanışını
+        # 18:05 TRT'de bir "kapanış seansı" mumu olarak ekle, böylece 1 gün / 1 hafta grafiği sitedeki fiyatla aynı biter
+        for liste in (intra.get(t), day5.get(t)):
+            if liste and g:
+                gun_tr = pd.Timestamp(liste[-1][0], unit="s", tz="UTC").tz_convert("Europe/Istanbul")
+                gk = next((x for x in reversed(g) if x[0] == str(gun_tr.date())), None)
+                if gk and gk[4] and liste[-1][4] and abs(liste[-1][4] / gk[4] - 1) > 1e-6:
+                    t_kap = int(gun_tr.normalize().replace(hour=18, minute=5).timestamp())
+                    son = liste[-1][4]
+                    if t_kap > liste[-1][0]:
+                        liste.append([t_kap, son, max(son, gk[4]), min(son, gk[4]), gk[4], 0])
+                    else:
+                        liste[-1] = [liste[-1][0], liste[-1][1], max(liste[-1][2], gk[4]), min(liste[-1][3], gk[4]), gk[4], liste[-1][5]]
         if not g and t not in intra and t not in day5:
             continue
         with open(os.path.join(OUT, t + ".json"), "w", encoding="utf-8") as f:
