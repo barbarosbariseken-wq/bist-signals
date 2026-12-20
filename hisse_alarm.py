@@ -632,13 +632,13 @@ def check_alerts(hold, data, state):
             R = k["sr"]["R"]
             if so == "direncten_dondu":
                 msgs.append(f"🧱 {sym} dirence değdi, geçemedi: gün içi {s.get('dh', s['p']):.2f} · direnç {R['f']:.2f} ({R['g']} kez test edilmiş) · şimdi {s['p']:.2f} TL\n"
-                            f"Testte bu durumdan sonraki 5 günde hisseler ortalamadan %0,5 kötü gitti: ivme kesiliyor. Durum {names.get(lvl, lvl)}; "
-                            f"kâr {((s['p'] / h['cost'] - 1) * 100):+.1f}% · kârın bir kısmını almak düşünülebilir, kalan için stop {k['bugun_stop']:.2f}.")
+                            f"İvme kesilebilir (testte sonraki 5 gün ortalamadan %0,5 kötü), ama elindeki hissede burada çıkmakla kalmak arasında fark çıkmadı → satma, stopa güven. "
+                            f"Durum {names.get(lvl, lvl)} · kâr {((s['p'] / h['cost'] - 1) * 100):+.1f}% · stop {k['bugun_stop']:.2f}.")
             else:
                 R2 = (base.get("sr") or {}).get("R2")
                 msgs.append(f"🚀 {sym} direnci kırdı: {s['p']:.2f} TL > {R['f']:.2f}\n"
                             f"• Ne yapmalı: TUT. Testte (5.635 kırılım) kırılımdan sonra tutmak 10 günde ort. +%2,0 getirdi; kâr almak ya da hemen satmak ortalamayı düşürdü.\n"
-                            f"• Kırılan direnç ({R['f']:.2f}) artık destek. Kırılımların %43'ü 3 gün içinde bunun altına geri dönüyor (sahte kırılım); o olursa DİKKAT diyeceğim, asıl çıkış stopun ({k['bugun_stop']:.2f}).\n"
+                            f"• Kırılan direnç ({R['f']:.2f}) artık destek. Kırılımların %43'ü 3 gün içinde bunun altına geri dönüyor (sahte kırılım); o olursa ÇIK diyeceğim (testte orada çıkmak daha iyi). Stop {k['bugun_stop']:.2f}.\n"
                             + (f"• Sıradaki direnç: {R2['f']:.2f} (%{(R2['f'] / s['p'] - 1) * 100:.1f} yukarıda)" if R2 else "• Üstte yakın direnç yok"))
             prev["alarm"] = True
             olay.append("sr")

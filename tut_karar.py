@@ -41,6 +41,9 @@ def gunluk_stop(acilis, eff, atrp, cost=None):
     return round(max(eff, acilis * (1 - room / 100)), 4)
 
 
+ERKEN_CIK = ("rsi",)     # uyari_test'te "çık" çıkan 🟠 türleri; "stop" da eklenebilir (bkz. aşağıdaki not)
+
+
 def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, peak=None, acilis=None):
     out, kar, dik, iyi = [], [], [], []
     p, d1, d5, r, r5 = s["p"], s.get("d1"), s.get("d5"), s.get("rsi"), s.get("rsi5")
@@ -72,7 +75,7 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
     if not out:
         hot = []
         if target and p >= target:
-            kar.append(f"🎯 hedefine ulaştı ({target:.2f} TL): yarısını sat")
+            kar.append(f"🎯 hedefine ulaştı ({target:.2f} TL): tamamını satma; istersen yarısını sat (testte KÂR AL'da kalmak ort. +%1,3, yarısını satmak +%0,65 getirdi)")
         if r is not None and r >= 75:
             hot.append(f"RSI {r:.0f}: aşırı alım bölgesi")
         if e20 and p >= e20 * 1.15:
@@ -80,7 +83,7 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
         if st and st["r8"] >= 15 and r is not None and r5 is not None and r < r5:
             hot.append(f"8 günde %{st['r8']:.0f} yükseldi ama RSI dönmeye başladı ({r5:.0f} → {r:.0f})")
         if in_profit:
-            kar += [h + "; kârın bir kısmını al" for h in hot]
+            kar += [h + "; tamamını satma, istersen yarısını al (testte kalmak ort. +%1,3)" for h in hot]
         else:
             dik += [h + ("; kârda değilsin, stopa sadık kal" if cost else "") for h in hot]
     if not out and not kar:
@@ -91,7 +94,8 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
         if d1 is not None and d1 <= -5:
             dik.append(f"bugün %{d1:.1f}")
         elif d5 is not None and d5 <= -4:
-            dik.append(f"son 5 günde %{d5:.1f}")
+            # uyari_test: 5 günde %4+ düşüşte çıkmak, kalmaktan ort. %0,58 iyi (t -2,8) → ÇIK
+            out.append(f"son 5 günde %{d5:.1f} (testte burada çıkmak kalmaktan ort. %0,6 iyi)")
     # 🧱 destek / direnç (sr_test: 177 hisse · 3 yıl · 40 bin gün; yükseliş trendindeki hisselerde, tabana göre):
     #   • desteğin altında kapanış → sonraki 5 gün ort. -%1,1 (t -6,7)  → ÇIK
     #   • dirence değip altında kalma → sonraki 5 gün ort. -%0,5 (t -4,8) → DİKKAT (ivme kesiliyor; kâr alma düşünülebilir)
@@ -106,7 +110,8 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
     #     "kırılan direncin altına inince sat" ortalamayı az düşürüyor (-%0,2), en kötü %10'u -%11,4'ten -%7,7'ye indiriyor.
     if S and p < S["f"] and S.get("g", 1) >= 2:
         if S.get("taze"):
-            dik.append(f"↩️ sahte kırılım olabilir: kırdığı direncin ({S['f']:.2f}) altına geri döndü (kırılımların %43'ü böyle; testte sonrası 5 gün ort. -%0,1)")
+            # uyari_test (12.038 pozisyon): bu uyarıda çıkmak, kalmaktan ort. %0,41 iyi (t -3,0) → ÇIK
+            out.append(f"↩️ sahte kırılım: kırdığı direncin ({S['f']:.2f}) altına geri döndü (testte burada çıkmak kalmaktan ort. %0,4 iyi)")
             srd = "sahte_kirilim"
         else:
             out.append(f"🧱 destek {S['f']:.2f} kırıldı ({S['g']} kez test edilmiş seviye; testte kırılım sonrası 5 günde ort. -%1,1)")
@@ -117,7 +122,7 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
             iyi.append(f"🚀 direnç {R['f']:.2f} kırıldı: artık yeni destek (testte kırılımı tutmak 10 günde ort. +%2,0; satma)")
             srd = srd or "direnc_kirildi"
         elif hi >= R["f"] * (1 - pay_sr):
-            dik.append(f"🧱 direnç {R['f']:.2f}'e değdi ve altında kaldı ({R['g']} kez test edilmiş): testte sonraki 5 gün ort. -%0,5; kârın bir kısmını almak düşünülebilir")
+            dik.append(f"🧱 direnç {R['f']:.2f}'e değdi ve altında kaldı ({R['g']} kez test edilmiş): ivme kesilebilir, ama testte burada çıkmakla kalmak arasında fark yok → satma, stopa güven")
             srd = srd or "direncten_dondu"
     if s.get("tir"):
         iyi.append("son 1,5 haftadır yükseliş trendinde")
@@ -145,6 +150,16 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
             yakin.append(("destek", f"destek {S['f']:.2f}'e %{(p / S['f'] - 1) * 100:.1f} kaldı: altında kapanırsa ÇIK (testte kırılım sonrası 5 günde ort. -%1,1)"))
         if st and abs(st["r8"]) <= 3.5 and st["rng8"] <= 7 and days_held is not None and 6 <= days_held < 8:
             yakin.append(("yatay", f"{days_held} gündür yerinde sayıyor (8 günde ÇIK)"))
+    # uyari_test (12.038 pozisyon, 200 gün): 🟠 stopa yaklaştı → çıkmak ort. %0,32 iyi (t -3,1); 🟠 RSI 40'a yaklaştı → %1,1 iyi (t -3,9)
+    #   → bu ikisi artık ÇIK. Diğer 🟠'ler (20g ortalama, 5 gün -%6..-8, risk, destek) ve DİKKAT'ler: fark yok → uyarı olarak kalır, satma.
+    #   Not: "stopa yaklaştı" şimdilik ÇIK yapılmadı (kullanıcı kararı bekliyor): yüksek oynaklıktaki hissede payı %3'e kadar çıktığı için
+    #   stopu fiilen bugünkü fiyata çeker (SANFM: 6,04 → ~6,22). Sadece uyarı metninde test sonucu yazar.
+    erken = [(c_, t_) for c_, t_ in yakin if c_ in ERKEN_CIK]
+    if erken and not out:
+        out += [t_ + " (testte burada çıkmak kalmaktan iyi)" for _, t_ in erken]
+        yakin = [(c_, t_) for c_, t_ in yakin if c_ not in ERKEN_CIK]
+        seviye = "cik"
+    yakin = [(c_, t_ + (" · testte burada çıkmak kalmaktan ort. %0,3 iyi" if c_ == "stop" else "")) for c_, t_ in yakin]
     return {"seviye": seviye, "cik": out, "kar": kar, "dikkat": dik, "iyi": iyi, "yakin": [t for _, t in yakin],
             "yakin_kod": [c for c, _ in yakin], "stop": round(eff, 2), "stop_neden": why,
             "izleyen_stop": round(eff, 2), "gunluk_stop": round(gs, 2) if gs else None,
