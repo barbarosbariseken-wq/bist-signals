@@ -962,7 +962,7 @@ def izle(hold, data, state):
             continue
         kirli = kirli or c1 or c2
         try:
-            if time.time() - son_canli >= 60:
+            if time.time() - son_canli >= IZLE_SN - 1:      # site 5 sn'de bir okuyor; sunucu her turda yazar
                 canli_yaz(hold, data)
                 son_canli = time.time()
             if c1 or time.time() - son_site >= 300:

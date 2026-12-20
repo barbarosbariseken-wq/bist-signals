@@ -127,6 +127,37 @@ def rules(bars, L, idx_below_open):
             return (i, c[i]) if c[i] < L else None
         return tF(i, p)
     res["H"] = walk(tH)
+
+    # I: veriye göre birleşik okuma (açılış susturması yok):
+    #    hisse tek başına düşüyorsa (endeks yukarıdayken L'yi deldi) → anında; yoksa 5 dk kapanışını bekle:
+    #    altında kapanırsa sat; uzun alt fitille üstte kapanırsa iğne → yeni sınır iğnenin dibi
+    def walk0(trigger):
+        p = {}
+        for i in range(first, n):
+            if severe(i):
+                return (i, min(o[i], sev))
+            r = trigger(i, p)
+            if r:
+                return r
+        return None
+
+    def tI(i, p):
+        if i == first and idx_below_open is not None and not idx_below_open[i]:
+            return (i, min(o[i], L))
+        rng = h[i] - l[i]
+        if l[i] < L and c[i] >= L and rng > 0 and (min(o[i], c[i]) - l[i]) / rng >= 0.5:
+            p["sweep"] = min(p.get("sweep", 1e18), l[i])
+        if "sweep" in p:
+            return (i, c[i]) if c[i] < p["sweep"] else None
+        return (i, c[i]) if c[i] < L else None
+    res["I"] = walk0(tI)
+    res["J"] = walk0(lambda i, p: (i, c[i]) if c[i] < L else None)     # C, susturmasız
+
+    def tK(i, p):   # I'nın iğnesiz hali: endeks yukarıdaysa anında, değilse kapanış
+        if i == first and idx_below_open is not None and not idx_below_open[i]:
+            return (i, min(o[i], L))
+        return (i, c[i]) if c[i] < L else None
+    res["K"] = walk0(tK)
     return first, res
 
 
@@ -192,7 +223,7 @@ def main():
             continue
         tut = x["ertesi"]
         kr = {"hic_satma": {"ort": round(tut.mean(), 3), "medyan": round(tut.median(), 3), "satis": 0}}
-        for k in "ABCDEFGH":
+        for k in "ABCDEFGHIJK":
             sold = x[k].notna()
             r = np.where(sold, x[k], tut)
             whip = (sold & (tut > 0)).sum()

@@ -1860,13 +1860,13 @@ function popBaslat(){
   if (POP_T) return;
   const tur = async ()=>{ try { await pullServer(); popKontrol(); } catch(_){} };
   setTimeout(tur, 3000);
-  POP_T = setInterval(tur, 30000);
+  POP_T = setInterval(tur, 5000);
 }
 function popAyar(){
   const P = popGet();
   const izin = window.Notification ? Notification.permission : "yok";
   popGoster("#22c7ff", "🔔 Uyarılar açık",
-    `Site açıkken 30 saniyede bir bakıyorum. <b>Hissenin durumu değişince</b> (TUT → 🟠 / ⚠️ / 🚨 ÇIK / 💰 KÂR AL ve geri) ve robotun <b>sıkı elediği bir fırsat</b> çıkınca burada büyük bir kutu açılır, ses çalar, sekme başlığı yanıp söner.
+    `Site açıkken 5 saniyede bir bakıyorum. <b>Hissenin durumu değişince</b> (TUT → 🟠 / ⚠️ / 🚨 ÇIK / 💰 KÂR AL ve geri) ve robotun <b>sıkı elediği bir fırsat</b> çıkınca burada büyük bir kutu açılır, ses çalar, sekme başlığı yanıp söner.
      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
        <button id="pp_n" class="ghost">${izin==="granted"?"✔ Masaüstü bildirimi açık":"🖥 Masaüstü bildirimi aç"}</button>
        <button id="pp_s" class="ghost">${P.sessiz?"🔇 Ses kapalı (aç)":"🔊 Ses açık (kapat)"}</button></div>
