@@ -865,6 +865,23 @@ def firsat_tara(data, held):
     return out
 
 
+def sr_canli(sr, p, bars):
+    """🧱 Destek/direnç gün içinde de güncel kalsın: fiyat direnci kırarsa o seviye destek olur, sıradaki direnç devreye girer;
+    desteği kırarsa o seviye direnç olur, alttaki destek devreye girer (rol değişimi). Gün içi tepe/dip de gösterilir."""
+    if not sr:
+        return None
+    lv = sorted([dict(x, ad=k) for k, x in sr.items() if x], key=lambda x: x["f"])
+    ust = [x for x in lv if x["f"] > p]
+    alt = [x for x in lv if x["f"] <= p]
+    R = dict(ust[0], kirildi=ust[0]["ad"].startswith("S")) if ust else None
+    S = dict(alt[-1], kirildi=alt[-1]["ad"].startswith("R")) if alt else None
+    out = {"R": R, "S": S, "R2": ust[1] if len(ust) > 1 else None, "S2": alt[-2] if len(alt) > 1 else None}
+    if bars:
+        out["gun_tepe"] = max(b[2] for b in bars)
+        out["gun_dip"] = min(b[3] for b in bars)
+    return out
+
+
 def canli_mum(q):
     """Sürekli izlemede gelen gerçek zamanlı fiyatlardan 5 dk mum kur."""
     b = int(time.time() // 300 * 300)
@@ -943,7 +960,7 @@ def canli_yaz(hold, data):
         if h and sym in SINIR and k["seviye"] == "cik":       # Telegram'la aynı: mum kapanışı beklenirken ÇIK değil
             k["seviye"] = "dikkat"
             k["dikkat"] = ["⏳ ÇIK sınırında: 5 dk mum stopun altında kapanırsa ÇIK"] + k.get("dikkat", [])
-        out.append({"sym": sym, "tutulan": bool(h), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev,
+        out.append({"sym": sym, "tutulan": bool(h), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev, "sr": sr_canli(base.get("sr"), last, bars),
                     "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
                     "stop_neden": ("bugünkü seviye: açılış - günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k["stop_neden"]), "cik": k["cik"][:3], "kar": k["kar"][:3],
                     "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "yakin": k.get("yakin", [])[:4], "cost": h.get("cost") if h else None,
@@ -1001,8 +1018,61 @@ def main():
         with open(STATE, "w", encoding="utf-8") as f:
             json.dump(state, f, separators=(",", ":"))
     print("izlenen:", len(hold["hisseler"]), "| komut:", c1, "| durum değişti:", c2)
+    # 🤖 canlı ajanlar: veri yenilenince gün sonu işlemleri (seans dışında, günde bir kez)
+    if data and not seans_mi():
+        try:
+            import ajanlar
+            if ajanlar.gun_sonu(data, karar, data["ayar"]["risk_min"], bd_held, ajan_indir):
+                print("ajanlar: gün sonu yapıldı")
+        except Exception as e:
+            print("ajan gün sonu hatası:", repr(e)[:300])
     if os.environ.get("IZLE") == "1":
         izle(hold, data, state)
+
+
+def ajan_indir(syms):
+    """Ajanların sinyal hesabı için 1 yıllık günlük mumlar + BIST 100."""
+    import pandas as pd
+    import yfinance as yf
+    out = {}
+    for i in range(0, len(syms), 60):
+        ch = syms[i:i + 60]
+        try:
+            df = yf.download([x + ".IS" for x in ch], period="14mo", interval="1d", group_by="ticker", auto_adjust=True, progress=False, threads=True)
+        except Exception:
+            continue
+        for s_ in ch:
+            try:
+                x = df[s_ + ".IS"].dropna(subset=["Close"])
+                x.index = pd.to_datetime(x.index).tz_localize(None).normalize()
+                if len(x) > 200:
+                    out[s_] = x
+            except Exception:
+                pass
+    xu = yf.download("XU100.IS", period="14mo", interval="1d", auto_adjust=True, progress=False)
+    if isinstance(xu.columns, pd.MultiIndex):
+        xu.columns = xu.columns.get_level_values(0)
+    xu.index = pd.to_datetime(xu.index).tz_localize(None).normalize()
+    return out, (xu["Close"] if len(xu) else None)
+
+
+def ajan_seans():
+    """Seans içinde ajanların bekleyen alımları ve stopları (gerçek zamanlı fiyat); canlı değerler sadece sahibe."""
+    import ajanlar
+    syms = ajanlar.semboller()
+    if not syms:
+        return False
+    q = quotes(syms)
+    if DELAY_MIN:
+        return False
+    degisti, canli = ajanlar.seans(q, str(now().date()))
+    try:
+        secret = hmac.new(KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest()
+        sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "ajan_canli",
+                                   "p_veri": {"zaman": now().isoformat(timespec="minutes"), "ajanlar": canli}})
+    except Exception as e:
+        print("ajan canlı yazılamadı:", repr(e)[:150])
+    return degisti
 
 
 def seans_mi(pay=0):
@@ -1016,6 +1086,8 @@ def sakla(hold, state):
         json.dump(state, f, separators=(",", ":"))
     try:
         subprocess.run(["git", "add", FILE, STATE], check=False)
+        if os.path.exists(os.path.join("docs", "ajanlar.json")):
+            subprocess.run(["git", "add", os.path.join("docs", "ajanlar.json")], check=False)
         if subprocess.run(["git", "diff", "--staged", "--quiet"]).returncode != 0:
             subprocess.run(["git", "commit", "-qm", "hisse alarmı [skip ci]"], check=False)
             for _ in range(3):
@@ -1030,6 +1102,7 @@ def izle(hold, data, state):
     """Seans boyunca sürekli izleme: ~15 sn'de bir fiyat + Telegram komutları; anında uyarı.
     Bir GitHub işi en çok 6 saat sürebildiği için ~5,5 saatte çıkar; sıradaki zamanlanmış iş devralır."""
     bas, son_kayit, son_canli, son_site, kirli = time.time(), time.time(), time.time(), time.time(), False
+    son_ajan = 0
     print("sürekli izleme başladı, veri:", VERI_MODU or "?", "gecikme:", DELAY_MIN)
     while seans_mi() and time.time() - bas < 5.5 * 3600:
         time.sleep(IZLE_SN)
@@ -1047,6 +1120,9 @@ def izle(hold, data, state):
             if c1 or time.time() - son_site >= 300:
                 site_yaz(hold, data, state)
                 son_site = time.time()
+            if time.time() - son_ajan >= 60 and now().hour * 60 + now().minute >= 10 * 60 + 1:
+                son_ajan = time.time()
+                kirli = ajan_seans() or kirli
         except Exception as e:
             print("canlı/site hatası:", repr(e)[:200])
         if kirli and (c1 or time.time() - son_kayit >= 600):

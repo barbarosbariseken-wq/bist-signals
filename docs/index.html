@@ -359,6 +359,7 @@ const TABS = [
    filter:s=>s.mom, score:s=>s.mom.score, why:s=>s.mom.why},
   {id:"defter", special:true, label:"📒 Sanal işlemlerim", descLite:"Gerçek para koymadan önce alım-satımlarını burada dene. Satış fiyatını boş bırakırsan işlem açık kalır ve anlık kârını/zararını görürsün.",
    desc:"Üstte robotun dört listeyi kendi kendine denediği sanal hesaplar ve hangisinin daha tutarlı olduğu; altta senin kendi denemelerin. Kendi işlemlerinde satış fiyatını boş bırakırsan işlem açık kalır ve anlık kâr/zararı görünür."},
+  {id:"ajanlar", special:true, label:"🤖 Ajanlar", desc:"Her ajan bir alım stratejisi: kendi 100.000 TL sanal parasıyla canlıda işlem yapar (sinyal kapanışta, alış ertesi gün gerçek açılıştan, çıkış sitenin kurallarıyla). Strateji laboratuvarı her cumartesi hepsini rastgele girişe karşı sınar.", filter:()=>false},
   {id:"canli", special:true, label:"🔴 Canlı", desc:"Seans içinde elindeki hisselerin 5 dakikalık grafiği (mum ya da çizgi), oluştukça çizilir (gerçek zamanlı fiyatla; seans içinde sistem sürekli izler, bu sayfa dakikada bir kendini yeniler). Her kartta o anki fiyata göre TUT / DİKKAT / KÂR AL / ÇIK kararı, stop ve nedenleri var. Seans dışında son seansın grafiği görünür.", descLite:"Seans içinde hisselerinin canlı grafiği ve anlık kararı."},
   {id:"kanit", label:"Kanıt", special:true,
    desc:"Her liste geçmişte gerçekten işe yaradı mı? Listedeki hisseler, aynı dönemde borsadaki ortalama hisseden iyi mi gitti, buna bakar. Sistem her cumartesi bunu yeniden ölçer ve son dönemde tutarlı olan listelere güvenir."},
@@ -609,7 +610,7 @@ function render(){
     else if (t.id==="haftalik") $("desc").innerHTML = haftalikDesc();
     else { const ilk = (tx||"").split(/(?<=[.:])\s/)[0]; const kalan = (tx||"").slice(ilk.length).trim();
       $("desc").innerHTML = kalan ? `<details><summary>${esc(ilk)} <span class="sub">ayrıntı</span></summary><div style="margin-top:6px">${esc(kalan)}</div></details>` : esc(tx||""); } }
-  if (t.special){ $("tradebox").style.display="none"; if (t.id==="defter") return showDefter(); if (t.id==="canli") return showCanli(); if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
+  if (t.special){ $("tradebox").style.display="none"; if (t.id==="defter") return showDefter(); if (t.id==="canli") return showCanli(); if (t.id==="ajanlar") return showAjanlar(); if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
   $("karne").style.display="none"; $("tools").style.display=""; $("tablebox").style.display="";
   if (t.id==="hf" && isOwner()){ $("tradebox").style.display="block"; showKarne("tradebox", true); }
   else if (t.id==="trade" && isOwner()){ $("tradebox").style.display="block"; $("tradebox").innerHTML = tradePanel(); bindTrade(); } else $("tradebox").style.display="none";
@@ -983,6 +984,38 @@ function puanBlock(){
 }
 // ---------- 🔴 Canlı sekmesi ----------
 let CL_CHARTS = [], CL_SIG = null, CL_TIMER = null;
+let AJ = null;
+fetch("ajanlar.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ AJ=j; if (tab==="ajanlar") showAjanlar(); }).catch(()=>{});
+fetch("strateji_lab.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ window.SLAB=j; if (tab==="ajanlar") showAjanlar(); }).catch(()=>{});
+function showAjanlar(){
+  $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
+  const L = window.SLAB, A = (AJ && AJ.ajanlar) || {};
+  const CV = (SV && SV.ajan_canli && SV.ajan_canli.veri && SV.ajan_canli.veri.ajanlar) || {};
+  const lab = {}; ((L && L.stratejiler) || []).forEach(r=>lab[r.key]=r);
+  const keys = Object.keys(A).length ? Object.keys(A) : Object.keys(lab);
+  keys.sort((a,b)=>((lab[b]||{}).fark??-99)-((lab[a]||{}).fark??-99));
+  let h = `<div class="wk" style="padding:12px"><b>🧪 Strateji laboratuvarı</b> ${L?`<span class="sub">son ${L.gun} işlem günü · rastgele giriş (kontrol) işlem başına ${pct(L.kontrol.ort,2)}</span>`:`<span class="sub">ilk sonuç bekleniyor</span>`}
+    <div class="sub" style="margin-top:4px">${esc((L&&L.kurgu)||"")}. ✅ = kontrolden en az +0,3 puan iyi, t ≥ 2 ve dönemin iki yarısında da önde.</div>
+    ${L?`<table style="margin-top:8px"><thead><tr><th>Ajan</th><th>İşlem</th><th>İşlem başına</th><th>Kontrole göre</th><th>t</th><th>Kazanan</th><th>Durum</th></tr></thead><tbody>${(L.stratejiler||[]).map(r=>`<tr><td><b>${esc(r.ad)}</b></td><td>${r.n}</td><td>${r.ort!=null?pct(r.ort,2):"–"}</td><td>${r.fark!=null?pct(r.fark,2):"–"}</td><td>${r.t!=null?fmt(r.t,1):"–"}</td><td>${r["kazanan_%"]!=null?"%"+fmt(r["kazanan_%"],0):"–"}</td><td>${esc(r.durum)}</td></tr>`).join("")}</tbody></table>`:""}</div>`;
+  h += `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:12px;margin-top:12px">`;
+  keys.forEach(k=>{
+    const a = A[k] || {ad:(lab[k]||{}).ad||k, pozlar:[], bekleyen:[], islemler:[], ozet:null}, r = lab[k] || {}, cv = CV[k];
+    const poz = cv ? cv.pozlar : (a.pozlar||[]);
+    const pf = sy => ((DATA&&DATA.stocks.find(z=>z.s===sy))||{}).p;
+    const deg = cv ? cv.deger : (a.nakit!=null ? a.nakit + (a.pozlar||[]).reduce((t,p)=>t + p.lot*(pf(p.sym)||p.giris), 0) : 100000), get = (deg/100000-1)*100;
+    h += `<div class="wk" style="padding:12px;${r.canli?"border-color:var(--up)":""}">
+      <div class="row2"><b style="font-size:15px">${esc(a.ad||k)}</b><span>${r.canli?"✅":r.durum&&r.durum.startsWith("🟡")?"🟡":r.durum?"❌":"…"}</span></div>
+      <div class="sub">${esc(a.aciklama||(lab[k]||{}).aciklama||"")}</div>
+      <div style="margin-top:6px;font-size:20px;font-weight:800">${fmt(deg,0)} TL <span style="font-size:14px;color:${get>=0?"var(--up)":"var(--down)"}">${pct(get,2)}</span> ${cv?`<span class="sub" style="font-size:11px">canlı</span>`:""}</div>
+      <div class="sub">${a.ozet&&a.ozet.islem?`${a.ozet.islem} işlem · kazanan %${fmt(a.ozet["kazanan_%"],0)} · işlem başına ${pct(a.ozet["ort_%"],2)}`:"henüz kapanan işlem yok"}</div>
+      ${poz.length?`<div style="margin-top:6px"><b style="font-size:12.5px">Açık pozisyonlar</b>${poz.map(p=>{ const pr = p.p || ((DATA&&DATA.stocks.find(z=>z.s===p.sym))||{}).p; return `<div style="font-size:12.5px">${symLink(p.sym)} ${fmt(p.lot,0)} lot · ${fmt(p.giris)} → ${pr?fmt(pr):"–"} ${pr?`<span class="${pr>=p.giris?"up":"down"}">${pct((pr/p.giris-1)*100,1)}</span>`:""} · stop ${fmt(p.stop||Math.max(p.stop0||0,p.kilit||0))}</div>`; }).join("")}</div>`:""}
+      ${(a.bekleyen||[]).length?`<div class="sub" style="margin-top:6px">⏳ Yarın açılışta alacak: ${a.bekleyen.map(b=>symLink(b.sym)).join(", ")}</div>`:""}
+      ${(a.islemler||[]).length?`<details style="margin-top:6px"><summary class="sub">Son işlemler</summary>${a.islemler.slice(-8).reverse().map(t=>`<div style="font-size:12px">${esc(t.sym)} ${fd(t.alis_gun)} ${fmt(t.alis)} → ${fd(t.satis_gun)} ${fmt(t.satis)} <span class="${t.net>=0?"up":"down"}">${pct(t.net,1)}</span> <span class="sub">${esc(t.neden||"")}</span></div>`).join("")}</details>`:""}
+    </div>`;
+  });
+  h += `</div><div class="sub" style="margin-top:10px">Sanal işlemler; gerçek emir verilmez. Yatırım tavsiyesi değildir.</div>`;
+  $("karne").innerHTML = h;
+}
 function showCanli(){
   $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
   if (!CL_TIMER) CL_TIMER = setInterval(async ()=>{ if (tab!=="canli") return; await pullServer(); const v = SV && SV.canli; const sig = v && v.guncel; if (sig !== CL_SIG) showCanli(); }, 60000);
@@ -1040,9 +1073,10 @@ function showCanli(){
       if (x.stop) cs.createPriceLine({price:x.stop, color:"#ff4d6a", lineWidth:1, lineStyle:2, axisLabelVisible:true, title:"stop"});
       if (x.cost) cs.createPriceLine({price:x.cost, color:"#22c7ff", lineWidth:1, lineStyle:2, axisLabelVisible:true, title:"maliyet"});
       if (x.onceki) cs.createPriceLine({price:x.onceki, color:"#8594a8", lineWidth:1, lineStyle:1, axisLabelVisible:false, title:"dünkü kapanış"});
-      { const st = DATA && DATA.stocks.find(z=>z.s===x.sym); const sr = st && st.sr;
-        if (sr && sr.R) cs.createPriceLine({price:sr.R.f, color:"#ffb547", lineWidth:1, lineStyle:3, axisLabelVisible:true, title:"direnç"});
-        if (sr && sr.S) cs.createPriceLine({price:sr.S.f, color:"#a78bfa", lineWidth:1, lineStyle:3, axisLabelVisible:true, title:"destek"}); }
+      { const st = DATA && DATA.stocks.find(z=>z.s===x.sym); const sr = x.sr || (st && st.sr);   // sunucu gün içinde rol değişimini uygular
+        const ln = (z, c, t) => z && cs.createPriceLine({price:z.f, color:c, lineWidth:z.g>=3?2:1, lineStyle:z.g>=3?0:2, axisLabelVisible:true, title:`${t} (${z.g}×)`});
+        if (sr){ ln(sr.R, "#ffb547", sr.R && sr.R.kirildi ? "direnç (kırılan destek)" : "direnç"); ln(sr.R2, "#ffb54788", "direnç 2");
+                 ln(sr.S, "#a78bfa", sr.S && sr.S.kirildi ? "destek (kırılan direnç)" : "destek"); ln(sr.S2, "#a78bfa88", "destek 2"); } }
       ch.timeScale().fitContent();
     });
   });
@@ -1085,7 +1119,7 @@ function showKarne(cid, inline){
 
 function renderTabs(){
   // sade menü: kanıtı olan listeler önde; testte şu an çalışmayan/belirsiz olanlar "Arşiv"de (kapalı)
-  const G = {"defter": "Benim", "canli": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler",
+  const G = {"defter": "Benim", "canli": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler", "ajanlar": "Öneriler",
              "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer", "kanit": "Diğer",
              "tir": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta",
              "al": "Arşiv", "yatay": "Arşiv", "trade": "Arşiv", "hf": "Arşiv"};
@@ -1713,13 +1747,15 @@ async function pullCloud(force){
 }
 const kayipT = (v,d=2) => v==null?"–":`<span class="${v>0?"down":v<0?"up":""}">%${fmt(Math.abs(v),d)} ${v>0?"kayıp":v<0?"kazanç":""}</span>`;
 let SV = null;   // sunucudan (Telegram alarmı) gelen, sadece bu hesaba özel bilgi
-let PS_SIG = null;
+let PS_SIG = null, PS_ASIG = null;
 async function pullServer(){
   if (!SB_TOK) return;
   try { const r = await rpc("bist_sunucu_oku", {p_token:SB_TOK}); if (r && !r.hata){ SV = r;
     const hs = (r.alarm && r.alarm.veri && r.alarm.veri.hisseler) || [];
     if (!HOLD.sym && hs[0]) { Object.assign(HOLD, {sym:hs[0].sym, cost:hs[0].cost, date:hs[0].date, lot:hs[0].lot||null, plan:null}); saveHold(); }   // Telegram'daki hisseyi panele al
     const sig = JSON.stringify([r.alarm && r.alarm.guncel, r.ajan && r.ajan.guncel, r.canli && r.canli.veri && (r.canli.veri.hisseler||[]).map(x=>[x.sym,x.seviye,x.stop])]);
+    const asig = r.ajan_canli && r.ajan_canli.guncel;
+    if (asig !== PS_ASIG){ PS_ASIG = asig; if (tab==="ajanlar") try{ showAjanlar(); }catch(_){} }
     if (sig !== PS_SIG){ PS_SIG = sig; renderAlarm(); try{ renderAjan(); }catch(_){} if (DATA) renderHold(); }
     else if (DATA) renderHedef(); } } catch(e) {}
 }
@@ -1975,7 +2011,8 @@ function popGoster(renk, baslik, govde, sym){
   }
 }
 function popKontrol(){
-  const v = SV && SV.canli && SV.canli.veri; if (!v) return;
+  if (!SV) return;
+  const v = (SV.canli && SV.canli.veri) || {};
   const P = popGet(); P.d = P.d || {}; P.f = P.f || {};
   const bugun = todayTR();
   const LV = {cik:["🚨","ÇIK","#ff4d6a"], kar:["💰","KÂR AL","#ffb547"], dikkat:["⚠️","DİKKAT","#ffb547"], tut:["✅","TUT","#19e68c"]};
@@ -1993,6 +2030,12 @@ function popKontrol(){
        ${neden&&neden.length?`<ul style="margin:6px 0 0 16px">${neden.slice(0,3).map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}
        <div class="sub" style="margin-top:4px">Önceki durum: ${esc(((LV[(once||"").split("+")[0]]||[,"–"])[1]) + ((once||"").includes("+yakin")?" (ÇIK'a yakın)":""))}</div>`, x.sym);
   });
+  // 🤖 testten geçmiş (✅) bir ajan bugün yeni hisse aldıysa
+  { const cv = SV && SV.ajan_canli && SV.ajan_canli.veri && SV.ajan_canli.veri.ajanlar, lab = {};
+    ((window.SLAB && window.SLAB.stratejiler) || []).forEach(r=>lab[r.key]=r);
+    if (cv){ P.a = P.a || {}; Object.entries(cv).forEach(([k,v])=>{ if (!(lab[k]||{}).canli) return;
+      (v.pozlar||[]).forEach(p=>{ const id = k+":"+p.sym+":"+p.giris; if (P.a[id]) return; P.a[id] = bugun;
+        popGoster("#19e68c", `🤖 ${esc(lab[k].ad)} aldı: ${esc(p.sym)}`, `<b>${fmt(p.giris)} TL</b> · ${fmt(p.lot,0)} lot (sanal) · stop ${fmt(p.stop)}<div class="sub" style="margin-top:4px">Bu ajan testten geçti: işlem başına kontrolden ${pct(lab[k].fark,2)} iyi (t ${fmt(lab[k].t,1)}). Sanal işlem; yatırım tavsiyesi değildir.</div>`, p.sym); }); }); } }
   if (P.f.gun !== bugun) P.f = {gun: bugun, s: []};
   (v.firsat||[]).forEach(f=>{
     if (P.f.s.includes(f.sym)) return;

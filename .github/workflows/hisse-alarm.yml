@@ -47,6 +47,7 @@ jobs:
           git config user.email "bist-bot@users.noreply.github.com"
           git add hisse.enc
           [ -f uyari_durum.json ] && git add uyari_durum.json || true
+          [ -f docs/ajanlar.json ] && git add docs/ajanlar.json || true
           if ! git diff --staged --quiet; then
             git commit -m "hisse alarmı [skip ci]"
             for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
