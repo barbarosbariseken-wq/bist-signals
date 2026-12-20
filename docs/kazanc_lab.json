@@ -1,0 +1,2462 @@
+{
+ "guncel": "2026-12-20",
+ "donem": [
+  "2025-01-06",
+  "2025-12-26",
+  "2026-12-18"
+ ],
+ "kiyas": {
+  "ilk": {
+   "bist100_%": 12.0,
+   "tum_likit_%": 25.4
+  },
+  "ikinci": {
+   "bist100_%": -2.5,
+   "tum_likit_%": -36.4
+  },
+  "tum": {
+   "bist100_%": 9.2,
+   "tum_likit_%": -20.3
+  }
+ },
+ "secilen": {
+  "N": 3,
+  "L": 20,
+  "stop": null,
+  "agirlik": "esit",
+  "ilk": {
+   "toplam_%": 821.8,
+   "yillik_%": 864.6,
+   "max_dusus_%": -31.1,
+   "kazanan_hafta_%": 60.0,
+   "hafta": 50
+  },
+  "ikinci": {
+   "toplam_%": -65.8,
+   "yillik_%": -66.4,
+   "max_dusus_%": -90.0,
+   "kazanan_hafta_%": 51.0,
+   "hafta": 51
+  },
+  "tum": {
+   "toplam_%": 212.3,
+   "yillik_%": 78.8,
+   "max_dusus_%": -90.0,
+   "kazanan_hafta_%": 55.0,
+   "hafta": 101
+  },
+  "egri": [
+   [
+    "2025-01-06",
+    1.0
+   ],
+   [
+    "2025-01-13",
+    0.9793
+   ],
+   [
+    "2025-01-20",
+    1.0835
+   ],
+   [
+    "2025-01-27",
+    1.1793
+   ],
+   [
+    "2025-02-03",
+    1.1756
+   ],
+   [
+    "2025-02-10",
+    1.5394
+   ],
+   [
+    "2025-02-17",
+    1.5168
+   ],
+   [
+    "2025-02-24",
+    1.9243
+   ],
+   [
+    "2025-03-03",
+    2.1713
+   ],
+   [
+    "2025-03-10",
+    2.07
+   ],
+   [
+    "2025-03-17",
+    2.2042
+   ],
+   [
+    "2025-03-24",
+    1.6943
+   ],
+   [
+    "2025-04-02",
+    2.0708
+   ],
+   [
+    "2025-04-09",
+    2.2091
+   ],
+   [
+    "2025-04-16",
+    1.9638
+   ],
+   [
+    "2025-04-24",
+    2.7716
+   ],
+   [
+    "2025-05-02",
+    3.8952
+   ],
+   [
+    "2025-05-09",
+    4.1298
+   ],
+   [
+    "2025-05-16",
+    3.6083
+   ],
+   [
+    "2025-05-26",
+    3.1665
+   ],
+   [
+    "2025-06-02",
+    3.474
+   ],
+   [
+    "2025-06-11",
+    4.1601
+   ],
+   [
+    "2025-06-18",
+    4.6604
+   ],
+   [
+    "2025-06-25",
+    5.3104
+   ],
+   [
+    "2025-07-02",
+    4.9957
+   ],
+   [
+    "2025-07-09",
+    4.8498
+   ],
+   [
+    "2025-07-17",
+    5.5837
+   ],
+   [
+    "2025-07-24",
+    4.4799
+   ],
+   [
+    "2025-07-31",
+    4.2679
+   ],
+   [
+    "2025-08-07",
+    4.9336
+   ],
+   [
+    "2025-08-14",
+    4.6577
+   ],
+   [
+    "2025-08-21",
+    5.0491
+   ],
+   [
+    "2025-08-28",
+    4.9307
+   ],
+   [
+    "2025-09-04",
+    4.7391
+   ],
+   [
+    "2025-09-11",
+    4.5859
+   ],
+   [
+    "2025-09-18",
+    5.6633
+   ],
+   [
+    "2025-09-25",
+    6.898
+   ],
+   [
+    "2025-10-02",
+    8.429
+   ],
+   [
+    "2025-10-09",
+    8.868
+   ],
+   [
+    "2025-10-16",
+    8.3733
+   ],
+   [
+    "2025-10-23",
+    9.3644
+   ],
+   [
+    "2025-10-31",
+    8.9088
+   ],
+   [
+    "2025-11-07",
+    8.8201
+   ],
+   [
+    "2025-11-14",
+    7.4066
+   ],
+   [
+    "2025-11-21",
+    7.3449
+   ],
+   [
+    "2025-11-28",
+    7.1895
+   ],
+   [
+    "2025-12-05",
+    7.5656
+   ],
+   [
+    "2025-12-12",
+    8.706
+   ],
+   [
+    "2025-12-19",
+    8.0904
+   ],
+   [
+    "2025-12-29",
+    9.0938
+   ],
+   [
+    "2026-01-06",
+    9.6522
+   ],
+   [
+    "2026-01-13",
+    8.685
+   ],
+   [
+    "2026-01-20",
+    8.602
+   ],
+   [
+    "2026-01-27",
+    9.5266
+   ],
+   [
+    "2026-02-03",
+    10.2299
+   ],
+   [
+    "2026-02-10",
+    10.8955
+   ],
+   [
+    "2026-02-17",
+    10.2695
+   ],
+   [
+    "2026-02-24",
+    9.9001
+   ],
+   [
+    "2026-03-03",
+    11.0622
+   ],
+   [
+    "2026-03-10",
+    12.9238
+   ],
+   [
+    "2026-03-17",
+    13.6748
+   ],
+   [
+    "2026-03-25",
+    13.9202
+   ],
+   [
+    "2026-04-01",
+    14.4963
+   ],
+   [
+    "2026-04-08",
+    14.9321
+   ],
+   [
+    "2026-04-15",
+    15.739
+   ],
+   [
+    "2026-04-22",
+    16.4176
+   ],
+   [
+    "2026-04-30",
+    16.2323
+   ],
+   [
+    "2026-05-08",
+    16.5305
+   ],
+   [
+    "2026-05-15",
+    18.6561
+   ],
+   [
+    "2026-05-25",
+    19.6578
+   ],
+   [
+    "2026-06-04",
+    23.4335
+   ],
+   [
+    "2026-06-11",
+    24.2533
+   ],
+   [
+    "2026-06-18",
+    27.5503
+   ],
+   [
+    "2026-06-25",
+    25.9632
+   ],
+   [
+    "2026-07-02",
+    26.7416
+   ],
+   [
+    "2026-07-09",
+    25.374
+   ],
+   [
+    "2026-07-17",
+    26.6191
+   ],
+   [
+    "2026-07-24",
+    29.5892
+   ],
+   [
+    "2026-07-31",
+    28.2768
+   ],
+   [
+    "2026-08-07",
+    29.1288
+   ],
+   [
+    "2026-08-14",
+    27.7807
+   ],
+   [
+    "2026-08-21",
+    27.8102
+   ],
+   [
+    "2026-08-28",
+    29.1108
+   ],
+   [
+    "2026-09-04",
+    20.1468
+   ],
+   [
+    "2026-09-11",
+    18.5741
+   ],
+   [
+    "2026-09-18",
+    13.3983
+   ],
+   [
+    "2026-09-25",
+    10.9022
+   ],
+   [
+    "2026-10-02",
+    9.4779
+   ],
+   [
+    "2026-10-09",
+    9.763
+   ],
+   [
+    "2026-10-16",
+    8.5677
+   ],
+   [
+    "2026-10-23",
+    6.5611
+   ],
+   [
+    "2026-11-02",
+    5.3761
+   ],
+   [
+    "2026-11-09",
+    5.2951
+   ],
+   [
+    "2026-11-16",
+    5.5106
+   ],
+   [
+    "2026-11-23",
+    5.0248
+   ],
+   [
+    "2026-11-30",
+    4.6283
+   ],
+   [
+    "2026-12-07",
+    3.964
+   ],
+   [
+    "2026-12-14",
+    3.8687
+   ]
+  ]
+ },
+ "mevcut_ayar": {
+  "N": 5,
+  "L": 60,
+  "stop": 2.0,
+  "agirlik": "esit",
+  "ilk": {
+   "toplam_%": 389.2,
+   "yillik_%": 405.3,
+   "max_dusus_%": -21.4,
+   "kazanan_hafta_%": 70.0,
+   "hafta": 50
+  },
+  "ikinci": {
+   "toplam_%": 10.7,
+   "yillik_%": 10.9,
+   "max_dusus_%": -44.3,
+   "kazanan_hafta_%": 49.0,
+   "hafta": 51
+  },
+  "tum": {
+   "toplam_%": 440.8,
+   "yillik_%": 136.6,
+   "max_dusus_%": -44.3,
+   "kazanan_hafta_%": 59.0,
+   "hafta": 101
+  },
+  "egri": [
+   [
+    "2025-01-06",
+    1.0
+   ],
+   [
+    "2025-01-13",
+    0.9881
+   ],
+   [
+    "2025-01-20",
+    1.0503
+   ],
+   [
+    "2025-01-27",
+    1.1251
+   ],
+   [
+    "2025-02-03",
+    1.0858
+   ],
+   [
+    "2025-02-10",
+    1.2668
+   ],
+   [
+    "2025-02-17",
+    1.2442
+   ],
+   [
+    "2025-02-24",
+    1.375
+   ],
+   [
+    "2025-03-03",
+    1.5208
+   ],
+   [
+    "2025-03-10",
+    1.5657
+   ],
+   [
+    "2025-03-17",
+    1.6925
+   ],
+   [
+    "2025-03-24",
+    1.6456
+   ],
+   [
+    "2025-04-02",
+    1.8941
+   ],
+   [
+    "2025-04-09",
+    1.9349
+   ],
+   [
+    "2025-04-16",
+    1.9862
+   ],
+   [
+    "2025-04-24",
+    2.095
+   ],
+   [
+    "2025-05-02",
+    2.2787
+   ],
+   [
+    "2025-05-09",
+    2.4708
+   ],
+   [
+    "2025-05-16",
+    2.5442
+   ],
+   [
+    "2025-05-26",
+    2.6632
+   ],
+   [
+    "2025-06-02",
+    2.5415
+   ],
+   [
+    "2025-06-11",
+    2.7441
+   ],
+   [
+    "2025-06-18",
+    2.9212
+   ],
+   [
+    "2025-06-25",
+    3.0031
+   ],
+   [
+    "2025-07-02",
+    2.8185
+   ],
+   [
+    "2025-07-09",
+    2.8493
+   ],
+   [
+    "2025-07-17",
+    3.0496
+   ],
+   [
+    "2025-07-24",
+    3.2614
+   ],
+   [
+    "2025-07-31",
+    3.4819
+   ],
+   [
+    "2025-08-07",
+    3.6793
+   ],
+   [
+    "2025-08-14",
+    4.0307
+   ],
+   [
+    "2025-08-21",
+    4.5883
+   ],
+   [
+    "2025-08-28",
+    4.3411
+   ],
+   [
+    "2025-09-04",
+    4.4641
+   ],
+   [
+    "2025-09-11",
+    4.3176
+   ],
+   [
+    "2025-09-18",
+    4.1596
+   ],
+   [
+    "2025-09-25",
+    4.4146
+   ],
+   [
+    "2025-10-02",
+    4.8573
+   ],
+   [
+    "2025-10-09",
+    4.9737
+   ],
+   [
+    "2025-10-16",
+    4.2857
+   ],
+   [
+    "2025-10-23",
+    4.5921
+   ],
+   [
+    "2025-10-31",
+    4.8379
+   ],
+   [
+    "2025-11-07",
+    4.5903
+   ],
+   [
+    "2025-11-14",
+    4.1475
+   ],
+   [
+    "2025-11-21",
+    4.13
+   ],
+   [
+    "2025-11-28",
+    4.1949
+   ],
+   [
+    "2025-12-05",
+    4.4742
+   ],
+   [
+    "2025-12-12",
+    4.5571
+   ],
+   [
+    "2025-12-19",
+    5.1933
+   ],
+   [
+    "2025-12-29",
+    5.0346
+   ],
+   [
+    "2026-01-06",
+    5.5316
+   ],
+   [
+    "2026-01-13",
+    5.2906
+   ],
+   [
+    "2026-01-20",
+    4.5671
+   ],
+   [
+    "2026-01-27",
+    4.7175
+   ],
+   [
+    "2026-02-03",
+    5.2142
+   ],
+   [
+    "2026-02-10",
+    5.0409
+   ],
+   [
+    "2026-02-17",
+    4.754
+   ],
+   [
+    "2026-02-24",
+    4.4297
+   ],
+   [
+    "2026-03-03",
+    4.8108
+   ],
+   [
+    "2026-03-10",
+    5.0013
+   ],
+   [
+    "2026-03-17",
+    5.2438
+   ],
+   [
+    "2026-03-25",
+    5.5141
+   ],
+   [
+    "2026-04-01",
+    5.8806
+   ],
+   [
+    "2026-04-08",
+    5.9641
+   ],
+   [
+    "2026-04-15",
+    6.0416
+   ],
+   [
+    "2026-04-22",
+    5.9432
+   ],
+   [
+    "2026-04-30",
+    6.0034
+   ],
+   [
+    "2026-05-08",
+    5.7679
+   ],
+   [
+    "2026-05-15",
+    5.3848
+   ],
+   [
+    "2026-05-25",
+    5.4035
+   ],
+   [
+    "2026-06-04",
+    6.1441
+   ],
+   [
+    "2026-06-11",
+    6.3938
+   ],
+   [
+    "2026-06-18",
+    7.2391
+   ],
+   [
+    "2026-06-25",
+    6.7451
+   ],
+   [
+    "2026-07-02",
+    7.0955
+   ],
+   [
+    "2026-07-09",
+    6.8514
+   ],
+   [
+    "2026-07-17",
+    8.0021
+   ],
+   [
+    "2026-07-24",
+    8.3624
+   ],
+   [
+    "2026-07-31",
+    8.6379
+   ],
+   [
+    "2026-08-07",
+    9.2105
+   ],
+   [
+    "2026-08-14",
+    9.2515
+   ],
+   [
+    "2026-08-21",
+    9.1252
+   ],
+   [
+    "2026-08-28",
+    9.6473
+   ],
+   [
+    "2026-09-04",
+    8.6382
+   ],
+   [
+    "2026-09-11",
+    7.9079
+   ],
+   [
+    "2026-09-18",
+    7.2054
+   ],
+   [
+    "2026-09-25",
+    7.3053
+   ],
+   [
+    "2026-10-02",
+    6.9249
+   ],
+   [
+    "2026-10-09",
+    7.0346
+   ],
+   [
+    "2026-10-16",
+    6.5417
+   ],
+   [
+    "2026-10-23",
+    6.1344
+   ],
+   [
+    "2026-11-02",
+    5.8501
+   ],
+   [
+    "2026-11-09",
+    5.9511
+   ],
+   [
+    "2026-11-16",
+    5.9496
+   ],
+   [
+    "2026-11-23",
+    5.6519
+   ],
+   [
+    "2026-11-30",
+    5.6681
+   ],
+   [
+    "2026-12-07",
+    5.3857
+   ],
+   [
+    "2026-12-14",
+    5.4455
+   ]
+  ]
+ },
+ "ikinci_yari_en_iyi5": [
+  {
+   "N": 3,
+   "L": 120,
+   "stop": 2.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 286.4,
+    "yillik_%": 297.2,
+    "max_dusus_%": -20.5,
+    "kazanan_hafta_%": 64.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 249.2,
+    "yillik_%": 256.4,
+    "max_dusus_%": -34.3,
+    "kazanan_hafta_%": 63.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 1230.0,
+    "yillik_%": 274.5,
+    "max_dusus_%": -34.3,
+    "kazanan_hafta_%": 62.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 120,
+   "stop": 2.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 256.1,
+    "yillik_%": 265.4,
+    "max_dusus_%": -20.1,
+    "kazanan_hafta_%": 56.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 218.3,
+    "yillik_%": 224.3,
+    "max_dusus_%": -38.7,
+    "kazanan_hafta_%": 61.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 1012.1,
+    "yillik_%": 241.8,
+    "max_dusus_%": -38.7,
+    "kazanan_hafta_%": 58.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 120,
+   "stop": 3.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 264.2,
+    "yillik_%": 274.0,
+    "max_dusus_%": -22.1,
+    "kazanan_hafta_%": 62.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 212.4,
+    "yillik_%": 218.3,
+    "max_dusus_%": -40.0,
+    "kazanan_hafta_%": 63.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 1018.2,
+    "yillik_%": 242.7,
+    "max_dusus_%": -40.0,
+    "kazanan_hafta_%": 61.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 120,
+   "stop": 3.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 238.5,
+    "yillik_%": 247.0,
+    "max_dusus_%": -21.5,
+    "kazanan_hafta_%": 52.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 197.3,
+    "yillik_%": 202.6,
+    "max_dusus_%": -42.6,
+    "kazanan_hafta_%": 61.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 883.7,
+    "yillik_%": 221.0,
+    "max_dusus_%": -42.6,
+    "kazanan_hafta_%": 56.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 120,
+   "stop": 2.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 150.1,
+    "yillik_%": 154.8,
+    "max_dusus_%": -16.6,
+    "kazanan_hafta_%": 56.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 144.9,
+    "yillik_%": 148.5,
+    "max_dusus_%": -40.0,
+    "kazanan_hafta_%": 65.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 495.2,
+    "yillik_%": 148.5,
+    "max_dusus_%": -40.0,
+    "kazanan_hafta_%": 60.0,
+    "hafta": 101
+   }
+  }
+ ],
+ "tum_ayarlar": [
+  {
+   "N": 3,
+   "L": 20,
+   "stop": null,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 821.8,
+    "yillik_%": 864.6,
+    "max_dusus_%": -31.1,
+    "kazanan_hafta_%": 60.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": -65.8,
+    "yillik_%": -66.4,
+    "max_dusus_%": -90.0,
+    "kazanan_hafta_%": 51.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 212.3,
+    "yillik_%": 78.8,
+    "max_dusus_%": -90.0,
+    "kazanan_hafta_%": 55.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 20,
+   "stop": 2.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 679.8,
+    "yillik_%": 713.2,
+    "max_dusus_%": -27.0,
+    "kazanan_hafta_%": 56.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 13.7,
+    "yillik_%": 13.9,
+    "max_dusus_%": -61.3,
+    "kazanan_hafta_%": 49.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 744.2,
+    "yillik_%": 196.9,
+    "max_dusus_%": -61.3,
+    "kazanan_hafta_%": 52.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 20,
+   "stop": 3.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 636.8,
+    "yillik_%": 667.4,
+    "max_dusus_%": -27.1,
+    "kazanan_hafta_%": 56.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 12.0,
+    "yillik_%": 12.2,
+    "max_dusus_%": -61.9,
+    "kazanan_hafta_%": 49.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 685.9,
+    "yillik_%": 186.3,
+    "max_dusus_%": -61.9,
+    "kazanan_hafta_%": 52.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 20,
+   "stop": null,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 531.3,
+    "yillik_%": 555.5,
+    "max_dusus_%": -28.2,
+    "kazanan_hafta_%": 66.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": -50.2,
+    "yillik_%": -50.8,
+    "max_dusus_%": -83.6,
+    "kazanan_hafta_%": 55.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 214.2,
+    "yillik_%": 79.3,
+    "max_dusus_%": -83.6,
+    "kazanan_hafta_%": 60.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 20,
+   "stop": 2.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 517.3,
+    "yillik_%": 540.7,
+    "max_dusus_%": -21.9,
+    "kazanan_hafta_%": 58.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 6.9,
+    "yillik_%": 7.1,
+    "max_dusus_%": -62.5,
+    "kazanan_hafta_%": 49.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 535.9,
+    "yillik_%": 157.0,
+    "max_dusus_%": -62.5,
+    "kazanan_hafta_%": 53.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 60,
+   "stop": null,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 499.8,
+    "yillik_%": 522.1,
+    "max_dusus_%": -29.3,
+    "kazanan_hafta_%": 70.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 116.6,
+    "yillik_%": 119.3,
+    "max_dusus_%": -49.2,
+    "kazanan_hafta_%": 63.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 1199.4,
+    "yillik_%": 270.0,
+    "max_dusus_%": -49.2,
+    "kazanan_hafta_%": 66.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 20,
+   "stop": 3.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 474.1,
+    "yillik_%": 494.9,
+    "max_dusus_%": -22.0,
+    "kazanan_hafta_%": 58.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 5.0,
+    "yillik_%": 5.1,
+    "max_dusus_%": -63.2,
+    "kazanan_hafta_%": 49.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 480.5,
+    "yillik_%": 145.3,
+    "max_dusus_%": -63.2,
+    "kazanan_hafta_%": 53.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 60,
+   "stop": null,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 475.9,
+    "yillik_%": 496.8,
+    "max_dusus_%": -27.1,
+    "kazanan_hafta_%": 66.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 36.9,
+    "yillik_%": 37.6,
+    "max_dusus_%": -52.5,
+    "kazanan_hafta_%": 53.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 676.9,
+    "yillik_%": 184.6,
+    "max_dusus_%": -52.5,
+    "kazanan_hafta_%": 59.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 60,
+   "stop": null,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 465.6,
+    "yillik_%": 486.0,
+    "max_dusus_%": -24.8,
+    "kazanan_hafta_%": 64.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 43.3,
+    "yillik_%": 44.2,
+    "max_dusus_%": -52.8,
+    "kazanan_hafta_%": 53.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 701.6,
+    "yillik_%": 189.2,
+    "max_dusus_%": -52.8,
+    "kazanan_hafta_%": 58.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 60,
+   "stop": null,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 463.5,
+    "yillik_%": 483.7,
+    "max_dusus_%": -32.9,
+    "kazanan_hafta_%": 62.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 109.9,
+    "yillik_%": 112.4,
+    "max_dusus_%": -48.1,
+    "kazanan_hafta_%": 59.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 1085.3,
+    "yillik_%": 253.1,
+    "max_dusus_%": -48.1,
+    "kazanan_hafta_%": 60.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 20,
+   "stop": null,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 419.5,
+    "yillik_%": 437.3,
+    "max_dusus_%": -31.4,
+    "kazanan_hafta_%": 62.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": -66.8,
+    "yillik_%": -67.4,
+    "max_dusus_%": -90.3,
+    "kazanan_hafta_%": 51.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 69.6,
+    "yillik_%": 30.9,
+    "max_dusus_%": -90.3,
+    "kazanan_hafta_%": 56.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 20,
+   "stop": 2.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 404.7,
+    "yillik_%": 421.6,
+    "max_dusus_%": -19.4,
+    "kazanan_hafta_%": 52.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": -22.2,
+    "yillik_%": -22.5,
+    "max_dusus_%": -59.9,
+    "kazanan_hafta_%": 43.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 292.7,
+    "yillik_%": 100.9,
+    "max_dusus_%": -59.9,
+    "kazanan_hafta_%": 48.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 60,
+   "stop": 3.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 392.8,
+    "yillik_%": 409.1,
+    "max_dusus_%": -20.8,
+    "kazanan_hafta_%": 70.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 12.8,
+    "yillik_%": 13.1,
+    "max_dusus_%": -42.6,
+    "kazanan_hafta_%": 47.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 455.2,
+    "yillik_%": 139.8,
+    "max_dusus_%": -42.6,
+    "kazanan_hafta_%": 58.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 60,
+   "stop": 2.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 389.2,
+    "yillik_%": 405.3,
+    "max_dusus_%": -21.4,
+    "kazanan_hafta_%": 70.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 10.7,
+    "yillik_%": 10.9,
+    "max_dusus_%": -44.3,
+    "kazanan_hafta_%": 49.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 440.8,
+    "yillik_%": 136.6,
+    "max_dusus_%": -44.3,
+    "kazanan_hafta_%": 59.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 60,
+   "stop": 2.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 382.5,
+    "yillik_%": 398.2,
+    "max_dusus_%": -21.1,
+    "kazanan_hafta_%": 64.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 106.2,
+    "yillik_%": 108.6,
+    "max_dusus_%": -38.4,
+    "kazanan_hafta_%": 53.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 893.4,
+    "yillik_%": 222.6,
+    "max_dusus_%": -38.4,
+    "kazanan_hafta_%": 58.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 20,
+   "stop": 3.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 381.4,
+    "yillik_%": 397.1,
+    "max_dusus_%": -18.9,
+    "kazanan_hafta_%": 52.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": -23.5,
+    "yillik_%": -23.9,
+    "max_dusus_%": -60.2,
+    "kazanan_hafta_%": 41.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 268.1,
+    "yillik_%": 94.4,
+    "max_dusus_%": -60.2,
+    "kazanan_hafta_%": 47.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 20,
+   "stop": null,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 377.3,
+    "yillik_%": 392.8,
+    "max_dusus_%": -28.2,
+    "kazanan_hafta_%": 66.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": -40.9,
+    "yillik_%": -41.4,
+    "max_dusus_%": -82.8,
+    "kazanan_hafta_%": 59.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 181.2,
+    "yillik_%": 69.5,
+    "max_dusus_%": -82.8,
+    "kazanan_hafta_%": 62.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 60,
+   "stop": 3.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 359.7,
+    "yillik_%": 374.2,
+    "max_dusus_%": -21.2,
+    "kazanan_hafta_%": 64.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 96.3,
+    "yillik_%": 98.4,
+    "max_dusus_%": -42.2,
+    "kazanan_hafta_%": 51.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 800.9,
+    "yillik_%": 207.0,
+    "max_dusus_%": -42.2,
+    "kazanan_hafta_%": 57.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 60,
+   "stop": 2.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 338.3,
+    "yillik_%": 351.7,
+    "max_dusus_%": -18.7,
+    "kazanan_hafta_%": 66.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 104.7,
+    "yillik_%": 107.1,
+    "max_dusus_%": -34.2,
+    "kazanan_hafta_%": 57.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 796.0,
+    "yillik_%": 206.1,
+    "max_dusus_%": -34.2,
+    "kazanan_hafta_%": 61.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 60,
+   "stop": 3.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 308.9,
+    "yillik_%": 320.8,
+    "max_dusus_%": -18.7,
+    "kazanan_hafta_%": 64.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 92.0,
+    "yillik_%": 94.1,
+    "max_dusus_%": -38.4,
+    "kazanan_hafta_%": 55.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 684.0,
+    "yillik_%": 186.0,
+    "max_dusus_%": -38.4,
+    "kazanan_hafta_%": 59.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 60,
+   "stop": 3.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 296.2,
+    "yillik_%": 307.5,
+    "max_dusus_%": -23.1,
+    "kazanan_hafta_%": 68.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 16.5,
+    "yillik_%": 16.8,
+    "max_dusus_%": -44.0,
+    "kazanan_hafta_%": 51.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 361.2,
+    "yillik_%": 118.1,
+    "max_dusus_%": -44.0,
+    "kazanan_hafta_%": 59.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 120,
+   "stop": 2.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 286.4,
+    "yillik_%": 297.2,
+    "max_dusus_%": -20.5,
+    "kazanan_hafta_%": 64.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 249.2,
+    "yillik_%": 256.4,
+    "max_dusus_%": -34.3,
+    "kazanan_hafta_%": 63.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 1230.0,
+    "yillik_%": 274.5,
+    "max_dusus_%": -34.3,
+    "kazanan_hafta_%": 62.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 60,
+   "stop": 2.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 283.9,
+    "yillik_%": 294.6,
+    "max_dusus_%": -25.7,
+    "kazanan_hafta_%": 70.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 17.7,
+    "yillik_%": 18.0,
+    "max_dusus_%": -44.2,
+    "kazanan_hafta_%": 49.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 351.5,
+    "yillik_%": 115.8,
+    "max_dusus_%": -44.2,
+    "kazanan_hafta_%": 59.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 20,
+   "stop": 2.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 272.0,
+    "yillik_%": 282.1,
+    "max_dusus_%": -20.0,
+    "kazanan_hafta_%": 60.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": -26.4,
+    "yillik_%": -26.8,
+    "max_dusus_%": -57.9,
+    "kazanan_hafta_%": 39.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 173.4,
+    "yillik_%": 67.1,
+    "max_dusus_%": -57.9,
+    "kazanan_hafta_%": 50.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 10,
+   "L": 60,
+   "stop": 2.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 261.5,
+    "yillik_%": 271.1,
+    "max_dusus_%": -11.3,
+    "kazanan_hafta_%": 70.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": -2.2,
+    "yillik_%": -2.2,
+    "max_dusus_%": -43.0,
+    "kazanan_hafta_%": 45.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 264.3,
+    "yillik_%": 93.4,
+    "max_dusus_%": -43.0,
+    "kazanan_hafta_%": 57.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 120,
+   "stop": 3.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 264.2,
+    "yillik_%": 274.0,
+    "max_dusus_%": -22.1,
+    "kazanan_hafta_%": 62.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 212.4,
+    "yillik_%": 218.3,
+    "max_dusus_%": -40.0,
+    "kazanan_hafta_%": 63.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 1018.2,
+    "yillik_%": 242.7,
+    "max_dusus_%": -40.0,
+    "kazanan_hafta_%": 61.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 120,
+   "stop": 2.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 256.1,
+    "yillik_%": 265.4,
+    "max_dusus_%": -20.1,
+    "kazanan_hafta_%": 56.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 218.3,
+    "yillik_%": 224.3,
+    "max_dusus_%": -38.7,
+    "kazanan_hafta_%": 61.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 1012.1,
+    "yillik_%": 241.8,
+    "max_dusus_%": -38.7,
+    "kazanan_hafta_%": 58.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 10,
+   "L": 60,
+   "stop": 3.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 249.9,
+    "yillik_%": 259.0,
+    "max_dusus_%": -11.8,
+    "kazanan_hafta_%": 68.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": -0.4,
+    "yillik_%": -0.4,
+    "max_dusus_%": -41.8,
+    "kazanan_hafta_%": 45.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 258.5,
+    "yillik_%": 91.8,
+    "max_dusus_%": -41.8,
+    "kazanan_hafta_%": 56.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 20,
+   "stop": 3.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 247.6,
+    "yillik_%": 256.6,
+    "max_dusus_%": -19.0,
+    "kazanan_hafta_%": 58.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": -27.3,
+    "yillik_%": -27.7,
+    "max_dusus_%": -58.0,
+    "kazanan_hafta_%": 39.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 152.4,
+    "yillik_%": 60.4,
+    "max_dusus_%": -58.0,
+    "kazanan_hafta_%": 49.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 120,
+   "stop": 3.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 238.5,
+    "yillik_%": 247.0,
+    "max_dusus_%": -21.5,
+    "kazanan_hafta_%": 52.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 197.3,
+    "yillik_%": 202.6,
+    "max_dusus_%": -42.6,
+    "kazanan_hafta_%": 61.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 883.7,
+    "yillik_%": 221.0,
+    "max_dusus_%": -42.6,
+    "kazanan_hafta_%": 56.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 10,
+   "L": 120,
+   "stop": 2.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 217.8,
+    "yillik_%": 225.4,
+    "max_dusus_%": -12.3,
+    "kazanan_hafta_%": 68.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 70.2,
+    "yillik_%": 71.7,
+    "max_dusus_%": -31.1,
+    "kazanan_hafta_%": 63.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 470.9,
+    "yillik_%": 143.2,
+    "max_dusus_%": -31.1,
+    "kazanan_hafta_%": 66.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 10,
+   "L": 120,
+   "stop": 3.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 199.7,
+    "yillik_%": 206.5,
+    "max_dusus_%": -12.9,
+    "kazanan_hafta_%": 70.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 70.3,
+    "yillik_%": 71.8,
+    "max_dusus_%": -30.6,
+    "kazanan_hafta_%": 63.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 432.5,
+    "yillik_%": 134.7,
+    "max_dusus_%": -30.6,
+    "kazanan_hafta_%": 67.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 10,
+   "L": 120,
+   "stop": 2.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 195.9,
+    "yillik_%": 202.5,
+    "max_dusus_%": -13.8,
+    "kazanan_hafta_%": 70.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 61.2,
+    "yillik_%": 62.5,
+    "max_dusus_%": -28.8,
+    "kazanan_hafta_%": 63.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 357.8,
+    "yillik_%": 117.3,
+    "max_dusus_%": -28.8,
+    "kazanan_hafta_%": 65.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 10,
+   "L": 60,
+   "stop": 2.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 188.5,
+    "yillik_%": 194.8,
+    "max_dusus_%": -10.2,
+    "kazanan_hafta_%": 66.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 24.7,
+    "yillik_%": 25.2,
+    "max_dusus_%": -40.9,
+    "kazanan_hafta_%": 41.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 268.0,
+    "yillik_%": 94.4,
+    "max_dusus_%": -40.9,
+    "kazanan_hafta_%": 54.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 10,
+   "L": 120,
+   "stop": 3.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 189.2,
+    "yillik_%": 195.5,
+    "max_dusus_%": -14.2,
+    "kazanan_hafta_%": 70.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 66.3,
+    "yillik_%": 67.7,
+    "max_dusus_%": -29.9,
+    "kazanan_hafta_%": 63.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 361.7,
+    "yillik_%": 118.2,
+    "max_dusus_%": -29.9,
+    "kazanan_hafta_%": 65.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 10,
+   "L": 60,
+   "stop": 3.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 178.1,
+    "yillik_%": 184.0,
+    "max_dusus_%": -11.3,
+    "kazanan_hafta_%": 66.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 27.8,
+    "yillik_%": 28.3,
+    "max_dusus_%": -39.7,
+    "kazanan_hafta_%": 43.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 263.5,
+    "yillik_%": 93.2,
+    "max_dusus_%": -39.7,
+    "kazanan_hafta_%": 55.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 10,
+   "L": 60,
+   "stop": null,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 184.8,
+    "yillik_%": 190.9,
+    "max_dusus_%": -25.7,
+    "kazanan_hafta_%": 64.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 30.4,
+    "yillik_%": 31.0,
+    "max_dusus_%": -59.3,
+    "kazanan_hafta_%": 57.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 281.8,
+    "yillik_%": 98.1,
+    "max_dusus_%": -59.3,
+    "kazanan_hafta_%": 59.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 10,
+   "L": 20,
+   "stop": 2.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 172.9,
+    "yillik_%": 178.5,
+    "max_dusus_%": -10.5,
+    "kazanan_hafta_%": 62.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": -15.7,
+    "yillik_%": -15.9,
+    "max_dusus_%": -50.8,
+    "kazanan_hafta_%": 43.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 133.4,
+    "yillik_%": 54.1,
+    "max_dusus_%": -50.8,
+    "kazanan_hafta_%": 52.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 120,
+   "stop": 3.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 172.2,
+    "yillik_%": 177.8,
+    "max_dusus_%": -18.8,
+    "kazanan_hafta_%": 62.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 102.4,
+    "yillik_%": 104.7,
+    "max_dusus_%": -41.8,
+    "kazanan_hafta_%": 63.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 446.4,
+    "yillik_%": 137.8,
+    "max_dusus_%": -41.8,
+    "kazanan_hafta_%": 62.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 10,
+   "L": 60,
+   "stop": null,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 171.0,
+    "yillik_%": 176.6,
+    "max_dusus_%": -22.9,
+    "kazanan_hafta_%": 66.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 58.7,
+    "yillik_%": 59.9,
+    "max_dusus_%": -57.2,
+    "kazanan_hafta_%": 59.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 290.7,
+    "yillik_%": 100.4,
+    "max_dusus_%": -59.1,
+    "kazanan_hafta_%": 60.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 120,
+   "stop": null,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 181.7,
+    "yillik_%": 187.7,
+    "max_dusus_%": -52.2,
+    "kazanan_hafta_%": 62.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 91.6,
+    "yillik_%": 93.7,
+    "max_dusus_%": -57.5,
+    "kazanan_hafta_%": 53.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 464.2,
+    "yillik_%": 141.8,
+    "max_dusus_%": -57.5,
+    "kazanan_hafta_%": 58.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 120,
+   "stop": 2.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 162.2,
+    "yillik_%": 167.4,
+    "max_dusus_%": -18.8,
+    "kazanan_hafta_%": 64.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 121.9,
+    "yillik_%": 124.8,
+    "max_dusus_%": -37.8,
+    "kazanan_hafta_%": 65.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 477.3,
+    "yillik_%": 144.6,
+    "max_dusus_%": -37.8,
+    "kazanan_hafta_%": 63.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 10,
+   "L": 20,
+   "stop": 3.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 155.3,
+    "yillik_%": 160.2,
+    "max_dusus_%": -11.7,
+    "kazanan_hafta_%": 62.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": -17.8,
+    "yillik_%": -18.1,
+    "max_dusus_%": -51.8,
+    "kazanan_hafta_%": 45.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 112.8,
+    "yillik_%": 47.0,
+    "max_dusus_%": -51.8,
+    "kazanan_hafta_%": 53.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 120,
+   "stop": 2.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 150.1,
+    "yillik_%": 154.8,
+    "max_dusus_%": -16.6,
+    "kazanan_hafta_%": 56.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 144.9,
+    "yillik_%": 148.5,
+    "max_dusus_%": -40.0,
+    "kazanan_hafta_%": 65.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 495.2,
+    "yillik_%": 148.5,
+    "max_dusus_%": -40.0,
+    "kazanan_hafta_%": 60.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 10,
+   "L": 20,
+   "stop": null,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 151.3,
+    "yillik_%": 156.0,
+    "max_dusus_%": -19.2,
+    "kazanan_hafta_%": 58.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": -22.7,
+    "yillik_%": -23.0,
+    "max_dusus_%": -74.9,
+    "kazanan_hafta_%": 55.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 95.4,
+    "yillik_%": 40.7,
+    "max_dusus_%": -74.9,
+    "kazanan_hafta_%": 57.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 120,
+   "stop": 3.0,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 149.6,
+    "yillik_%": 154.3,
+    "max_dusus_%": -16.8,
+    "kazanan_hafta_%": 56.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 131.9,
+    "yillik_%": 135.1,
+    "max_dusus_%": -42.5,
+    "kazanan_hafta_%": 65.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 461.1,
+    "yillik_%": 141.1,
+    "max_dusus_%": -42.5,
+    "kazanan_hafta_%": 60.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 3,
+   "L": 120,
+   "stop": null,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 155.9,
+    "yillik_%": 160.9,
+    "max_dusus_%": -52.5,
+    "kazanan_hafta_%": 60.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 119.6,
+    "yillik_%": 122.4,
+    "max_dusus_%": -58.5,
+    "kazanan_hafta_%": 53.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 444.9,
+    "yillik_%": 137.5,
+    "max_dusus_%": -58.5,
+    "kazanan_hafta_%": 56.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 10,
+   "L": 20,
+   "stop": 2.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 125.1,
+    "yillik_%": 128.9,
+    "max_dusus_%": -9.8,
+    "kazanan_hafta_%": 60.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": -15.2,
+    "yillik_%": -15.4,
+    "max_dusus_%": -48.6,
+    "kazanan_hafta_%": 49.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 99.9,
+    "yillik_%": 42.4,
+    "max_dusus_%": -48.6,
+    "kazanan_hafta_%": 54.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 10,
+   "L": 20,
+   "stop": 3.0,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 106.0,
+    "yillik_%": 109.1,
+    "max_dusus_%": -11.4,
+    "kazanan_hafta_%": 58.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": -19.1,
+    "yillik_%": -19.4,
+    "max_dusus_%": -50.4,
+    "kazanan_hafta_%": 45.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 74.5,
+    "yillik_%": 32.9,
+    "max_dusus_%": -50.4,
+    "kazanan_hafta_%": 51.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 10,
+   "L": 120,
+   "stop": null,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 116.1,
+    "yillik_%": 119.5,
+    "max_dusus_%": -32.2,
+    "kazanan_hafta_%": 66.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 65.5,
+    "yillik_%": 66.8,
+    "max_dusus_%": -57.3,
+    "kazanan_hafta_%": 61.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 241.8,
+    "yillik_%": 87.2,
+    "max_dusus_%": -57.7,
+    "kazanan_hafta_%": 63.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 10,
+   "L": 120,
+   "stop": null,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 114.5,
+    "yillik_%": 117.8,
+    "max_dusus_%": -29.8,
+    "kazanan_hafta_%": 64.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 55.8,
+    "yillik_%": 56.9,
+    "max_dusus_%": -53.8,
+    "kazanan_hafta_%": 59.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 265.5,
+    "yillik_%": 93.7,
+    "max_dusus_%": -53.6,
+    "kazanan_hafta_%": 61.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 10,
+   "L": 20,
+   "stop": null,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 99.2,
+    "yillik_%": 102.0,
+    "max_dusus_%": -23.5,
+    "kazanan_hafta_%": 54.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": -13.7,
+    "yillik_%": -13.9,
+    "max_dusus_%": -74.5,
+    "kazanan_hafta_%": 53.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 72.7,
+    "yillik_%": 32.1,
+    "max_dusus_%": -74.5,
+    "kazanan_hafta_%": 54.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 120,
+   "stop": null,
+   "agirlik": "oynak",
+   "ilk": {
+    "toplam_%": 102.9,
+    "yillik_%": 105.9,
+    "max_dusus_%": -42.1,
+    "kazanan_hafta_%": 66.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 34.8,
+    "yillik_%": 35.5,
+    "max_dusus_%": -63.0,
+    "kazanan_hafta_%": 57.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 180.0,
+    "yillik_%": 69.1,
+    "max_dusus_%": -63.0,
+    "kazanan_hafta_%": 61.0,
+    "hafta": 101
+   }
+  },
+  {
+   "N": 5,
+   "L": 120,
+   "stop": null,
+   "agirlik": "esit",
+   "ilk": {
+    "toplam_%": 85.1,
+    "yillik_%": 87.5,
+    "max_dusus_%": -41.6,
+    "kazanan_hafta_%": 62.0,
+    "hafta": 50
+   },
+   "ikinci": {
+    "toplam_%": 56.7,
+    "yillik_%": 57.9,
+    "max_dusus_%": -65.4,
+    "kazanan_hafta_%": 61.0,
+    "hafta": 51
+   },
+   "tum": {
+    "toplam_%": 191.7,
+    "yillik_%": 72.7,
+    "max_dusus_%": -65.6,
+    "kazanan_hafta_%": 62.0,
+    "hafta": 101
+   }
+  }
+ ],
+ "kurgu": "her cuma sıralama, pazartesi açılıştan al, masraf %0,4; ayar ilk yarıda seçildi, ikinci yarıda sınandı"
+}
