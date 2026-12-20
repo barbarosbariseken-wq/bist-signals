@@ -43,7 +43,7 @@ a{color:var(--accent)}
 h1{font-size:22px;margin:0}
 .sub{color:var(--mute);font-size:13px;margin-top:2px}
 .warn{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:13px;margin:12px 0}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+.cards:empty{display:none}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .card b{display:block;font-size:20px}
 .card span{color:var(--mute);font-size:12px}
@@ -230,7 +230,7 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
 @media (max-width:900px){#sig{display:none}}
 #lejant summary{cursor:pointer;list-style:none}
 #lejant summary::-webkit-details-marker{display:none}
-#lejant .lj{display:grid;grid-template-columns:118px 1fr;gap:8px;font-size:12.5px;padding:6px 0;border-top:1px solid var(--line)}
+#lejant .lj{display:grid;grid-template-columns:104px 1fr;gap:8px;font-size:12.5px;padding:6px 0;border-top:1px solid var(--line)}
 #lejant .lj:first-of-type{margin-top:8px}
 #lejant .lj span{color:var(--mute);line-height:1.4}
 
@@ -252,7 +252,7 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
   <div class="row2top"><div class="ttl"><img src="logo.svg" alt="" class="logo"><div><h1>BIST Tarama</h1><div class="byline">by Barbaros Barış Eken</div></div><span id="xu"></span></div><span id="who" class="sub"></span></div>
   <div class="sub" id="sub">Yükleniyor…</div>
   <div id="rejim"></div>
-  <div class="warn">Bu sayfa bir <b>yatırım tavsiyesi değildir</b>. Listeler geçmiş fiyat ve hacim desenlerine bakan basit puanlamalardır; tahmin değildir. Haber, bilanço ve KAP duyuruları kontrol edilmez. Fiyatlar son tamamlanan işlem gününe aittir.</div>
+  <div class="warn" style="padding:6px 12px;font-size:12.5px"><b>Yatırım tavsiyesi değildir.</b> Listeler geçmiş fiyat/hacim puanlamasıdır, tahmin değil; haber, bilanço ve KAP'ı görmez.</div>
   <div class="cards" id="cards"></div>
   <div class="layout"><aside id="side2"></aside><nav id="nav"><div class="tabs" id="tabs" role="tablist"></div><div id="altbox"></div></nav><div class="main">
   <div class="desc" id="desc"></div>
@@ -280,14 +280,14 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
     <p><b>Bilinmeyenler:</b> haber, bilanço, KAP, takas ve sermaye artırımı bilgisi yok. Eşikler tahmindir, listeler tavsiye değildir.</p>
   </details>
   <div id="karne" style="display:none"></div>
-  </div><aside id="side"><div id="hold"></div><div id="hedef"></div><div id="alarm" style="display:none"></div><div id="srobot"></div><div id="ajan" style="display:none"></div><div id="karneW" style="display:none"></div><div id="lejant"><details open><summary><b>🧭 Durumlar ne demek?</b></summary>
-<div class="lj"><b style="color:var(--up)">✅ TUT</b><span>Her şey yolunda: trend sağlam, stop uzakta. Bir şey yapma, stop fiyatla birlikte yukarı taşınır.</span></div>
-<div class="lj"><b style="color:var(--warn)">⚠️ DİKKAT</b><span>İlk zayıflık işareti (10 günlük ortalamanın altı, RSI hızla düşüyor…). Henüz satma, stopa sadık kal.</span></div>
-<div class="lj"><b style="color:#ff9f43">🟠 ÇIK'a yaklaşıyor</b><span>Bir ÇIK koşuluna çok az kaldı (stop, 20g ortalama, RSI&nbsp;40, −%8&nbsp;…). Henüz ÇIK değil; satış planını hazır tut.</span></div>
-<div class="lj"><b style="color:var(--warn)">💰 KÂR AL</b><span>Hedefe ulaştı ya da çok ısındı ve kârdasın: yarısını sat, kalanı kademeli stopla devam etsin.</span></div>
-<div class="lj"><b style="color:var(--down)">🚨 ÇIK</b><span>Stop kırıldı ya da grafik bozuldu: sat. Testlerde ÇIK'ı beklemeden uygulamak kaybı küçülttü.</span></div>
-<div class="sub" style="margin-top:4px">Sistem otomatik satmaz; uyarı verir, karar senin. Yatırım tavsiyesi değildir.</div></details></div><div id="sanal"></div></aside></div>
-  <footer>Veri: Yahoo Finance günlük kapanışları ve TradingView hisse listesi. Seans içinde güncellenmez; her işlem günü kapanıştan sonra yenilenir. Portföy bilgileri bu sitede yer almaz.</footer>
+  </div><aside id="side"><div id="hold"></div><div id="hedef"></div><div id="alarm" style="display:none"></div><div id="srobot"></div><div id="ajan" style="display:none"></div><div id="karneW" style="display:none"></div><div id="lejant"><details open><summary><b>🧭 Durumlar</b></summary>
+<div class="lj"><b style="color:var(--up)">✅ TUT</b><span>Trend sağlam, stop uzakta. Bir şey yapma.</span></div>
+<div class="lj"><b style="color:var(--warn)">⚠️ DİKKAT</b><span>İlk zayıflık. Satma, stopa sadık kal.</span></div>
+<div class="lj"><b style="color:#ff9f43">🟠 Yaklaşıyor</b><span>ÇIK koşuluna az kaldı; satış planını hazırla.</span></div>
+<div class="lj"><b style="color:var(--warn)">💰 KÂR AL</b><span>Hedef geldi ya da çok ısındı: yarısını sat.</span></div>
+<div class="lj"><b style="color:var(--down)">🚨 ÇIK</b><span>Stop kırıldı ya da grafik bozuldu: sat.</span></div>
+<div class="sub" style="margin-top:4px">Sistem otomatik satmaz; karar senin.</div></details></div><div id="sanal"></div></aside></div>
+  <footer>Veri: listeler Yahoo Finance kapanışlarıyla her akşam yenilenir; seans içi canlı fiyat ve portföyün sadece senin hesabında görünür.</footer>
 </div>
 <script>
 "use strict";
@@ -596,7 +596,10 @@ function render(){
   animate("tablebox","karne","desc","tradebox");
   const t = currentTab();
   $("rules").style.display = isOwner() ? "" : "none";
-  $("desc").innerHTML = t.id==="trade" ? (isOwner() ? tradeDesc() : esc(t.descLite)) : esc(!isOwner() && t.descLite ? t.descLite : t.desc);
+  { const tx = t.id==="trade" ? null : (!isOwner() && t.descLite ? t.descLite : t.desc);
+    if (t.id==="trade") $("desc").innerHTML = isOwner() ? tradeDesc() : esc(t.descLite);
+    else { const ilk = (tx||"").split(/(?<=[.:])\s/)[0]; const kalan = (tx||"").slice(ilk.length).trim();
+      $("desc").innerHTML = kalan ? `<details><summary>${esc(ilk)} <span class="sub">ayrıntı</span></summary><div style="margin-top:6px">${esc(kalan)}</div></details>` : esc(tx||""); } }
   if (t.special){ $("tradebox").style.display="none"; if (t.id==="defter") return showDefter(); if (t.id==="canli") return showCanli(); if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
   $("karne").style.display="none"; $("tools").style.display=""; $("tablebox").style.display="";
   if (t.id==="hf" && isOwner()){ $("tradebox").style.display="block"; showKarne("tradebox", true); }
@@ -1277,7 +1280,7 @@ function sellRules(s, v){
     ["💰","Aşırı uzama (kârdaysan)", e20?`fiyat ≥ ${fmt(e20*1.15)} (20g ort. +%15)`:"–", e20?`${fmt(p)}${dist(e20*1.15)}`:"–", e20&&p>=e20*1.15],
     ["⚠️","İlk zayıflama", e10?`fiyat < ${fmt(e10)} (10g ort.)`:"–", `${fmt(p)}`, e10&&p<e10],
   ];
-  return `<details ${window.innerWidth>=1200?"open":""} style="margin:8px 0"><summary><b>Neye göre satarız / geçeriz?</b> <span class="sub">${R.filter(x=>x[4]).length} kural tetiklendi</span></summary>
+  return `<details style="margin:8px 0"><summary><b>Neye göre satarız / geçeriz?</b> <span class="sub">${R.filter(x=>x[4]).length} kural tetiklendi</span></summary>
     <table class="rules2">${R.map(x=>`<tr><td>${x[4]?"🔴":"🟢"}</td><td>${x[0]} <b>${x[1]}</b><br><span class="sub">${x[2]}</span></td><td>${x[3]}</td></tr>`).join("")}</table>
     <div class="sub">🚨 biri tetiklenirse ÇIK ve geçiş adayları açılır · 💰 KÂR AL · ⚠️ DİKKAT. Hepsi 🟢 ise TUT.</div></details>`;
 }
@@ -1332,12 +1335,13 @@ function renderHedef(){
   const bar = (w, col) => `<div style="height:12px;border-radius:7px;background:var(--line);overflow:hidden;margin:4px 0"><div style="height:100%;width:${Math.max(1,w).toFixed(1)}%;background:${col};transition:width .8s"></div></div>`;
   h += `<div class="big">${fmt(now,0)} TL <span class="sub" style="font-size:13px">${v.liste?`portföy: ${esc(v.liste.join(", "))}`:v.hisse?`${esc(HOLD.sym)} ${fmt(HOLD.lot,0)} lot × ${fmt(v.p)}`:""}${v.nakit?` + nakit ${fmt(v.nakit,0)}`:""}</span></div>
     <div class="sub">Yolun <b>%${fmt(lg,1)}</b>'i (dip ${fmt(H.dip,0)} → hedef, çarpan olarak)</div>${bar(lg,"linear-gradient(90deg,var(--accent),var(--up))")}
+    <div style="margin-top:6px">Kalan: <b>${fmt(Math.max(0,H.hedef-now),0)} TL</b> · <b>${fmt(kat,1)} kat</b> · sıradaki taş: <b>${(()=>{ const m = ms.find(x=>x>now); return m ? (m>=1e6?fmt(m/1e6,m%1e6?1:0)+" M":fmt(m/1e3,0)+" bin") : "✔"; })()}</b></div>
+    <details style="margin-top:4px"><summary class="sub">Hesap ayrıntısı</summary>
     <div class="sub">Tutar olarak hedefin %${fmt(lin,1)}'i</div>${bar(lin,"var(--accent)")}
-    <div style="margin-top:6px">Kalan: <b>${fmt(Math.max(0,H.hedef-now),0)} TL</b> · <b>${fmt(kat,1)} kat</b></div>
     <div class="sub">🚀 Üst üste <b>${tavan} tavan</b> (%10) gerekir · ayda %10 ile ${ay(0.10)} ay · ayda %5 ile ${ay(0.05)} ay (~${fmt(ay(0.05)/12,1)} yıl) · ayda %3 ile ${ay(0.03)} ay</div>
-    <div class="sub" style="margin-top:4px">${ms.map(m=>`${now>=m?"✅":"⬜"} ${m>=1e6?fmt(m/1e6,m%1e6?1:0)+" M":fmt(m/1e3,0)+" bin"}`).join(" · ")}</div>`;
+    <div class="sub" style="margin-top:4px">${ms.map(m=>`${now>=m?"✅":"⬜"} ${m>=1e6?fmt(m/1e6,m%1e6?1:0)+" M":fmt(m/1e3,0)+" bin"}`).join(" · ")}</div>
+    <div class="sub" style="margin-top:4px">Önce bir sonraki kilometre taşı. Büyük kaybı hızla geri almaya çalışmak riski büyütür; stoplara ve lot hesabına sadık kal.</div></details>`;
   if (K.length > 1) h += miniChart(K.map(k=>k[1]), [{v:H.dip}]);
-  h += `<div class="sub" style="margin-top:4px">Gerçekçi hedef: önce bir sonraki kilometre taşı. Büyük kaybı hızla geri almaya çalışmak riski büyütür; stoplara ve lot hesabına sadık kalmak burada en çok işe yarar.</div>`;
   el.innerHTML = h; bindHedef();
 }
 let editHedef = false;
@@ -1427,22 +1431,21 @@ function renderHold(){
   if (v.warn.length) h += `<ul>${v.warn.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
   if (v.yakin && v.yakin.length) h += `<div style="margin-top:6px;padding:8px 10px;border:1px solid #ff9f43;border-radius:10px;color:#ff9f43"><b>🟠 ÇIK'a yaklaşıyor</b> <span class="sub">(henüz ÇIK değil; satış planını hazır tut)</span><ul style="margin:4px 0 0 16px">${v.yakin.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`;
   if (!v.bad.length && v.good.length) h += `<ul>${v.good.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
-  h += `<div class="sub">RSI ${s.rsi??"–"}${s.rsi5!=null?` (5 gün önce ${s.rsi5})`:""} · 10g ort. ${fmt(s.e10)} · 20g ort. ${fmt(s.e20)}</div>`;
   const P = HOLD.plan;
   if (P){
     const eff = v.stop;
     const toT1 = (P.t1/s.p-1)*100;
-    h += `<div style="margin:8px 0;padding:10px;border-radius:10px;background:var(--chip);line-height:1.6">
-      <b>📋 Satış planı</b> <span class="sub">(alırken sabitlendi)</span><br>
+    h += `${(v.level==="kar" || s.p >= P.t1) && !P.t1hit ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button id="h_half">✂️ Yarısını sattım</button><button class="ghost" id="h_full">💵 Hepsini sattım</button></div>`
+        : v.level==="cik" ? `<div style="margin-top:8px"><button id="h_full">💵 Sattım</button></div>` : ""}
+      ${BUYWITH ? buyWithBox() : ""}
+      <details style="margin:8px 0;padding:8px 10px;border-radius:10px;background:var(--chip);line-height:1.6"><summary><b>📋 Satış planı</b> <span class="sub">süre: ${fd(P.deadline)} · RSI ${s.rsi??"–"}</span></summary>
       🛑 <b>Stop: ${fmt(eff)} TL</b> <span class="sub">(${esc(v.stopWhy)}; maliyete göre ${pct((eff/HOLD.cost-1)*100,1)}) · fiyat yükseldikçe yukarı taşınır, asla aşağı inmez</span><br>
       ${v.gunStop && v.gunStop > eff ? `📅 <b>Bugünkü stop: ${fmt(v.gunStop)} TL</b> <span class="sub">(açılış ${fmt(v.acilis)} − günlük hareket payı; gün içinde buraya inerse çık)</span><br>` : v.acilis ? `<span class="sub">📅 Bugünkü seviye (açılış ${fmt(v.acilis)} − pay) kademeli stopun altında kaldı; geçerli stop ${fmt(eff)}.</span><br>` : ""}
       🎯 <b>Hedef 1: ${fmt(P.t1)} TL</b> <span class="sub">${P.t1hit?"✔ ulaşıldı, yarısı satıldı":`(+%${fmt((P.t1/HOLD.cost-1)*100,1)}; buraya gelince yarısını sat · kalan mesafe %${fmt(Math.max(0,toT1),1)})`}</span><br>
       🏁 <b>Kalanı:</b> <span class="sub">${P.t1hit?`izleyen stop ${v.trail?fmt(v.trail)+" TL":""} ya da kapanış 20 günlük ortalamanın (${fmt(s.e20)}) altına inince sat`:"hedeften sonra izleyen stopla taşınır"}</span><br>
       ⏳ <b>Süre:</b> <span class="sub">${fd(P.deadline)}'e kadar hedef gelmezse çık</span>
-      ${(v.level==="kar" || s.p >= P.t1) && !P.t1hit ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button id="h_half">✂️ Yarısını sattım</button><button class="ghost" id="h_full">💵 Hepsini sattım</button></div>`
-        : v.level==="cik" ? `<div style="margin-top:8px"><button id="h_full">💵 Sattım</button></div>` : ""}
-      ${BUYWITH ? buyWithBox() : ""}
-      <div style="margin-top:4px"><a href="#" id="h_replan" class="sub">Planı bugünkü verilere göre yeniden kur</a></div></div>`;
+      <div class="sub">RSI ${s.rsi??"–"}${s.rsi5!=null?` (5 gün önce ${s.rsi5})`:""} · 10g ort. ${fmt(s.e10)} · 20g ort. ${fmt(s.e20)}</div>
+      <div style="margin-top:4px"><a href="#" id="h_replan" class="sub">Planı bugünkü verilere göre yeniden kur</a></div></details>`;
   } else if (HOLD.cost == null) {
     h += `<div class="sub" style="margin:6px 0">Maliyetini «Düzenle»den girersen satış planın (stop, hedef, süre) otomatik oluşur.</div>`;
   }
@@ -1454,7 +1457,6 @@ function renderHold(){
     h += `<details style="margin-top:8px"><summary><b>Geçiş geçmişi (${HOLD.history.length})</b></summary><ul>`
       + HOLD.history.slice().reverse().map(x=>`<li>${esc(x.date)}: ${esc(x.from)} → ${esc(x.to)} (${fmt(x.price)} TL)${x.fromCost&&x.exit?` · ${esc(x.from)} sonucu ${pct((x.exit/x.fromCost-1)*100)}`:""}</li>`).join("") + `</ul></details>`;
   }
-  if (isOwner()) h += `<div class="sub" style="margin-top:8px">Telegram uyarıları "Buna geçtim" ile ya da bota <code>/gec SEMBOL fiyat</code> yazarak otomatik yeni hisseye geçer.</div>`;
   el.innerHTML = h; bindHold(); renderSanal(); renderRobot();
 }
 // 📉 piyasa rejimi: BIST 100 50 günlük ortalamanın altındaysa (testlerde bu dönemde listeler zayıfladı) riski yarıya indir
@@ -1463,7 +1465,7 @@ function renderRejim(){
   const el = $("rejim"); if (!el || !DATA) return;
   const e = DATA.piyasa && DATA.piyasa.endeks;
   if (!piyasaZayif()){ el.innerHTML = ""; return; }
-  el.innerHTML = `📉 <b>Piyasa zayıf:</b> BIST 100 (${fmt(e.deger,0)}) 50 günlük ortalamasının (${fmt(e.sma50,0)}) %${fmt((1-e.deger/e.sma50)*100,1)} altında${e.d20!=null?`, 20 günde ${pct(e.d20,1)}`:""}. Testlerimizde bu dönemlerde listelerin çoğu zayıfladı. <b>Yeni girişte riski yarıya indir</b> (lot önerileri otomatik yarım hesaplanıyor), az ve seçici al.`;
+  el.innerHTML = `📉 <b>Piyasa zayıf:</b> BIST 100, 50 günlük ortalamasının %${fmt((1-e.deger/e.sma50)*100,1)} altında. Testlerde bu dönemlerde listeler zayıfladı: <b>yeni girişte yarım risk</b> (lot önerileri otomatik yarım), az ve seçici al.`;
 }
 // 📐 zorunlu pozisyon büyüklüğü: stop çalışırsa toplam paranın en fazla %risk'i kaybedilsin (zayıf piyasada yarısı)
 function toplamPara(nakit){
@@ -1808,13 +1810,13 @@ function renderTape(){
 function header(){
   const g=new Date(DATA.guncelleme);
   const ref=DATA.referans_gun.split("-").reverse().join(".");
-  $("sub").textContent = `${DATA.kapsam} · ${DATA.hisse_sayisi} hisse · son işlem günü ${ref} · güncelleme ${g.toLocaleString("tr-TR",{dateStyle:"short",timeStyle:"short"})}`;
   const p=DATA.piyasa, e=p.endeks;
+  $("sub").innerHTML = `${esc(DATA.kapsam)} · ${DATA.hisse_sayisi} hisse · son işlem günü ${ref} · <span class="up">${p.yukselen}</span> yükselen / <span class="down">${p.dusen}</span> düşen · ${p.tavan} tavan / ${p.taban} taban · güncelleme ${g.toLocaleString("tr-TR",{dateStyle:"short",timeStyle:"short"})}`;
   const cards=[];
   if (e) cards.push(`<div class="card"><b>${e.trend==="yükseliş"?"Yükseliş":"Zayıf"}</b><span>BIST 100 eğilimi · gün ${pct(e.d1)} · 20 gün ${pct(e.d20)}</span></div>`);
   cards.push(`<div class="card"><b><span class="up">${p.yukselen}</span> / <span class="down">${p.dusen}</span></b><span>yükselen / düşen hisse</span></div>`);
   cards.push(`<div class="card"><b>${p.tavan} / ${p.taban}</b><span>tavan / taban (≥ %${fmt(DATA.ayar.tavan_yuzde,1)})</span></div>`);
-  $("cards").innerHTML = cards.join("");
+  $("cards").innerHTML = "";   // sadeleştirme: bilgiler başlık satırında
   // BIST 100 başlık göstergesi: seans içindeyse gün içi değer, değilse kapanış
   const live = GI && GI.endeks && DATA.referans_gun < GI.gun ? GI.endeks : null;
   const val = live ? live.c : (e ? e.deger : null), ch = live ? live.chg : (e ? e.d1 : null);
