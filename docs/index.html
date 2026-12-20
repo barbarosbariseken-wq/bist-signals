@@ -5,6 +5,11 @@
 <meta name="theme-color" content="#070b12">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BIST Tarama</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="BIST Tarama">
+<meta name="author" content="Barbaros Barış Eken">
 <style>
 :root{--bg:#070b12;--card:#0e1522;--card2:#121b2b;--ink:#e6edf5;--mute:#8594a8;--line:#1c2738;--up:#19e68c;--down:#ff4d6a;--accent:#22c7ff;--accent2:#7c5cff;--warn:#ffb547;--warnbg:#2a1f0c;--chip:#162133;--glow:0 0 0 1px rgba(34,199,255,.25),0 8px 30px rgba(34,199,255,.08)}
 *{box-sizing:border-box}
@@ -198,13 +203,19 @@ tr.row.top td.sym{box-shadow:inset 3px 0 0 #19e68c}
 th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underline-offset:4px}
 .live-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff4d6a;animation:pulse 1.6s infinite;vertical-align:middle}
 :is(#hold,#hedef,#alarm,#sanal,#srobot):empty{display:none}
+.ttl{display:flex;align-items:center;gap:10px}
+.ttl .logo{width:38px;height:38px;filter:drop-shadow(0 0 8px rgba(34,199,255,.35))}
+.ttl h1{margin:0;line-height:1.1}
+.byline{font-size:11px;letter-spacing:.4px;color:var(--mute);opacity:.85}
+#sig{position:fixed;left:12px;bottom:8px;font-size:11px;color:var(--mute);opacity:.55;z-index:5;pointer-events:none;letter-spacing:.3px}
+@media (max-width:900px){#sig{display:none}}
 </style>
 </head>
 <body>
 <div id="login" style="display:none"></div>
 <div id="tape"><div class="tape-in" id="tapein"></div></div>
 <div class="wrap">
-  <div class="row2top"><div class="ttl"><h1>BIST Tarama</h1><span id="xu"></span></div><span id="who" class="sub"></span></div>
+  <div class="row2top"><div class="ttl"><img src="logo.svg" alt="" class="logo"><div><h1>BIST Tarama</h1><div class="byline">by Barbaros Barış Eken</div></div><span id="xu"></span></div><span id="who" class="sub"></span></div>
   <div class="sub" id="sub">Yükleniyor…</div>
   <div class="warn">Bu sayfa bir <b>yatırım tavsiyesi değildir</b>. Listeler geçmiş fiyat ve hacim desenlerine bakan basit puanlamalardır; tahmin değildir. Haber, bilanço ve KAP duyuruları kontrol edilmez. Fiyatlar son tamamlanan işlem gününe aittir.</div>
   <div class="cards" id="cards"></div>
@@ -1538,7 +1549,7 @@ function loadUserState(u){
 }
 function showLogin(msg){
   const ov = $("login"); ov.style.display = "flex";
-  ov.innerHTML = `<div class="lbox"><h2>BIST Tarama</h2><div class="sub" style="margin-bottom:10px">Giriş yap</div>
+  ov.innerHTML = `<div class="lbox"><div style="display:flex;align-items:center;gap:10px"><img src="logo.svg" alt="" style="width:44px;height:44px"><div><h2 style="margin:0">BIST Tarama</h2><div class="sub" style="font-size:11px">by Barbaros Barış Eken</div></div></div><div class="sub" style="margin-bottom:10px">Giriş yap</div>
     <label>Kullanıcı adı<input id="l_u" autocomplete="username" autocapitalize="none"></label>
     <label>Şifre<input id="l_p" type="password" autocomplete="current-password"></label>
     <div class="lerr">${msg?esc(msg):""}</div>
@@ -1659,5 +1670,6 @@ fetch("data.json?t="+Date.now()).then(r=>{ if(!r.ok) throw new Error(r.status); 
 <div id="chm" onclick="if(event.target===this)closeChart()"><div class="box"><div class="hd"><div id="chh"></div><button class="ghost" onclick="closeChart()">✕</button></div>
 <div class="rng" id="chr"></div><div id="chc"></div><div class="lg" id="chl"></div><div class="sub" id="chn" style="margin-top:6px"></div></div></div>
 <div id="tip"></div>
+<div id="sig">© Barbaros Barış Eken · BIST Tarama</div>
 </body>
 </html>

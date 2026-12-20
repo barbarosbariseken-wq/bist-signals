@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d1b2e"/><stop offset="1" stop-color="#071019"/></linearGradient>
+    <linearGradient id="ar" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22c7ff"/><stop offset="1" stop-color="#19e68c"/></linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <rect x="1" y="1" width="62" height="62" rx="13" fill="none" stroke="#22c7ff" stroke-opacity=".35" stroke-width="2"/>
+  <!-- mumlar -->
+  <line x1="15" y1="34" x2="15" y2="52" stroke="#ff4d6a" stroke-width="2" stroke-linecap="round"/>
+  <rect x="11" y="38" width="8" height="10" rx="1.5" fill="#ff4d6a"/>
+  <line x1="27" y1="28" x2="27" y2="50" stroke="#19e68c" stroke-width="2" stroke-linecap="round"/>
+  <rect x="23" y="32" width="8" height="13" rx="1.5" fill="#19e68c"/>
+  <line x1="39" y1="20" x2="39" y2="44" stroke="#19e68c" stroke-width="2" stroke-linecap="round"/>
+  <rect x="35" y="24" width="8" height="15" rx="1.5" fill="#19e68c"/>
+  <!-- yükselen ok -->
+  <path d="M9 44 L25 30 L35 34 L52 15" fill="none" stroke="url(#ar)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M44 14 L54 13 L53 23" fill="none" stroke="url(#ar)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
