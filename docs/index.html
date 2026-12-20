@@ -21,8 +21,8 @@ body{margin:0;color:var(--ink);font:15px/1.45 "Inter",system-ui,-apple-system,"S
   var(--bg);background-attachment:fixed;-webkit-font-smoothing:antialiased}
 table,.card b,#xu,.big,.sc,td{font-variant-numeric:tabular-nums}
 h1{background:linear-gradient(90deg,#22c7ff,#19e68c);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:-.02em}
-.card,.tgroup,.desc,.tablebox,.wk,.verdict,:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan),#login .lbox{background:linear-gradient(180deg,var(--card2),var(--card));border-color:var(--line)!important;box-shadow:0 1px 0 rgba(255,255,255,.03) inset}
-:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan){border-top:2px solid var(--accent)!important}
+.card,.tgroup,.desc,.tablebox,.wk,.verdict,:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim),#login .lbox{background:linear-gradient(180deg,var(--card2),var(--card));border-color:var(--line)!important;box-shadow:0 1px 0 rgba(255,255,255,.03) inset}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim){border-top:2px solid var(--accent)!important}
 #sanal{border-top-color:var(--accent2)!important}
 .card:hover,.tgroup:hover{box-shadow:var(--glow)}
 .tab{transition:all .15s ease}
@@ -95,19 +95,19 @@ details.desc summary{cursor:pointer;color:var(--ink)}details.desc p{margin:8px 0
 #tradebox button.ghost{background:var(--chip);color:var(--ink)}
 .alarm{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 10px;margin-top:8px}
 .layout{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
-:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan){background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:13px}
-:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan) h3{margin:0 0 4px;font-size:16px}
-:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan) .big{font-size:22px;font-weight:700}
-:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan) .badge{display:inline-block;border-radius:8px;padding:4px 10px;font-weight:700;font-size:14px;margin:6px 0}
-:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan) .b-tut{background:rgba(25,230,140,.12);color:var(--up);border:1px solid rgba(25,230,140,.35)}:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan) .b-dikkat{background:rgba(255,181,71,.12);color:var(--warn);border:1px solid rgba(255,181,71,.35)}:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan) .b-degistir{background:rgba(255,77,106,.12);color:var(--down);border:1px solid rgba(255,77,106,.4)}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim){background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:13px}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim) h3{margin:0 0 4px;font-size:16px}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim) .big{font-size:22px;font-weight:700}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim) .badge{display:inline-block;border-radius:8px;padding:4px 10px;font-weight:700;font-size:14px;margin:6px 0}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim) .b-tut{background:rgba(25,230,140,.12);color:var(--up);border:1px solid rgba(25,230,140,.35)}:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim) .b-dikkat{background:rgba(255,181,71,.12);color:var(--warn);border:1px solid rgba(255,181,71,.35)}:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim) .b-degistir{background:rgba(255,77,106,.12);color:var(--down);border:1px solid rgba(255,77,106,.4)}
 
-:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan) ul{margin:4px 0 8px;padding-left:18px}
-:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan) .cand{border-top:1px solid var(--line);padding:8px 0}
-:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan) .cand:first-child{border-top:0}
-:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan) button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
-:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan) button.ghost{background:var(--chip);color:var(--ink)}
-:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan) input{width:100%;margin:2px 0 6px}
-:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan) .row2{display:flex;gap:8px;justify-content:space-between;align-items:center}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim) ul{margin:4px 0 8px;padding-left:18px}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim) .cand{border-top:1px solid var(--line);padding:8px 0}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim) .cand:first-child{border-top:0}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim) button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim) button.ghost{background:var(--chip);color:var(--ink)}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim) input{width:100%;margin:2px 0 6px}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim) .row2{display:flex;gap:8px;justify-content:space-between;align-items:center}
 @media (min-width:1200px){.wrap{max-width:1480px}.layout{grid-template-columns:minmax(0,1fr) 340px}#side{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}}
 @media (max-width:1199px){#side{order:-1}}
 .ttl{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
@@ -136,7 +136,7 @@ svg.spark{display:block;margin:6px 0}
 footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
 @media (max-width:640px){.row2top{flex-direction:column-reverse;align-items:stretch;gap:2px}#who{align-self:flex-end;font-size:12px}.hide-s{display:none}th,td{padding:8px 6px}body{font-size:14px}}
 #side{display:flex;flex-direction:column;gap:12px;min-width:0}
-:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan) .b-kar{background:rgba(255,207,92,.12);color:#ffcf5c;border:1px solid rgba(255,207,92,.35)}
+:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim) .b-kar{background:rgba(255,207,92,.12);color:#ffcf5c;border:1px solid rgba(255,207,92,.35)}
 #sanal .pos{border-top:1px solid var(--line);padding:8px 0}#sanal .pos:first-of-type{border-top:0}
 #sanal .sb{display:inline-block;border-radius:6px;padding:1px 7px;font-weight:700;font-size:12px}
 
@@ -186,8 +186,8 @@ footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
 .live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#19e68c;animation:pulse 1.8s infinite;margin-right:6px;vertical-align:middle}
 @keyframes shine{0%{background-position:0% 50%}100%{background-position:200% 50%}}
 h1{background:linear-gradient(90deg,#22c7ff,#19e68c,#7c5cff,#22c7ff)!important;background-size:200% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;animation:shine 8s linear infinite}
-.card,.tgroup,.wk,:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan),#robot{transition:transform .2s ease,box-shadow .2s ease}
-.card:hover,:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan):hover,#robot:hover{transform:translateY(-2px)}
+.card,.tgroup,.wk,:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim),#robot{transition:transform .2s ease,box-shadow .2s ease}
+.card:hover,:is(#hold,#sanal,#alarm,#srobot,#hedef,#lejant,#karneW,#ajan,#gelisim):hover,#robot:hover{transform:translateY(-2px)}
 tr.row{transition:background .15s}
 /* ---- kayan bant ---- */
 #tape{overflow:hidden;border-bottom:1px solid var(--line);background:rgba(8,13,22,.85);backdrop-filter:blur(6px);position:sticky;top:0;z-index:20;height:30px}
@@ -281,7 +281,7 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
     <p><b>Bilinmeyenler:</b> haber, bilanço, KAP, takas ve sermaye artırımı bilgisi yok. Eşikler tahmindir, listeler tavsiye değildir.</p>
   </details>
   <div id="karne" style="display:none"></div>
-  </div><aside id="side"><div id="hold"></div><div id="hedef"></div><div id="alarm" style="display:none"></div><div id="srobot"></div><div id="ajan" style="display:none"></div><div id="karneW" style="display:none"></div><div id="lejant"><details open><summary><b>🧭 Durumlar</b></summary>
+  </div><aside id="side"><div id="hold"></div><div id="hedef"></div><div id="alarm" style="display:none"></div><div id="srobot"></div><div id="ajan" style="display:none"></div><div id="karneW" style="display:none"></div><div id="gelisim" style="display:none"></div><div id="lejant"><details open><summary><b>🧭 Durumlar</b></summary>
 <div class="lj"><b style="color:var(--up)">✅ TUT</b><span>Trend sağlam, stop uzakta. Bir şey yapma.</span></div>
 <div class="lj"><b style="color:var(--warn)">⚠️ DİKKAT</b><span>İlk zayıflık. Satma, stopa sadık kal.</span></div>
 <div class="lj"><b style="color:#ff9f43">🟠 Yaklaşıyor</b><span>ÇIK koşuluna az kaldı; satış planını hazırla.</span></div>
@@ -1713,6 +1713,18 @@ function renderAjan(){
     <div class="sub" style="margin-top:6px">Yapay zekâ notu: hata yapabilir, karar senin. Yatırım tavsiyesi değildir.</div>`;
 }
 // 📒 haftalık karne: son 7 günde senin kapanan işlemlerin vs site robotunun
+let GEL = null; fetch("gelisim.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ GEL=j; renderGelisim(); }).catch(()=>{});
+function renderGelisim(){
+  // 🧠 sistemin kendi kendine öğrendikleri: kural açıldı/kapandı, ajan canlıya alındı/çıkarıldı, ⭐ ağırlıkları, öneri sırası
+  const el = $("gelisim"); if (!el || !GEL) return;
+  el.style.display = "";
+  const g = (GEL.gunluk||[]).slice(-6).reverse();
+  el.innerHTML = `<details><summary><b>🧠 Sistem ne öğrendi?</b> <span class="sub" style="font-size:11.5px">kendi kendini sınıyor</span></summary>
+    <ul style="margin:8px 0 6px 16px;padding:0;font-size:12px;line-height:1.45">${(GEL.ozet||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
+    <div class="sub" style="font-size:11.5px;margin-top:6px"><b>Son değişiklikler</b> (sistem kendisi yaptı)</div>
+    ${g.map(o=>`<div style="font-size:12px;margin-top:3px"><span class="sub">${fd(o.tarih)}</span> · ${esc(o.olay)}</div>`).join("") || `<div class="sub" style="font-size:12px">Henüz değişiklik yok.</div>`}
+    <div class="sub" style="font-size:11px;margin-top:6px">Her cumartesi: kurallar, seçim kuralları ve ⭐ puanı yeniden sınanır; tutmayan kapanır. Her akşam: önerilerin gerçek sonucu ölçülür.</div></details>`;
+}
 function renderKarneW(){
   const el = $("karneW"); if (!el) return;
   if (!isOwner()){ el.style.display = "none"; return; }
@@ -2205,10 +2217,10 @@ function popAyar(){
 function placePanels(){
   const wide = innerWidth >= 1600, L = document.getElementById("side2"), R = document.getElementById("side");
   if (!L || !R) return;
-  const ids = ["hedef","ajan","srobot","karneW","lejant"];
+  const ids = ["hedef","ajan","srobot","karneW","gelisim","lejant"];
   if (wide){ ids.forEach(id => { const e=document.getElementById(id); if (e && e.parentNode!==L) L.appendChild(e); }); }
   else {
-    const order = ["hold","hedef","ajan","alarm","srobot","karneW","lejant","sanal"];
+    const order = ["hold","hedef","ajan","alarm","srobot","karneW","gelisim","lejant","sanal"];
     ids.forEach(id => { const e=document.getElementById(id); if (!e || e.parentNode===R) return;
       const after = order.slice(order.indexOf(id)+1).map(x=>document.getElementById(x)).find(x=>x && x.parentNode===R);
       R.insertBefore(e, after||null); });

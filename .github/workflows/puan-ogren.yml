@@ -1,5 +1,8 @@
 name: bist-puan-ogren
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "47 3 * * 6"   # cumartesi 06:47 TRT: ⭐ puanının parçaları yeniden sınanır, işe yaramayanın ağırlığı düşer
 permissions:
   contents: write
 jobs:

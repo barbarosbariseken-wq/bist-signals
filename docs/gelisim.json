@@ -1,0 +1,117 @@
+{
+ "gunluk": [
+  {
+   "tarih": "2026-12-20",
+   "olay": "🧠 gelişim günlüğü başladı: bundan sonra sistemin kendi yaptığı her değişiklik buraya yazılır"
+  }
+ ],
+ "foto": {
+  "kurallar": {
+   "d5_cik": {
+    "ad": "⚠️→🚨 5 günde %4+ düşüşte ÇIK",
+    "acik": true,
+    "test": "ÇIK"
+   },
+   "sahte_cik": {
+    "ad": "↩️ sahte kırılımda ÇIK",
+    "acik": true,
+    "test": "ÇIK"
+   },
+   "rsi_yakin_cik": {
+    "ad": "🟠→🚨 RSI 40'a yaklaşınca ÇIK",
+    "acik": true,
+    "test": "ÇIK"
+   },
+   "destek_cik": {
+    "ad": "🧱 destek kırılımında ÇIK",
+    "acik": true,
+    "test": "var"
+   },
+   "direnc_dikkat": {
+    "ad": "🧱 dirence değip dönüşte DİKKAT",
+    "acik": true,
+    "test": "var"
+   }
+  },
+  "ajanlar": {
+   "guc": {
+    "ad": "💪 Piyasadan güçlü gidenler",
+    "canli": true,
+    "durum": "✅ testten geçti",
+    "fark": 2.711,
+    "gercek": null
+   },
+   "zirve": {
+    "ad": "🏔️ 52 hafta zirvesi + hacim",
+    "canli": false,
+    "durum": "🟡 umut verici",
+    "fark": 0.884,
+    "gercek": null
+   },
+   "kirilim": {
+    "ad": "🚀 Direnç kırılımı",
+    "canli": false,
+    "durum": "🟡 umut verici",
+    "fark": 0.393,
+    "gercek": null
+   },
+   "geri": {
+    "ad": "↘️ Trendde geri çekilme (RSI2)",
+    "canli": false,
+    "durum": "🟡 umut verici",
+    "fark": 0.215,
+    "gercek": null
+   },
+   "sikisma": {
+    "ad": "🗜️ Sıkışma sonrası kırılım",
+    "canli": false,
+    "durum": "❌ kontrolden iyi değil",
+    "fark": 0.061,
+    "gercek": null
+   },
+   "bosluk": {
+    "ad": "⤴️ Boşlukla açılıp tutunma",
+    "canli": false,
+    "durum": "❌ kontrolden iyi değil",
+    "fark": -1.23,
+    "gercek": null
+   }
+  },
+  "puan": {
+   "durum": "zayıf ama olumlu",
+   "agirlik": {
+    "liste": 1.32,
+    "trader": 1.34,
+    "rsi": 1.1,
+    "uzama": 1.17,
+    "risk": 1.68,
+    "oynak": 2.0,
+    "hacim": 0.96,
+    "dus": 1.37,
+    "tavanda": 1.08,
+    "dusen_gun": 2.0
+   }
+  },
+  "oneri": {
+   "oncelik": "ajan",
+   "canli_fazla": {
+    "ajan": null,
+    "puan": null,
+    "n_ajan": 0,
+    "n_puan": 0
+   },
+   "ogrenme": false,
+   "n": 0
+  },
+  "haftalik": {
+   "durum": "umut verici"
+  }
+ },
+ "ozet": [
+  "Kurallar: 5 açık — her cumartesi yeniden sınanıyor.",
+  "Seçim kuralları: 💪 Piyasadan güçlü gidenler canlıda; 5 tanesi testte tutmadığı için sadece izleniyor.",
+  "Gerçek önerilerin ilk sonuçları 5 işlem günü sonra gelecek.",
+  "⭐ puanı: zayıf ama olumlu (parça ağırlıkları her cumartesi ileriye dönük testle ayarlanıyor)."
+ ],
+ "guncel": "2026-12-20"
+}

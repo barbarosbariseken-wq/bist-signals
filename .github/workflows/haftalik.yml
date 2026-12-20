@@ -20,11 +20,14 @@ jobs:
           cache: pip
       - run: pip install yfinance pandas numpy requests
       - run: python -u haftalik_ogren.py 104
+      - name: Gelişim günlüğü (cumartesi işlerinden sonra)
+        run: python gelisim.py
+        continue-on-error: true
       - name: Sakla
         run: |
           git config user.name "bist-bot"
           git config user.email "bist-bot@users.noreply.github.com"
-          git add -f docs/haftalik.json
+          git add -f docs/haftalik.json docs/gelisim.json
           if ! git diff --staged --quiet; then
             git commit -m "haftalık yükselebilecekler"
             for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
