@@ -1,6 +1,6 @@
 """Site robotu: bir trader gibi SADECE sitenin söylediklerini uygular (sanal para, 100.000 TL ile başlar).
-- Haftada bir (haftanın ilk işlem günü akşamı) "geçiş adayları" listesinin en üstündeki hisseleri alır:
-  bu liste öğrenen katmanın o hafta güvendiği listelerden gelir ve ⭐ alınabilirlik puanına göre sıralıdır.
+- Haftada bir (haftanın ilk işlem günü akşamı) sitenin Alternatifler sırasının en üstündeki hisseleri alır
+  (oneriler.sirali_adaylar: önce testi geçen ajanların seçimi, sonra ⭐ puan listesi).
 - En fazla 3 pozisyon. Lot: stop çalışırsa sermayenin %1'i kaybedilecek kadar, tek hisseye en fazla sermayenin 1/3'ü.
 - Her akşam elindeki hisseler için "Benim hissem" panelinin kararını uygular (tut_karar.karar, kademeli stop):
   ÇIK -> hepsini satar · KÂR AL -> yarısını satar (bir kez) · 10 işlem günü dolunca satar.
@@ -104,7 +104,8 @@ def run():
         held = {p["s"] for p in st["acik"]}
         if True:                                     # piyasa filtresi kullanılmıyor: her hafta alım yapılır
             bought = []
-            for a in d.get("adaylar", []):
+            from oneriler import sirali_adaylar           # sitenin Alternatifler sırasıyla aynı (önce kanıtlı seçimler)
+            for a in sirali_adaylar(d):
                 if len(st["acik"]) >= MAX_POS:
                     break
                 recent = any(t["s"] == a["s"] and np.busday_count(t["c"], day) < 10 for t in st["islemler"])
