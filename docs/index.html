@@ -190,6 +190,12 @@ footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
 .mzkart .tef{font-size:30px;font-weight:800;letter-spacing:.5px;display:inline-block}
 .mzkart .tef.flas{animation:mzFlas .7s ease-out}
 .mzbar{height:4px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:8px;overflow:hidden}.mzbar>i{display:block;height:100%;background:var(--mzr);transition:width 1s linear}
+#ralli{position:fixed;right:14px;bottom:14px;z-index:30;font-size:12.5px;border-radius:12px;padding:8px 12px;cursor:pointer;max-width:320px;background:rgba(11,18,32,.95);border:1px solid var(--line);box-shadow:0 6px 24px rgba(0,0,0,.45)}
+#ralli.aktif{border-color:#19e68c;animation:ralliNabiz 2s ease-in-out infinite}
+#ralli.yakin{border-color:#ffb547}
+#ralli.yok{opacity:.55;padding:5px 10px;font-size:11.5px}
+#ralli .rd{display:none;margin-top:6px;font-size:12px;line-height:1.45}#ralli.acik .rd{display:block}
+@keyframes ralliNabiz{0%,100%{box-shadow:0 0 0 0 rgba(25,230,140,.5),0 6px 24px rgba(0,0,0,.45)}50%{box-shadow:0 0 0 8px rgba(25,230,140,0),0 6px 24px rgba(0,0,0,.45)}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .anim{animation:fadeUp .35s ease both}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(25,230,140,.6)}70%{box-shadow:0 0 0 8px rgba(25,230,140,0)}100%{box-shadow:0 0 0 0 rgba(25,230,140,0)}}
@@ -1764,6 +1770,25 @@ function renderGelisim(){
     ${g.map(o=>`<div style="font-size:12px;margin-top:3px"><span class="sub">${fd(o.tarih)}</span> · ${esc(o.olay)}</div>`).join("") || `<div class="sub" style="font-size:12px">Henüz değişiklik yok.</div>`}
     <div class="sub" style="font-size:11px;margin-top:6px">Her cumartesi: kurallar, seçim kuralları ve ⭐ puanı yeniden sınanır; tutmayan kapanır. Her akşam: önerilerin gerçek sonucu ölçülür.</div></details>`;
 }
+let RALLI = null; fetch("ralli.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ RALLI=j; renderRalli(); }).catch(()=>{});
+function renderRalli(){
+  // 🚀 BIST ralli rozeti: başlayınca köşede yanıp söner, bitene kadar kalır (ralli.py her akşam hesaplar)
+  const el = $("ralli"); if (!el || !RALLI) return;
+  const R = RALLI, T = (R.test||{}).bist100 || {}, acik = el.classList.contains("acik");
+  el.style.display = "";
+  el.className = (R.aktif ? "aktif" : R.yakin ? "yakin" : "yok") + (acik ? " acik" : "");
+  const bas = R.aktif ? `<b style="color:#19e68c">🚀 BIST RALLİSİ SÜRÜYOR</b> · ${R.gun_sayisi}. gün · BIST 100 başlangıçtan ${pct(R["bist100_bas_%"],1)}`
+    : R.yakin ? `<b style="color:#ffb547">⏳ Ralli yaklaşıyor</b> · eksik: ${esc((R.eksik||[])[0]||"")}`
+    : `📉 Ralli yok · hisselerin %${fmt(R["genislik_%"],0)}'i yükselişte`;
+  const don = ((R.test||{}).donemler||[]).slice(-4).reverse().map(d=>`${fd(d.bas)} → ${d.bit?fd(d.bit):"sürüyor"} (${d.gun} gün, BIST 100 ${pct(d["bist100_%"],1)})`).join("<br>");
+  el.innerHTML = `${bas}<div class="rd">
+    <div>Hisselerin <b>%${fmt(R["genislik_%"],0)}</b>'i 50 günlük ortalamasının üstünde · BIST 100 ${fmt(R.bist100,0)} (50g ort. ${fmt(R.sma50,0)})</div>
+    ${!R.aktif && (R.eksik||[]).length ? `<div class="sub">Başlaması için eksik: ${esc(R.eksik.join(" · "))}</div>` : ""}
+    <div style="margin-top:4px"><b>Test (3 yıl):</b> ralli günlerinden sonraki 20 günde BIST 100 ort. ${pct(T["ralli_20g_%"],1)}, diğer günlerde ${pct(T["diger_20g_%"],1)} · ralli günlerinin %${fmt(T["ralli_pozitif_%"],0)}'i 20 gün sonra artıda</div>
+    ${don?`<div class="sub" style="margin-top:4px">Son ralliler:<br>${don}</div>`:""}
+    <div class="sub" style="margin-top:4px">${esc(R.kural||"")} Kapanışa göre, her akşam güncellenir. Başlayınca ve bitince Telegram'a yazar.</div></div>`;
+  el.onclick = () => { el.classList.toggle("acik"); };
+}
 function renderKarneW(){
   const el = $("karneW"); if (!el) return;
   if (!isOwner()){ el.style.display = "none"; return; }
@@ -2155,7 +2180,7 @@ fetch("data.json?t="+Date.now()).then(r=>{ if(!r.ok) throw new Error(r.status); 
 <div id="chm" onclick="if(event.target===this)closeChart()"><div class="box"><div class="hd"><div id="chh"></div><button class="ghost" onclick="closeChart()">✕</button></div>
 <div class="rng" id="chr"></div><div id="chc"></div><div class="lg" id="chl"></div><div class="sub" id="chn" style="margin-top:6px"></div></div></div>
 <div id="tip"></div>
-<div id="sig">© Barbaros Barış Eken · BIST Tarama</div>
+<div id="ralli" style="display:none"></div><div id="sig">© Barbaros Barış Eken · BIST Tarama</div>
 <div id="pops"></div>
 <script>
 // ---------- 🔔 açılır uyarılar: elindeki hissenin durumu değişince ve robotun sıkı elediği güçlü fırsatta ----------
