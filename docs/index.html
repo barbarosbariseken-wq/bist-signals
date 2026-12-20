@@ -993,6 +993,13 @@ function puanBlock(){
 }
 // ---------- 🔴 Canlı sekmesi ----------
 let CL_CHARTS = [], CL_SIG = null, CL_TIMER = null;
+let OT = null; fetch("oneri_takip.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ OT=j; try{ renderHold(); }catch(_){} }).catch(()=>{});
+function otDuzelt(a){   // öğrenilmiş düzeltme puanı (oneri_takip.py): sadece sınamada sırayı iyileştirdiyse aktif
+  const o = OT && OT.ogrenme; if (!o || !o.aktif || !o.agirlik) return 0;
+  const s = DATA.stocks.find(x=>x.s===a.s) || {};
+  const v = {puan:a.alinabilirlik, d5:s.d5, d20:s.d20, rsi:s.rsi, e20_m:s.e20?(s.p/s.e20-1)*100:null, atrp:s.atrp, hr:s.hr, pos:s.pos, cik_risk:a.cik_risk};
+  return o.oz.reduce((t,f,i)=>t + ((o.agirlik[f]||0) * (v[f]==null?0:(v[f]-o.ort[i])/o.sd[i])), 0);
+}
 let AJ = null;
 fetch("ajanlar.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ AJ=j; if (tab==="ajanlar") showAjanlar(); try{ renderHold(); }catch(_){} }).catch(()=>{});
 fetch("strateji_lab.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ window.SLAB=j; if (tab==="ajanlar") showAjanlar(); try{ renderHold(); }catch(_){} }).catch(()=>{});
@@ -1657,7 +1664,9 @@ function renderKarneW(){
 function renderAlt(v){
   const el = $("altbox"); if (!el || !DATA) return;
   const must = v && (v.level==="degistir" || v.level==="kar");
-  const cands = (DATA.adaylar||[]).filter(a=>a.s!==HOLD.sym).slice(0,5);
+  let cands = (DATA.adaylar||[]).filter(a=>a.s!==HOLD.sym).slice(0,8);
+  if (OT && OT.ogrenme && OT.ogrenme.aktif) cands = cands.map(a=>({...a, _adj: otDuzelt(a)})).sort((x,y)=>(y.alinabilirlik/10+y._adj)-(x.alinabilirlik/10+x._adj));
+  cands = cands.slice(0,5);
   el.className = must ? "must" : "";
   let h = `<div class="ah">${must?"🔁 Geçilebilecekler":"🔁 Alternatifler"}</div>`;
   // ✅ testi geçen ajanların bu haftaki seçimleri en üstte (ölçüme dayalı)
@@ -1671,6 +1680,10 @@ function renderAlt(v){
     <div class="m">⭐ ${a.alinabilirlik??"–"} · stop ${fmt(a.stop)} · hedef ${fmt(a.hedef)}</div>
     ${(()=>{ const r = riskLot(a.p, a.stop); return r ? `<div class="m">📐 en fazla <b style="color:var(--ink)">${fmt(r.lot,0)} lot</b> (≈${fmt(r.lot*a.p,0)} TL; stopta kayıp ≤ ${fmt(r.kayip,0)} TL = %${fmt(r.rp,1)})</div>` : ""; })()}
     ${HOLD.sym?`<button data-to="${esc(a.s)}" data-p="${a.p}" class="h_go ghost">Buna geçtim</button>`:""}</div>`).join("");
+  // 📒 öneri karnesi + öğrenme durumu
+  if (OT){ const w = OT.hafta || {}, o = OT.ogrenme || {}, tp = OT.toplam || {};
+    h += `<div class="sub" style="font-size:11.5px;margin-top:6px;border-top:1px solid var(--line);padding-top:6px">📒 <b>Öneri karnesi</b> (5 gün sonra): ${w.n?`son hafta <b>${w.iyi}/${w.n}</b> iyi gitti (ort. ${pct(w.ort,1)})`:"ilk sonuçlar 5 işlem günü sonra"}${tp.n?` · toplam ${tp.iyi}/${tp.n}`:""}<br>
+      🧠 ${o.aktif?`Öğrenilen sıralama açık: iyi gidenlerin ortak yanı ${(o.ortak||[]).slice(0,3).map(x=>esc(x.oz)+" "+x.yon).join(", ")}`:`Öğrenme: ${o.n||0}/${o.gerekli||60} öneri birikince iyi gidenlerin ortak özellikleri çıkarılıp sınanacak${o.n>=(o.gerekli||60)?" (sınamada sırayı iyileştirmedi, kapalı)":""}`}</div>`; }
   el.innerHTML = h;
 }
 function bindHold(){

@@ -21,6 +21,9 @@ jobs:
           cache: pip
       - run: pip install yfinance pandas requests
       - run: python site_uret.py
+      - name: Öneri takibi (5 gün sonra sonuç, kendi kendine öğrenme)
+        run: python oneri_takip.py
+        continue-on-error: true
       - name: Sanal işlem robotu (canlı)
         run: python sanal_bot.py
         continue-on-error: true
@@ -36,6 +39,7 @@ jobs:
             git config user.name "bist-bot"
             git config user.email "bist-bot@users.noreply.github.com"
             git add docs/data.json
+            [ -f docs/oneri_takip.json ] && git add docs/oneri_takip.json
             [ -f docs/sanal.json ] && git add docs/sanal.json
             [ -f docs/site_robot.json ] && git add docs/site_robot.json
             [ -d docs/grafik ] && git add docs/grafik
