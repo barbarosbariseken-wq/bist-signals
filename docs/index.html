@@ -337,7 +337,7 @@ const TABS = [
    filter:s=>s.mom, score:s=>s.mom.score, why:s=>s.mom.why},
   {id:"defter", special:true, label:"📒 Sanal işlemlerim", descLite:"Gerçek para koymadan önce alım-satımlarını burada dene. Satış fiyatını boş bırakırsan işlem açık kalır ve anlık kârını/zararını görürsün.",
    desc:"Üstte robotun dört listeyi kendi kendine denediği sanal hesaplar ve hangisinin daha tutarlı olduğu; altta senin kendi denemelerin. Kendi işlemlerinde satış fiyatını boş bırakırsan işlem açık kalır ve anlık kâr/zararı görünür."},
-  {id:"canli", special:true, label:"🔴 Canlı", desc:"Seans içinde elindeki hisselerin ve ilk 3 geçiş adayının 5 dakikalık mumları, oluştukça çizilir (~15 dk gecikmeli; sistem 5 dakikada bir günceller, bu sayfa dakikada bir kendini yeniler). Her kartta o anki fiyata göre TUT / DİKKAT / KÂR AL / ÇIK kararı, stop ve nedenleri var. Seans dışında son seansın grafiği görünür.", descLite:"Seans içinde hisselerinin canlı grafiği ve anlık kararı."},
+  {id:"canli", special:true, label:"🔴 Canlı", desc:"Seans içinde elindeki hisselerin 5 dakikalık grafiği (mum ya da çizgi), oluştukça çizilir (~15 dk gecikmeli; sistem 5 dakikada bir günceller, bu sayfa dakikada bir kendini yeniler). Her kartta o anki fiyata göre TUT / DİKKAT / KÂR AL / ÇIK kararı, stop ve nedenleri var. Seans dışında son seansın grafiği görünür.", descLite:"Seans içinde hisselerinin canlı grafiği ve anlık kararı."},
   {id:"kanit", label:"Kanıt", special:true,
    desc:"Her liste geçmişte gerçekten işe yaradı mı? Listedeki hisseler, aynı dönemde borsadaki ortalama hisseden iyi mi gitti, buna bakar. Sistem her cumartesi bunu yeniden ölçer ve son dönemde tutarlı olan listelere güvenir."},
   {id:"hf", descLite:"Her pazar seçilen ve 4 hafta takip edilen hisseler.", label:"4 haftalık sepet", scoreLabel:"Puan",
@@ -455,7 +455,11 @@ async function openChart(sym, ev){
     <div class="sub">${x&&x.buy?`⭐ ${x.buy.sc} · `:""}${tags.map(esc).join(" · ")||""}${x&&x.rsi!=null?` · RSI ${fmt(x.rsi,0)}`:""}${x&&x.atrp?` · günlük hareket %${fmt(x.atrp,1)}`:""}</div>`;
   $("chr").innerHTML = [["1g","1 gün (5 dk)"],["1h","1 hafta (30 dk)"],["1a","1 ay"],["3a","3 ay"],["6a","6 ay"]].map(([k,l])=>`<button data-r="${k}" class="${k===CHS.rng?"on":""}">${l}</button>`).join("")
     + `<a class="sub" style="margin-left:auto;align-self:center" href="https://tr.tradingview.com/chart/?symbol=BIST%3A${encodeURIComponent(sym)}" target="_blank" rel="noopener">TradingView'de aç ↗</a>`;
-  $("chr").querySelectorAll("button").forEach(b=>b.onclick=()=>{ CHS.rng=b.dataset.r; $("chr").querySelectorAll("button").forEach(z=>z.classList.toggle("on", z===b)); drawChart(); });
+  { const m = (()=>{ try { return localStorage.getItem("bist_clmode")||"mum"; } catch(_){ return "mum"; } })();
+    $("chr").insertAdjacentHTML("beforeend", `<span style="flex:1"></span><button data-m="mum" class="${m==="mum"?"on":""}">🕯 Mum</button><button data-m="cizgi" class="${m==="cizgi"?"on":""}">📈 Çizgi</button>`);
+    $("chr").querySelectorAll("button[data-m]").forEach(b=>b.onclick=()=>{ try { localStorage.setItem("bist_clmode", b.dataset.m); } catch(_){}
+      $("chr").querySelectorAll("button[data-m]").forEach(z=>z.classList.toggle("on", z===b)); drawChart(); }); }
+  $("chr").querySelectorAll("button[data-r]").forEach(b=>b.onclick=()=>{ CHS.rng=b.dataset.r; $("chr").querySelectorAll("button[data-r]").forEach(z=>z.classList.toggle("on", z===b)); drawChart(); });
   $("chc").innerHTML = `<div class="sub" style="padding:20px">Grafik yükleniyor…</div>`; $("chl").innerHTML=""; $("chn").innerHTML="";
   $("chm").classList.add("on"); document.body.style.overflow="hidden";
   try {
@@ -501,8 +505,15 @@ function drawChart(){
     rows = rows.slice(-n); ema10 = ema10.slice(-n); ema20 = ema20.slice(-n);
   }
   if (!rows.length){ el.innerHTML = `<div class="sub" style="padding:20px">${intra?"Gün içi veri yok; 1 ay görünümünü dene.":"Günlük veri yok."}</div>`; return; }
-  const cs = CH.addCandlestickSeries({upColor:"#19e68c", downColor:"#ff4d6a", borderVisible:false, wickUpColor:"#19e68c", wickDownColor:"#ff4d6a"});
-  cs.setData(rows.map(r=>({time:tm(r), open:r[1], high:r[2], low:r[3], close:r[4]})));
+  let cs; const CM = (()=>{ try { return localStorage.getItem("bist_clmode")||"mum"; } catch(_){ return "mum"; } })();
+  if (CM === "cizgi"){
+    const c = rows[rows.length-1][4] >= rows[0][1] ? "25,230,140" : "255,77,106";
+    cs = CH.addAreaSeries({lineColor:`rgb(${c})`, topColor:`rgba(${c},.28)`, bottomColor:`rgba(${c},0)`, lineWidth:2});
+    cs.setData(rows.map(r=>({time:tm(r), value:r[4]})));
+  } else {
+    cs = CH.addCandlestickSeries({upColor:"#19e68c", downColor:"#ff4d6a", borderVisible:false, wickUpColor:"#19e68c", wickDownColor:"#ff4d6a"});
+    cs.setData(rows.map(r=>({time:tm(r), open:r[1], high:r[2], low:r[3], close:r[4]})));
+  }
   const vs = CH.addHistogramSeries({priceFormat:{type:"volume"}, priceScaleId:"v", lastValueVisible:false, priceLineVisible:false});
   CH.priceScale("v").applyOptions({scaleMargins:{top:0.82, bottom:0}});
   vs.setData(rows.map(r=>({time:tm(r), value:r[5], color: r[4]>=r[1] ? "rgba(25,230,140,.35)" : "rgba(255,77,106,.35)"})));
@@ -919,11 +930,15 @@ function showCanli(){
   if (!SB_TOK) { $("karne").innerHTML = `<div class="wk" style="padding:14px">Canlı sekmesi için hesabınla giriş yapmış olman gerekiyor.</div>`; return; }
   if (!v) { $("karne").innerHTML = `<div class="wk" style="padding:14px">Henüz canlı veri yok. Seans açıldıktan sonra (10:00) alarm sistemi 5 dakikada bir buraya mum gönderecek. ${SV===null?"Yükleniyor…":""}</div>`; if (SV===null) pullServer().then(()=>{ if (tab==="canli" && SV && SV.canli) showCanli(); }); return; }
   CL_SIG = SV.canli.guncel;
+  const HS = (v.hisseler||[]).filter(x=>x.tutulan);   // sadece elindeki hisseler (adaylar sol menüdeki Alternatifler'de)
+  let CLM = "mum"; try { CLM = localStorage.getItem("bist_clmode") || "mum"; } catch(_){}
   const lv = {cik:["🚨 ÇIK","var(--down)"], kar:["💰 KÂR AL","var(--warn)"], dikkat:["⚠️ DİKKAT","var(--warn)"], tut:["✅ TUT","var(--up)"]};
   const when = new Date(v.zaman).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
   let h = `<div class="row2" style="margin-bottom:8px"><div>${v.seans?`<span class="live-dot"></span> <b>Seans açık</b>`:`<b>Seans kapalı</b> · son seans`} · son güncelleme ${esc(when)}${v.gecikme_dk?` · veri ~${v.gecikme_dk} dk gecikmeli`:""}</div><button class="ghost" id="cl_r">Yenile</button></div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));gap:12px">`;
-  v.hisseler.forEach((x,i)=>{
+    <div style="display:flex;gap:6px;margin:0 0 10px"><button id="cl_mum" class="${CLM==="mum"?"":"ghost"}">🕯 Mum</button><button id="cl_cz" class="${CLM==="cizgi"?"":"ghost"}">📈 Çizgi</button></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(620px,100%),1fr));gap:12px">`;
+  if (!HS.length) h += `<div class="wk" style="padding:14px">Elinde izlenen hisse yok. Telegram'da /gec ya da "Buna geçtim" ile bir hisse seçince grafiği burada çizilir.</div>`;
+  HS.forEach((x,i)=>{
     const L = lv[x.seviye] || ["–","var(--mute)"];
     const why = x.seviye==="cik"?x.cik : x.seviye==="kar"?x.kar : x.seviye==="dikkat"?x.dikkat : x.iyi;
     const kz = x.cost ? (x.p/x.cost-1)*100 : null;
@@ -931,23 +946,33 @@ function showCanli(){
       <div class="row2"><div><b style="font-size:17px">${symLink(x.sym)}</b> ${fmt(x.p)} TL ${pct(x.d1,2)} ${x.tutulan?`<span class="sub">· elinde${x.lot?` ${fmt(x.lot,0)} lot`:""}</span>`:`<span class="sub">· aday</span>`}</div>
       <b style="color:${L[1]}">${L[0]}${x.seviye!=="cik"&&x.yakin&&x.yakin.length?` <span style="color:#ff9f43">· 🟠 ÇIK'a yakın</span>`:""}</b></div>
       <div class="sub">🛑 stop ${fmt(x.stop)}${x.stop_neden?` (${esc(x.stop_neden)})`:""}${x.cost?` · maliyet ${fmt(x.cost)} ${pct(kz,1)}${x.lot?` · ${fmt(x.lot*(x.p-x.cost),0)} TL`:""}`:""}${x.target?` · 🎯 ${fmt(x.target)}`:""}</div>
-      <div id="cl_${i}" style="height:220px;margin-top:6px"></div>
+      <div id="cl_${i}" style="height:${HS.length===1?360:240}px;margin-top:6px"></div>
       ${x.seviye!=="cik"&&x.yakin&&x.yakin.length?`<ul style="margin:6px 0 0 16px;color:#ff9f43;font-size:12.5px">${x.yakin.map(w=>`<li>🟠 ${esc(w)}</li>`).join("")}</ul>`:""}
       ${why&&why.length?`<ul class="sub" style="margin:6px 0 0 16px">${why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}</div>`;
   });
   h += `</div>`;
   $("karne").innerHTML = h;
+  const setM = m => { try { localStorage.setItem("bist_clmode", m); } catch(_){} showCanli(); };
+  $("cl_mum").onclick = ()=>setM("mum"); $("cl_cz").onclick = ()=>setM("cizgi");
   $("cl_r").onclick = async ()=>{ $("cl_r").textContent="…"; await pullServer(); showCanli(); };
   loadLWC().then(()=>{
     if (tab!=="canli") return;
-    v.hisseler.forEach((x,i)=>{
+    HS.forEach((x,i)=>{
       const el = $("cl_"+i); if (!el || !x.bars || !x.bars.length) { if (el) el.innerHTML = `<div class="sub">Mum yok.</div>`; return; }
       const ch = LightweightCharts.createChart(el, {autoSize:true, layout:{background:{type:"solid",color:"transparent"}, textColor:"#8594a8"},
         grid:{vertLines:{color:"#1c2738"}, horzLines:{color:"#1c2738"}}, rightPriceScale:{borderColor:"#1c2738"},
         timeScale:{borderColor:"#1c2738", timeVisible:true, secondsVisible:false}, localization:{locale:"tr-TR", priceFormatter:p=>fmt(p)}});
       CL_CHARTS.push(ch);
-      const cs = ch.addCandlestickSeries({upColor:"#19e68c", downColor:"#ff4d6a", borderVisible:false, wickUpColor:"#19e68c", wickDownColor:"#ff4d6a"});
-      cs.setData(x.bars.map(r=>({time:r[0]+3*3600, open:r[1], high:r[2], low:r[3], close:r[4]})));
+      let cs;
+      if (CLM === "cizgi"){
+        const up = x.bars[x.bars.length-1][4] >= (x.onceki || x.bars[0][1]);
+        const c = up ? "25,230,140" : "255,77,106";
+        cs = ch.addAreaSeries({lineColor:`rgb(${c})`, topColor:`rgba(${c},.28)`, bottomColor:`rgba(${c},0)`, lineWidth:2, priceLineVisible:true});
+        cs.setData(x.bars.map(r=>({time:r[0]+3*3600, value:r[4]})));
+      } else {
+        cs = ch.addCandlestickSeries({upColor:"#19e68c", downColor:"#ff4d6a", borderVisible:false, wickUpColor:"#19e68c", wickDownColor:"#ff4d6a"});
+        cs.setData(x.bars.map(r=>({time:r[0]+3*3600, open:r[1], high:r[2], low:r[3], close:r[4]})));
+      }
       const vs = ch.addHistogramSeries({priceFormat:{type:"volume"}, priceScaleId:"v", lastValueVisible:false, priceLineVisible:false});
       ch.priceScale("v").applyOptions({scaleMargins:{top:0.8, bottom:0}});
       vs.setData(x.bars.map(r=>({time:r[0]+3*3600, value:r[5], color:r[4]>=r[1]?"rgba(25,230,140,.35)":"rgba(255,77,106,.35)"})));
