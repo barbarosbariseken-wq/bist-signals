@@ -37,12 +37,28 @@ def main():
     except Exception:
         T = {"kayit": []}
     K = T["kayit"]
-    # 1) bugünün önerileri (aynı hisse 5 gün içinde tekrar önerildiyse yeni kayıt açılmaz)
-    for sira, a in enumerate(data.get("adaylar", [])[:5], 1):
-        s = by.get(a["s"])
-        if not s or any(k["s"] == a["s"] and is_gunu(k["gun"], gun) < N_GUN for k in K):
-            continue
-        K.append({"s": a["s"], "gun": gun, "p": s["p"], "sira": sira, "oz": ozellik(s, a)})
+    # 1) bugünün önerileri iki grup: "ajan" = testi geçen ajanların seçimi (Alternatifler 1. bölüm), "puan" = ⭐ ilk 5 (yedek liste)
+    #    (aynı hisse aynı grupta 5 gün içinde tekrar önerildiyse yeni kayıt açılmaz)
+    ajan_sec = []
+    try:
+        lab = {r["key"]: r for r in json.load(open(os.path.join("docs", "strateji_lab.json"), encoding="utf-8")).get("stratejiler", [])}
+        aj = json.load(open(os.path.join("docs", "ajanlar.json"), encoding="utf-8")).get("ajanlar", {})
+        for k_, a_ in aj.items():
+            if (lab.get(k_) or {}).get("canli"):
+                for sy in [x["sym"] for x in a_.get("pozlar", [])] + [x["sym"] for x in a_.get("bekleyen", [])]:
+                    if sy not in ajan_sec:
+                        ajan_sec.append(sy)
+    except Exception as e:
+        print("ajan seçimi okunamadı:", repr(e))
+    gruplar = [("ajan", [{"s": sy} for sy in ajan_sec[:5]]), ("puan", data.get("adaylar", [])[:5])]
+    for grup, liste in gruplar:
+        for sira, a in enumerate(liste, 1):
+            s = by.get(a["s"])
+            if not s or any(k["s"] == a["s"] and k.get("grup", "puan") == grup and is_gunu(k["gun"], gun) < N_GUN for k in K):
+                continue
+            if grup == "ajan":
+                a = {"s": a["s"], "alinabilirlik": (s.get("buy") or {}).get("sc"), "cik_risk": s.get("cik_risk")}
+            K.append({"s": a["s"], "gun": gun, "p": s["p"], "sira": sira, "grup": grup, "oz": ozellik(s, a)})
     # 2) 5 işlem günü dolanları değerlendir (sitenin kapanış serisinden)
     for k in K:
         if k.get("r5") is not None:
@@ -55,15 +71,38 @@ def main():
         geri = yas - N_GUN                                   # T+5 kapanışı serinin sonundan kaç gün önce
         if geri < len(sp):
             k["r5"] = round((sp[-1 - geri] / k["p"] - 1) * 100 - MASRAF, 2)
+            # piyasa: aynı 5 günde tüm hisselerin ortalaması — "iyi gitti" = piyasayı yendi (düşen bir haftada her şey kötü görünmesin)
+            pr = []
+            for x in data["stocks"]:
+                q = [v for v in (x.get("spark") or []) if v]
+                if len(q) > geri + N_GUN:
+                    pr.append(q[-1 - geri] / q[-1 - geri - N_GUN] - 1)
+            if pr:
+                k["piyasa"] = round(float(np.median(pr)) * 100, 2)
     K[:] = K[-1500:]
     deg = [k for k in K if k.get("r5") is not None]
-    # 3) haftalık karne: son 5 işlem gününde sonucu belli olan öneriler
+    # 3) karne (grup grup): "iyi" = 5 günde kâr VE piyasayı (tüm hisselerin medyanı) yendi
+    iyi = lambda k: k["r5"] > 0 and k["r5"] + MASRAF > (k.get("piyasa") if k.get("piyasa") is not None else -1e9)
+
+    def karne(rows):
+        return {"n": len(rows), "iyi": sum(1 for k in rows if iyi(k)),
+                "ort": round(float(np.mean([k["r5"] for k in rows])), 2) if rows else None,
+                "piyasa": round(float(np.mean([k["piyasa"] for k in rows if k.get("piyasa") is not None])), 2) if any(k.get("piyasa") is not None for k in rows) else None}
     son = [k for k in deg if is_gunu(k["gun"], gun) < N_GUN * 2]
-    T["hafta"] = {"n": len(son), "iyi": sum(1 for k in son if k["r5"] > 0),
-                  "ort": round(float(np.mean([k["r5"] for k in son])), 2) if son else None,
-                  "liste": [{"s": k["s"], "gun": k["gun"], "r5": k["r5"]} for k in son][-10:]}
-    T["toplam"] = {"n": len(deg), "iyi": sum(1 for k in deg if k["r5"] > 0),
-                   "ort": round(float(np.mean([k["r5"] for k in deg])), 2) if deg else None}
+    T["hafta"] = dict(karne([k for k in son if k.get("grup", "puan") == "puan"]),
+                      liste=[{"s": k["s"], "gun": k["gun"], "r5": k["r5"], "grup": k.get("grup", "puan")} for k in son][-10:])
+    T["toplam"] = karne([k for k in deg if k.get("grup", "puan") == "puan"])
+    T["gruplar"] = {g: {"hafta": karne([k for k in son if k.get("grup", "puan") == g]), "toplam": karne([k for k in deg if k.get("grup", "puan") == g])}
+                    for g in ("ajan", "puan")}
+    # canlı sonuçlar testi yalanlarsa sıralama yer değiştirir: her iki grupta en az 40 sonuç ve yedek liste piyasaya göre
+    # %0,5'ten fazla daha iyiyse "önce bunlara bak" bölümü ⭐ listesi olur (site bunu okur)
+    def fazla(g):
+        rows = [k for k in deg if k.get("grup", "puan") == g and k.get("piyasa") is not None]
+        return (len(rows), float(np.mean([k["r5"] + MASRAF - k["piyasa"] for k in rows])) if rows else None)
+    na, fa = fazla("ajan"); npu, fp = fazla("puan")
+    T["oncelik"] = "puan" if (na >= 40 and npu >= 40 and fp - fa > 0.5) else "ajan"
+    T["canli_fazla"] = {"ajan": None if fa is None else round(fa, 2), "puan": None if fp is None else round(fp, 2), "n_ajan": na, "n_puan": npu}
+    deg = [k for k in deg if k.get("grup", "puan") == "puan"]      # ⭐ sıralamasını düzelten öğrenme sadece puan grubunda
     # 4) öğren: iyi giden vs kötü giden önerilerin ortak özellikleri; eski kayıtlarla öğren, yeni kayıtlarda sına
     og = {"aktif": False, "n": len(deg), "gerekli": MIN_OGREN}
     if len(deg) >= MIN_OGREN:
@@ -78,7 +117,7 @@ def main():
             Z = np.nan_to_num((X - ort) / sd)
             return Z, ort, sd
         Ztr, ort, sd = matris(tr)
-        y = np.array([r["r5"] > 0 for r in tr])
+        y = np.array([iyi(r) for r in tr])
         w = np.array([(Ztr[y, j].mean() - Ztr[~y, j].mean()) if y.any() and (~y).any() else 0 for j in range(len(OZ))])
         w[np.abs(w) < 0.2] = 0                              # küçük farklar gürültü sayılır
         Zte, _, _ = matris(te, ort, sd)

@@ -1749,7 +1749,9 @@ function renderAlt(v){
     if (sec.length){
       const L = sec[0];
       h += `<div style="font-size:12.5px;font-weight:700;margin:2px 0">1️⃣ Önce bunlara bak <span class="sub" style="font-weight:400">(en iyiden en kötüye)</span></div>` +
-        rozet("#19e68c", "🟢 Güvenilirlik: yüksek", `Bu seçim kuralı geçmiş 250 günde denendi: her işlemde rastgele seçime göre ort. <b>${pct(L.fark,1)}</b> daha iyi sonuç verdi, iki ayrı dönemde de tuttu. Canlı sonuçları da sitede izleniyor.`);
+        (OT && OT.oncelik === "puan"
+          ? rozet("#ffb547", "🟠 Dikkat: canlıda geride kaldı", `Testte iyiydi ama gerçek önerilerde (${OT.canli_fazla.n_ajan} sonuç) yedek liste piyasaya göre daha iyi gitti (${pct(OT.canli_fazla.puan,1)} vs ${pct(OT.canli_fazla.ajan,1)}). Sistem bunu fark etti; strateji testi cumartesi yeniden karar verecek.`)
+          : rozet("#19e68c", "🟢 Güvenilirlik: yüksek", `Bu seçim kuralı geçmiş 250 günde denendi: her işlemde rastgele seçime göre ort. <b>${pct(L.fark,1)}</b> daha iyi sonuç verdi, iki ayrı dönemde de tuttu.${OT&&OT.canli_fazla&&OT.canli_fazla.n_ajan?` Canlı önerilerde şimdiye kadar piyasaya göre ${pct(OT.canli_fazla.ajan,1)} (${OT.canli_fazla.n_ajan} sonuç).`:" Canlı sonuçları da sitede izleniyor."}`));
       h += sec.slice(0,5).map(z=>{ const st = DATA.stocks.find(x=>x.s===z.s)||{}; SIRA++;
         const stop = st.p ? st.p*(1 - Math.min(10, Math.max(3, 2*(st.atrp||3)))/100) : null;
         return `<div class="ai"><div class="t"><b><span class="sira">${SIRA}.</span> ${symLink(z.s)}</b><span>${fmt(st.p)} TL</span></div><div class="m">${esc(z.ad)}${(st.buy&&st.buy.sc!=null)?` · ⭐ ${st.buy.sc}`:""}${stop?` · stop ${fmt(stop)} · hedef ${fmt(st.p + 2*(st.p-stop))}`:""}</div>${(st.buy&&st.buy.sc!=null&&st.buy.sc<60)?`<div class="m" style="color:#ffb547">⭐ düşük çünkü ${esc((st.buy.why||[]).filter(w=>/-\d/.test(w)).map(w=>w.replace(/ -\d+$/,"")).slice(0,3).join(", "))}; bu sıralama ise tam da bu güçlü hareketi arıyor. Testte güvenilir olan bu sıralama.</div>`:""}${stop?lotSat(st.p, stop):""}${HOLD.sym?`<button data-to="${esc(z.s)}" data-p="${st.p}" class="h_go ghost">Buna geçtim</button>`:""}</div>`; }).join("");
@@ -1763,7 +1765,9 @@ function renderAlt(v){
     ${HOLD.sym?`<button data-to="${esc(a.s)}" data-p="${a.p}" class="h_go ghost">Buna geçtim</button>`:""}</div>`).join("");
   // 📒 öneri karnesi + öğrenme durumu
   if (OT){ const w = OT.hafta || {}, o = OT.ogrenme || {}, tp = OT.toplam || {};
-    h += `<div class="sub" style="font-size:11.5px;margin-top:6px;border-top:1px solid var(--line);padding-top:6px">📒 <b>Öneri karnesi</b> (5 gün sonra): ${w.n?`son hafta <b>${w.iyi}/${w.n}</b> iyi gitti (ort. ${pct(w.ort,1)})`:"ilk sonuçlar 5 işlem günü sonra"}${tp.n?` · toplam ${tp.iyi}/${tp.n}`:""}<br>
+    h += `<div class="sub" style="font-size:11.5px;margin-top:6px;border-top:1px solid var(--line);padding-top:6px">📒 <b>Öneri karnesi</b> (5 gün sonra; "iyi" = kâr etti ve piyasayı yendi)<br>${(()=>{ const G = OT.gruplar || {puan:{hafta:w, toplam:tp}};
+        const sat = (ad, g) => { const hw = (g||{}).hafta||{}, tt = (g||{}).toplam||{}; return `${ad}: ${hw.n?`son hafta <b>${hw.iyi}/${hw.n}</b> iyi (ort. ${pct(hw.ort,1)}${hw.piyasa!=null?`, piyasa ${pct(hw.piyasa,1)}`:""})`:"ilk sonuçlar 5 işlem günü sonra"}${tt.n?` · toplam ${tt.iyi}/${tt.n} (ort. ${pct(tt.ort,1)})`:""}`; };
+        return `• ${sat("1️⃣ Önce bunlara bak", G.ajan)}<br>• ${sat("2️⃣ Yedek liste", G.puan)}`; })()}<br>
       🧠 ${o.aktif?`Öğrenilen sıralama açık: iyi gidenlerin ortak yanı ${(o.ortak||[]).slice(0,3).map(x=>esc(x.oz)+" "+x.yon).join(", ")}`:`Öğrenme: ${o.n||0}/${o.gerekli||60} öneri birikince iyi gidenlerin ortak özellikleri çıkarılıp sınanacak${o.n>=(o.gerekli||60)?" (sınamada sırayı iyileştirmedi, kapalı)":""}`}</div>`; }
   el.innerHTML = h;
 }
@@ -2169,9 +2173,10 @@ function popKontrol(){
     if (P.f.s.includes(f.sym)) return;
     P.f.s.push(f.sym);
     popGoster("#19e68c", `🚀 Fırsat: ${esc(f.sym)} yükselişe geçiyor`,
-      `<b>${fmt(f.p)} TL</b> ${pct(f.d1,2)} · ⭐ ${f.puan} · stop ${fmt(f.stop)} · hedef ${fmt(f.hedef)}
+      `${f.guven==="yuksek"?`<div style="color:#19e68c;font-weight:700;margin-bottom:4px">🟢 Güvenilirlik: yüksek (testi geçen seçim kuralı)</div>`:`<div style="color:#8594a8;font-weight:700;margin-bottom:4px">⚪ Güvenilirlik: henüz kanıtlanmadı (sadece ⭐ puanı)</div>`}<b>${fmt(f.p)} TL</b> ${pct(f.d1,2)} · ⭐ ${f.puan??"–"} · stop ${fmt(f.stop)} · hedef ${fmt(f.hedef)}
+       ${(()=>{ const r = riskLot(f.p, f.stop); return r ? (r.lot<1?`<div class="sub">⚠️ 1 lot bile risk sınırını aşıyor</div>`:`<div>📐 en fazla <b>${fmt(r.lot,0)} lot</b> (≈${fmt(r.lot*f.p,0)} TL)</div>`) : ""; })()}
        ${f.neden&&f.neden.length?`<ul style="margin:6px 0 0 16px">${f.neden.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}
-       <div class="sub" style="margin-top:4px">Sıkı eleme: ⭐ ≥ 85, canlı kararda TUT, bugün açılışın üstünde ve %1–6 artıda, tepeden geri vermemiş. Yatırım tavsiyesi değildir.</div>`, f.sym);
+       <div class="sub" style="margin-top:4px">Sıkı eleme: testi geçen ajan seçimi ya da ⭐ ≥ 85, canlı kararda TUT, bugün açılışın üstünde ve %1–6 artıda, tepeden geri vermemiş. Yatırım tavsiyesi değildir.</div>`, f.sym);
   });
   popSet(P);
 }

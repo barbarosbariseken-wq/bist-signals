@@ -22,6 +22,7 @@ from fiyat import all_bist
 from haftalik import INDEX_SYMBOL
 from sinyal import MIN_AVG_TL_VOLUME, SYMBOLS
 from site_uret import RISK_MIN, build, clean, download_frames
+os.environ["UYARI_OLC"] = "1"     # kuralları ölçüm kipinde yükle (bkz. tut_karar)
 from tut_karar import karar
 
 OUT = os.path.join("docs", "uyari_test.json")

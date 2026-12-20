@@ -874,11 +874,31 @@ FIRSAT_GUN = (1.0, 6.0) # bugün en az %1 yukarıda ama tavana koşmuyor (%6'yı
 
 def firsat_tara(data, held):
     """Robotun en sevdiği adaylar içinde, gerçek zamanlı fiyata göre 'şimdi yükselişe geçiyor' diyebileceğimiz hisseler.
-    İnce eleme: ⭐ ≥ 85, ÇIK riski yüksek değil, canlı kararda TUT ve ÇIK'a yakınlık yok, bugün açılışın üstünde ve %1..%6 artıda,
+    İnce eleme: önce testi geçen ajanların seçimleri (güven: yüksek), sonra ⭐ ≥ 85 (güven: düşük); ÇIK riski yüksek değil, canlı kararda TUT ve ÇIK'a yakınlık yok, bugün açılışın üstünde ve %1..%6 artıda,
     gün içi tepeden %1,5'ten fazla geri vermemiş. Sadece seans içinde ve gerçek zamanlı veriyle."""
     by = {x["s"]: x for x in data["stocks"]}
-    ad = [a for a in data.get("adaylar", []) if a["s"] not in held and (a.get("alinabilirlik") or 0) >= FIRSAT_PUAN
+    ad = [dict(a, guven="dusuk") for a in data.get("adaylar", []) if a["s"] not in held and (a.get("alinabilirlik") or 0) >= FIRSAT_PUAN
           and (a.get("cik_risk") is None or a["cik_risk"] < 60)][:8]
+    # ✅ testi geçen ajanların (strateji_lab "canli") seçimleri önce gelir: güvenilirliği ölçülmüş tek kaynak bunlar
+    try:
+        lab = {r["key"]: r for r in json.load(open(os.path.join("docs", "strateji_lab.json"), encoding="utf-8")).get("stratejiler", [])}
+        aj = json.load(open(os.path.join("docs", "ajanlar.json"), encoding="utf-8")).get("ajanlar", {})
+        kanitli = []
+        for k_, a_ in aj.items():
+            if not (lab.get(k_) or {}).get("canli"):
+                continue
+            for sy in [x["sym"] for x in a_.get("bekleyen", [])] + [x["sym"] for x in a_.get("pozlar", [])]:
+                b_ = by.get(sy)
+                if sy in held or not b_ or any(z["s"] == sy for z in kanitli):
+                    continue
+                pct_ = min(10.0, max(3.0, 2 * (b_.get("atrp") or 3.0)))
+                st_ = b_["p"] * (1 - pct_ / 100)
+                kanitli.append({"s": sy, "alinabilirlik": (b_.get("buy") or {}).get("sc"), "stop": st_, "hedef": b_["p"] + 2 * (b_["p"] - st_),
+                                "kaynak": [lab[k_]["ad"]], "why": [f"{lab[k_]['ad']}: testte işlem başına kontrolden %{lab[k_].get('fark', 0):+.1f} iyi"],
+                                "guven": "yuksek"})
+        ad = kanitli[:6] + [a for a in ad if not any(z["s"] == a["s"] for z in kanitli)]
+    except Exception as e:
+        print("kanıtlı aday okunamadı:", repr(e))
     if not ad:
         return []
     q = quotes([a["s"] for a in ad])
@@ -900,7 +920,7 @@ def firsat_tara(data, held):
         if k["seviye"] != "tut" or k.get("yakin_kod"):
             continue
         out.append({"sym": a["s"], "p": g["c"], "d1": round(g["chg"], 2), "puan": a.get("alinabilirlik"), "stop": a.get("stop"),
-                    "hedef": a.get("hedef"), "kaynak": a.get("kaynak") or [], "neden": (a.get("why") or [])[:3]})
+                    "hedef": a.get("hedef"), "kaynak": a.get("kaynak") or [], "neden": (a.get("why") or [])[:3], "guven": a.get("guven")})
     return out
 
 

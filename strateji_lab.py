@@ -36,6 +36,11 @@ def plan_stop(p, atrp):
 
 def main(n_days=250):
     random.seed(7)
+    global AJ
+    try:
+        AJ = json.load(open(os.path.join("docs", "ajanlar.json"), encoding="utf-8"))
+    except Exception:
+        AJ = {}
     uni = all_bist()
     tickers = sorted(uni) if uni else [t[:-3] for t in SYMBOLS]
     frames = download_frames(tickers, "2y")
@@ -151,11 +156,24 @@ def main(n_days=250):
         f2 = float(y2.net.mean() - k2.net.mean()) if len(y2) > 10 else None
         canli = (m - mk) >= 0.3 and tt >= 2 and (f1 or 0) > 0 and (f2 or 0) > 0
         durum = "✅ testten geçti" if canli else ("🟡 umut verici" if (m - mk) > 0 and tt >= 1 else "❌ kontrolden iyi değil")
+        # 🔁 gerçek (canlı sanal) işlemler testi yalanlıyorsa ajan durur: en az 20 kapanmış işlem ve ortalama net getiri,
+        # testteki kontrol grubunun altında ve anlamlı (t ≤ -2) → canlı kapanır. Yeterli işlem yoksa test kararı geçerli.
+        gercek = None
+        try:
+            isl = ((AJ.get("ajanlar") or {}).get(k) or {}).get("islemler") or []
+            g_ = np.array([t_["net"] for t_ in isl if t_.get("net") is not None])
+            if len(g_) >= 5:
+                gt = (g_.mean() - mk) / (g_.std(ddof=1) / np.sqrt(len(g_))) if len(g_) > 1 and g_.std(ddof=1) > 0 else 0
+                gercek = {"n": int(len(g_)), "ort": round(float(g_.mean()), 2), "t_kontrol": round(float(gt), 2)}
+                if len(g_) >= 20 and g_.mean() < mk and gt <= -2:
+                    canli, durum = False, "⛔ canlıda tutmadı (gerçek işlemler kontrolün altında)"
+        except Exception as e:
+            print("gerçek işlemler okunamadı:", repr(e))
         out["stratejiler"].append({"key": k, "ad": AD[k], "aciklama": ACIKLAMA[k], "n": int(len(x)), "ort": round(m, 3), "medyan": round(float(x.net.median()), 3),
                                    "kazanan_%": round(100 * float((x.net > 0).mean()), 1), "fark": round(m - mk, 3), "t": round(float(tt), 2),
                                    "ilk_yari_fark": None if f1 is None else round(f1, 3), "ikinci_yari_fark": None if f2 is None else round(f2, 3),
                                    "ort_gun": round(float(x.gun_say.mean()), 1), "kotu10": round(float(np.percentile(x.net, 10)), 2),
-                                   "canli": bool(canli), "durum": durum})
+                                   "canli": bool(canli), "durum": durum, "gercek": gercek})
     out["stratejiler"].sort(key=lambda r: -(r.get("fark") or -99))
     json.dump(out, open(OUT, "w"), ensure_ascii=False, indent=1)
     print(json.dumps(out, ensure_ascii=False, indent=1))

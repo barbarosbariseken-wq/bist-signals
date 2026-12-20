@@ -55,6 +55,11 @@ def _kurallar():
 
 
 KURAL = _kurallar()
+# Testler (uyari_test) kuralları "dondurmasın": UYARI_OLC=1 iken uyarıyı ÇIK'a çeviren kurallar kapalı sayılır,
+# böylece o uyarının kendisi (çıkmak mı kalmak mı) her hafta yeniden ölçülebilir. "kar_akilli" de kapalı sayılır
+# ki kâr bölgesindeki iki durum da ölçülsün.
+if _os.environ.get("UYARI_OLC") == "1":
+    KURAL = {**KURAL, **{k: False for k in ("d5_cik", "sahte_cik", "rsi_yakin_cik")}, "kar_akilli": True}
 acik = lambda k: KURAL.get(k, True)
 ERKEN_CIK = ("rsi",) if acik("rsi_yakin_cik") else ()     # uyari_test'te "çık" çıkan 🟠 türleri; "stop" da eklenebilir (bkz. aşağıdaki not)
 
