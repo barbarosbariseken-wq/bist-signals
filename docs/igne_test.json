@@ -1,0 +1,248 @@
+{
+ "olay": 4055,
+ "hisse": 150,
+ "kurallar": {
+  "gunluk": {
+   "n": 817,
+   "hic_satma": {
+    "ort": -0.449,
+    "medyan": -0.172,
+    "satis": 0
+   },
+   "A": {
+    "ort": -0.129,
+    "medyan": 0.0,
+    "satis": 100.0,
+    "bosuna_satis": 48.3,
+    "kotu_kuyruk": 0.0
+   },
+   "B": {
+    "ort": -0.295,
+    "medyan": -0.557,
+    "satis": 69.3,
+    "bosuna_satis": 42.8,
+    "kotu_kuyruk": -2.0
+   },
+   "C": {
+    "ort": -0.222,
+    "medyan": -0.199,
+    "satis": 87.5,
+    "bosuna_satis": 45.6,
+    "kotu_kuyruk": -2.0
+   },
+   "D": {
+    "ort": -0.276,
+    "medyan": -0.341,
+    "satis": 77.8,
+    "bosuna_satis": 44.2,
+    "kotu_kuyruk": -2.0
+   },
+   "E": {
+    "ort": -0.253,
+    "medyan": -0.267,
+    "satis": 84.1,
+    "bosuna_satis": 45.3,
+    "kotu_kuyruk": -2.0
+   },
+   "F": {
+    "ort": -0.295,
+    "medyan": -0.325,
+    "satis": 80.8,
+    "bosuna_satis": 45.3,
+    "kotu_kuyruk": -2.0
+   },
+   "G": {
+    "ort": -0.243,
+    "medyan": -0.275,
+    "satis": 80.3,
+    "bosuna_satis": 43.8,
+    "kotu_kuyruk": -2.0
+   },
+   "H": {
+    "ort": -0.261,
+    "medyan": -0.209,
+    "satis": 86.5,
+    "bosuna_satis": 45.8,
+    "kotu_kuyruk": -2.0
+   }
+  },
+  "dunku_dip": {
+   "n": 3238,
+   "hic_satma": {
+    "ort": -1.094,
+    "medyan": -1.108,
+    "satis": 0
+   },
+   "A": {
+    "ort": -0.028,
+    "medyan": 0.0,
+    "satis": 100.0,
+    "bosuna_satis": 37.8,
+    "kotu_kuyruk": 0.0
+   },
+   "B": {
+    "ort": -0.445,
+    "medyan": -0.621,
+    "satis": 79.2,
+    "bosuna_satis": 32.0,
+    "kotu_kuyruk": -2.0
+   },
+   "C": {
+    "ort": -0.374,
+    "medyan": -0.304,
+    "satis": 90.3,
+    "bosuna_satis": 34.8,
+    "kotu_kuyruk": -2.0
+   },
+   "D": {
+    "ort": -0.41,
+    "medyan": -0.466,
+    "satis": 84.4,
+    "bosuna_satis": 33.4,
+    "kotu_kuyruk": -2.0
+   },
+   "E": {
+    "ort": -0.393,
+    "medyan": -0.39,
+    "satis": 88.2,
+    "bosuna_satis": 34.1,
+    "kotu_kuyruk": -2.0
+   },
+   "F": {
+    "ort": -0.416,
+    "medyan": -0.449,
+    "satis": 85.8,
+    "bosuna_satis": 33.8,
+    "kotu_kuyruk": -2.0
+   },
+   "G": {
+    "ort": -0.406,
+    "medyan": -0.421,
+    "satis": 85.7,
+    "bosuna_satis": 33.6,
+    "kotu_kuyruk": -2.0
+   },
+   "H": {
+    "ort": -0.376,
+    "medyan": -0.333,
+    "satis": 89.3,
+    "bosuna_satis": 34.5,
+    "kotu_kuyruk": -2.0
+   }
+  }
+ },
+ "okuma": {
+  "gunluk": {
+   "hepsi": {
+    "n": 817,
+    "ertesi_ustte_%": 48.3,
+    "ertesi_ort": -0.45,
+    "gun_sonu_ort": 0.24
+   },
+   "iğne (uzun alt fitil + üstte kapanış)": {
+    "n": 213,
+    "ertesi_ustte_%": 49.3,
+    "ertesi_ort": 0.49,
+    "gun_sonu_ort": 0.69
+   },
+   "altında kapanış": {
+    "n": 398,
+    "ertesi_ustte_%": 46.2,
+    "ertesi_ort": -0.97,
+    "gun_sonu_ort": 0.05
+   },
+   "altında kapanış + hacim ≥1,5x": {
+    "n": 223,
+    "ertesi_ustte_%": 47.1,
+    "ertesi_ort": -0.92,
+    "gun_sonu_ort": 0.01
+   },
+   "altında kapanış + düşük hacim": {
+    "n": 90,
+    "ertesi_ustte_%": 45.6,
+    "ertesi_ort": -0.79,
+    "gun_sonu_ort": 0.68
+   },
+   "endeks de düşüyor": {
+    "n": 668,
+    "ertesi_ustte_%": 50.6,
+    "ertesi_ort": -0.18,
+    "gun_sonu_ort": 0.29
+   },
+   "endeks yukarıda": {
+    "n": 149,
+    "ertesi_ustte_%": 38.3,
+    "ertesi_ort": -1.67,
+    "gun_sonu_ort": 0.04
+   },
+   "ilk 30 dk": {
+    "n": 101,
+    "ertesi_ustte_%": 49.5,
+    "ertesi_ort": -0.15,
+    "gun_sonu_ort": 0.7
+   },
+   "öğleden sonra": {
+    "n": 429,
+    "ertesi_ustte_%": 48.7,
+    "ertesi_ort": -0.74,
+    "gun_sonu_ort": -0.24
+   }
+  },
+  "dunku_dip": {
+   "hepsi": {
+    "n": 3238,
+    "ertesi_ustte_%": 37.8,
+    "ertesi_ort": -1.09,
+    "gun_sonu_ort": -0.48
+   },
+   "iğne (uzun alt fitil + üstte kapanış)": {
+    "n": 771,
+    "ertesi_ustte_%": 35.8,
+    "ertesi_ort": -1.0,
+    "gun_sonu_ort": -0.31
+   },
+   "altında kapanış": {
+    "n": 1691,
+    "ertesi_ustte_%": 37.6,
+    "ertesi_ort": -1.26,
+    "gun_sonu_ort": -0.71
+   },
+   "altında kapanış + hacim ≥1,5x": {
+    "n": 525,
+    "ertesi_ustte_%": 39.6,
+    "ertesi_ort": -1.12,
+    "gun_sonu_ort": -0.39
+   },
+   "altında kapanış + düşük hacim": {
+    "n": 249,
+    "ertesi_ustte_%": 29.7,
+    "ertesi_ort": -1.77,
+    "gun_sonu_ort": -0.43
+   },
+   "endeks de düşüyor": {
+    "n": 2351,
+    "ertesi_ustte_%": 37.0,
+    "ertesi_ort": -1.2,
+    "gun_sonu_ort": -0.56
+   },
+   "endeks yukarıda": {
+    "n": 887,
+    "ertesi_ustte_%": 40.0,
+    "ertesi_ort": -0.82,
+    "gun_sonu_ort": -0.25
+   },
+   "ilk 30 dk": {
+    "n": 1571,
+    "ertesi_ustte_%": 39.1,
+    "ertesi_ort": -1.05,
+    "gun_sonu_ort": -0.73
+   },
+   "öğleden sonra": {
+    "n": 585,
+    "ertesi_ustte_%": 35.4,
+    "ertesi_ort": -1.28,
+    "gun_sonu_ort": -0.38
+   }
+  }
+ }
+}
