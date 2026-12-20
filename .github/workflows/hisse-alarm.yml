@@ -1,7 +1,8 @@
 name: hisse-alarm
 on:
   schedule:
-    - cron: "*/5 7-15 * * 1-5"    # seans: 10:00-18:55 TRT, 5 dakikada bir (GitHub birkaç dakika geciktirebilir)
+    - cron: "50,55 6 * * 1-5"     # seans öncesi ısınma (09:50 TRT)
+    - cron: "*/5 7-15 * * 1-5"    # seans: sürekli izleyen iş ~5,5 saat çalışır; biterse sıradaki zamanlanmış iş devralır
     - cron: "17 16-23,0-6 * * *"  # seans dışı saatte bir: Telegram komutlarını (geçtim / sattım) okur
   workflow_dispatch:
     inputs:
@@ -17,16 +18,21 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main          # kuyrukta beklerken önceki işin kaydettiği son durumu al
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
       - run: pip install requests cryptography pandas yfinance
-      - name: Hisse alarmı + Telegram komutları
-        run: python hisse_alarm.py
+      - name: Hisse alarmı + Telegram komutları (seansta sürekli izleme)
+        run: |
+          git config user.name "bist-bot"
+          git config user.email "bist-bot@users.noreply.github.com"
+          python -u hisse_alarm.py
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -34,6 +40,7 @@ jobs:
           SNAPSHOT_KEY: ${{ secrets.SNAPSHOT_KEY }}
           TV_SESSION: ${{ secrets.TV_SESSION }}
           KOMUT: ${{ github.event.inputs.komut }}
+          IZLE: "1"
       - name: Sakla (sadece değiştiyse)
         run: |
           git config user.name "bist-bot"

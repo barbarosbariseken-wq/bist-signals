@@ -5,13 +5,15 @@
    - sitedeki "Buna geçtim" düğmesi: /start gec_PGSUS_16790 (fiyat kuruş)
 2) Tuttuğun hisse(ler)i hisse.enc dosyasında ŞİFRELİ saklar (SNAPSHOT_KEY). İlk çalışmada PORTFOY secret'ından başlar.
 3) Gecikmeli canlı fiyatla (TradingView) kararı hesaplar (tut_karar.py, site paneliyle aynı kurallar) ve
-   SADECE olay anında yazar: 🚨 ÇIK · 💰 KÂR AL · ⚡ ani düşüş (-%5, -%8, gün tepesinden -%5). Durum değişmeden tekrar yazmaz."""
+   SADECE durum değişince yazar: 🟠 ÇIK.a yaklaşıyor · ⏳ ÇIK sınırı · 🚨 ÇIK · 💰 KÂR AL · ✅ tekrar TUT. Durum değişmeden tekrar yazmaz."""
 import base64
 import copy
 import hashlib
 import hmac
 import json
 import os
+import subprocess
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -30,7 +32,11 @@ KEY = (os.environ.get("SNAPSHOT_KEY") or "").strip()
 VERI_MODU = ""   # TradingView'ın bildirdiği: "streaming" = gerçek zamanlı, "delayed_streaming_900" = 15 dk gecikmeli
 DELAY_MIN = int(os.environ.get("VERI_GECIKME_DK", "15"))   # ücretsiz veri ~15 dk gecikmeli; gerçek zamanlı veride 0
 OPEN_MUTE_MIN = 30      # açılıştan sonraki ilk 30 dk: ÇIK yok, sadece ⚡ bilgi (sert kırılma hariç)
-CONFIRM_CHECKS = 2      # gün içi ÇIK için stop altında üst üste 2 kontrol (~10 dk)
+CONFIRM_CHECKS = 2      # (eski, sayım) — artık süreye bakılıyor:
+CONFIRM_MIN = 10        # gün içi ÇIK: koşul 10 dk sürerse (dökme/iğneye kurban olmamak için); sert kırılmada beklemeden
+IZLE_SN = 15            # sürekli izlemede kontrol aralığı (saniye)
+IZ = {}                 # hızlı düşüş takibi için son fiyatlar (sadece bellekte): {sym: [(t, fiyat), ...]}
+LIVE_BARS = {}          # canlı fiyattan kurulan 5 dk mumlar: {sym: {bucket_ts: [o, h, l, c]}}
 SURE_GUN = 10          # bu kadar iş günü içinde hedef 1 gelmezse ÇIK (süre testinde en iyi)
 SEVERE_PCT = 2.0        # stopun %2'den fazla altı (açılışta %4) ya da gün içi -%8: beklemeden ÇIK
 
@@ -485,6 +491,8 @@ def check_alerts(hold, data, state):
     q = quotes([h["sym"] for h in hold["hisseler"]])
     today = str(now().date())
     open_now = now().weekday() < 5 and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
+    if open_now and DELAY_MIN == 0:
+        canli_mum(q)
     changed = False
     for h in hold["hisseler"]:
         sym = h["sym"]
@@ -530,22 +538,35 @@ def check_alerts(hold, data, state):
         mins = now().hour * 60 + now().minute - DELAY_MIN          # verinin ait olduğu dakika
         intraday = live and open_now
         if prev.get("day") != today:
-            prev["day"], prev["dus"], prev["pend"] = today, [], 0
+            prev["day"], prev["dus"], prev["pend"], prev["pend_t"], prev["pend_msg"] = today, [], 0, None, False
         # --- gün içi ÇIK filtresi: açılış gürültüsü + teyit; sert kırılmada beklemeden ---
         if intraday and lvl == "cik":
             opening = mins < 10 * 60 + OPEN_MUTE_MIN
             sev = SEVERE_PCT * (2 if opening else 1)                # açılışta sert kırılma eşiği iki kat (stopun %4 altı)
             severe = s["p"] < k["bugun_stop"] * (1 - sev / 100) or (s["d1"] or 0) <= -8
-            prev["pend"] = prev.get("pend", 0) + 1
-            if not severe and (opening or prev["pend"] < CONFIRM_CHECKS):
-                lvl = "dikkat"                                     # henüz teyit yok: sadece bekle
+            if not prev.get("pend_t"):
+                prev["pend_t"] = now().isoformat(timespec="seconds")
+            bekledi = (now() - datetime.fromisoformat(prev["pend_t"])).total_seconds() / 60
+            prev["pend"] = 1 if bekledi < CONFIRM_MIN else CONFIRM_CHECKS
+            if not severe and (opening or bekledi < CONFIRM_MIN):
+                lvl = "dikkat"                                     # henüz teyit yok: anında haber ver, ÇIK için bekle
+                if not prev.get("pend_msg"):
+                    prev["pend_msg"] = True
+                    neden = (k["cik"] or ["ÇIK koşulu oluştu"])[0]
+                    msgs.append(f"⏳ {sym} ÇIK sınırında: {s['p']:.2f} TL (gün %{s['d1']:+.1f}) · bugünkü stop {k['bugun_stop']:.2f}\n• {neden}\n"
+                                + ("Açılışın ilk 30 dakikası: dökme olabilir, " if opening else "")
+                                + f"{CONFIRM_MIN} dk böyle kalırsa ÇIK diyeceğim; stopun %{sev:.0f} altına sert kırılırsa hemen.")
+                    prev["alarm"] = True
+                    olay.append("sinir")
         elif intraday:
-            prev["pend"] = 0
+            if prev.get("pend_msg") and lvl != "cik":
+                msgs.append(f"↩️ {sym} ÇIK sınırından geri döndü: {s['p']:.2f} TL · stop {k['bugun_stop']:.2f} üstünde · durum {names[lvl]}")
+            prev["pend"], prev["pend_t"], prev["pend_msg"] = 0, None, False
         if lvl in ("cik", "kar") and prev.get("lvl") != lvl:
             body = [("🚨 ÇIK: " if lvl == "cik" else "💰 KÂR AL: ") + head] + [f"• {x}" for x in (k["cik"] if lvl == "cik" else k["kar"])]
             body.append(f"Stop: {k['bugun_stop']:.2f} " + (f"(bugünkü seviye: açılış {acilis:.2f} - günlük hareket payı)" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else f"({k['stop_neden']})"))
             if intraday and lvl == "cik":
-                body.append("(gün içi teyitli: fiyat stopun altında kaldı" + (", sert kırılma" if prev.get("pend", 0) < CONFIRM_CHECKS else "") + ")")
+                body.append("(gün içi teyitli: fiyat stopun altında kaldı" + (", sert kırılma" if prev.get("pend", 0) < CONFIRM_CHECKS else f", {CONFIRM_MIN} dk boyunca") + ")")
             cands = [a for a in data.get("adaylar", []) if a["s"] != sym][:5]
             if cands:
                 body.append("\n🔁 Geçebileceğin hisseler (geçtiysen düğmeye bas, bundan sonra onu izlerim):")
@@ -558,30 +579,16 @@ def check_alerts(hold, data, state):
             msgs.append("\n".join(body))
             prev["alarm"] = True
             olay.append(lvl)
-        # --- ani düşüş (günde bir kez her biri) ---
-        if intraday:
-            fired = prev.setdefault("dus", [])
-            checks = []
-            if g["chg"] <= -8:
-                checks.append(("d8", f"⚡ {sym} sert düşüyor: gün içi %{g['chg']:.1f} ({g['c']:.2f} TL)"))
-            elif g["chg"] <= -5:
-                checks.append(("d5", f"⚡ {sym} bir anda düştü: gün içi %{g['chg']:.1f} ({g['c']:.2f} TL)"))
-            prevc = g["c"] / (1 + g["chg"] / 100) if g["chg"] > -100 else g["c"]
-            if g["h"] and g["h"] > prevc * 1.015 and (g["h"] - g["c"]) / g["h"] * 100 >= 5:   # gün içinde yükselip geri verdiyse
-                checks.append(("t5", f"⚡ {sym} gün içi tepeden geri çekildi: {g['h']:.2f} → {g['c']:.2f} (%{(g['c'] / g['h'] - 1) * 100:.1f})"))
-            for code, text in checks:
-                if code not in fired:
-                    fired.append(code)
-                    extra = " · panikle satma, teyit bekleniyor" if lvl != "cik" else ""
-                    msgs.append(text + f"\nBugünkü stop {k['bugun_stop']:.2f} · durum: {names[lvl]}{extra}")
-                    prev["alarm"] = True
-                    olay.append(code)
         # --- 🟠 ÇIK'a yaklaşma (gün içinde ve akşam kapanışa göre; her koşul günde bir kez) ---
         if lvl != "cik" and k.get("yakin_kod"):
             if prev.get("yk_gun") != today:
                 prev["yk_gun"], prev["yk"] = today, []
+            ilk = not prev.get("yk_aktif")          # sadece TUT → 🟠 geçişinde bir kez haber ver
             prev["yk_aktif"] = True
             yeni = [(c, t) for c, t in zip(k["yakin_kod"], k["yakin"]) if c not in prev["yk"]]
+            if not ilk:
+                prev["yk"] += [c for c, _ in yeni]
+                yeni = []
             if yeni:
                 prev["yk"] += [c for c, _ in yeni]
                 msgs.append(f"🟠 {sym} ÇIK'a yaklaşıyor ({s['p']:.2f} TL, {when}):\n" + "\n".join(f"• {t}" for _, t in yeni)
@@ -591,8 +598,8 @@ def check_alerts(hold, data, state):
             prev["yk_aktif"] = False
             msgs.append(f"✅ {sym} ÇIK'a yakınlıktan çıktı ({s['p']:.2f} TL): koşullar düzeldi, durum {names[lvl]} · stop {k['bugun_stop']:.2f}")
         # --- toparlanma: alarm sonrası stopun üstüne ve düşüşün çoğunu geri aldıysa ---
-        if prev.get("alarm") and lvl != "cik" and s["p"] >= k["stop"] and (s["d1"] or 0) > -2.5:
-            msgs.append(f"✅ {sym} toparladı: {s['p']:.2f} TL (gün %{s['d1']:+.1f}) · stop {k['stop']:.2f} üstünde · durum {names[lvl]}"
+        if prev.get("alarm") and prev.get("lvl") == "cik" and lvl != "cik" and s["p"] >= k["stop"] and (s["d1"] or 0) > -2.5:
+            msgs.append(f"✅ {sym} yeniden {names[lvl]}, toparladı: {s['p']:.2f} TL (gün %{s['d1']:+.1f}) · stop {k['stop']:.2f} üstünde · durum {names[lvl]}"
                         + ("" if live else " (kapanışa göre)"))
             prev["alarm"] = False
         if lvl in ("cik", "kar") or not intraday:
@@ -747,6 +754,21 @@ def site_yaz(hold, data, state):
 CANLI_V = 4      # hesaplama değişince seans dışında da kartlar yeniden yazılsın
 
 
+_YF = None
+
+
+def canli_mum(q):
+    """Sürekli izlemede gelen gerçek zamanlı fiyatlardan 5 dk mum kur."""
+    b = int(time.time() // 300 * 300)
+    for sym, g in q.items():
+        d = LIVE_BARS.setdefault(sym, {})
+        if b in d:
+            o, h, l, _ = d[b]
+            d[b] = [o, max(h, g["c"]), min(l, g["c"]), g["c"]]
+        else:
+            d[b] = [g["c"]] * 4
+
+
 def canli_yaz(hold, data):
     """Elindeki hisseler + ilk 3 geçiş adayı için bugünün 5 dk mumlarını ve kararı Supabase'e (sadece senin hesabına) yazar.
     Seans içinde her çalışmada; seans dışında günde bir kez (son seansın grafiği kalsın diye)."""
@@ -759,13 +781,16 @@ def canli_yaz(hold, data):
         return False
     by = {x["s"]: x for x in data["stocks"]}
     held = {h["sym"]: h for h in hold["hisseler"]}
-    syms = list(held) + [a["s"] for a in data.get("adaylar", []) if a["s"] not in held][:3]
+    syms = list(held)
     if not syms:
         return False
     import pandas as pd
     import yfinance as yf
+    global _YF
     try:
-        df = yf.download([x + ".IS" for x in syms], period="1d", interval="5m", group_by="ticker", auto_adjust=True, progress=False, threads=True)
+        if not _YF or time.time() - _YF[0] > 300 or _YF[1] != syms:
+            _YF = (time.time(), syms, yf.download([x + ".IS" for x in syms], period="1d", interval="5m", group_by="ticker", auto_adjust=True, progress=False, threads=True))
+        df = _YF[2]
     except Exception as e:
         print("canlı mum alınamadı:", repr(e))
         return False
@@ -782,6 +807,11 @@ def canli_yaz(hold, data):
         idx = d.index if d.index.tz is not None else d.index.tz_localize("UTC")
         bars = [[int(t.timestamp()), round(float(o), 4), round(float(hh), 4), round(float(lo), 4), round(float(c), 4), int(v or 0)]
                 for t, o, hh, lo, c, v in zip(idx, d["Open"], d["High"], d["Low"], d["Close"], d["Volume"].fillna(0))]
+        # Yahoo mumları ~15 dk geride: sonrasını sürekli izlemenin kurduğu gerçek zamanlı mumlarla tamamla
+        lb = LIVE_BARS.get(sym) or {}
+        if bars and lb:
+            son = bars[-1][0]
+            bars += [[t, *[round(v, 4) for v in lb[t]], 0] for t in sorted(lb) if t > son]
         s_ = copy.deepcopy(base)
         bar_day = str(idx[-1].tz_convert(TZ).date())
         # seans kapandıysa resmi kapanışı kullan (5 dk mumlar bazen son dakikaları eksik veriyor: SANFM 6,22 yerine 6,11 gibi)
@@ -834,7 +864,7 @@ def main():
         c3 = False
     # cuma akşamı haftalık gecikme özeti (haftada bir kez)
     hafta = now().strftime("%G-%V")
-    if now().weekday() == 4 and now().hour >= 20 and hold.get("rapor_hafta") != hafta and any(g.get("kayip") is not None for g in hold.get("gecikme", [])):
+    if False and now().weekday() == 4 and now().hour >= 20 and hold.get("rapor_hafta") != hafta and any(g.get("kayip") is not None for g in hold.get("gecikme", [])):
         say(gecikme_rapor(hold, 7))
         hold["rapor_hafta"] = hafta
         c3 = True
@@ -852,6 +882,60 @@ def main():
         with open(STATE, "w", encoding="utf-8") as f:
             json.dump(state, f, separators=(",", ":"))
     print("izlenen:", len(hold["hisseler"]), "| komut:", c1, "| durum değişti:", c2)
+    if os.environ.get("IZLE") == "1":
+        izle(hold, data, state)
+
+
+def seans_mi(pay=0):
+    m = now().hour * 60 + now().minute
+    return now().weekday() < 5 and 9 * 60 + 50 - pay <= m <= 18 * 60 + 20
+
+
+def sakla(hold, state):
+    save_hold(hold)
+    with open(STATE, "w", encoding="utf-8") as f:
+        json.dump(state, f, separators=(",", ":"))
+    try:
+        subprocess.run(["git", "add", FILE, STATE], check=False)
+        if subprocess.run(["git", "diff", "--staged", "--quiet"]).returncode != 0:
+            subprocess.run(["git", "commit", "-qm", "hisse alarmı [skip ci]"], check=False)
+            for _ in range(3):
+                if subprocess.run(["git", "pull", "-q", "--rebase"]).returncode == 0 and subprocess.run(["git", "push", "-q"]).returncode == 0:
+                    break
+                time.sleep(5)
+    except Exception as e:
+        print("saklanamadı:", repr(e))
+
+
+def izle(hold, data, state):
+    """Seans boyunca sürekli izleme: ~15 sn'de bir fiyat + Telegram komutları; anında uyarı.
+    Bir GitHub işi en çok 6 saat sürebildiği için ~5,5 saatte çıkar; sıradaki zamanlanmış iş devralır."""
+    bas, son_kayit, son_canli, son_site, kirli = time.time(), time.time(), time.time(), time.time(), False
+    print("sürekli izleme başladı, veri:", VERI_MODU or "?", "gecikme:", DELAY_MIN)
+    while seans_mi() and time.time() - bas < 5.5 * 3600:
+        time.sleep(IZLE_SN)
+        try:
+            c1 = handle_commands(hold, data, state)
+            c2 = check_alerts(hold, data, state)
+        except Exception as e:
+            print("izleme hatası:", repr(e)[:300])
+            continue
+        kirli = kirli or c1 or c2
+        try:
+            if time.time() - son_canli >= 60:
+                canli_yaz(hold, data)
+                son_canli = time.time()
+            if c1 or time.time() - son_site >= 300:
+                site_yaz(hold, data, state)
+                son_site = time.time()
+        except Exception as e:
+            print("canlı/site hatası:", repr(e)[:200])
+        if kirli and (c1 or time.time() - son_kayit >= 600):
+            sakla(hold, state)
+            son_kayit, kirli = time.time(), False
+    if kirli:
+        sakla(hold, state)
+    print("sürekli izleme bitti")
 
 
 if __name__ == "__main__":
