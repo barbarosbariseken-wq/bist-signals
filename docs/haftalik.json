@@ -1,0 +1,209 @@
+{
+ "guncel": "2026-12-20",
+ "secim_tarihi": "2026-12-18",
+ "durum": "umut verici",
+ "test": {
+  "ogrenme_hafta": 62,
+  "sinama_hafta": 42,
+  "secim_ort_%": -0.04,
+  "hepsi_ort_%": -1.19,
+  "fark_%": 1.15,
+  "t": 1.57,
+  "isabet_%": 22.6,
+  "taban_isabet_%": 10.1,
+  "yenen_hafta_%": 61.9,
+  "secim_medyan_%": 0.24
+ },
+ "ortak": [
+  {
+   "oz": "d60",
+   "ad": "son 3 ay getirisi %",
+   "kazanan_medyan": 8.77,
+   "diger_medyan": 0.37,
+   "en_iyi_dilim": [
+    24.71,
+    1143.03
+   ],
+   "dilim_kazanma_%": 16.8,
+   "kaldirac": 1.66
+  },
+  {
+   "oz": "e50_uzak",
+   "ad": "fiyatın 50 günlük ortalamaya uzaklığı %",
+   "kazanan_medyan": 2.77,
+   "diger_medyan": -0.82,
+   "en_iyi_dilim": [
+    9.19,
+    336.11
+   ],
+   "dilim_kazanma_%": 16.7,
+   "kaldirac": 1.65
+  },
+  {
+   "oz": "atrp",
+   "ad": "günlük ortalama hareket % (ATR)",
+   "kazanan_medyan": 5.07,
+   "diger_medyan": 4.19,
+   "en_iyi_dilim": [
+    6.11,
+    215.57
+   ],
+   "dilim_kazanma_%": 16.8,
+   "kaldirac": 1.65
+  },
+  {
+   "oz": "endeks_rel",
+   "ad": "son 1 ayda BIST 100'e göre fark %",
+   "kazanan_medyan": 1.98,
+   "diger_medyan": -1.53,
+   "en_iyi_dilim": [
+    9.6,
+    959.41
+   ],
+   "dilim_kazanma_%": 16.5,
+   "kaldirac": 1.62
+  },
+  {
+   "oz": "e20_uzak",
+   "ad": "fiyatın 20 günlük ortalamaya uzaklığı %",
+   "kazanan_medyan": 1.07,
+   "diger_medyan": -0.57,
+   "en_iyi_dilim": [
+    5.13,
+    153.37
+   ],
+   "dilim_kazanma_%": 16.0,
+   "kaldirac": 1.58
+  },
+  {
+   "oz": "d20",
+   "ad": "son 1 ay getirisi %",
+   "kazanan_medyan": 3.16,
+   "diger_medyan": -0.44,
+   "en_iyi_dilim": [
+    11.91,
+    973.3
+   ],
+   "dilim_kazanma_%": 16.0,
+   "kaldirac": 1.57
+  },
+  {
+   "oz": "d5",
+   "ad": "son 1 hafta getirisi %",
+   "kazanan_medyan": 1.02,
+   "diger_medyan": -0.24,
+   "en_iyi_dilim": [
+    5.57,
+    952.32
+   ],
+   "dilim_kazanma_%": 15.1,
+   "kaldirac": 1.48
+  },
+  {
+   "oz": "poz52",
+   "ad": "52 haftalık aralıktaki yeri (0=dip, 1=zirve)",
+   "kazanan_medyan": 0.57,
+   "diger_medyan": 0.44,
+   "en_iyi_dilim": [
+    0.79,
+    1.0
+   ],
+   "dilim_kazanma_%": 14.7,
+   "kaldirac": 1.44
+  }
+ ],
+ "secim": [
+  {
+   "s": "SANFM",
+   "olasilik_%": 21.5,
+   "nedenler": [
+    "son 3 ay getirisi %",
+    "fiyatın 50 günlük ortalamaya uzaklığı %",
+    "son 1 ayda BIST 100'e göre fark %"
+   ]
+  },
+  {
+   "s": "POLHO",
+   "olasilik_%": 21.2,
+   "nedenler": [
+    "fiyatın 50 günlük ortalamaya uzaklığı %",
+    "günlük ortalama hareket % (ATR)",
+    "son 1 ayda BIST 100'e göre fark %"
+   ]
+  },
+  {
+   "s": "DGNMO",
+   "olasilik_%": 19.4,
+   "nedenler": [
+    "son 3 ay getirisi %",
+    "fiyatın 50 günlük ortalamaya uzaklığı %",
+    "günlük ortalama hareket % (ATR)"
+   ]
+  },
+  {
+   "s": "RTALB",
+   "olasilik_%": 19.2,
+   "nedenler": [
+    "fiyatın 50 günlük ortalamaya uzaklığı %",
+    "günlük ortalama hareket % (ATR)",
+    "son 1 ayda BIST 100'e göre fark %"
+   ]
+  },
+  {
+   "s": "EFOR",
+   "olasilik_%": 19.0,
+   "nedenler": [
+    "fiyatın 50 günlük ortalamaya uzaklığı %",
+    "günlük ortalama hareket % (ATR)",
+    "son 1 ayda BIST 100'e göre fark %"
+   ]
+  },
+  {
+   "s": "BANVT",
+   "olasilik_%": 18.1,
+   "nedenler": [
+    "günlük ortalama hareket % (ATR)",
+    "son 1 ayda BIST 100'e göre fark %",
+    "fiyatın 20 günlük ortalamaya uzaklığı %"
+   ]
+  },
+  {
+   "s": "BIGEN",
+   "olasilik_%": 17.6,
+   "nedenler": [
+    "günlük ortalama hareket % (ATR)",
+    "son 1 ayda BIST 100'e göre fark %",
+    "fiyatın 20 günlük ortalamaya uzaklığı %"
+   ]
+  },
+  {
+   "s": "KRONT",
+   "olasilik_%": 16.8,
+   "nedenler": [
+    "fiyatın 50 günlük ortalamaya uzaklığı %",
+    "günlük ortalama hareket % (ATR)",
+    "son 1 ayda BIST 100'e göre fark %"
+   ]
+  },
+  {
+   "s": "SMART",
+   "olasilik_%": 16.6,
+   "nedenler": [
+    "fiyatın 50 günlük ortalamaya uzaklığı %",
+    "günlük ortalama hareket % (ATR)",
+    "son 1 ayda BIST 100'e göre fark %"
+   ]
+  },
+  {
+   "s": "FLAP",
+   "olasilik_%": 16.3,
+   "nedenler": [
+    "fiyatın 50 günlük ortalamaya uzaklığı %",
+    "günlük ortalama hareket % (ATR)",
+    "son 1 ayda BIST 100'e göre fark %"
+   ]
+  }
+ ],
+ "gecmis": [],
+ "kurgu": "cuma kapanışı özellikleri → pazartesi açılış alış, cuma kapanış satış, %0,4 masraf; öğrenme ilk %60 hafta, sınama son %40"
+}
