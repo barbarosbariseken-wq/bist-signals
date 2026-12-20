@@ -81,6 +81,11 @@ def main():
     kd = None
     if kt and kt.get("t") is not None:
         kd = False if (kt["kal_ort_%"] <= -0.3 and kt["t"] <= -2) else (True if kt["kal_ort_%"] >= 0 else None)
+    su = uyari(u, "sure")       # 10 günde hedef gelmedi: satmak mı, sistemle devam mı?
+    sd = None
+    if su and su.get("t") is not None:
+        sd = False if (su["kal_ort_%"] >= 0.3 and su["t"] >= 2) else (True if (su["kal_ort_%"] <= -0.3 and su["t"] <= -2) else None)
+    tanim["sure_cik"] = ("⏱ 10 işlem gününde hedef gelmezse ÇIK", sd, su)
     tanim["kar_akilli"] = ("💰 trend sağlamsa KÂR AL deme (kötüleşince de)", kd, kt)
     S = ((sr or {}).get("yukselis_trendi") or {}).get("S_kir")
     dk = None

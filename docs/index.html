@@ -1299,7 +1299,7 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   if (st && st.r8 <= -4 && e10 && p < e10 && !bad.length) bad.push(`yavaş yavaş eriyor: 8 günde %${fmt(st.r8,1)}, stopa değmeden kaybettiriyor`);
   if (st && Math.abs(st.r8) <= 3 && st.rng8 <= 6 && (days==null || days >= 8)) bad.push(`1,5 haftadır yerinde sayıyor (8 günde ${pct(st.r8)}): para boşta bekliyor, daha iyi giden hisseye geç`);
   else if (days != null && days >= 8 && c && Math.abs(p/c-1) <= 0.03) bad.push(`${days} işlem günüdür maliyetin ±%3'ünde: para boşta bekliyor`);
-  if (P && !P.t1hit && todayTR() > P.deadline) bad.push(`süre doldu (${fd(P.deadline)}): ${SURE_GUN} işlem gününde hedefe ulaşmadı`);
+  if (P && !P.t1hit && todayTR() > P.deadline && kAcik("sure_cik")) bad.push(`süre doldu (${fd(P.deadline)}): ${SURE_GUN} işlem gününde hedefe ulaşmadı`);
   // ---- 💰 KÂR AL ayrımı (tut_karar.py ile aynı): kâr bölgesinde trend sağlamsa TUT, kötüleşme başlarsa yarısını sat, ÇIK ise tamamen sat ----
   const inProfit = c && p >= c*1.03;
   const hedefte = !!(P && !P.t1hit && p >= P.t1);

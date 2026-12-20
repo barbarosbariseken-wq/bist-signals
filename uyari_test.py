@@ -43,6 +43,7 @@ TUR = [  # (anahtar, ad, eşleşme: (liste, metin parçası))
     ("y_d5", "🟠 5 günde -%6..-8", ("yakin_kod", "d5")),
     ("y_risk", "🟠 risk puanı yükseliyor", ("yakin_kod", "risk")),
     ("y_destek", "🟠 desteğe yaklaştı", ("yakin_kod", "destek")),
+    ("sure", "⏱ 10 günde hedef gelmedi (süre doldu)", ("_yok", "")),
 ]
 
 
@@ -91,7 +92,7 @@ def main(n_days=200):
                     cache[i] = None
             return cache[i]
         i = max(pos0, 60)
-        while i < len(df) - SURE - 1:
+        while i < len(df) - SURE - 1:                       # (süre ölçümü için 2×SURE gün varsa)
             dd = df.iloc[max(0, i - 19):i + 1]
             if float((dd["Close"] * dd["Volume"]).mean()) < MIN_AVG_TL_VOLUME:
                 i += 1; continue
@@ -129,6 +130,22 @@ def main(n_days=200):
             if not yol:
                 i += 1; continue
             p_son = yol[min(cikis_j, len(yol)) - 1]
+            # ⏱ süre kuralı: 10 günde ÇIK gelmediyse ve hedefe ulaşılmadıysa "süre doldu, sat" mı doğru, yoksa 10 gün daha sistemle devam mı?
+            if cikis_j == SURE and len(yol) == SURE and p_son < tgt and i + 2 * SURE < len(df):
+                p10, son2 = p_son, p_son
+                for j in range(SURE + 1, 2 * SURE + 1):
+                    xj = rec(i + j)
+                    if not xj:
+                        break
+                    try:
+                        kj = karar(xj, p, stop0, RISK_MIN, days_held=j, target=tgt, peak=peak, acilis=float(df["Open"].iloc[i + j]))
+                    except Exception:
+                        break
+                    peak = max(peak, xj["p"]); son2 = xj["p"]
+                    if kj["seviye"] == "cik":
+                        break
+                ev.append({"tur": "sure", "t": t, "gun": str(df.index[i + SURE].date()), "kal": (son2 / p10 - 1) * 100,
+                           "kalan_gun": j - SURE, "kar_simdi": (p10 / p - 1) * 100})
             for u, j in gorulen.items():
                 if j >= cikis_j:
                     continue

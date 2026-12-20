@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 import requests
 from cryptography.fernet import Fernet, InvalidToken
 
+from tut_karar import acik as KURAL_ACIK
 from tut_karar import karar
 
 TZ = ZoneInfo("Europe/Istanbul")
@@ -514,6 +515,26 @@ def check_alerts(hold, data, state):
     if open_now and DELAY_MIN == 0:
         canli_mum(q)
     changed = False
+    # ⚠️ gerçek zamanlı veri koptuysa (oturum çerezi süresi doldu ya da abonelik bitti) günde bir kez haber ver:
+    # aksi halde sistem sessizce 15 dk gecikmeli çalışır ve hızlı stop/devre kesici uyarıları geç kalır
+    if open_now and q and DELAY_MIN and state.get("veri_uyari") != today and now().hour * 60 + now().minute >= 10 * 60 + 5:
+        state["veri_uyari"] = today
+        changed = True
+        neden = ("TV_SESSION secret'ı yok" if not os.environ.get("TV_SESSION", "").strip()
+                 else "TradingView oturumu düşmüş ya da BIST gerçek zamanlı aboneliği bitmiş olabilir")
+        say(f"⚠️ Veri şu an {DELAY_MIN} dk GECİKMELİ geliyor ({neden}). Stop ve devre kesici uyarıları geç kalabilir.\n"
+                        "Düzeltmek için: TradingView'e gir → çıkış yap/giriş yap → yeni sessionid'yi GitHub'da TV_SESSION secret'ına koy. /veri ile kontrol et.")
+    # 📅 TradingView aboneliği (otomatik yenileme kapalı) bitmeden 7 gün ve 1 gün önce hatırlat
+    try:
+        bit = datetime.strptime(os.environ.get("TV_ABONE_BITIS", "2027-01-20"), "%Y-%m-%d").date()
+        kalan = (bit - now().date()).days
+        if kalan in (7, 1) and state.get("abone_uyari") != today and now().hour >= 9:
+            state["abone_uyari"] = today
+            changed = True
+            say(f"📅 TradingView Essential + BIST gerçek zamanlı aboneliğin {kalan} gün sonra ({bit.strftime('%d.%m.%Y')}) bitiyor; otomatik yenileme kapalı.\n"
+                "Yenilemezsen sistem 15 dk gecikmeli veriyle çalışmaya devam eder (uyarılar geç kalır). Yenilersen başka bir şey yapmana gerek yok.")
+    except Exception as e:
+        print("abonelik hatırlatma:", repr(e))
     for h in hold["hisseler"]:
         sym = h["sym"]
         base = by.get(sym)
@@ -557,7 +578,7 @@ def check_alerts(hold, data, state):
         except Exception:
             bd = 0
         tgt = h.get("target")
-        if bd >= SURE_GUN and not (tgt and s["p"] >= tgt):
+        if bd >= SURE_GUN and not (tgt and s["p"] >= tgt) and KURAL_ACIK("sure_cik"):
             k["cik"].append(f"süre doldu: {SURE_GUN} işlem gününde hedef 1 ({tgt or 0:.2f}) gelmedi, para boşta beklemesin")
             k["seviye"] = "cik"
         lvl = k["seviye"]

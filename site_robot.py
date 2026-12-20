@@ -13,7 +13,7 @@ from datetime import date
 
 import numpy as np
 
-from tut_karar import karar
+from tut_karar import acik, karar
 
 FILE = os.path.join("docs", "site_robot.json")
 START_CASH = 100_000.0
@@ -86,7 +86,7 @@ def run():
         pos["durum"] = k["seviye"]
         if k["seviye"] == "cik":
             sell(st, pos, pos["lot"], s["p"], day, "ÇIK: " + "; ".join(k["cik"][:2]))
-        elif pos["gun"] >= HOLD_DAYS and s["p"] < pos["hedef"]:
+        elif pos["gun"] >= HOLD_DAYS and s["p"] < pos["hedef"] and acik("sure_cik"):
             sell(st, pos, pos["lot"], s["p"], day, f"süre: {HOLD_DAYS} işlem günü doldu")
         elif k["seviye"] == "kar" and not pos.get("yarim"):
             sell(st, pos, pos["lot"] // 2, s["p"], day, "KÂR AL: yarısı · " + "; ".join(k["kar"][:1]))
