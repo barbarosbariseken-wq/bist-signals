@@ -571,24 +571,32 @@ def check_alerts(hold, data, state):
         dk = devre_kontrol(sym, g, intraday)
         if dk:
             st_ = k["bugun_stop"]
+            d_ = DK.get(sym, {})
+            alti = dk["tef"] <= st_
             if dk["olay"] == "basladi":
+                d_["taraf"] = "alti" if alti else "ustu"
+                d_["stop"] = st_
                 if dk["yon"] == "asagi":
-                    karar_ = "🚨 SAT" if dk["tef"] <= st_ else "⏸ BEKLE"
-                    DK[sym]["stop_msg"] = karar_.endswith("SAT")
                     msgs.append(f"⚡ {sym} AŞAĞI YÖNLÜ DEVRE KESTİ: sürekli işlem durdu, ~10 dk tek fiyat emir toplama.\n"
-                                f"Son fiyat {dk['tef']:.2f} (devre kesici referansı ~{dk['ref']:.2f}, %{(dk['tef'] / dk['ref'] - 1) * 100:+.1f}) · bugünkü stop {st_:.2f}\n"
-                                + (f"{karar_}: eşleşme fiyatı stopun altında görünüyor → emir toplama bitmeden satış emri ver (fiyat yazmadan değil, stop civarı limitli)."
-                                   if karar_.endswith("SAT") else
-                                   f"{karar_}: eşleşme stopun üstünde → acele satma; teorik eşleşme fiyatını izliyorum, stopun altına inerse hemen yazarım."))
+                                f"Teorik eşleşme {dk['tef']:.2f} (referans ~{dk['ref']:.2f}, %{(dk['tef'] / dk['ref'] - 1) * 100:+.1f}) · bugünkü stop {st_:.2f}\n"
+                                + ("🔻 Eşleşme STOPUN ALTINDA → satış emrini gir (stop civarı limitli). Emir toplama süresince emrini iptal edebilirsin; "
+                                   "eşleşme stopun üstüne çıkarsa hemen 'emri geri çek' diye yazarım. Takip ediyorum."
+                                   if alti else
+                                   "⏸ Eşleşme stopun üstünde → acele satma. Teorik eşleşmeyi izliyorum; stopun altına inerse hemen yazarım."))
                 else:
                     msgs.append(f"⚡ {sym} YUKARI YÖNLÜ DEVRE KESTİ (%5 kuralı): sürekli işlem durdu, ~10 dk tek fiyat emir toplama.\n"
-                                f"Son fiyat {dk['tef']:.2f} (referans ~{dk['ref']:.2f}). Bu yeni bir kural; satma, izlemeye devam ediyorum. Durum {names.get(lvl, lvl)}.")
+                                f"Teorik eşleşme {dk['tef']:.2f} (referans ~{dk['ref']:.2f}). Yeni bir kural; satma, izlemeye devam ediyorum. Durum {names.get(lvl, lvl)}.")
                 prev["alarm"] = True
                 olay.append("devre")
-            elif dk["olay"] == "surer" and dk["yon"] == "asagi" and dk["tef"] <= st_ and not DK[sym].get("stop_msg"):
-                DK[sym]["stop_msg"] = True
-                msgs.append(f"🚨 {sym} teorik eşleşme fiyatı {dk['tef']:.2f} artık bugünkü stopun ({st_:.2f}) altında → SAT: emir toplama bitmeden satış emri ver.")
-                prev["alarm"] = True
+            elif dk["olay"] == "surer":
+                yeni = "alti" if alti else "ustu"
+                if yeni != d_.get("taraf"):
+                    d_["taraf"] = yeni
+                    if yeni == "alti":
+                        msgs.append(f"🔻 {sym} teorik eşleşme {dk['tef']:.2f} → bugünkü stopun ({st_:.2f}) ALTINA indi: satış emrini gir. Takip ediyorum.")
+                    else:
+                        msgs.append(f"🔺 {sym} teorik eşleşme {dk['tef']:.2f} → stopun ({st_:.2f}) ÜSTÜNE çıktı: satış emri verdiysen GERİ ÇEK. Tekrar düşerse yazarım.")
+                    prev["alarm"] = True
             elif dk["olay"] == "bitti":
                 msgs.append(f"✅ {sym} devre kesici bitti, işlemler sürüyor: eşleşme {dk['tef']:.2f} TL (gün %{s['d1']:+.1f}) · durum {names.get(lvl, lvl)} · stop {st_:.2f}")
             if dk["olay"] != "bitti" and dk.get("durdu"):

@@ -1082,6 +1082,20 @@ function showCanli(){
       if (x.stop) cs.createPriceLine({price:x.stop, color:"#ff4d6a", lineWidth:1, lineStyle:2, axisLabelVisible:true, title:"stop"});
       if (x.cost) cs.createPriceLine({price:x.cost, color:"#22c7ff", lineWidth:1, lineStyle:2, axisLabelVisible:true, title:"maliyet"});
       if (x.onceki) cs.createPriceLine({price:x.onceki, color:"#8594a8", lineWidth:1, lineStyle:1, axisLabelVisible:false, title:"dünkü kapanış"});
+      // ⚡ devre kesici devredeyse: durma anından sağa gölge + teorik eşleşme çizgisi
+      if (x.devre){
+        const dn = x.devre.yon === "asagi", renk = dn ? "255,77,106" : "34,199,255";
+        cs.createPriceLine({price:x.devre.tef, color:`rgb(${renk})`, lineWidth:2, lineStyle:0, axisLabelVisible:true, title:"⚡ teorik eşleşme"});
+        const yer = () => {
+          const t0 = Math.floor(x.devre.t0/300)*300 + 3*3600;
+          let xs = ch.timeScale().timeToCoordinate(t0); if (xs == null) xs = el.clientWidth*0.85;
+          let g = el.querySelector(".dkgolge");
+          if (!g){ g = document.createElement("div"); g.className = "dkgolge"; el.style.position = "relative"; el.appendChild(g); }
+          g.style.cssText = `position:absolute;top:0;bottom:24px;left:${Math.max(0,xs)}px;right:56px;background:repeating-linear-gradient(135deg,rgba(${renk},.16) 0 8px,rgba(${renk},.07) 8px 16px);border-left:2px solid rgb(${renk});pointer-events:none;z-index:3;display:flex;align-items:flex-start;justify-content:center`;
+          g.innerHTML = `<div style="position:absolute;top:8px;right:4px;white-space:nowrap;background:rgba(11,18,32,.9);border:1px solid rgb(${renk});border-radius:8px;padding:4px 8px;font-size:12px;color:#fff;text-align:center">⚡ DEVRE KESİCİ DEVREDE (${dn?"aşağı":"yukarı"})<br>teorik eşleşme <b>${fmt(x.devre.tef)}</b>${x.stop?` · stop ${fmt(x.stop)} ${x.devre.tef<=x.stop?"🔻 altında":"🔺 üstünde"}`:""}</div>`;
+        };
+        setTimeout(yer, 50); ch.timeScale().subscribeVisibleTimeRangeChange(yer);
+      }
       { const st = DATA && DATA.stocks.find(z=>z.s===x.sym); const sr = x.sr || (st && st.sr);   // sunucu gün içinde rol değişimini uygular
         const ln = (z, c, t) => z && cs.createPriceLine({price:z.f, color:c, lineWidth:z.g>=3?2:1, lineStyle:z.g>=3?0:2, axisLabelVisible:true, title:`${t} (${z.g}×)`});
         if (sr){ ln(sr.R, "#ffb547", sr.R && sr.R.kirildi ? "direnç (kırılan destek)" : "direnç"); ln(sr.R2, "#ffb54788", "direnç 2");
@@ -2046,10 +2060,10 @@ function popKontrol(){
        <div class="sub" style="margin-top:4px">Önceki durum: ${esc(((LV[(once||"").split("+")[0]]||[,"–"])[1]) + ((once||"").includes("+yakin")?" (ÇIK'a yakın)":""))}</div>`, x.sym);
   });
   // ⚡ devre kesici
-  (v.hisseler||[]).filter(x=>x.tutulan && x.devre).forEach(x=>{ const id = "dk:"+x.sym+":"+Math.round(x.devre.t0); P.d[id] = P.d[id] || 0; if (P.d[id]) return; P.d[id] = 1;
-    const asagi = x.devre.yon === "asagi", sat = asagi && x.devre.tef <= x.stop;
+  (v.hisseler||[]).filter(x=>x.tutulan && x.devre).forEach(x=>{ const asagi = x.devre.yon === "asagi", sat = asagi && x.devre.tef <= x.stop;
+    const id = "dk:"+x.sym+":"+Math.round(x.devre.t0)+":"+(asagi?(sat?"alti":"ustu"):"yuk"); if (P.d[id]) return; P.d[id] = 1;
     popGoster(asagi ? "#ff4d6a" : "#22c7ff", `⚡ ${esc(x.sym)} ${asagi?"AŞAĞI":"YUKARI"} YÖNLÜ DEVRE KESTİ`,
-      `İşlem durdu, ~10 dk tek fiyat emir toplama. Eşleşme fiyatı şu an <b>${fmt(x.devre.tef)}</b> (referans ~${fmt(x.devre.ref)}) · bugünkü stop ${fmt(x.stop)}<div style="margin-top:6px"><b>${asagi ? (sat ? "🚨 SAT: eşleşme stopun altında, emir toplama bitmeden satış emri ver." : "⏸ BEKLE: eşleşme stopun üstünde, acele satma.") : "Yeni %5 kuralı: satma, izlemeye devam."}</b></div>`, x.sym); });
+      `İşlem durdu, ~10 dk tek fiyat emir toplama. Eşleşme fiyatı şu an <b>${fmt(x.devre.tef)}</b> (referans ~${fmt(x.devre.ref)}) · bugünkü stop ${fmt(x.stop)}<div style="margin-top:6px"><b>${asagi ? (sat ? "🔻 Eşleşme stopun ALTINDA: satış emrini gir. Emir toplama süresince iptal edebilirsin; üstüne çıkarsa haber veririm." : "🔺 Eşleşme stopun ÜSTÜNDE: acele satma; satış emri verdiysen geri çek. İzliyorum.") : "Yeni %5 kuralı: satma, izlemeye devam."}</b></div>`, x.sym); });
   // 🤖 testten geçmiş (✅) bir ajan bugün yeni hisse aldıysa
   { const cv = SV && SV.ajan_canli && SV.ajan_canli.veri && SV.ajan_canli.veri.ajanlar, lab = {};
     ((window.SLAB && window.SLAB.stratejiler) || []).forEach(r=>lab[r.key]=r);
