@@ -51,7 +51,7 @@ def hazirla(frames, idx):
     return f(O), f(H), f(L), f(C), f(LIK), f(ATR), f(E50)
 
 
-def simule(D, idx, N=5, L=60, stop_k=None, agirlik="esit", bas=None, son=None):
+def simule(D, idx, N=5, L=60, stop_k=None, agirlik="esit", bas=None, son=None, filtre=False):
     O, H, Lo, C, LIK, ATR, E50 = D
     gunler = C.index
     rel = C.pct_change(L) * 100 - (idx.pct_change(L) * 100).values[:, None]
@@ -115,6 +115,9 @@ def simule(D, idx, N=5, L=60, stop_k=None, agirlik="esit", bas=None, son=None):
         if d.weekday() == 4 or (i + 1 < len(gunler) and gunler[i + 1].isocalendar()[1] != d.isocalendar()[1]):
             sk = skor.iloc[i].dropna().sort_values(ascending=False)
             hedef_liste = list(sk.index[:N])
+            # 🛡 piyasa filtresi: BIST 100, 100 günlük ortalamasının altındaysa sepet boşaltılır (nakitte beklenir)
+            if filtre and i >= 100 and idx.iloc[i] < idx.iloc[i - 99:i + 1].mean():
+                hedef_liste = []
     if len(egri) < 20:
         return None
     e = pd.Series([v for _, v in egri], index=[d for d, _ in egri])
@@ -147,29 +150,29 @@ def main():
     gunler = idx.index
     bas, son = gunler[260], gunler[-1]
     orta = gunler[(gunler.searchsorted(bas) + len(gunler) - 1) // 2]
-    ayarlar = list(itertools.product([3, 5, 10], [20, 60, 120], [None, 2.0, 3.0], ["esit", "oynak"]))
+    ayarlar = list(itertools.product([3, 5, 10], [20, 60, 120], [None, 2.0, 3.0], ["esit", "oynak"], [False, True]))
     sonuc = []
-    for N, L, sk, ag in ayarlar:
-        r1 = simule(D, idx, N, L, sk, ag, bas, orta)
-        r2 = simule(D, idx, N, L, sk, ag, orta, son)
-        rt = simule(D, idx, N, L, sk, ag, bas, son)
+    for N, L, sk, ag, fl in ayarlar:
+        r1 = simule(D, idx, N, L, sk, ag, bas, orta, fl)
+        r2 = simule(D, idx, N, L, sk, ag, orta, son, fl)
+        rt = simule(D, idx, N, L, sk, ag, bas, son, fl)
         if not (r1 and r2 and rt):
             continue
-        sonuc.append({"N": N, "L": L, "stop": sk, "agirlik": ag, "ilk": {k: r1[k] for k in r1 if k != "egri"},
+        sonuc.append({"N": N, "L": L, "stop": sk, "agirlik": ag, "filtre": fl, "ilk": {k: r1[k] for k in r1 if k != "egri"},
                       "ikinci": {k: r2[k] for k in r2 if k != "egri"}, "tum": {k: rt[k] for k in rt if k != "egri"}, "egri": rt["egri"]})
-        print(N, L, sk, ag, "ilk", r1["toplam_%"], "ikinci", r2["toplam_%"], "tüm", rt["toplam_%"], "düşüş", rt["max_dusus_%"])
+        print(N, L, sk, ag, fl, "ilk", r1["toplam_%"], "ikinci", r2["toplam_%"], "tüm", rt["toplam_%"], "düşüş", rt["max_dusus_%"])
     # dürüst seçim: İLK yarıda en iyi (getiri / düşüş dengesi) → İKİNCİ yarıda ne yaptı?
     puan = lambda r: r["toplam_%"] + 0.5 * r["max_dusus_%"]
     sonuc.sort(key=lambda r: -puan(r["ilk"]))
     sec = sonuc[0] if sonuc else None
-    mevcut = next((r for r in sonuc if r["N"] == 5 and r["L"] == 60 and r["stop"] == 2.0 and r["agirlik"] == "esit"), None)
+    mevcut = next((r for r in sonuc if r["N"] == 5 and r["L"] == 60 and r["stop"] == 2.0 and r["agirlik"] == "esit" and not r["filtre"]), None)
     # 🔥 canlı sepetin ayarı: İKİ yarıda da iyi olan (en kötü yarısı en iyi olan) + düşüş cezası; stopsuz ayar seçilmez (düşüş -%60'lara iniyor)
     sag = [r for r in sonuc if r["stop"]]
     canli = max(sag, key=lambda r: min(r["ilk"]["toplam_%"], r["ikinci"]["toplam_%"]) + 0.5 * min(r["ilk"]["max_dusus_%"], r["ikinci"]["max_dusus_%"])) if sag else None
     out = {"guncel": str(pd.Timestamp.today().date()), "donem": [str(bas.date()), str(orta.date()), str(son.date())],
            "kiyas": {"ilk": kiyas(D, idx, bas, orta), "ikinci": kiyas(D, idx, orta, son), "tum": kiyas(D, idx, bas, son)},
            "secilen": sec, "mevcut_ayar": mevcut,
-           "canli_ayar": ({k: canli[k] for k in ("N", "L", "stop", "agirlik", "ilk", "ikinci", "tum")} if canli else None),
+           "canli_ayar": ({k: canli[k] for k in ("N", "L", "stop", "agirlik", "filtre", "ilk", "ikinci", "tum")} if canli else None),
            "ikinci_yari_en_iyi5": sorted([{k: r[k] for k in r if k != "egri"} for r in sonuc], key=lambda r: -r["ikinci"]["toplam_%"])[:5],
            "tum_ayarlar": [{k: r[k] for k in r if k != "egri"} for r in sonuc],
            "veri_temizlik": {"atilan_hisse": len(ATILAN), "kullanilan": int(D[3].shape[1])},
