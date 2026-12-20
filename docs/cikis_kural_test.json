@@ -1,0 +1,66 @@
+{
+ "gun_sayisi": 120,
+ "varyantlar": {
+  "hepsi": {
+   "n": 13507,
+   "ort": -2.24,
+   "medyan": -3.31,
+   "isabet": 22.1,
+   "t": -38.85,
+   "en_kotu_5": -10.53,
+   "cikis_nedenleri": {
+    "stop": 43.7,
+    "grafik": 25.7,
+    "süre": 8.6,
+    "eriyor": 8.6,
+    "yatay": 5.6,
+    "gunluk_stop": 3.9,
+    "sert_dusus": 2.7,
+    "risk": 1.0,
+    "dus": 0.0
+   }
+  },
+  "tolere3": {
+   "n": 13507,
+   "ort": -2.58,
+   "medyan": -3.9,
+   "isabet": 23.8,
+   "t": -41.54,
+   "en_kotu_5": -11.4,
+   "cikis_nedenleri": {
+    "stop": 53.7,
+    "grafik": 15.8,
+    "süre": 10.1,
+    "yatay": 6.2,
+    "eriyor": 5.2,
+    "gunluk_stop": 4.4,
+    "sert_dusus": 4.3,
+    "risk": 0.2,
+    "dus": 0.0
+   },
+   "fark_ort": -0.334,
+   "fark_t": -16.29
+  },
+  "tolere5": {
+   "n": 13507,
+   "ort": -2.72,
+   "medyan": -4.22,
+   "isabet": 24.7,
+   "t": -42.69,
+   "en_kotu_5": -11.72,
+   "cikis_nedenleri": {
+    "stop": 59.8,
+    "süre": 10.9,
+    "grafik": 9.0,
+    "yatay": 6.8,
+    "sert_dusus": 5.4,
+    "gunluk_stop": 4.7,
+    "eriyor": 3.4,
+    "risk": 0.1,
+    "dus": 0.0
+   },
+   "fark_ort": -0.479,
+   "fark_t": -19.49
+  }
+ }
+}
