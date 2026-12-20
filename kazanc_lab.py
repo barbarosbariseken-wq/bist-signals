@@ -30,8 +30,15 @@ def hazirla(frames, idx):
     """Her hisse için hizalı tablolar: açılış, yüksek, düşük, kapanış, likidite, atr%, e50."""
     gunler = idx.index
     O, H, L, C, LIK, ATR, E50 = {}, {}, {}, {}, {}, {}, {}
+    global ATILAN
+    ATILAN = []
     for t, df in frames.items():
         if len(df) < 120:
+            continue
+        # veri temizliği: BIST'te günlük hareket ±%10 ile sınırlı. %11'i aşan gün = bölünme/bedelsiz düzeltmesi eksik ya da hatalı veri:
+        # bu hisse hiç kullanılmaz (yoksa sahte +%100'ler getiriyi şişirir)
+        if (df["Close"].astype(float).pct_change().abs() > 0.11).any() or (df["Open"].astype(float) / df["Close"].astype(float).shift() - 1).abs().max() > 0.11:
+            ATILAN.append(t)
             continue
         df = df.reindex(gunler)
         c = df["Close"].astype(float)
@@ -161,7 +168,8 @@ def main():
            "secilen": sec, "mevcut_ayar": mevcut,
            "ikinci_yari_en_iyi5": sorted([{k: r[k] for k in r if k != "egri"} for r in sonuc], key=lambda r: -r["ikinci"]["toplam_%"])[:5],
            "tum_ayarlar": [{k: r[k] for k in r if k != "egri"} for r in sonuc],
-           "kurgu": "her cuma sıralama, pazartesi açılıştan al, masraf %0,4; ayar ilk yarıda seçildi, ikinci yarıda sınandı"}
+           "veri_temizlik": {"atilan_hisse": len(ATILAN), "kullanilan": int(D[3].shape[1])},
+           "kurgu": "günlük ±%11'i aşan (hatalı/bölünmüş veri) hisseler çıkarıldı; her cuma sıralama, pazartesi açılıştan al, masraf %0,4; ayar ilk yarıda seçildi, ikinci yarıda sınandı"}
     json.dump(out, open(OUT, "w"), ensure_ascii=False, indent=1)
     if sec:
         print("SEÇİLEN (ilk yarıda en iyi):", {k: sec[k] for k in ("N", "L", "stop", "agirlik")}, "ilk", sec["ilk"]["toplam_%"], "→ ikinci yarı", sec["ikinci"]["toplam_%"], out["kiyas"])
