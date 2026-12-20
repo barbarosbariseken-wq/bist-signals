@@ -41,7 +41,22 @@ def gunluk_stop(acilis, eff, atrp, cost=None):
     return round(max(eff, acilis * (1 - room / 100)), 4)
 
 
-ERKEN_CIK = ("rsi",)     # uyari_test'te "çık" çıkan 🟠 türleri; "stop" da eklenebilir (bkz. aşağıdaki not)
+import json as _json
+import os as _os
+
+
+def _kurallar():
+    """docs/kurallar.json (haftalık kural denetimi): testte ya da gerçekte tutmayan kural kendiliğinden kapanır."""
+    try:
+        K = _json.load(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "docs", "kurallar.json"), encoding="utf-8"))["kurallar"]
+        return {k: bool(v.get("acik", True)) for k, v in K.items()}
+    except Exception:
+        return {}
+
+
+KURAL = _kurallar()
+acik = lambda k: KURAL.get(k, True)
+ERKEN_CIK = ("rsi",) if acik("rsi_yakin_cik") else ()     # uyari_test'te "çık" çıkan 🟠 türleri; "stop" da eklenebilir (bkz. aşağıdaki not)
 
 
 def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, peak=None, acilis=None):
@@ -95,7 +110,7 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
             dik.append(f"bugün %{d1:.1f}")
         elif d5 is not None and d5 <= -4:
             # uyari_test: 5 günde %4+ düşüşte çıkmak, kalmaktan ort. %0,58 iyi (t -2,8) → ÇIK
-            out.append(f"son 5 günde %{d5:.1f} (testte burada çıkmak kalmaktan ort. %0,6 iyi)")
+            (out if acik("d5_cik") else dik).append(f"son 5 günde %{d5:.1f}" + (" (testte burada çıkmak kalmaktan ort. %0,6 iyi)" if acik("d5_cik") else ""))
     # 🧱 destek / direnç (sr_test: 177 hisse · 3 yıl · 40 bin gün; yükseliş trendindeki hisselerde, tabana göre):
     #   • desteğin altında kapanış → sonraki 5 gün ort. -%1,1 (t -6,7)  → ÇIK
     #   • dirence değip altında kalma → sonraki 5 gün ort. -%0,5 (t -4,8) → DİKKAT (ivme kesiliyor; kâr alma düşünülebilir)
@@ -108,10 +123,11 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
     #   • direnç kırılımı sonrası (sr_kirilim_test, 5.635 kırılım): en iyisi TUTMAK (10 gün ort. +%2,0). Kırılımların %43'ü 3 gün içinde
     #     direncin altına geri dönüyor (sahte kırılım), ama sonrasında 5 gün ort. sadece -%0,1 → sahte kırılım ÇIK değil DİKKAT.
     #     "kırılan direncin altına inince sat" ortalamayı az düşürüyor (-%0,2), en kötü %10'u -%11,4'ten -%7,7'ye indiriyor.
-    if S and p < S["f"] and S.get("g", 1) >= 2:
+    if S and p < S["f"] and S.get("g", 1) >= 2 and acik("destek_cik"):
         if S.get("taze"):
-            # uyari_test (12.038 pozisyon): bu uyarıda çıkmak, kalmaktan ort. %0,41 iyi (t -3,0) → ÇIK
-            out.append(f"↩️ sahte kırılım: kırdığı direncin ({S['f']:.2f}) altına geri döndü (testte burada çıkmak kalmaktan ort. %0,4 iyi)")
+            # uyari_test (12.038 pozisyon): bu uyarıda çıkmak, kalmaktan ort. %0,41 iyi (t -3,0) → ÇIK (kural denetimi kapatırsa DİKKAT)
+            (out if acik("sahte_cik") else dik).append(f"↩️ sahte kırılım: kırdığı direncin ({S['f']:.2f}) altına geri döndü"
+                                                       + (" (testte burada çıkmak kalmaktan ort. %0,4 iyi)" if acik("sahte_cik") else ""))
             srd = "sahte_kirilim"
         else:
             out.append(f"🧱 destek {S['f']:.2f} kırıldı ({S['g']} kez test edilmiş seviye; testte kırılım sonrası 5 günde ort. -%1,1)")
@@ -121,7 +137,7 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
         if p > R["f"]:
             iyi.append(f"🚀 direnç {R['f']:.2f} kırıldı: artık yeni destek (testte kırılımı tutmak 10 günde ort. +%2,0; satma)")
             srd = srd or "direnc_kirildi"
-        elif hi >= R["f"] * (1 - pay_sr):
+        elif hi >= R["f"] * (1 - pay_sr) and acik("direnc_dikkat"):
             dik.append(f"🧱 direnç {R['f']:.2f}'e değdi ve altında kaldı ({R['g']} kez test edilmiş): ivme kesilebilir, ama testte burada çıkmakla kalmak arasında fark yok → satma, stopa güven")
             srd = srd or "direncten_dondu"
     if s.get("tir"):

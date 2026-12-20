@@ -1,0 +1,102 @@
+{
+ "guncel": "2026-12-20",
+ "kurallar": {
+  "d5_cik": {
+   "ad": "⚠️→🚨 5 günde %4+ düşüşte ÇIK",
+   "acik": true,
+   "test": {
+    "key": "hafta_sert",
+    "ad": "⚠️ 5 günde %4+ düşüş",
+    "n": 923,
+    "kal_ort_%": -0.58,
+    "t": -2.78,
+    "kal_medyan_%": -1.71,
+    "kal_kotu10_%": -5.4,
+    "kal_iyi_%": 28.8,
+    "kalan_gun_ort": 2.6,
+    "karar": "ÇIK"
+   },
+   "gercek": null
+  },
+  "sahte_cik": {
+   "ad": "↩️ sahte kırılımda ÇIK",
+   "acik": true,
+   "test": {
+    "key": "sahte",
+    "ad": "↩️ sahte kırılım",
+    "n": 2546,
+    "kal_ort_%": -0.41,
+    "t": -2.99,
+    "kal_medyan_%": -2.07,
+    "kal_kotu10_%": -5.75,
+    "kal_iyi_%": 28.7,
+    "kalan_gun_ort": 3.6,
+    "karar": "ÇIK"
+   },
+   "gercek": null
+  },
+  "rsi_yakin_cik": {
+   "ad": "🟠→🚨 RSI 40'a yaklaşınca ÇIK",
+   "acik": true,
+   "test": {
+    "key": "y_rsi",
+    "ad": "🟠 RSI 40'a yaklaştı",
+    "n": 88,
+    "kal_ort_%": -1.1,
+    "t": -3.92,
+    "kal_medyan_%": -1.01,
+    "kal_kotu10_%": -3.77,
+    "kal_iyi_%": 28.4,
+    "kalan_gun_ort": 1.7,
+    "karar": "ÇIK"
+   },
+   "gercek": null
+  },
+  "destek_cik": {
+   "ad": "🧱 destek kırılımında ÇIK",
+   "acik": true,
+   "test": {
+    "n": 2796,
+    "r1": -0.232,
+    "r1_fark": -0.452,
+    "r1_t": -6.64,
+    "r1_poz%": 47.4,
+    "r3": -0.297,
+    "r3_fark": -0.867,
+    "r3_t": -6.76,
+    "r3_poz%": 47.2,
+    "r5": -0.226,
+    "r5_fark": -1.137,
+    "r5_t": -6.72,
+    "r5_poz%": 48.1,
+    "guclu_n": 1106,
+    "guclu_r3_fark": -0.783
+   },
+   "gercek": null
+  },
+  "direnc_dikkat": {
+   "ad": "🧱 dirence değip dönüşte DİKKAT",
+   "acik": true,
+   "test": {
+    "n": 6641,
+    "r1": 0.022,
+    "r1_fark": -0.198,
+    "r1_t": -4.79,
+    "r1_poz%": 49.0,
+    "r3": 0.256,
+    "r3_fark": -0.313,
+    "r3_t": -4.07,
+    "r3_poz%": 50.2,
+    "r5": 0.42,
+    "r5_fark": -0.491,
+    "r5_t": -4.76,
+    "r5_poz%": 49.3,
+    "guclu_n": 2123,
+    "guclu_r3_fark": -0.446
+   },
+   "gercek": null
+  }
+ },
+ "gercek_cikislar": {},
+ "gecmis": []
+}

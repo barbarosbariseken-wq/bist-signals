@@ -908,7 +908,16 @@ function showTtest(){
 
 let KN = null, OG = null;
 fetch("puan_ayar.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ PA=j; if (DATA && tab==="kanit") render(); }).catch(()=>{});
+let KUR = {}; fetch("kurallar.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ if (j && j.kurallar) Object.entries(j.kurallar).forEach(([k,v])=>KUR[k]=v.acik!==false); window.KURJ=j; }).catch(()=>{});
+const kAcik = k => KUR[k] !== false;
 let UYT = null; fetch("uyari_test.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ UYT=j; }).catch(()=>{});
+function kuralBlock(){
+  const j = window.KURJ; if (!j || !j.kurallar) return "";
+  const g = (j.gecmis||[]).slice(-5).reverse();
+  return `<div class="wk"><b>🧑‍⚖️ Kural denetimi</b> <span class="sub">her cumartesi testler yeniden çalışır; tutmayan kural kendiliğinden kapanır · son: ${fd(j.guncel)}</span>
+    <ul style="margin:6px 0 0 16px;font-size:13px">${Object.values(j.kurallar).map(k=>`<li>${k.acik?"✅":"⛔ kapalı"} ${esc(k.ad)}${k.gercek?` <span class="sub">· gerçek: ${k.gercek.n} satış, sonraki 5 gün ${pct(k.gercek["satistan_sonra_5g_%"],1)}</span>`:""}</li>`).join("")}</ul>
+    ${g.length?`<div class="sub" style="margin-top:4px">Değişiklikler: ${g.map(x=>`${fd(x.tarih)} ${esc(x.ad)} → ${x.acik?"açıldı":"kapatıldı"}`).join(" · ")}</div>`:""}</div>`;
+}
 function uyariBlock(){
   if (!UYT || !UYT.turler) return "";
   const rows = UYT.turler.filter(t=>t.n>=40).map(t=>`<tr><td>${esc(t.ad)}</td><td>${fmt(t.n,0)}</td><td>${pct(t["kal_ort_%"],2)}</td><td>${fmt(t.t,1)}</td><td><b style="color:${t.karar==="KAL"?"var(--up)":t.karar==="ÇIK"?"var(--down)":"var(--muted)"}">${t.karar==="KAL"?"KAL":t.karar==="ÇIK"?"ÇIK":"fark yok → kal"}</b></td></tr>`).join("");
@@ -1090,7 +1099,7 @@ function showKanit(){
   const icon = k => k==="umut verici"?"✅":k==="ters çalışıyor"?"❌":k==="az veri"?"…":"❔";
   const good = L.filter(([,v])=>v.karar==="umut verici").map(([,v])=>v.ad);
   const bad = L.filter(([,v])=>v.karar==="ters çalışıyor").map(([,v])=>v.ad);
-  let h = uyariBlock() + srBlock() + (HW ? `<div class="wk"><b>📅 Haftalık yükselebilecekler testi</b><div style="margin-top:6px">${haftalikDesc()}</div></div>` : "") + gecisBlock() + puanBlock() + ogrenBlock() + `<details class="wk"><summary><b>Ayrıntılı test tablosu</b></summary><div class="verdict" style="font-size:15px"><b>Özet:</b> ${good.length?`Kontrol grubunu yenen (umut verici ama zayıf kanıt): <b>${good.map(esc).join(", ")}</b>. `:"Hiçbir liste kontrol grubunu anlamlı şekilde yenemedi. "}${bad.length?`Ters çalışan (listedekiler ortalamadan anlamlı derecede KÖTÜ gitmiş): <b>${bad.map(esc).join(", ")}</b>. `:""}Geri kalanlar için kanıt yok: işe yarıyor da olabilir, yaramıyor da; şu anki veriyle ayırt edilemiyor.</div>
+  let h = kuralBlock() + uyariBlock() + srBlock() + (HW ? `<div class="wk"><b>📅 Haftalık yükselebilecekler testi</b><div style="margin-top:6px">${haftalikDesc()}</div></div>` : "") + gecisBlock() + puanBlock() + ogrenBlock() + `<details class="wk"><summary><b>Ayrıntılı test tablosu</b></summary><div class="verdict" style="font-size:15px"><b>Özet:</b> ${good.length?`Kontrol grubunu yenen (umut verici ama zayıf kanıt): <b>${good.map(esc).join(", ")}</b>. `:"Hiçbir liste kontrol grubunu anlamlı şekilde yenemedi. "}${bad.length?`Ters çalışan (listedekiler ortalamadan anlamlı derecede KÖTÜ gitmiş): <b>${bad.map(esc).join(", ")}</b>. `:""}Geri kalanlar için kanıt yok: işe yarıyor da olabilir, yaramıyor da; şu anki veriyle ayırt edilemiyor.</div>
   <div class="wk"><table><thead><tr><th></th><th>Liste</th><th>Hafta başına ort. hisse</th><th>Ertesi hafta: kontrole göre fark</th><th>t</th><th>Kontrolü geçtiği hafta</th><th>4 hafta: fark</th><th>t</th></tr></thead><tbody>`
   + L.map(([k,v])=>`<tr><td>${icon(v.karar)}</td><td><b>${esc(v.ad)}</b><div class="sub">${esc(v.karar)}</div></td><td>${fmt(v.ort_hisse,1)}</td><td>${v.fark1==null?"–":pct(v.fark1,2)}</td><td>${v.t1??"–"}</td><td>${v.hafta?v.gecti1+"/"+v.hafta:"–"}</td><td>${v.fark4==null?"–":pct(v.fark4,2)}</td><td>${v.t4??"–"}</td></tr>`).join("")
   + `</tbody></table><div class="meta">Kontrol: aynı hafta tüm likit hisselerin ortalaması (${KN.hafta} hafta, haftalık ort. ${pct(KN.kontrol_r1,2)}). Fark masraf düşülmeden (al-sat masrafı ~%${KN.maliyet}; fark bunu aşmalı). t ≥ 2,5 → umut verici (10 liste birlikte sınandığı için eşik yüksek tutuldu). 4 haftalık t, örtüşmesin diye 4 haftada bir örneklendi.</div></div>
@@ -1219,16 +1228,16 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
     if (e10 && p < e10) warn.push("fiyat 10 günlük ortalamanın altına indi: ilk zayıflama işareti");
     if (r != null && r5 != null && (r5 - r >= 15 || (r5 >= 60 && r < 50))) warn.push(`RSI ${r5} → ${r}: ivme hızla kayboluyor`);
     if (s.d1 != null && s.d1 <= -5) warn.push(`bugün %${fmt(s.d1,1)}`);
-    else if (s.d5 != null && s.d5 <= -4) bad.push(`son 5 günde %${fmt(s.d5,1)} (testte burada çıkmak kalmaktan ort. %0,6 iyi)`);
+    else if (s.d5 != null && s.d5 <= -4) (kAcik("d5_cik") ? bad : warn).push(`son 5 günde %${fmt(s.d5,1)} (testte burada çıkmak kalmaktan ort. %0,6 iyi)`);
   }
   // 🧱 destek / direnç (tut_karar.py ile aynı; sr_test sonuçları)
   const SR = s.sr || {}, R_ = SR.R, S_ = SR.S, paySR = 0.25*(atrp||3)/100;
-  if (S_ && S_.g >= 2 && p < S_.f){
-    if (S_.taze) bad.push(`↩️ sahte kırılım: kırdığı direncin (${fmt(S_.f)}) altına geri döndü (testte burada çıkmak kalmaktan ort. %0,4 iyi)`);
+  if (S_ && S_.g >= 2 && p < S_.f && kAcik("destek_cik")){
+    if (S_.taze) (kAcik("sahte_cik") ? bad : warn).push(`↩️ sahte kırılım: kırdığı direncin (${fmt(S_.f)}) altına geri döndü (testte burada çıkmak kalmaktan ort. %0,4 iyi)`);
     else bad.push(`🧱 destek ${fmt(S_.f)} kırıldı (${S_.g} kez test edilmiş; testte kırılım sonrası 5 günde ort. −%1,1)`); }
   if (R_){ const hi = s.dh || p;
     if (p > R_.f) good.push(`🚀 direnç ${fmt(R_.f)} kırıldı: artık yeni destek (testte kırılımı tutmak 10 günde ort. +%2,0; satma)${SR.R2?` · sıradaki direnç ${fmt(SR.R2.f)}`:""}`);
-    else if (hi >= R_.f*(1-paySR)) warn.push(`🧱 direnç ${fmt(R_.f)}'e değdi, altında kaldı (${R_.g} kez test edilmiş): ivme kesilebilir, ama testte burada çıkmakla kalmak arasında fark yok → satma, stopa güven`); }
+    else if (hi >= R_.f*(1-paySR) && kAcik("direnc_dikkat")) warn.push(`🧱 direnç ${fmt(R_.f)}'e değdi, altında kaldı (${R_.g} kez test edilmiş): ivme kesilebilir, ama testte burada çıkmakla kalmak arasında fark yok → satma, stopa güven`); }
   if (s.tir) good.push("son 1,5 haftadır yükseliş trendinde");
   if (e10 && e20 && p > e10 && e10 > e20) good.push("fiyat 10 ve 20 günlük ortalamaların üstünde");
   if (r != null && r >= 50 && r < 75) good.push(`RSI ${r}: güçlü, aşırı değil`);
@@ -1250,7 +1259,7 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   // uyari_test: 🟠 stopa yaklaştı ve 🟠 RSI 40'a yaklaştı → çıkmak kalmaktan iyi (t -3,1 / -3,9) → ÇIK
   let level2 = level;
   if (!bad.length){
-    const erken = yakin.filter(t=>t.startsWith("RSI "));   // "stopa yaklaştı" şimdilik ÇIK değil (tut_karar.py ERKEN_CIK ile aynı)
+    const erken = kAcik("rsi_yakin_cik") ? yakin.filter(t=>t.startsWith("RSI ")) : [];   // "stopa yaklaştı" şimdilik ÇIK değil (tut_karar.py ERKEN_CIK ile aynı)
     if (erken.length){ bad.push(...erken.map(t=>t+" (testte burada çıkmak kalmaktan iyi)")); for (const t of erken) yakin.splice(yakin.indexOf(t),1); level2 = "degistir"; }
   }
   return {level: level2, bad, kar, warn, good, yakin, stop, stopWhy, tiers, peak, trail:peak*(1-trailPct/100), gunStop, acilis, bugunStop: Math.max(stop||0, gunStop||0)||null};
