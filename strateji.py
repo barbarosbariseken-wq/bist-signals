@@ -9,7 +9,7 @@ AD = {
     "kirilim": "🚀 Direnç kırılımı",
     "zirve": "🏔️ 52 hafta zirvesi + hacim",
     "sikisma": "🗜️ Sıkışma sonrası kırılım",
-    "guc": "💪 Göreli güç lideri",
+    "guc": "💪 Piyasadan güçlü gidenler",
     "geri": "↘️ Trendde geri çekilme (RSI2)",
     "bosluk": "⤴️ Boşlukla açılıp tutunma",
 }

@@ -243,6 +243,7 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
 .pop .pr button{font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 12px;cursor:pointer}.pop .pr button:last-child{background:var(--pc);color:#081018;border-color:var(--pc);font-weight:700}
 @keyframes popIn{from{opacity:0;transform:translateY(-16px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes popPulse{0%,100%{box-shadow:0 0 0 4px rgba(0,0,0,.4),0 0 14px var(--pc)}50%{box-shadow:0 0 0 4px rgba(0,0,0,.4),0 0 44px var(--pc)}}
+.sira{display:inline-block;min-width:20px;color:#8594a8;font-weight:700}
 </style>
 </head>
 <body>
@@ -1739,13 +1740,24 @@ function renderAlt(v){
   el.className = must ? "must" : "";
   let h = `<div class="ah">${must?"🔁 Geçilebilecekler":"🔁 Alternatifler"}</div>`;
   // ✅ testi geçen ajanların bu haftaki seçimleri en üstte (ölçüme dayalı)
+  let SIRA = 0;   // en iyiden en kötüye tek sıra: önce testi geçen ajanların seçimi (güce göre), sonra ⭐ puana göre
   { const lab = {}; ((window.SLAB && window.SLAB.stratejiler) || []).forEach(r=>lab[r.key]=r);
     const sec = []; Object.entries((AJ && AJ.ajanlar) || {}).forEach(([k,a])=>{ if (!(lab[k]||{}).canli) return;
       [...(a.pozlar||[]).map(p=>p.sym), ...(a.bekleyen||[]).map(b=>b.sym)].forEach(sy=>{ if (sy!==HOLD.sym && !sec.some(z=>z.s===sy)) sec.push({s:sy, ad:lab[k].ad, fark:lab[k].fark}); }); });
-    if (sec.length) h += `<div class="sub" style="font-size:11.5px;margin-bottom:4px">✅ Testi geçen ajanların seçimi</div>` + sec.slice(0,5).map(z=>{ const st = DATA.stocks.find(x=>x.s===z.s)||{};
-      return `<div class="ai"><div class="t"><b>${symLink(z.s)}</b><span>${fmt(st.p)} TL</span></div><div class="m">${esc(z.ad)} · testte işlem başına kontrolden ${pct(z.fark,1)} iyi</div>${HOLD.sym?`<button data-to="${esc(z.s)}" data-p="${st.p}" class="h_go ghost">Buna geçtim</button>`:""}</div>`; }).join("") + `<div class="sub" style="font-size:11.5px;margin:6px 0 4px">⭐ Puana göre</div>`; }
+    const rozet = (renk, yazi, acik) => `<div style="margin:2px 0 6px;padding:6px 8px;border-radius:8px;border:1px solid ${renk};background:${renk}14;font-size:12px"><b style="color:${renk}">${yazi}</b><div class="sub" style="font-size:11.5px;margin-top:2px">${acik}</div></div>`;
+    const lotSat = (p, stop) => { const r = riskLot(p, stop); if (r && r.lot < 1) return `<div class="m">⚠️ 1 lot bile (${fmt(p,0)} TL) risk sınırını aşıyor: bu hisse senin bütçene uygun değil</div>`; return r ? `<div class="m">📐 en fazla <b style="color:var(--ink)">${fmt(r.lot,0)} lot</b> (≈${fmt(r.lot*p,0)} TL; stopta kayıp ≤ ${fmt(r.kayip,0)} TL = %${fmt(r.rp,1)})</div>` : ""; };
+    if (sec.length){
+      const L = sec[0];
+      h += `<div style="font-size:12.5px;font-weight:700;margin:2px 0">1️⃣ Önce bunlara bak <span class="sub" style="font-weight:400">(en iyiden en kötüye)</span></div>` +
+        rozet("#19e68c", "🟢 Güvenilirlik: yüksek", `Bu seçim kuralı geçmiş 250 günde denendi: her işlemde rastgele seçime göre ort. <b>${pct(L.fark,1)}</b> daha iyi sonuç verdi, iki ayrı dönemde de tuttu. Canlı sonuçları da sitede izleniyor.`);
+      h += sec.slice(0,5).map(z=>{ const st = DATA.stocks.find(x=>x.s===z.s)||{}; SIRA++;
+        const stop = st.p ? st.p*(1 - Math.min(10, Math.max(3, 2*(st.atrp||3)))/100) : null;
+        return `<div class="ai"><div class="t"><b><span class="sira">${SIRA}.</span> ${symLink(z.s)}</b><span>${fmt(st.p)} TL</span></div><div class="m">${esc(z.ad)}${stop?` · stop ${fmt(stop)} · hedef ${fmt(st.p + 2*(st.p-stop))}`:""}</div>${stop?lotSat(st.p, stop):""}${HOLD.sym?`<button data-to="${esc(z.s)}" data-p="${st.p}" class="h_go ghost">Buna geçtim</button>`:""}</div>`; }).join("");
+      h += `<div style="font-size:12.5px;font-weight:700;margin:10px 0 2px">2️⃣ Yedek liste</div>` +
+        rozet("#8594a8", "⚪ Güvenilirlik: henüz kanıtlanmadı", "⭐ puanı hissenin bugünkü görünüşünü (trend, hacim, risk) özetliyor. Geçmiş 52 haftada en yüksek puanlılar ortalamadan iyi gitmedi. Öneri karnesi bunları takip ediyor; işe yarayan özellikler bulunursa sıralama kendini düzeltecek.");
+    } }
   if (!cands.length) h += `<div class="sub" style="font-size:12px">Şu an uygun aday yok; nakitte beklemek de bir seçenek.</div>`;
-  h += cands.map(a=>`<div class="ai"><div class="t"><b>${symLink(a.s)}</b><span>${fmt(a.p)} TL</span></div>
+  h += cands.map(a=>`<div class="ai"><div class="t"><b><span class="sira">${++SIRA}.</span> ${symLink(a.s)}</b><span>${fmt(a.p)} TL</span></div>
     <div class="m">⭐ ${a.alinabilirlik??"–"} · stop ${fmt(a.stop)} · hedef ${fmt(a.hedef)}</div>
     ${(()=>{ const r = riskLot(a.p, a.stop); return r ? `<div class="m">📐 en fazla <b style="color:var(--ink)">${fmt(r.lot,0)} lot</b> (≈${fmt(r.lot*a.p,0)} TL; stopta kayıp ≤ ${fmt(r.kayip,0)} TL = %${fmt(r.rp,1)})</div>` : ""; })()}
     ${HOLD.sym?`<button data-to="${esc(a.s)}" data-p="${a.p}" class="h_go ghost">Buna geçtim</button>`:""}</div>`).join("");
