@@ -30,7 +30,7 @@ def agr_ayar():
         a = json.load(open(os.path.join("docs", "kazanc_lab.json"), encoding="utf-8")).get("canli_ayar") or {}
     except Exception:
         a = {}
-    return {"N": int(a.get("N") or 3), "L": int(a.get("L") or 120), "stop": float(a.get("stop") or 2.0), "agirlik": a.get("agirlik") or "esit"}
+    return {"N": int(a.get("N") or 3), "L": int(a.get("L") or 120), "stop": float(a.get("stop") or 2.0), "agirlik": a.get("agirlik") or "esit", "filtre": bool(a.get("filtre"))}
 
 
 def agr_stop(p, atrp, k):
@@ -164,6 +164,10 @@ def gun_sonu(data, karar, risk_min, bd_held, indir):
                     rel = (c.iloc[-1] / c.iloc[-1 - A["L"]] - 1) * 100 - ((xb.iloc[-1] / xb.iloc[-1 - A["L"]] - 1) * 100 if xb is not None and len(xb) > A["L"] else 0)
                     sk.append((float(rel), sym))
                 sec = [s_ for _, s_ in sorted(sk, reverse=True)[:A["N"]]]
+                if A["filtre"] and xu is not None:        # 🛡 piyasa filtresi: BIST 100 < 100g ortalama → sepet boşalır, nakitte beklenir
+                    xb = xu[xu.index <= pd.Timestamp(gun)]
+                    if len(xb) >= 100 and xb.iloc[-1] < xb.iloc[-100:].mean():
+                        sec = []
                 sat = [{"sym": p["sym"], "sinyal_gun": gun, "sat": True} for p in a["pozlar"] if p["sym"] not in sec]
                 if A["agirlik"] == "esit":
                     w = {s_: 1.0 / A["N"] for s_ in sec}
