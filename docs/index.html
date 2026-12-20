@@ -2039,6 +2039,11 @@ function popKontrol(){
        ${neden&&neden.length?`<ul style="margin:6px 0 0 16px">${neden.slice(0,3).map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}
        <div class="sub" style="margin-top:4px">Önceki durum: ${esc(((LV[(once||"").split("+")[0]]||[,"–"])[1]) + ((once||"").includes("+yakin")?" (ÇIK'a yakın)":""))}</div>`, x.sym);
   });
+  // ⚡ devre kesici
+  (v.hisseler||[]).filter(x=>x.tutulan && x.devre).forEach(x=>{ const id = "dk:"+x.sym+":"+Math.round(x.devre.t0); P.d[id] = P.d[id] || 0; if (P.d[id]) return; P.d[id] = 1;
+    const asagi = x.devre.yon === "asagi", sat = asagi && x.devre.tef <= x.stop;
+    popGoster(asagi ? "#ff4d6a" : "#22c7ff", `⚡ ${esc(x.sym)} ${asagi?"AŞAĞI":"YUKARI"} YÖNLÜ DEVRE KESTİ`,
+      `İşlem durdu, ~10 dk tek fiyat emir toplama. Eşleşme fiyatı şu an <b>${fmt(x.devre.tef)}</b> (referans ~${fmt(x.devre.ref)}) · bugünkü stop ${fmt(x.stop)}<div style="margin-top:6px"><b>${asagi ? (sat ? "🚨 SAT: eşleşme stopun altında, emir toplama bitmeden satış emri ver." : "⏸ BEKLE: eşleşme stopun üstünde, acele satma.") : "Yeni %5 kuralı: satma, izlemeye devam."}</b></div>`, x.sym); });
   // 🤖 testten geçmiş (✅) bir ajan bugün yeni hisse aldıysa
   { const cv = SV && SV.ajan_canli && SV.ajan_canli.veri && SV.ajan_canli.veri.ajanlar, lab = {};
     ((window.SLAB && window.SLAB.stratejiler) || []).forEach(r=>lab[r.key]=r);

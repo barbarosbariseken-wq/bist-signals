@@ -36,6 +36,10 @@ CONFIRM_CHECKS = 2      # (eski, sayım) — artık süreye bakılıyor:
 CONFIRM_MIN = 10        # gün içi ÇIK: koşul 10 dk sürerse (dökme/iğneye kurban olmamak için); sert kırılmada beklemeden
 IZLE_SN = 10            # sürekli izlemede kontrol aralığı (saniye)
 IZ = {}                 # hızlı düşüş takibi için son fiyatlar (sadece bellekte): {sym: [(t, fiyat), ...]}
+DK = {}                 # ⚡ devre kesici takibi (bellekte): {sym: {"yon", "t0", "ref", "tef", "msg"}}
+PX = {}                 # son 20 dk fiyat/hacim: {sym: [(t, fiyat, hacim), ...]}
+DK_ESIK = 4.6           # pay bazında devre kesici %5 (yukarı yön 1 Aralık 2026'dan beri); veri yuvarlaması için biraz altı
+DK_DONMA = 60           # bu kadar saniye hiç işlem olmazsa (hacim değişmezse) işlem durmuş say
 SINIR = set()           # ÇIK sınırında, 5 dk mum kapanışı beklenen hisseler (site aynı şeyi göstersin)
 LIVE_BARS = {}          # canlı fiyattan kurulan 5 dk mumlar: {sym: {bucket_ts: [o, h, l, c]}}
 SURE_GUN = 10          # bu kadar iş günü içinde hedef 1 gelmezse ÇIK (süre testinde en iyi)
@@ -113,7 +117,7 @@ def quotes(syms):
         if sess:
             hdr["Cookie"] = f"sessionid={sess}"
         r = requests.post("https://scanner.tradingview.com/turkey/scan", timeout=20, headers=hdr, json={
-            "symbols": {"tickers": ["BIST:" + s for s in syms]}, "columns": ["name", "close", "change", "high", "low", "open", "update_mode"]})
+            "symbols": {"tickers": ["BIST:" + s for s in syms]}, "columns": ["name", "close", "change", "high", "low", "open", "update_mode", "volume"]})
         out = {}
         for it in r.json().get("data", []):
             d = it["d"]
@@ -123,7 +127,7 @@ def quotes(syms):
                 DELAY_MIN = 0 if mod == "streaming" else int(os.environ.get("VERI_GECIKME_DK", "15"))
             if d[1]:
                 out[d[0]] = {"c": float(d[1]), "chg": float(d[2] or 0), "h": float(d[3] or d[1]), "l": float(d[4] or d[1]),
-                             "o": float(d[5]) if len(d) > 5 and d[5] else None}
+                             "o": float(d[5]) if len(d) > 5 and d[5] else None, "v": float(d[7]) if len(d) > 7 and d[7] else None}
         return out
     except Exception as e:
         print("fiyat alınamadı:", repr(e))
@@ -563,6 +567,33 @@ def check_alerts(hold, data, state):
         if prev.get("day") != today:
             prev["day"], prev["dus"], prev["pend"], prev["pend_t"], prev["pend_msg"], prev["sr_gun"] = today, [], 0, None, False, []
         # --- gün içi ÇIK filtresi: açılış gürültüsü + teyit; sert kırılmada beklemeden ---
+        # --- ⚡ devre kesici: işlem durdu mu? (hacim DK_DONMA sn değişmedi + son 20 dk'da ~%5 hareket)
+        dk = devre_kontrol(sym, g, intraday)
+        if dk:
+            st_ = k["bugun_stop"]
+            if dk["olay"] == "basladi":
+                if dk["yon"] == "asagi":
+                    karar_ = "🚨 SAT" if dk["tef"] <= st_ else "⏸ BEKLE"
+                    DK[sym]["stop_msg"] = karar_.endswith("SAT")
+                    msgs.append(f"⚡ {sym} AŞAĞI YÖNLÜ DEVRE KESTİ: sürekli işlem durdu, ~10 dk tek fiyat emir toplama.\n"
+                                f"Son fiyat {dk['tef']:.2f} (devre kesici referansı ~{dk['ref']:.2f}, %{(dk['tef'] / dk['ref'] - 1) * 100:+.1f}) · bugünkü stop {st_:.2f}\n"
+                                + (f"{karar_}: eşleşme fiyatı stopun altında görünüyor → emir toplama bitmeden satış emri ver (fiyat yazmadan değil, stop civarı limitli)."
+                                   if karar_.endswith("SAT") else
+                                   f"{karar_}: eşleşme stopun üstünde → acele satma; teorik eşleşme fiyatını izliyorum, stopun altına inerse hemen yazarım."))
+                else:
+                    msgs.append(f"⚡ {sym} YUKARI YÖNLÜ DEVRE KESTİ (%5 kuralı): sürekli işlem durdu, ~10 dk tek fiyat emir toplama.\n"
+                                f"Son fiyat {dk['tef']:.2f} (referans ~{dk['ref']:.2f}). Bu yeni bir kural; satma, izlemeye devam ediyorum. Durum {names.get(lvl, lvl)}.")
+                prev["alarm"] = True
+                olay.append("devre")
+            elif dk["olay"] == "surer" and dk["yon"] == "asagi" and dk["tef"] <= st_ and not DK[sym].get("stop_msg"):
+                DK[sym]["stop_msg"] = True
+                msgs.append(f"🚨 {sym} teorik eşleşme fiyatı {dk['tef']:.2f} artık bugünkü stopun ({st_:.2f}) altında → SAT: emir toplama bitmeden satış emri ver.")
+                prev["alarm"] = True
+            elif dk["olay"] == "bitti":
+                msgs.append(f"✅ {sym} devre kesici bitti, işlemler sürüyor: eşleşme {dk['tef']:.2f} TL (gün %{s['d1']:+.1f}) · durum {names.get(lvl, lvl)} · stop {st_:.2f}")
+            if dk["olay"] != "bitti" and dk.get("durdu"):
+                # emir toplama sırasında ÇIK/ teyit işlemesin: karar teorik eşleşme fiyatına göre (yukarıdaki SAT/BEKLE mesajı)
+                lvl = prev.get("lvl") if prev.get("lvl") in ("cik", "kar") else "dikkat"
         # --- gün içi ÇIK teyidi (iğne testi, 150 hisse · 60 gün · 4.055 olay sonucuna göre):
         #     • bekledikçe kayıp büyüyor: "10 dk bekle" en kötü kuraldı → artık 5 dk mum kapanışı yeterli
         #     • endeks yukarıdayken stopu delen hisse tek başına zayıf (ertesi gün ort. -%1,7) → beklemeden ÇIK
@@ -882,6 +913,38 @@ def sr_canli(sr, p, bars):
     return out
 
 
+def devre_kontrol(sym, g, intraday):
+    """⚡ Pay bazında devre kesici tespiti (gerçek zamanlı veriyle). Borsa ekranı gibi doğrudan bir 'durdu' bilgisi yok:
+    hacim DK_DONMA saniyedir hiç değişmiyorsa ve fiyat son 20 dakikada ~%5 hareket ettiyse işlem durmuş (tek fiyat emir toplama) sayılır.
+    Durma sırasında fiyat değişirse bu teorik eşleşme fiyatıdır. Dönen: None ya da {"olay": basladi|tef_stop_alti|bitti|surer, ...}"""
+    if not intraday or not g or g.get("v") is None or DELAY_MIN:
+        return None
+    t = time.time()
+    h = [x for x in PX.get(sym, []) if t - x[0] <= 1200] + [(t, g["c"], g["v"])]
+    PX[sym] = h
+    d = DK.get(sym)
+    son_degisim = max((x[0] for x, y in zip(h[1:], h[:-1]) if x[2] != y[2]), default=h[0][0])
+    durdu = t - son_degisim >= DK_DONMA and len(h) >= 4
+    if d and d.get("aktif"):
+        if not durdu:                                            # hacim yeniden akıyor: eşleşme oldu, işlem devam
+            d["aktif"] = False
+            return {"olay": "bitti", "tef": g["c"], "yon": d["yon"], "ref": d["ref"]}
+        d["tef"] = g["c"]
+        return {"olay": "surer", "tef": g["c"], "yon": d["yon"], "ref": d["ref"], "durdu": True}
+    if not durdu:
+        return None
+    fiyatlar = [x[1] for x in h]
+    yuk, dus = (g["c"] / min(fiyatlar) - 1) * 100, (g["c"] / max(fiyatlar) - 1) * 100
+    if yuk >= DK_ESIK:
+        yon, ref = "yukari", min(fiyatlar)
+    elif dus <= -DK_ESIK:
+        yon, ref = "asagi", max(fiyatlar)
+    else:
+        return None
+    DK[sym] = {"aktif": True, "yon": yon, "ref": ref, "tef": g["c"], "t0": t}
+    return {"olay": "basladi", "tef": g["c"], "yon": yon, "ref": ref, "durdu": True}
+
+
 def canli_mum(q):
     """Sürekli izlemede gelen gerçek zamanlı fiyatlardan 5 dk mum kur."""
     b = int(time.time() // 300 * 300)
@@ -960,7 +1023,7 @@ def canli_yaz(hold, data):
         if h and sym in SINIR and k["seviye"] == "cik":       # Telegram'la aynı: mum kapanışı beklenirken ÇIK değil
             k["seviye"] = "dikkat"
             k["dikkat"] = ["⏳ ÇIK sınırında: 5 dk mum stopun altında kapanırsa ÇIK"] + k.get("dikkat", [])
-        out.append({"sym": sym, "tutulan": bool(h), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev, "sr": sr_canli(base.get("sr"), last, bars),
+        out.append({"sym": sym, "tutulan": bool(h), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev, "sr": sr_canli(base.get("sr"), last, bars), "devre": ({k_: DK[sym][k_] for k_ in ("yon", "ref", "tef", "t0")} if DK.get(sym, {}).get("aktif") else None),
                     "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
                     "stop_neden": ("bugünkü seviye: açılış - günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k["stop_neden"]), "cik": k["cik"][:3], "kar": k["kar"][:3],
                     "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "yakin": k.get("yakin", [])[:4], "cost": h.get("cost") if h else None,
