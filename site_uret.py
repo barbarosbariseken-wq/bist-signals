@@ -175,7 +175,12 @@ def sr_of(df):
         S = f(z["S"])
         if S:   # taze kırılım: bu destek son 3 günün birinde henüz direnç iken (kapanış altındaydı) → kırılan direnç yeni destek oldu
             S["taze"] = bool((x["Close"].iloc[-4:-1] < S["f"]).any())
-        return {"R": f(z["R"]), "S": S, "R2": f(z["direnc"][1] if len(z["direnc"]) > 1 else None),
+        try:
+            from destek_direnc import kisa_seviyeler
+            ks = kisa_seviyeler(df["High"].values.astype(float), df["Low"].values.astype(float), df["Close"].values.astype(float))
+        except Exception:
+            ks = []
+        return {"kisa": ks, "R": f(z["R"]), "S": S, "R2": f(z["direnc"][1] if len(z["direnc"]) > 1 else None),
                 "S2": f(z["destek"][1] if len(z["destek"]) > 1 else None)}
     except Exception:
         return None

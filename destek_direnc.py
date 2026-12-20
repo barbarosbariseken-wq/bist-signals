@@ -69,3 +69,36 @@ def ozet(h, l, c):
     return {**sv, "R": R, "S": S,
             "R_uzak_atr": None if not R else round(float((R["fiyat"] / p - 1) * 100 / a), 2),
             "S_uzak_atr": None if not S else round(float((1 - S["fiyat"] / p) * 100 / a), 2)}
+
+
+def kisa_seviyeler(h, l, c, p=None, oran=12.0):
+    """Kısa vadeli (gün içi işlem için) yardımcı seviyeler — sadece GÖSTERİM, karar kurallarında kullanılmaz (test edilmedi):
+      • son 25 günün dönüş noktaları (iki yanında 2 mum), yakın olanlar birleştirilir
+      • dünün en yükseği / en düşüğü
+      • psikolojik yuvarlak fiyatlar (6,00 · 6,25 · 6,50 gibi)
+    Fiyatın ±%12'si içindekiler döner: [{f, t}]."""
+    n = len(c)
+    if n < 10:
+        return []
+    p = p or c[-1]
+    a = atr_pct(h, l, c) or 2.0
+    tol = p * a / 100 * 0.4
+    nok = []
+    for i in range(max(2, n - 25), n - 2):
+        if h[i] == h[i - 2:i + 3].max():
+            nok.append((float(h[i]), "kısa vade tepe"))
+        if l[i] == l[i - 2:i + 3].min():
+            nok.append((float(l[i]), "kısa vade dip"))
+    nok += [(float(h[-1]), "son gün tepe"), (float(l[-1]), "son gün dip")]
+    adim = 10 ** np.floor(np.log10(p)) / 4
+    nok += [(float(np.floor(p / adim) * adim), "yuvarlak"), (float(np.ceil(p / adim) * adim), "yuvarlak")]
+    nok.sort()
+    out = []
+    for f, t in nok:
+        if abs(f / p - 1) * 100 > oran:
+            continue
+        if out and abs(f - out[-1]["f"]) <= tol:
+            out[-1]["t"] = out[-1]["t"] if t == "yuvarlak" else (out[-1]["t"] + " + " + t if t not in out[-1]["t"] else out[-1]["t"])
+            continue
+        out.append({"f": round(f, 4), "t": t})
+    return out[:8]

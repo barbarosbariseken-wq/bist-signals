@@ -1106,7 +1106,18 @@ function showCanli(){
       { const st = DATA && DATA.stocks.find(z=>z.s===x.sym); const sr = x.sr || (st && st.sr);   // sunucu gün içinde rol değişimini uygular
         const ln = (z, c, t) => z && cs.createPriceLine({price:z.f, color:c, lineWidth:z.g>=3?2:1, lineStyle:z.g>=3?0:2, axisLabelVisible:true, title:`${t} (${z.g}×)`});
         if (sr){ ln(sr.R, "#ffb547", sr.R && sr.R.kirildi ? "direnç (kırılan destek)" : "direnç"); ln(sr.R2, "#ffb54788", "direnç 2");
-                 ln(sr.S, "#a78bfa", sr.S && sr.S.kirildi ? "destek (kırılan direnç)" : "destek"); ln(sr.S2, "#a78bfa88", "destek 2"); } }
+                 ln(sr.S, "#a78bfa", sr.S && sr.S.kirildi ? "destek (kırılan direnç)" : "destek"); ln(sr.S2, "#a78bfa88", "destek 2"); }
+        // kısa vadeli yardımcı seviyeler (son günlerin tepe/dipleri, dünün tepe/dibi, yuvarlak fiyatlar): ince noktalı
+        const kisa = ((st && st.sr && st.sr.kisa) || []);
+        const pz = x.p || (x.bars.length ? x.bars[x.bars.length-1][4] : 0);
+        kisa.forEach(z=>cs.createPriceLine({price:z.f, color: z.f > pz ? "#ffb547aa" : "#a78bfaaa", lineWidth:1, lineStyle:1, axisLabelVisible:true, title: z.f > pz ? "kısa direnç" : "kısa destek"}));
+        // çizgiler ekranda kalsın: fiyatın ±%6'sındaki seviyeler grafiğin ölçeğine dahil edilir
+        const tum = [...kisa.map(z=>z.f), ...(sr ? [sr.R, sr.S].filter(Boolean).map(z=>z.f) : [])].filter(v=>pz && Math.abs(v/pz-1) <= 0.06);
+        if (tum.length) cs.applyOptions({autoscaleInfoProvider: orig => { const r = orig(); if (!r) return r;
+          return {priceRange:{minValue: Math.min(r.priceRange.minValue, ...tum), maxValue: Math.max(r.priceRange.maxValue, ...tum)}, margins: r.margins}; }});
+        const uz = (z, ad) => z ? `${ad} <b>${fmt(z.f)}</b> <span class="sub">(${pct((z.f/pz-1)*100,1)}, ${z.g}× test)</span>` : "";
+        const bilgi = el.parentNode.querySelector(".srbilgi") || (()=>{ const d = document.createElement("div"); d.className = "srbilgi sub"; d.style.cssText = "font-size:12px;margin-top:4px"; el.parentNode.insertBefore(d, el); return d; })();
+        bilgi.innerHTML = sr ? `🧱 ${[uz(sr.R, "<span style='color:#ffb547'>ana direnç</span>"), uz(sr.S, "<span style='color:#a78bfa'>ana destek</span>")].filter(Boolean).join(" · ")}${kisa.length?` · kısa vade: ${kisa.map(z=>`<span style="color:${z.f>pz?"#ffb547":"#a78bfa"}">${fmt(z.f)}</span>`).join(", ")}`:""}` : ""; }
       ch.timeScale().fitContent();
     });
   });
