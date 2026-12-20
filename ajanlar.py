@@ -3,7 +3,7 @@
     yeni sinyalleri "yarın açılışta al" listesine yazar.
   • Seans içinde (sürekli izleme): bekleyen alımları GERÇEK açılış fiyatından doldurur (tavanda açılırsa almaz),
     fiyat stopa inerse stoptan satar; anlık değeri sadece sahibin hesabına (Supabase) yazar.
-  • Lot: stop çalışırsa portföyün %1'i gider, en fazla 5 pozisyon. Masraf %0,2 alış + %0,2 satış.
+  • Lot: stop çalışırsa portföyün %1'i gider (piyasa zayıfken %0,5), en fazla 5 pozisyon. Masraf %0,2 alış + %0,2 satış.
 docs/ajanlar.json herkese açık: sadece kapanış/açılış fiyatlarıyla dolan işlemler ve gün sonu değerleri (canlı fiyat yok)."""
 import json
 import math
@@ -58,13 +58,13 @@ def deger(a, fiyat):
     return a["nakit"] + sum(p["lot"] * fiyat.get(p["sym"], p["giris"]) for p in a["pozlar"])
 
 
-def _al(a, sym, fiyat, gun, atrp, fiyatlar):
+def _al(a, sym, fiyat, gun, atrp, fiyatlar, risk=RISK):
     if any(p["sym"] == sym for p in a["pozlar"]) or len(a["pozlar"]) >= MAX_POZ:
         return False
     stop0 = plan_stop(fiyat, atrp)
     eq = deger(a, fiyatlar)
     lot = math.floor(min(a["nakit"] / (1 + MASRAF / 100) / max(1, MAX_POZ - len(a["pozlar"])) * 1.0,
-                         eq * RISK / 100 / max(1e-9, fiyat - stop0) * fiyat) / fiyat)
+                         eq * risk / 100 / max(1e-9, fiyat - stop0) * fiyat) / fiyat)
     if lot < 1:
         return False
     a["nakit"] -= lot * fiyat * (1 + MASRAF / 100)
@@ -101,7 +101,7 @@ def gun_sonu(data, karar, risk_min, bd_held, indir):
                 row = df.loc[pd.Timestamp(gun)]
                 onceki = df["Close"][df.index < pd.Timestamp(gun)]
                 if len(onceki) and float(row["Open"]) < float(onceki.iloc[-1]) * 1.095:
-                    _al(a, b["sym"], float(row["Open"]), gun, b.get("atrp"), fiyat)
+                    _al(a, b["sym"], float(row["Open"]), gun, b.get("atrp"), fiyat, b.get("risk", RISK))
             a["bekleyen"] = [x for x in a["bekleyen"] if x is not b]
         # 2) çıkışlar (kapanışa göre, sitenin kuralları)
         for poz in list(a["pozlar"]):
@@ -139,7 +139,9 @@ def gun_sonu(data, karar, risk_min, bd_held, indir):
                 aday.append((float(g["guc_puan"].iloc[-1]) if k == "guc" else (by[sym].get("hacim") or 0), sym))
         aday.sort(reverse=True)
         bos = MAX_POZ - len(a["pozlar"])
-        a["bekleyen"] = [{"sym": s_, "sinyal_gun": gun, "atrp": by[s_].get("atrp")} for _, s_ in aday[:max(0, bos)]]
+        # 🛡 piyasa zayıfken (BIST 100, 50 günlük ortalamasının altında) yeni alımda risk yarıya iner — sitenin lot kuralıyla aynı
+        zayif = ((data.get("piyasa") or {}).get("endeks") or {}).get("piyasa_ok") is False
+        a["bekleyen"] = [{"sym": s_, "sinyal_gun": gun, "atrp": by[s_].get("atrp"), "risk": RISK / 2 if zayif else RISK} for _, s_ in aday[:max(0, bos)]]
         # 4) değer eğrisi
         eq = deger(a, fiyat)
         if not a["egri"] or a["egri"][-1][0] != gun:
@@ -169,7 +171,7 @@ def seans(q, gun, karar_yok=None):
             if b["sinyal_gun"] < gun and g and g.get("o"):
                 onceki = g["c"] / (1 + (g.get("chg") or 0) / 100)
                 if g["o"] < onceki * 1.095:
-                    _al(a, b["sym"], g["o"], gun, b.get("atrp"), {x: (q.get(x) or {}).get("c", 0) for x in q})
+                    _al(a, b["sym"], g["o"], gun, b.get("atrp"), {x: (q.get(x) or {}).get("c", 0) for x in q}, b.get("risk", RISK))
                 a["bekleyen"] = [x for x in a["bekleyen"] if x is not b]
                 degisti = True
         for poz in list(a["pozlar"]):
