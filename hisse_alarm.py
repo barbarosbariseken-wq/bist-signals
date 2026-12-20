@@ -864,7 +864,7 @@ def site_yaz(hold, data, state):
 
 
 # ---------- 🔴 Canlı sekmesi: seans içinde 5 dakikalık mumlar + anlık TUT / ÇIK / KÂR AL ----------
-CANLI_V = 5      # hesaplama değişince seans dışında da kartlar yeniden yazılsın
+CANLI_V = 6      # hesaplama değişince seans dışında da kartlar yeniden yazılsın
 
 
 _YF = None
@@ -1012,6 +1012,14 @@ def canli_yaz(hold, data):
         bar_day = str(idx[-1].tz_convert(TZ).date())
         # seans kapandıysa resmi kapanışı kullan (5 dk mumlar bazen son dakikaları eksik veriyor: SANFM 6,22 yerine 6,11 gibi)
         last = base["p"] if bar_day <= data.get("referans_gun", "") else bars[-1][4]
+        # seans kapandıysa ve 5 dk mumlar kapanışa varmadan bittiyse: kapanış seansını (18:00-18:10) resmi kapanışla ekle,
+        # yoksa grafik 6,11'de biter ama kapanış 6,22'dir
+        if bars and bar_day <= data.get("referans_gun", "") and abs(bars[-1][4] - last) > 1e-9:
+            t_kap = int(datetime.fromisoformat(f"{bar_day}T18:05:00").replace(tzinfo=TZ).timestamp())
+            if t_kap > bars[-1][0]:
+                bars.append([t_kap, bars[-1][4], max(bars[-1][4], last), min(bars[-1][4], last), last, 0])
+            else:
+                bars[-1] = [bars[-1][0], bars[-1][1], max(bars[-1][2], last), min(bars[-1][3], last), last, bars[-1][5]]
         prev = base["p"] if data.get("referans_gun", "") < bar_day else (base.get("spark") or [None, base["p"]])[-2]
         s_["p"] = last
         s_["d1"] = round((last / prev - 1) * 100, 2) if prev else base.get("d1")
