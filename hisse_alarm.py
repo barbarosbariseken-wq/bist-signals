@@ -670,6 +670,9 @@ def site_yaz(hold, data, state):
 
 
 # ---------- 🔴 Canlı sekmesi: seans içinde 5 dakikalık mumlar + anlık TUT / ÇIK / KÂR AL ----------
+CANLI_V = 2      # hesaplama değişince seans dışında da kartlar yeniden yazılsın
+
+
 def canli_yaz(hold, data):
     """Elindeki hisseler + ilk 3 geçiş adayı için bugünün 5 dk mumlarını ve kararı Supabase'e (sadece senin hesabına) yazar.
     Seans içinde her çalışmada; seans dışında günde bir kez (son seansın grafiği kalsın diye)."""
@@ -678,7 +681,7 @@ def canli_yaz(hold, data):
     today = str(now().date())
     mins = now().hour * 60 + now().minute
     seans = now().weekday() < 5 and 9 * 60 + 55 <= mins <= 18 * 60 + 30
-    if not seans and hold.get("canli_gun") == today:
+    if not seans and hold.get("canli_gun") == today and hold.get("canli_v") == CANLI_V:
         return False
     by = {x["s"]: x for x in data["stocks"]}
     held = {h["sym"]: h for h in hold["hisseler"]}
@@ -737,7 +740,7 @@ def canli_yaz(hold, data):
         print("canlı yazılamadı:", repr(e)[:200])
         return False
     if ok and not seans:
-        hold["canli_gun"] = today
+        hold["canli_gun"], hold["canli_v"] = today, CANLI_V
         return True
     return False
 
