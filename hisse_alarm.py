@@ -557,11 +557,16 @@ def check_alerts(hold, data, state):
         if lvl != "cik" and k.get("yakin_kod"):
             if prev.get("yk_gun") != today:
                 prev["yk_gun"], prev["yk"] = today, []
+            prev["yk_aktif"] = True
             yeni = [(c, t) for c, t in zip(k["yakin_kod"], k["yakin"]) if c not in prev["yk"]]
             if yeni:
                 prev["yk"] += [c for c, _ in yeni]
                 msgs.append(f"🟠 {sym} ÇIK'a yaklaşıyor ({s['p']:.2f} TL, {when}):\n" + "\n".join(f"• {t}" for _, t in yeni)
                             + "\nHenüz ÇIK değil; satış planını hazır tut." + (" Fiyat ~15 dk gecikmeli: gerçekte daha yakın olabilir." if live and DELAY_MIN else ""))
+        # --- ÇIK'a yakınlık geçti: koşullar düzeldi, yeniden rahat TUT ---
+        elif lvl in ("tut", "kar") and prev.get("yk_aktif") and not k.get("yakin_kod"):
+            prev["yk_aktif"] = False
+            msgs.append(f"✅ {sym} ÇIK'a yakınlıktan çıktı ({s['p']:.2f} TL): koşullar düzeldi, durum {names[lvl]} · stop {k['bugun_stop']:.2f}")
         # --- toparlanma: alarm sonrası stopun üstüne ve düşüşün çoğunu geri aldıysa ---
         if prev.get("alarm") and lvl != "cik" and s["p"] >= k["stop"] and (s["d1"] or 0) > -2.5:
             msgs.append(f"✅ {sym} toparladı: {s['p']:.2f} TL (gün %{s['d1']:+.1f}) · stop {k['stop']:.2f} üstünde · durum {names[lvl]}"
@@ -716,7 +721,7 @@ def site_yaz(hold, data, state):
 
 
 # ---------- 🔴 Canlı sekmesi: seans içinde 5 dakikalık mumlar + anlık TUT / ÇIK / KÂR AL ----------
-CANLI_V = 3      # hesaplama değişince seans dışında da kartlar yeniden yazılsın
+CANLI_V = 4      # hesaplama değişince seans dışında da kartlar yeniden yazılsın
 
 
 def canli_yaz(hold, data):
@@ -755,8 +760,9 @@ def canli_yaz(hold, data):
         bars = [[int(t.timestamp()), round(float(o), 4), round(float(hh), 4), round(float(lo), 4), round(float(c), 4), int(v or 0)]
                 for t, o, hh, lo, c, v in zip(idx, d["Open"], d["High"], d["Low"], d["Close"], d["Volume"].fillna(0))]
         s_ = copy.deepcopy(base)
-        last = bars[-1][4]
         bar_day = str(idx[-1].tz_convert(TZ).date())
+        # seans kapandıysa resmi kapanışı kullan (5 dk mumlar bazen son dakikaları eksik veriyor: SANFM 6,22 yerine 6,11 gibi)
+        last = base["p"] if bar_day <= data.get("referans_gun", "") else bars[-1][4]
         prev = base["p"] if data.get("referans_gun", "") < bar_day else (base.get("spark") or [None, base["p"]])[-2]
         s_["p"] = last
         s_["d1"] = round((last / prev - 1) * 100, 2) if prev else base.get("d1")

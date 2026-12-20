@@ -1293,6 +1293,25 @@ function bindHedef(){
     if (a>0) H.hedef = a; if (b>0) H.dip = b; H.nakit = c>=0 ? c : 0;
     editHedef = false; saveTS(); renderHedef(); };
 }
+// 🎯 stop · maliyet · fiyat · hedef çubuğu (her hisse için aynı yerde, büyük)
+function rangeBar(stop, cost, p, target){
+  if (!(stop>0 && target>0 && p>0)) return "";
+  const lo = Math.min(stop, p, cost||stop) * 0.99, hi = Math.max(target, p) * 1.01, X = v => Math.max(0, Math.min(100, (v-lo)/(hi-lo)*100));
+  const L = v => Math.max(9, Math.min(91, X(v)));   // etiketler kenardan taşmasın
+  const toT = (target/p-1)*100, toS = (p/stop-1)*100;
+  return `<div style="margin:10px 0 6px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px">
+      <div><div class="sub" style="font-size:11px">🛑 STOP</div><b style="font-size:18px;color:var(--down)">${fmt(stop)}</b><div class="sub" style="font-size:11px">%${fmt(toS,1)} aşağıda</div></div>
+      <div style="text-align:right"><div class="sub" style="font-size:11px">🎯 HEDEF</div><b style="font-size:22px;color:var(--up)">${fmt(target)}</b><div class="sub" style="font-size:11px">${toT>0?`%${fmt(toT,1)} yukarıda`:"✔ ulaşıldı"}</div></div>
+    </div>
+    <div style="position:relative;height:54px;margin-top:2px">
+      <div style="position:absolute;top:0;left:${L(p)}%;transform:translateX(-50%);font-size:11px;color:var(--ink);white-space:nowrap">şu an <b>${fmt(p)}</b></div>
+      <div style="position:absolute;top:24px;left:0;right:0;height:6px;border-radius:4px;background:linear-gradient(90deg,var(--down),#ffb547 45%,var(--up))"></div>
+      <div style="position:absolute;top:19px;left:${X(stop)}%;width:2px;height:16px;background:var(--down)"></div>
+      ${cost?`<div style="position:absolute;top:19px;left:${X(cost)}%;width:2px;height:16px;background:#22c7ff"></div><div style="position:absolute;top:38px;left:${L(cost)}%;transform:translateX(-50%);font-size:11px;color:#22c7ff;white-space:nowrap">maliyet ${fmt(cost)}</div>`:""}
+      <div style="position:absolute;top:18px;left:${X(p)}%;transform:translateX(-50%);width:16px;height:16px;border-radius:50%;background:var(--ink);border:3px solid var(--accent);box-shadow:0 0 10px var(--accent)"></div>
+    </div></div>`;
+}
 // ✂️ kısmi / tam satış: panel güncellenir, Telegram alarmı da aynı işlemi kaydeder (bot bağlantısı)
 let BUYWITH = null;
 function sellPart(half){
@@ -1327,7 +1346,7 @@ function renderHold(){
   if (editHold){
     h += `<label>Hisse<input id="h_sym" value="${esc(HOLD.sym||"")}"></label>
       <label>Maliyetin (TL, isteğe bağlı)<input id="h_cost" value="${HOLD.cost??""}"></label>
-      <label>Stop (TL, boşsa maliyetin %5 altı)<input id="h_stop" value="${HOLD.stop??""}"></label>
+      <label>Başlangıç stopu (TL) — boş bırak, otomatik: maliyetin 2× günlük hareket altı (%3–10); sonra fiyat yükseldikçe kendiliğinden yukarı taşınır<input id="h_stop" value="${HOLD.stop??""}"></label>
       <label>Alış tarihi<input id="h_date" type="date" value="${HOLD.date||""}"></label>
       <label>Lot (adet)<input id="h_lot" inputmode="numeric" value="${HOLD.lot??""}"></label>
       <button id="h_save">Kaydet</button>`;
@@ -1341,6 +1360,7 @@ function renderHold(){
   const v = holdVerdict(s);
   if ((v.peak && v.peak !== HOLD.peak) || (v.stop && v.stop > (HOLD.maxStop||0))){ HOLD.peak = v.peak; HOLD.maxStop = Math.max(HOLD.maxStop||0, v.stop||0); saveHold(); }
   const label = {tut:"✅ TUT", dikkat:"⚠️ DİKKAT", kar:"💰 KÂRI AL, DÜZELTME BEKLENİYOR", degistir:"🚨 ÇIK / DEĞİŞTİR"}[v.level];
+  if (HOLD.cost && HOLD.plan) h += rangeBar(Math.max(v.bugunStop||0, v.stop||0) || HOLD.plan.stop0, HOLD.cost, livePrice(s.s)||s.p, HOLD.plan.t1);
   h += `<div class="big">${symLink(s.s)} <span style="font-size:16px">${fmt(s.p)} TL</span> <button class="ghost" style="font-size:12px;padding:3px 8px" onclick="openChart('${esc(s.s)}', event)">📈 Grafik</button></div>
     <div class="sub">gün ${pct(s.d1)} · 5 gün ${pct(s.d5)} · 20 gün ${pct(s.d20)}${HOLD.cost?` · maliyete göre ${pct((s.p/HOLD.cost-1)*100)}`:""}</div>${HOLD.lot?`<div class="sub">💼 ${fmt(HOLD.lot,0)} lot · değer <b>${fmt(HOLD.lot*livePrice(HOLD.sym),0)} TL</b>${HOLD.cost?` · kâr/zarar <b class="${livePrice(HOLD.sym)>=HOLD.cost?"up":"down"}">${fmt(HOLD.lot*(livePrice(HOLD.sym)-HOLD.cost),0)} TL</b>`:""}${HOLD.plan?` · stop çalışırsa ≈ ${fmt(HOLD.lot*((HOLD.maxStop||HOLD.plan.stop0)-HOLD.cost),0)} TL`:""}</div>`:""}
     <div class="badge b-${v.level}">${label}</div>
@@ -1512,6 +1532,7 @@ function renderAlarm(){
   let h = `<div class="row2"><h3>📡 Telegram alarmı</h3><span class="sub">${esc(when)}</span></div>`;
   h += hs.length ? hs.map(x=>{ const p = DATA ? livePrice(x.sym) : x.son_fiyat;
       return `<div style="margin-bottom:4px"><b>${symLink(x.sym)}</b> ${x.lot?fmt(x.lot,0)+" lot · ":""}maliyet ${fmt(x.cost)} → ${fmt(p)} ${p&&x.cost?pct((p/x.cost-1)*100,1):""}${x.lot&&p?` · ${fmt(x.lot*p,0)} TL`:""}
+      ${x.target&&(x.guncel_stop||x.stop)&&p ? rangeBar(x.guncel_stop||x.stop, x.cost, p, x.target) : ""}
       ${x.yakin&&x.yakin.length?`<div style="color:#ff9f43;font-size:12.5px">🟠 ÇIK'a yakın: ${x.yakin.map(esc).join(" · ")}</div>`:""}
       <div class="sub">${x.durum?esc(lv[x.durum]||x.durum)+" · ":""}🛑 stop <b>${fmt(x.guncel_stop||x.stop)}</b>${x.stop_neden?` (${esc(x.stop_neden)})`:""} · 🎯 ${fmt(x.target)} · ${x.gun}/${x.sure} gün</div></div>`; }).join("")
       + `<div class="sub">${hs.length>1?"Portföy: her hissenin stopu ayrı izleniyor. ":""}Değiştirmek: bota /gec · eklemek: /portfoy ya da /ekle · tek satış: /sat SEMBOL</div>`
