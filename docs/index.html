@@ -994,8 +994,8 @@ function puanBlock(){
 // ---------- 🔴 Canlı sekmesi ----------
 let CL_CHARTS = [], CL_SIG = null, CL_TIMER = null;
 let AJ = null;
-fetch("ajanlar.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ AJ=j; if (tab==="ajanlar") showAjanlar(); }).catch(()=>{});
-fetch("strateji_lab.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ window.SLAB=j; if (tab==="ajanlar") showAjanlar(); }).catch(()=>{});
+fetch("ajanlar.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ AJ=j; if (tab==="ajanlar") showAjanlar(); try{ renderHold(); }catch(_){} }).catch(()=>{});
+fetch("strateji_lab.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ window.SLAB=j; if (tab==="ajanlar") showAjanlar(); try{ renderHold(); }catch(_){} }).catch(()=>{});
 function showAjanlar(){
   $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
   const L = window.SLAB, A = (AJ && AJ.ajanlar) || {};
@@ -1646,6 +1646,12 @@ function renderAlt(v){
   const cands = (DATA.adaylar||[]).filter(a=>a.s!==HOLD.sym).slice(0,5);
   el.className = must ? "must" : "";
   let h = `<div class="ah">${must?"🔁 Geçilebilecekler":"🔁 Alternatifler"}</div>`;
+  // ✅ testi geçen ajanların bu haftaki seçimleri en üstte (ölçüme dayalı)
+  { const lab = {}; ((window.SLAB && window.SLAB.stratejiler) || []).forEach(r=>lab[r.key]=r);
+    const sec = []; Object.entries((AJ && AJ.ajanlar) || {}).forEach(([k,a])=>{ if (!(lab[k]||{}).canli) return;
+      [...(a.pozlar||[]).map(p=>p.sym), ...(a.bekleyen||[]).map(b=>b.sym)].forEach(sy=>{ if (sy!==HOLD.sym && !sec.some(z=>z.s===sy)) sec.push({s:sy, ad:lab[k].ad, fark:lab[k].fark}); }); });
+    if (sec.length) h += `<div class="sub" style="font-size:11.5px;margin-bottom:4px">✅ Testi geçen ajanların seçimi</div>` + sec.slice(0,5).map(z=>{ const st = DATA.stocks.find(x=>x.s===z.s)||{};
+      return `<div class="ai"><div class="t"><b>${symLink(z.s)}</b><span>${fmt(st.p)} TL</span></div><div class="m">${esc(z.ad)} · testte işlem başına kontrolden ${pct(z.fark,1)} iyi</div>${HOLD.sym?`<button data-to="${esc(z.s)}" data-p="${st.p}" class="h_go ghost">Buna geçtim</button>`:""}</div>`; }).join("") + `<div class="sub" style="font-size:11.5px;margin:6px 0 4px">⭐ Puana göre</div>`; }
   if (!cands.length) h += `<div class="sub" style="font-size:12px">Şu an uygun aday yok; nakitte beklemek de bir seçenek.</div>`;
   h += cands.map(a=>`<div class="ai"><div class="t"><b>${symLink(a.s)}</b><span>${fmt(a.p)} TL</span></div>
     <div class="m">⭐ ${a.alinabilirlik??"–"} · stop ${fmt(a.stop)} · hedef ${fmt(a.hedef)}</div>
