@@ -743,6 +743,8 @@ function goTabSym(id, sym, ev){
 function goTab(id){ tab=id; sortKey=null; openSym=null; history.replaceState(null,"","#"+id); renderTabs(); render(); window.scrollTo({top:$("tabs").offsetTop-10,behavior:"smooth"}); }
 function livePrice(sym){
   if (!DATA) return null;
+  const cv = SV && SV.canli && SV.canli.veri;                 // gerçek zamanlı (sadece senin hesabın, seans içinde 10 sn'de bir)
+  if (cv && cv.seans){ const c = (cv.hisseler||[]).find(z=>z.sym===sym); if (c && c.p) return c.p; }
   const x = DATA.stocks.find(z=>z.s===sym); if (!x) return null;
   const g = GI && DATA.referans_gun < GI.gun ? (GI.hisseler||{})[sym] : null;
   return g ? g.c : x.p;
@@ -1331,8 +1333,10 @@ function portfoyDeger(){
   const hisse = HOLD.lot && p ? HOLD.lot * p : 0;
   return {hisse, nakit: +H.nakit||0, toplam: hisse + (+H.nakit||0), p};
 }
+let HD_ONCE = null;
 function renderHedef(){
   const el = $("hedef"); if (!el || !DATA || !isOwner()) { if (el) el.style.display="none"; return; }
+  const acik = [...el.querySelectorAll("details")].map(d=>d.open);
   el.style.display = "";
   const H = hedefState(), v = portfoyDeger(), now = v.toplam;
   let h = `<div class="row2"><h3>🎯 Hedef: ${fmt(H.hedef,0)} TL</h3><button class="ghost" id="hd_edit">${editHedef?"Kapat":"Ayarla"}</button></div>`;
@@ -1354,7 +1358,12 @@ function renderHedef(){
   const ay = r => kat > 1 ? Math.ceil(Math.log(kat)/Math.log(1+r)) : 0;
   const ms = [100000, 250000, 500000, 1000000, H.hedef].filter((x,i,a)=>x>H.dip && a.indexOf(x)===i).sort((a,b)=>a-b);
   const bar = (w, col) => `<div style="height:12px;border-radius:7px;background:var(--line);overflow:hidden;margin:4px 0"><div style="height:100%;width:${Math.max(1,w).toFixed(1)}%;background:${col};transition:width .8s"></div></div>`;
-  h += `<div class="big">${fmt(now,0)} TL <span class="sub" style="font-size:13px">${v.liste?`portföy: ${esc(v.liste.join(", "))}`:v.hisse?`${esc(HOLD.sym)} ${fmt(HOLD.lot,0)} lot × ${fmt(v.p)}`:""}${v.nakit?` + nakit ${fmt(v.nakit,0)}`:""}</span></div>
+  const dun = (()=>{ const hs = v.liste ? ((SV&&SV.alarm&&SV.alarm.veri&&SV.alarm.veri.hisseler)||[]).filter(x=>x.lot).map(x=>[x.sym,x.lot]) : (HOLD.sym&&HOLD.lot ? [[HOLD.sym,HOLD.lot]] : []);
+    const by = Object.fromEntries(DATA.stocks.map(x=>[x.s,x])); let d = 0, ok = false;
+    hs.forEach(([sy,lt])=>{ const st = by[sy]; if (!st) return; const cv = SV&&SV.canli&&SV.canli.veri; const c = cv&&cv.seans&&(cv.hisseler||[]).find(z=>z.sym===sy);
+      const prev = c && c.onceki ? c.onceki : (st.spark && st.spark.length>1 ? st.spark[st.spark.length-2] : null); if (prev){ d += lt*(livePrice(sy)-prev); ok = true; } });
+    return ok ? d : null; })();
+  h += `<div class="big">${fmt(now,0)} TL ${dun!=null?`<span style="font-size:14px;color:${dun>=0?"var(--up)":"var(--down)"}">${dun>=0?"▲ +":"▼ −"}${fmt(Math.abs(dun),0)} TL bugün</span>`:""} <span class="sub" style="font-size:13px">${v.liste?`portföy: ${esc(v.liste.join(", "))}`:v.hisse?`${esc(HOLD.sym)} ${fmt(HOLD.lot,0)} lot × ${fmt(v.p)}`:""}${v.nakit?` + nakit ${fmt(v.nakit,0)}`:""}</span></div>
     <div class="sub">Yolun <b>%${fmt(lg,1)}</b>'i (dip ${fmt(H.dip,0)} → hedef, çarpan olarak)</div>${bar(lg,"linear-gradient(90deg,var(--accent),var(--up))")}
     <div style="margin-top:6px">Kalan: <b>${fmt(Math.max(0,H.hedef-now),0)} TL</b> · <b>${fmt(kat,1)} kat</b> · sıradaki taş: <b>${(()=>{ const m = ms.find(x=>x>now); return m ? (m>=1e6?fmt(m/1e6,m%1e6?1:0)+" M":fmt(m/1e3,0)+" bin") : "✔"; })()}</b></div>
     <details style="margin-top:4px"><summary class="sub">Hesap ayrıntısı</summary>
@@ -1364,6 +1373,12 @@ function renderHedef(){
     <div class="sub" style="margin-top:4px">Önce bir sonraki kilometre taşı. Büyük kaybı hızla geri almaya çalışmak riski büyütür; stoplara ve lot hesabına sadık kal.</div></details>`;
   if (K.length > 1) h += miniChart(K.map(k=>k[1]), [{v:H.dip}]);
   el.innerHTML = h; bindHedef();
+  el.querySelectorAll("details").forEach((d,i)=>{ if (acik[i]) d.open = true; });
+  if (HD_ONCE != null && Math.round(now) !== Math.round(HD_ONCE)){
+    const b = el.querySelector(".big"); if (b){ b.style.transition = "none"; b.style.color = now > HD_ONCE ? "var(--up)" : "var(--down)";
+      requestAnimationFrame(()=>{ b.style.transition = "color 1.6s"; b.style.color = ""; }); }
+  }
+  HD_ONCE = now;
 }
 let editHedef = false;
 function bindHedef(){
@@ -1421,6 +1436,8 @@ function buyWithBox(){
 function renderHold(){
   renderHedef();
   const el = $("hold"); if (!el || !DATA) return;
+  const acikH = [...el.querySelectorAll("details")].map(d=>d.open);
+  setTimeout(()=>el.querySelectorAll("details").forEach((d,i)=>{ if (acikH[i]) d.open = true; }), 0);   // yenilenince açık ayrıntılar kapanmasın
   renderAlt(null); renderRejim(); renderKarneW();
   const by = Object.fromEntries(DATA.stocks.map(x=>[x.s,x]));
   let s = by[HOLD.sym];
@@ -1654,12 +1671,15 @@ async function pullCloud(force){
 }
 const kayipT = (v,d=2) => v==null?"–":`<span class="${v>0?"down":v<0?"up":""}">%${fmt(Math.abs(v),d)} ${v>0?"kayıp":v<0?"kazanç":""}</span>`;
 let SV = null;   // sunucudan (Telegram alarmı) gelen, sadece bu hesaba özel bilgi
+let PS_SIG = null;
 async function pullServer(){
   if (!SB_TOK) return;
   try { const r = await rpc("bist_sunucu_oku", {p_token:SB_TOK}); if (r && !r.hata){ SV = r;
     const hs = (r.alarm && r.alarm.veri && r.alarm.veri.hisseler) || [];
     if (!HOLD.sym && hs[0]) { Object.assign(HOLD, {sym:hs[0].sym, cost:hs[0].cost, date:hs[0].date, lot:hs[0].lot||null, plan:null}); saveHold(); }   // Telegram'daki hisseyi panele al
-    renderAlarm(); try{ renderAjan(); }catch(_){} if (DATA) renderHold(); } } catch(e) {}
+    const sig = JSON.stringify([r.alarm && r.alarm.guncel, r.ajan && r.ajan.guncel, r.canli && r.canli.veri && (r.canli.veri.hisseler||[]).map(x=>[x.sym,x.seviye,x.stop])]);
+    if (sig !== PS_SIG){ PS_SIG = sig; renderAlarm(); try{ renderAjan(); }catch(_){} if (DATA) renderHold(); }
+    else if (DATA) renderHedef(); } } catch(e) {}
 }
 function renderAlarm(){
   const el = $("alarm"); if (!el) return;
