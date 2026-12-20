@@ -1,0 +1,40 @@
+{
+ "n": 5635,
+ "tut10": {
+  "ort": 1.96,
+  "medyan": 0.457,
+  "kotu10": -11.44,
+  "poz%": 51.6
+ },
+ "rol_stop": {
+  "ort": 1.783,
+  "medyan": -2.247,
+  "kotu10": -7.66,
+  "poz%": 37.5,
+  "tut10a_gore": -0.178,
+  "t": -1.75
+ },
+ "rol_stop_s": {
+  "ort": 1.749,
+  "medyan": -1.792,
+  "kotu10": -6.73,
+  "poz%": 32.3,
+  "tut10a_gore": -0.212,
+  "t": -1.87
+ },
+ "yarim_kar": {
+  "ort": 0.98,
+  "medyan": 0.229,
+  "kotu10": -5.72,
+  "poz%": 51.6
+ },
+ "sahte_kirilim_%": 42.6,
+ "sahte_sonrasi_5g": -0.141,
+ "gercek_kirilim_tut10": 5.485,
+ "sahte_kirilim_tut10": -2.794,
+ "guclu_direnc": {
+  "n": 2039,
+  "tut10": 1.525,
+  "rol_stop": 1.191
+ }
+}
