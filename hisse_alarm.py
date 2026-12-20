@@ -523,6 +523,8 @@ def check_alerts(hold, data, state):
         live = bool(g) and (open_now or data.get("referans_gun", "") < today)
         if live:
             s["p"], s["d1"] = g["c"], g["chg"]
+            if g.get("h"):
+                s["dh"] = g["h"]          # bugünün gün içi en yükseği (dirence değdi mi?)
         if h.get("peak") and data.get("referans_gun", "") >= h.get("date", ""):
             if base["p"] > h["peak"]:                      # zirveyi kapanışlarla güncelle (alıştan beri)
                 h["peak"] = base["p"]
@@ -549,7 +551,7 @@ def check_alerts(hold, data, state):
         mins = now().hour * 60 + now().minute - DELAY_MIN          # verinin ait olduğu dakika
         intraday = live and open_now
         if prev.get("day") != today:
-            prev["day"], prev["dus"], prev["pend"], prev["pend_t"], prev["pend_msg"] = today, [], 0, None, False
+            prev["day"], prev["dus"], prev["pend"], prev["pend_t"], prev["pend_msg"], prev["sr_gun"] = today, [], 0, None, False, []
         # --- gün içi ÇIK filtresi: açılış gürültüsü + teyit; sert kırılmada beklemeden ---
         # --- gün içi ÇIK teyidi (iğne testi, 150 hisse · 60 gün · 4.055 olay sonucuna göre):
         #     • bekledikçe kayıp büyüyor: "10 dk bekle" en kötü kuraldı → artık 5 dk mum kapanışı yeterli
@@ -623,6 +625,19 @@ def check_alerts(hold, data, state):
             prev["pend_msg"] = False
             prev["cik_b"] = cur_b
             olay.append(lvl)
+        # --- 🧱 destek/direnç olayı (günde bir kez her biri; destek kırılımı zaten ÇIK mesajında) ---
+        so = (k.get("sr") or {}).get("olay")
+        if intraday and so in ("direncten_dondu", "direnc_kirildi") and so not in prev.setdefault("sr_gun", []):
+            prev["sr_gun"].append(so)
+            R = k["sr"]["R"]
+            if so == "direncten_dondu":
+                msgs.append(f"🧱 {sym} dirence değdi, geçemedi: gün içi {s.get('dh', s['p']):.2f} · direnç {R['f']:.2f} ({R['g']} kez test edilmiş) · şimdi {s['p']:.2f} TL\n"
+                            f"Testte bu durumdan sonraki 5 günde hisseler ortalamadan %0,5 kötü gitti: ivme kesiliyor. Durum {names.get(lvl, lvl)}; "
+                            f"kâr {((s['p'] / h['cost'] - 1) * 100):+.1f}% · kârın bir kısmını almak düşünülebilir, kalan için stop {k['bugun_stop']:.2f}.")
+            else:
+                msgs.append(f"🚀 {sym} direnci kırdı: {s['p']:.2f} TL > {R['f']:.2f} · testte sonraki 3 günde ortalamadan %0,5 iyi. Durum {names.get(lvl, lvl)}, stop {k['bugun_stop']:.2f}.")
+            prev["alarm"] = True
+            olay.append("sr")
         # --- 🟠 ÇIK'a yaklaşma (gün içinde ve akşam kapanışa göre; her koşul günde bir kez) ---
         if lvl != "cik" and k.get("yakin_kod"):
             if prev.get("yk_gun") != today:
@@ -898,6 +913,8 @@ def canli_yaz(hold, data):
         prev = base["p"] if data.get("referans_gun", "") < bar_day else (base.get("spark") or [None, base["p"]])[-2]
         s_["p"] = last
         s_["d1"] = round((last / prev - 1) * 100, 2) if prev else base.get("d1")
+        if bars and bar_day > data.get("referans_gun", ""):
+            s_["dh"] = max(b_[2] for b_ in bars if b_[0] >= bars[0][0])     # bugünün en yükseği (canlı mumlardan)
         h = held.get(sym)
         cand = next((a for a in data.get("adaylar", []) if a["s"] == sym), None)
         try:

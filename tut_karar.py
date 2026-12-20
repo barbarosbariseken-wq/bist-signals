@@ -92,6 +92,26 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
             dik.append(f"bugün %{d1:.1f}")
         elif d5 is not None and d5 <= -4:
             dik.append(f"son 5 günde %{d5:.1f}")
+    # 🧱 destek / direnç (sr_test: 177 hisse · 3 yıl · 40 bin gün; yükseliş trendindeki hisselerde, tabana göre):
+    #   • desteğin altında kapanış → sonraki 5 gün ort. -%1,1 (t -6,7)  → ÇIK
+    #   • dirence değip altında kalma → sonraki 5 gün ort. -%0,5 (t -4,8) → DİKKAT (ivme kesiliyor; kâr alma düşünülebilir)
+    #   • direnci yukarı kırma        → sonraki 3 gün ort. +%0,5 (t +4,7) → iyi işaret
+    #   • desteğe değip sekme: anlamlı fark yok → karara katılmaz
+    sr = s.get("sr") or {}
+    R, S = sr.get("R"), sr.get("S")
+    pay_sr = 0.25 * (atrp or 3.0) / 100
+    srd = None
+    if S and p < S["f"] and S.get("g", 1) >= 2:
+        out.append(f"🧱 destek {S['f']:.2f} kırıldı ({S['g']} kez test edilmiş seviye; testte kırılım sonrası 5 günde ort. -%1,1)")
+        srd = "destek_kirildi"
+    if R:
+        hi = s.get("dh") or p
+        if p > R["f"]:
+            iyi.append(f"🚀 direnç {R['f']:.2f} kırıldı (testte sonraki 3 gün ort. +%0,5)")
+            srd = srd or "direnc_kirildi"
+        elif hi >= R["f"] * (1 - pay_sr):
+            dik.append(f"🧱 direnç {R['f']:.2f}'e değdi ve altında kaldı ({R['g']} kez test edilmiş): testte sonraki 5 gün ort. -%0,5; kârın bir kısmını almak düşünülebilir")
+            srd = srd or "direncten_dondu"
     if s.get("tir"):
         iyi.append("son 1,5 haftadır yükseliş trendinde")
     if e10 and e20 and p > e10 > e20:
@@ -114,9 +134,11 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
             yakin.append(("d5", f"son 5 günde %{d5:.1f} (−%8 ÇIK)"))
         if s.get("risk") and risk_min - 8 <= s["risk"]["score"] < risk_min:
             yakin.append(("risk", f"risk puanı {s['risk']['score']} ({risk_min} ÇIK)"))
+        if S and S.get("g", 1) >= 2 and S["f"] <= p <= S["f"] * (1 + pay_sr * 2):
+            yakin.append(("destek", f"destek {S['f']:.2f}'e %{(p / S['f'] - 1) * 100:.1f} kaldı: altında kapanırsa ÇIK (testte kırılım sonrası 5 günde ort. -%1,1)"))
         if st and abs(st["r8"]) <= 3.5 and st["rng8"] <= 7 and days_held is not None and 6 <= days_held < 8:
             yakin.append(("yatay", f"{days_held} gündür yerinde sayıyor (8 günde ÇIK)"))
     return {"seviye": seviye, "cik": out, "kar": kar, "dikkat": dik, "iyi": iyi, "yakin": [t for _, t in yakin],
             "yakin_kod": [c for c, _ in yakin], "stop": round(eff, 2), "stop_neden": why,
             "izleyen_stop": round(eff, 2), "gunluk_stop": round(gs, 2) if gs else None,
-            "bugun_stop": round(max(eff, gs or 0), 2)}
+            "bugun_stop": round(max(eff, gs or 0), 2), "sr": {"R": R, "S": S, "olay": srd}}

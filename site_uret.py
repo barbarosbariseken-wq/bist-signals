@@ -165,6 +165,19 @@ def download_frames(tickers, period="1y"):
 
 
 # ---------- yeni: risk ("uzak dur") puanı ----------
+def sr_of(df):
+    """🧱 en yakın destek/direnç (destek_direnc.py) — sitede, Telegram'da ve TUT kararında kullanılır."""
+    try:
+        from destek_direnc import ozet
+        x = df.iloc[:-1]      # seviyeler dünkü kapanışa kadar (testteki gibi): bugünün mumu bunlara göre değerlendirilir
+        z = ozet(x["High"].values.astype(float), x["Low"].values.astype(float), x["Close"].values.astype(float))
+        f = lambda x: None if not x else {"f": round(float(x["fiyat"]), 4), "g": int(x["guc"]), "t": x["tur"]}
+        return {"R": f(z["R"]), "S": f(z["S"]), "R2": f(z["direnc"][1] if len(z["direnc"]) > 1 else None),
+                "S2": f(z["destek"][1] if len(z["destek"]) > 1 else None)}
+    except Exception:
+        return None
+
+
 def risk_score(df, streak):
     """(puan 0-100, nedenler). Yüksek puan = daha riskli. Alım/satım önerisi değildir."""
     c, v = df["Close"].astype(float), df["Volume"].astype(float)
@@ -449,6 +462,7 @@ def build(sym, df, idx_ret20):
         "dl": num(float(df["Low"].iloc[-1])) if "Low" in df else None,      # son günün en düşüğü (robotun günlük stopu için)
         "dh": num(float(df["High"].iloc[-1])) if "High" in df else None,      # son günün açılışı (robotun ertesi gün açılıştan alımı için)
         **tech,
+        "sr": sr_of(df),
         "al": None, "hf": None, "hf_pick": None, "dip": None, "tir": None, "yatay": None, "dus": None, "trade": None, "mom": None, "trader": None, "kalkis": None,
     }
     try:

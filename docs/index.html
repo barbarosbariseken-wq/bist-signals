@@ -496,6 +496,7 @@ function emaArr(vals, n){ const k=2/(n+1); let e=null; return vals.map(v=>{ e = 
 function chartLevels(sym){
   // grafikteki yatay çizgiler: senin maliyetin ve stopun (panel / Telegram), listedeki örnek stop ve hedefler
   const L = [], x = DATA && DATA.stocks.find(z=>z.s===sym);
+  if (x && x.sr){ [["R","#ffb547","Direnç"],["R2","#ffb547","Direnç 2"],["S","#a78bfa","Destek"],["S2","#a78bfa","Destek 2"]].forEach(([k,c,t])=>{ const z = x.sr[k]; if (z) L.push({p:z.f, c, t:`🧱 ${t} (${z.g}×)`}); }); }
   const srv = ((SV && SV.alarm && SV.alarm.veri && SV.alarm.veri.hisseler) || []).find(h=>h.sym===sym);
   if (HOLD.sym===sym && HOLD.cost){ L.push({p:+HOLD.cost, c:"#22c7ff", t:"Maliyetin"}); const v = holdVerdict && x ? (()=>{ try { return holdVerdict(x); } catch(_){ return null; } })() : null; if (v && v.stop) L.push({p:v.stop, c:"#ff4d6a", t:"Stopun"}); }
   else if (srv){ L.push({p:+srv.cost, c:"#22c7ff", t:"Maliyetin"}); if (srv.guncel_stop||srv.stop) L.push({p:+(srv.guncel_stop||srv.stop), c:"#ff4d6a", t:"Stopun"}); if (srv.target) L.push({p:+srv.target, c:"#19e68c", t:"Hedef 1"}); }
@@ -906,6 +907,17 @@ function showTtest(){
 
 let KN = null, OG = null;
 fetch("puan_ayar.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ PA=j; if (DATA && tab==="kanit") render(); }).catch(()=>{});
+let SRT = null; fetch("sr_test.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ SRT=j; }).catch(()=>{});
+function srBlock(){
+  if (!SRT || !SRT.yukselis_trendi) return "";
+  const y = SRT.yukselis_trendi, r = (e,k)=>y[e]?pct(y[e][k+"_fark"],2):"–", t=(e,k)=>y[e]?fmt(y[e][k+"_t"],1):"–";
+  return `<div class="wk"><b>🧱 Destek / direnç testi</b> <span class="sub">${SRT.hisse} hisse · ${fmt(SRT.gun,0)} gün · yükseliş trendindeki hisseler, ortalamaya göre fark</span>
+    <ul style="margin:6px 0 0 16px;font-size:13px">
+      <li>Desteğin altında kapanış: 5 günde ${r("S_kir","r5")} (t ${t("S_kir","r5")}) → <b>ÇIK</b></li>
+      <li>Dirence değip altında kalma: 5 günde ${r("R_ret","r5")} (t ${t("R_ret","r5")}) → <b>DİKKAT</b>, kâr alma düşünülebilir</li>
+      <li>Direnci yukarı kırma: 3 günde ${r("R_kir","r3")} (t ${t("R_kir","r3")}) → iyi işaret</li>
+      <li>Desteğe değip sekme: 3 günde ${r("S_sek","r3")} (t ${t("S_sek","r3")}) → anlamlı değil, karara katılmadı</li></ul></div>`;
+}
 let HW = null, HWM = {};   // 📅 haftalık yükselebilecekler (haftalik_ogren.py)
 fetch("haftalik.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ HW=j; HWM={}; ((j&&j.secim)||[]).forEach((x,i)=>{ x.sira = x.sira || i+1; HWM[x.s]=x; }); if (DATA){ renderTabs(); if (tab==="haftalik"||tab==="kanit") render(); } }).catch(()=>{});
 function haftalikDesc(){
@@ -1020,6 +1032,9 @@ function showCanli(){
       if (x.stop) cs.createPriceLine({price:x.stop, color:"#ff4d6a", lineWidth:1, lineStyle:2, axisLabelVisible:true, title:"stop"});
       if (x.cost) cs.createPriceLine({price:x.cost, color:"#22c7ff", lineWidth:1, lineStyle:2, axisLabelVisible:true, title:"maliyet"});
       if (x.onceki) cs.createPriceLine({price:x.onceki, color:"#8594a8", lineWidth:1, lineStyle:1, axisLabelVisible:false, title:"dünkü kapanış"});
+      { const st = DATA && DATA.stocks.find(z=>z.s===x.sym); const sr = st && st.sr;
+        if (sr && sr.R) cs.createPriceLine({price:sr.R.f, color:"#ffb547", lineWidth:1, lineStyle:3, axisLabelVisible:true, title:"direnç"});
+        if (sr && sr.S) cs.createPriceLine({price:sr.S.f, color:"#a78bfa", lineWidth:1, lineStyle:3, axisLabelVisible:true, title:"destek"}); }
       ch.timeScale().fitContent();
     });
   });
@@ -1033,7 +1048,7 @@ function showKanit(){
   const icon = k => k==="umut verici"?"✅":k==="ters çalışıyor"?"❌":k==="az veri"?"…":"❔";
   const good = L.filter(([,v])=>v.karar==="umut verici").map(([,v])=>v.ad);
   const bad = L.filter(([,v])=>v.karar==="ters çalışıyor").map(([,v])=>v.ad);
-  let h = (HW ? `<div class="wk"><b>📅 Haftalık yükselebilecekler testi</b><div style="margin-top:6px">${haftalikDesc()}</div></div>` : "") + gecisBlock() + puanBlock() + ogrenBlock() + `<details class="wk"><summary><b>Ayrıntılı test tablosu</b></summary><div class="verdict" style="font-size:15px"><b>Özet:</b> ${good.length?`Kontrol grubunu yenen (umut verici ama zayıf kanıt): <b>${good.map(esc).join(", ")}</b>. `:"Hiçbir liste kontrol grubunu anlamlı şekilde yenemedi. "}${bad.length?`Ters çalışan (listedekiler ortalamadan anlamlı derecede KÖTÜ gitmiş): <b>${bad.map(esc).join(", ")}</b>. `:""}Geri kalanlar için kanıt yok: işe yarıyor da olabilir, yaramıyor da; şu anki veriyle ayırt edilemiyor.</div>
+  let h = srBlock() + (HW ? `<div class="wk"><b>📅 Haftalık yükselebilecekler testi</b><div style="margin-top:6px">${haftalikDesc()}</div></div>` : "") + gecisBlock() + puanBlock() + ogrenBlock() + `<details class="wk"><summary><b>Ayrıntılı test tablosu</b></summary><div class="verdict" style="font-size:15px"><b>Özet:</b> ${good.length?`Kontrol grubunu yenen (umut verici ama zayıf kanıt): <b>${good.map(esc).join(", ")}</b>. `:"Hiçbir liste kontrol grubunu anlamlı şekilde yenemedi. "}${bad.length?`Ters çalışan (listedekiler ortalamadan anlamlı derecede KÖTÜ gitmiş): <b>${bad.map(esc).join(", ")}</b>. `:""}Geri kalanlar için kanıt yok: işe yarıyor da olabilir, yaramıyor da; şu anki veriyle ayırt edilemiyor.</div>
   <div class="wk"><table><thead><tr><th></th><th>Liste</th><th>Hafta başına ort. hisse</th><th>Ertesi hafta: kontrole göre fark</th><th>t</th><th>Kontrolü geçtiği hafta</th><th>4 hafta: fark</th><th>t</th></tr></thead><tbody>`
   + L.map(([k,v])=>`<tr><td>${icon(v.karar)}</td><td><b>${esc(v.ad)}</b><div class="sub">${esc(v.karar)}</div></td><td>${fmt(v.ort_hisse,1)}</td><td>${v.fark1==null?"–":pct(v.fark1,2)}</td><td>${v.t1??"–"}</td><td>${v.hafta?v.gecti1+"/"+v.hafta:"–"}</td><td>${v.fark4==null?"–":pct(v.fark4,2)}</td><td>${v.t4??"–"}</td></tr>`).join("")
   + `</tbody></table><div class="meta">Kontrol: aynı hafta tüm likit hisselerin ortalaması (${KN.hafta} hafta, haftalık ort. ${pct(KN.kontrol_r1,2)}). Fark masraf düşülmeden (al-sat masrafı ~%${KN.maliyet}; fark bunu aşmalı). t ≥ 2,5 → umut verici (10 liste birlikte sınandığı için eşik yüksek tutuldu). 4 haftalık t, örtüşmesin diye 4 haftada bir örneklendi.</div></div>
@@ -1162,6 +1177,12 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
     if (s.d1 != null && s.d1 <= -5) warn.push(`bugün %${fmt(s.d1,1)}`);
     else if (s.d5 != null && s.d5 <= -4) warn.push(`son 5 günde %${fmt(s.d5,1)}`);
   }
+  // 🧱 destek / direnç (tut_karar.py ile aynı; sr_test sonuçları)
+  const SR = s.sr || {}, R_ = SR.R, S_ = SR.S, paySR = 0.25*(atrp||3)/100;
+  if (S_ && S_.g >= 2 && p < S_.f) bad.push(`🧱 destek ${fmt(S_.f)} kırıldı (${S_.g} kez test edilmiş; testte kırılım sonrası 5 günde ort. −%1,1)`);
+  if (R_){ const hi = s.dh || p;
+    if (p > R_.f) good.push(`🚀 direnç ${fmt(R_.f)} kırıldı (testte sonraki 3 gün ort. +%0,5)`);
+    else if (hi >= R_.f*(1-paySR)) warn.push(`🧱 direnç ${fmt(R_.f)}'e değdi, altında kaldı (${R_.g} kez test edilmiş): testte sonraki 5 gün ort. −%0,5; kârın bir kısmını almak düşünülebilir`); }
   if (s.tir) good.push("son 1,5 haftadır yükseliş trendinde");
   if (e10 && e20 && p > e10 && e10 > e20) good.push("fiyat 10 ve 20 günlük ortalamaların üstünde");
   if (r != null && r >= 50 && r < 75) good.push(`RSI ${r}: güçlü, aşırı değil`);
@@ -1178,6 +1199,7 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
     if (d5!=null && d5 > -8 && d5 <= -6) yakin.push(`son 5 günde %${fmt(d5,1)} (−%8 ÇIK)`);
     if (s.risk && s.risk.score >= rmin-8 && s.risk.score < rmin) yakin.push(`risk puanı ${s.risk.score} (${rmin} ÇIK)`);
     if (st && Math.abs(st.r8) <= 3.5 && st.rng8 <= 7 && days!=null && days >= 6 && days < 8) yakin.push(`${days} gündür yerinde sayıyor (8 günde ÇIK)`);
+    if (S_ && S_.g >= 2 && p >= S_.f && p <= S_.f*(1+paySR*2)) yakin.push(`destek ${fmt(S_.f)}'e %${fmt((p/S_.f-1)*100,1)} kaldı: altında kapanırsa ÇIK`);
   }
   return {level, bad, kar, warn, good, yakin, stop, stopWhy, tiers, peak, trail:peak*(1-trailPct/100), gunStop, acilis, bugunStop: Math.max(stop||0, gunStop||0)||null};
 }
@@ -1390,7 +1412,7 @@ function bindHedef(){
     editHedef = false; saveTS(); renderHedef(); };
 }
 // 🎯 stop · maliyet · fiyat · hedef çubuğu (her hisse için aynı yerde, büyük)
-function rangeBar(stop, cost, p, target){
+function rangeBar(stop, cost, p, target, sr){
   if (!(stop>0 && target>0 && p>0)) return "";
   const lo = Math.min(stop, p, cost||stop) * 0.99, hi = Math.max(target, p) * 1.01, X = v => Math.max(0, Math.min(100, (v-lo)/(hi-lo)*100));
   const L = v => Math.max(9, Math.min(91, X(v)));   // etiketler kenardan taşmasın
@@ -1405,8 +1427,10 @@ function rangeBar(stop, cost, p, target){
       <div style="position:absolute;top:24px;left:0;right:0;height:6px;border-radius:4px;background:linear-gradient(90deg,var(--down),#ffb547 45%,var(--up))"></div>
       <div style="position:absolute;top:19px;left:${X(stop)}%;width:2px;height:16px;background:var(--down)"></div>
       ${cost?`<div style="position:absolute;top:19px;left:${X(cost)}%;width:2px;height:16px;background:#22c7ff"></div><div style="position:absolute;top:38px;left:${L(cost)}%;transform:translateX(-50%);font-size:11px;color:#22c7ff;white-space:nowrap">maliyet ${fmt(cost)}</div>`:""}
+      ${sr && sr.R && sr.R.f > lo && sr.R.f < hi ? `<div title="direnç ${fmt(sr.R.f)} (${sr.R.g} kez test)" style="position:absolute;top:14px;left:${X(sr.R.f)}%;width:3px;height:16px;background:#ffb547;border-radius:2px"></div>` : ""}
+      ${sr && sr.S && sr.S.f > lo && sr.S.f < hi ? `<div title="destek ${fmt(sr.S.f)} (${sr.S.g} kez test)" style="position:absolute;top:14px;left:${X(sr.S.f)}%;width:3px;height:16px;background:#a78bfa;border-radius:2px"></div>` : ""}
       <div style="position:absolute;top:18px;left:${X(p)}%;transform:translateX(-50%);width:16px;height:16px;border-radius:50%;background:var(--ink);border:3px solid var(--accent);box-shadow:0 0 10px var(--accent)"></div>
-    </div></div>`;
+    </div>${sr && (sr.R || sr.S) ? `<div class="sub" style="font-size:11.5px;margin-top:2px">${sr.R?`<span style="color:#ffb547">▮ direnç ${fmt(sr.R.f)}</span> <span class="sub">(${sr.R.g}× test, %${fmt((sr.R.f/p-1)*100,1)} yukarıda)</span>`:""}${sr.R&&sr.S?" · ":""}${sr.S?`<span style="color:#a78bfa">▮ destek ${fmt(sr.S.f)}</span> <span class="sub">(${sr.S.g}×, %${fmt((1-sr.S.f/p)*100,1)} aşağıda)</span>`:""}</div>` : ""}</div>`;
 }
 // ✂️ kısmi / tam satış: panel güncellenir, Telegram alarmı da aynı işlemi kaydeder (bot bağlantısı)
 let BUYWITH = null;
@@ -1459,7 +1483,7 @@ function renderHold(){
   const v = holdVerdict(s);
   if ((v.peak && v.peak !== HOLD.peak) || (v.stop && v.stop > (HOLD.maxStop||0))){ HOLD.peak = v.peak; HOLD.maxStop = Math.max(HOLD.maxStop||0, v.stop||0); saveHold(); }
   const label = {tut:"✅ TUT", dikkat:"⚠️ DİKKAT", kar:"💰 KÂRI AL, DÜZELTME BEKLENİYOR", degistir:"🚨 ÇIK / DEĞİŞTİR"}[v.level];
-  if (HOLD.cost && HOLD.plan) h += rangeBar(Math.max(v.bugunStop||0, v.stop||0) || HOLD.plan.stop0, HOLD.cost, livePrice(s.s)||s.p, HOLD.plan.t1);
+  if (HOLD.cost && HOLD.plan) h += rangeBar(Math.max(v.bugunStop||0, v.stop||0) || HOLD.plan.stop0, HOLD.cost, livePrice(s.s)||s.p, HOLD.plan.t1, s.sr);
   h += `<div class="big">${symLink(s.s)} <span style="font-size:16px">${fmt(s.p)} TL</span> <button class="ghost" style="font-size:12px;padding:3px 8px" onclick="openChart('${esc(s.s)}', event)">📈 Grafik</button></div>
     <div class="sub">gün ${pct(s.d1)} · 5 gün ${pct(s.d5)} · 20 gün ${pct(s.d20)}${HOLD.cost?` · maliyete göre ${pct((s.p/HOLD.cost-1)*100)}`:""}</div>${HOLD.lot?`<div class="sub">💼 ${fmt(HOLD.lot,0)} lot · değer <b>${fmt(HOLD.lot*livePrice(HOLD.sym),0)} TL</b>${HOLD.cost?` · kâr/zarar <b class="${livePrice(HOLD.sym)>=HOLD.cost?"up":"down"}">${fmt(HOLD.lot*(livePrice(HOLD.sym)-HOLD.cost),0)} TL</b>`:""}${HOLD.plan?` · stop çalışırsa ≈ ${fmt(HOLD.lot*((HOLD.maxStop||HOLD.plan.stop0)-HOLD.cost),0)} TL`:""}</div>`:""}
     <div class="badge b-${v.level}">${label}</div>
