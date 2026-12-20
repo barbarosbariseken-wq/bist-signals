@@ -119,10 +119,10 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
     if not out:
         neden = ("🎯 hedefe ulaştı" if hedefte else "") + ((" · " if hedefte else "") + ", ".join(hot) if hot else "")
         if kar_bolge and boz:
-            kar.append(f"💰 kâr bölgesinde kötüleşme başladı ({neden}; {boz[0].split(':')[0]}): yarısını sat, kalanı stopla bırak")
+            kar.append(f"💰 kâr bölgesinde kötüleşme başladı ({neden}; {boz[0].split(':')[0]}): yarısını sat, kalanı stopla bırak (testte burada kalmak/satmak arasında fark yok; yarısını satmak riski azaltır)")
             dik += boz[1:]
         elif kar_bolge and acik("kar_akilli"):
-            iyi.append(f"💰 kâr bölgesinde ({neden}) ama trend sağlam: satma, stop yükselerek kârını koruyor")
+            iyi.append(f"💰 kâr bölgesinde ({neden}) ama trend sağlam: satma, stop yükselerek kârını koruyor (testte burada kalmak ort. +%1,5)")
         elif kar_bolge:
             kar.append(f"💰 kâr bölgesinde ({neden}): tamamını satma; istersen yarısını sat")
         else:

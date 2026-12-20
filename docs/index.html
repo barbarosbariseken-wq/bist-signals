@@ -1315,8 +1315,8 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   if (!bad.length){
     const karBolge = inProfit && (hedefte || hot.length);
     const neden = [hedefte ? `🎯 hedefe ulaştı (${fmt(P.t1)})` : "", ...hot].filter(Boolean).join(" · ");
-    if (karBolge && boz.length){ kar.push(`💰 kâr bölgesinde kötüleşme başladı (${neden}; ${boz[0].split(":")[0]}): yarısını sat, kalanı stopla bırak`); warn.push(...boz.slice(1)); }
-    else if (karBolge && kAcik("kar_akilli")) good.push(`💰 kâr bölgesinde (${neden}) ama trend sağlam: satma, stop yükselerek kârını koruyor`);
+    if (karBolge && boz.length){ kar.push(`💰 kâr bölgesinde kötüleşme başladı (${neden}; ${boz[0].split(":")[0]}): yarısını sat, kalanı stopla bırak (testte burada kalmak/satmak arasında fark yok; yarısını satmak riski azaltır)`); warn.push(...boz.slice(1)); }
+    else if (karBolge && kAcik("kar_akilli")) good.push(`💰 kâr bölgesinde (${neden}) ama trend sağlam: satma, stop yükselerek kârını koruyor (testte burada kalmak ort. +%1,5)`);
     else if (karBolge) kar.push(`💰 kâr bölgesinde (${neden}): tamamını satma; istersen yarısını sat`);
     else { warn.push(...boz); if (c) warn.push(...hot.map(x=>x+": kârda değilsin, stopa sadık kal")); }
   }
