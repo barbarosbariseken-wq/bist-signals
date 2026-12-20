@@ -664,7 +664,7 @@ function tradePanel(){
     `<label>Sermayen (TL)<input id="t_cap" value="${TS.capital||""}" placeholder="örn. 100000"></label>
      <label>Bir işlemde en çok kaybetmeyi göze aldığın (%)<input id="t_risk" value="${TS.riskPct}"></label>
      <div class="sub">Yazdıkların sadece bu cihazda kalır, kimse görmez.</div>`);
-  return calc + rules + `<div class="sub" style="margin-top:6px">Kâğıt üstü işlemlerini artık <a href="#defter" onclick="goTab('defter');return false">📒 Sanal işlemlerim</a> sekmesinde tutuyorsun.</div>`;
+  return calc + rules + ``;
 }
 function bindTrade(){
   const bind = (id, fn) => { const e=$(id); if (e) e.onchange = () => { fn(e.value); saveTS(); render(); }; };
@@ -1121,7 +1121,8 @@ function miniChart(arr, lines, w, hgt){
 }
 
 function renderSanal(){
-  const el = $("sanal"); if (!el || !DATA) return;
+  const el = $("sanal"); if (el) el.style.display="none"; return;   // kaldırıldı: site robotu sanal al-sat yapıyor
+  if (!el || !DATA) return;
   const by = Object.fromEntries(DATA.stocks.map(x=>[x.s,x]));
   const open = TS.journal.map((j,i)=>Object.assign({i}, j)).filter(j=>!(j.sell>0));
   let h = `<div class="row2"><h3>📒 Sanal pozisyonlarım</h3><button class="ghost" id="sv_add">${sanalAdd?"Kapat":"+ Sanal al"}</button></div>`;
@@ -1533,26 +1534,28 @@ function renderAlarm(){
   if (!a){ el.style.display="none"; return; }
   el.style.display="";
   const lv = {cik:"🚨 ÇIK", kar:"💰 KÂR AL", dikkat:"⚠️ DİKKAT", tut:"✅ TUT"};
-  const hs = a.hisseler||[], g = a.gecikme||{};
+  const hs = (a.hisseler||[]).filter(x=>x.sym!==HOLD.sym), g = a.gecikme||{};   // ana hisse zaten "Benim hissem"de
   const when = SV.alarm.guncel ? new Date(SV.alarm.guncel).toLocaleString("tr-TR",{dateStyle:"short",timeStyle:"short"}) : "";
-  let h = `<div class="row2"><h3>📡 Telegram alarmı</h3><span class="sub">${esc(when)}</span></div>`;
-  h += hs.length ? hs.map(x=>{ const p = DATA ? livePrice(x.sym) : x.son_fiyat;
+  let h = `<div class="row2"><h3>📡 Portföydeki diğer hisseler</h3><span class="sub">${esc(when)}</span></div>`;
+  h += !hs.length ? "" : hs.map(x=>{ const p = DATA ? livePrice(x.sym) : x.son_fiyat;
       return `<div style="margin-bottom:4px"><b>${symLink(x.sym)}</b> ${x.lot?fmt(x.lot,0)+" lot · ":""}maliyet ${fmt(x.cost)} → ${fmt(p)} ${p&&x.cost?pct((p/x.cost-1)*100,1):""}${x.lot&&p?` · ${fmt(x.lot*p,0)} TL`:""}
       ${x.target&&(x.guncel_stop||x.stop)&&p ? rangeBar(x.guncel_stop||x.stop, x.cost, p, x.target) : ""}
       ${x.yakin&&x.yakin.length?`<div style="color:#ff9f43;font-size:12.5px">🟠 ÇIK'a yakın: ${x.yakin.map(esc).join(" · ")}</div>`:""}
       <div class="sub">${x.durum?esc(lv[x.durum]||x.durum)+" · ":""}🛑 stop <b>${fmt(x.guncel_stop||x.stop)}</b>${x.stop_neden?` (${esc(x.stop_neden)})`:""} · 🎯 ${fmt(x.target)} · ${x.gun}/${x.sure} gün</div></div>`; }).join("")
       + `<div class="sub">${hs.length>1?"Portföy: her hissenin stopu ayrı izleniyor. ":""}Değiştirmek: bota /gec · eklemek: /portfoy ya da /ekle · tek satış: /sat SEMBOL</div>`
-    : `<div class="sub">Şu an izlenen hisse yok (nakittesin). Bota <code>/gec SEMBOL fiyat</code> yaz.</div>`;
-  h += `<h3 style="margin-top:10px">⏱ Canlı veri bana ne kazandırırdı?</h3>`;
-  if (!g.olculen){
-    h += `<div class="sub">Henüz ölçülmüş alarm yok${g.bekleyen?` (${g.bekleyen} alarm akşam ölçülecek)`:""}. Seans içinde ÇIK / KÂR AL / ⚡ geldiğinde, akşam gerçek dakikalık fiyatla karşılaştırılır: alarm ~15 dk gecikmesiz gelseydi fiyat ne olurdu?</div>`;
+    ;
+  const kb = karneBlock(a);
+  if (!hs.length && !g.olculen && !kb){ el.style.display="none"; return; }
+  if (!hs.length) h = "";
+  if (g.olculen) h += `<h3 style="margin-top:10px">⏱ Canlı veri bana ne kazandırırdı?</h3>`;
+  if (!g.olculen){ /* henüz ölçüm yok: bölüm gizli */
   } else {
     h += `<div class="big">${kayipT(g.ort)} <span class="sub" style="font-size:13px">alarm başına ortalama</span></div>
       <div class="sub">${g.olculen} alarm ölçüldü · ${g.zararli} alarmda gecikme daha kötü fiyata yol açtı · en kötü ${kayipT(g.en_kotu)}<br>10.000 TL'lik pozisyonda alarm başına ≈ ${fmt(g.ort*100,0)} TL · toplam ≈ ${fmt(g.toplam*100,0)} TL${g.bekleyen?` · ${g.bekleyen} alarm akşam ölçülecek`:""}</div>
       <details><summary class="sub">Son alarmlar</summary><table style="width:100%;font-size:12px"><tbody>${(g.son||[]).map(r=>`<tr><td>${esc(r.t.slice(5,16).replace("T"," "))}</td><td><b>${esc(r.sym)}</b> ${esc((r.olay||[]).join("/"))}</td><td>${fmt(r.erken)} → ${fmt(r.gercek)}</td><td>${kayipT(r.kayip)}</td></tr>`).join("")}</tbody></table>
       <div class="sub">Kayıp yalnızca o alarmla satış yaptıysan gerçek. Canlı veri (TradingView Essential + BIST paketi) aylık ücretini aşıyorsa almaya değer.</div></details>`;
   }
-  h += karneBlock(a);
+  h += kb;
   el.innerHTML = h;
 }
 function karneBlock(a){
@@ -1560,6 +1563,7 @@ function karneBlock(a){
   let tr = (a && a.islemler || []).map(t=>({sym:t.sym, net:t.net, a:t.alis_tarih, b:t.satis_tarih, alis:t.alis, satis:t.satis}));
   if (!tr.length) tr = (HOLD.history||[]).filter(x=>x.fromCost&&x.exit).map(x=>({sym:x.from, net:(x.exit/x.fromCost-1)*100-0.4, a:"", b:x.date, alis:x.fromCost, satis:x.exit}));
   let h = `<h3 style="margin-top:10px">📒 Senin karnen vs robot</h3>`;
+  if (!tr.length) return "";
   if (!tr.length) return h + `<div class="sub">Henüz kapanmış işlemin yok. Telegram'da /gec ile hisse değiştirdiğinde ya da /sat ile sattığında işlemlerin buraya yazılır ve robotla karşılaştırılır.</div>`;
   const n = tr.map(t=>t.net), ort = n.reduce((x,y)=>x+y,0)/n.length, win = n.filter(x=>x>0).length;
   loadSB();
@@ -1586,7 +1590,7 @@ async function firstSync(res){
 let USER = null;
 const OWNERS = ["barbarosbaris.eken"];
 const isOwner = () => OWNERS.includes(USER);
-const HIDE_ALL = new Set(["karne","ttest","dip","mom"]);   // sadeleştirme: menüden kaldırıldı
+const HIDE_ALL = new Set(["karne","ttest","dip","mom","defter"]);   // sadeleştirme: menüden kaldırıldı
 const LITE_HIDE = new Set(["kanit","canli"]);   // arkadaş görünümünde gizli
 const tabVisible = t => !HIDE_ALL.has(t.id) && (isOwner() || !LITE_HIDE.has(t.id));
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
