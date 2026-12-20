@@ -37,6 +37,8 @@ CONFIRM_CHECKS = 2      # (eski, sayım) — artık süreye bakılıyor:
 CONFIRM_MIN = 10        # gün içi ÇIK: koşul 10 dk sürerse (dökme/iğneye kurban olmamak için); sert kırılmada beklemeden
 IZLE_SN = 10            # sürekli izlemede kontrol aralığı (saniye)
 IZ = {}                 # hızlı düşüş takibi için son fiyatlar (sadece bellekte): {sym: [(t, fiyat), ...]}
+MZ = {}                 # 🌅🌇 açılış/kapanış seansı teorik eşleşme takibi: {sym: {"evre", "tef", "ref", "stop", "taraf", "t0"}}
+MZ_REF = {}             # kapanış seansı referansı: 18:00'den önceki son sürekli işlem fiyatı
 DK = {}                 # ⚡ devre kesici takibi (bellekte): {sym: {"yon", "t0", "ref", "tef", "msg"}}
 PX = {}                 # son 20 dk fiyat/hacim: {sym: [(t, fiyat, hacim), ...]}
 DK_ESIK = 4.6           # pay bazında devre kesici %5 (yukarı yön 1 Aralık 2026'dan beri); veri yuvarlaması için biraz altı
@@ -512,8 +514,9 @@ def check_alerts(hold, data, state):
     XU = q.pop("XU100", None)            # BIST 100: hisse tek başına mı düşüyor, piyasayla mı?
     today = str(now().date())
     open_now = now().weekday() < 5 and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
-    if open_now and DELAY_MIN == 0:
-        canli_mum(q)
+    EVRE, ASAMA = muzayede_evre()
+    if open_now and DELAY_MIN == 0 and not EVRE:
+        canli_mum(q)              # tek fiyat seanslarında teorik eşleşme fiyatı mum sayılmaz
     changed = False
     # ⚠️ gerçek zamanlı veri koptuysa (oturum çerezi süresi doldu ya da abonelik bitti) günde bir kez haber ver:
     # aksi halde sistem sessizce 15 dk gecikmeli çalışır ve hızlı stop/devre kesici uyarıları geç kalır
@@ -589,7 +592,7 @@ def check_alerts(hold, data, state):
             prev["day"], prev["dus"], prev["pend"], prev["pend_t"], prev["pend_msg"], prev["sr_gun"] = today, [], 0, None, False, []
         # --- gün içi ÇIK filtresi: açılış gürültüsü + teyit; sert kırılmada beklemeden ---
         # --- ⚡ devre kesici: işlem durdu mu? (hacim DK_DONMA sn değişmedi + son 20 dk'da ~%5 hareket)
-        dk = devre_kontrol(sym, g, intraday)
+        dk = devre_kontrol(sym, g, intraday and not EVRE)   # tek fiyat seansında hacim donar: devre kesici sanılmasın
         if dk:
             st_ = k["bugun_stop"]
             d_ = DK.get(sym, {})
@@ -623,6 +626,33 @@ def check_alerts(hold, data, state):
             if dk["olay"] != "bitti" and dk.get("durdu"):
                 # emir toplama sırasında ÇIK/ teyit işlemesin: karar teorik eşleşme fiyatına göre (yukarıdaki SAT/BEKLE mesajı)
                 lvl = prev.get("lvl") if prev.get("lvl") in ("cik", "kar") else "dikkat"
+        mz_on = False
+        # --- 🌅🌇 açılış / kapanış seansı: teorik eşleşme fiyatı (TEF) stopa göre izlenir; ÇIK bu fiyatla verilmez
+        if EVRE and g and DELAY_MIN == 0:
+            st_ = k["stop"]
+            ref = base["p"] if EVRE == "acilis" else MZ_REF.get(sym, base["p"])
+            m_ = MZ.get(sym)
+            if not m_ or m_.get("evre") != EVRE or m_.get("gun") != today:
+                m_ = MZ[sym] = {"evre": EVRE, "gun": today, "t0": time.time(), "ref": ref, "taraf": None}
+            m_.update({"tef": g["c"], "stop": st_, "asama": ASAMA})
+            yeni = "alti" if g["c"] <= st_ else "ustu"
+            ad, ad_k = ("AÇILIŞ", "açılış") if EVRE == "acilis" else ("KAPANIŞ", "kapanış")
+            if ASAMA == "toplama" and yeni != m_["taraf"]:
+                if m_["taraf"] is None and yeni == "alti":
+                    msgs.append(f"{'🌅' if EVRE == 'acilis' else '🌇'} {sym} {ad} SEANSI: teorik eşleşme {g['c']:.2f} (%{(g['c'] / ref - 1) * 100:+.1f}) stopun ({st_:.2f}) ALTINDA.\n"
+                                f"Böyle kalırsa {'stopun altında açılır' if EVRE == 'acilis' else 'stopun altında kapanır'}. Emir toplama {'09:55' if EVRE == 'acilis' else '18:05'}'e kadar sürüyor; "
+                                "satış emri verebilir, istersen iptal edebilirsin. Stopun üstüne çıkarsa hemen yazarım.")
+                    prev["alarm"] = True
+                elif m_["taraf"] is not None:
+                    msgs.append(f"🔻 {sym} {ad_k} teorik eşleşme {g['c']:.2f} → stopun ({st_:.2f}) ALTINA indi: satış emrini gir. Takip ediyorum."
+                                if yeni == "alti" else
+                                f"🔺 {sym} {ad_k} teorik eşleşme {g['c']:.2f} → stopun ({st_:.2f}) ÜSTÜNE çıktı: satış emri verdiysen GERİ ÇEK.")
+                    prev["alarm"] = True
+                m_["taraf"] = yeni
+            lvl = prev.get("lvl") or "tut"          # durum emir toplamadaki fiyatla değişmez; sürekli işlem başlayınca yeniden değerlendirilir
+            mz_on, mz_end, mz_prev = True, len(msgs), copy.deepcopy(prev)
+        elif g and open_now and not EVRE:
+            MZ_REF[sym] = g["c"]
         # --- gün içi ÇIK teyidi (iğne testi, 150 hisse · 60 gün · 4.055 olay sonucuna göre):
         #     • bekledikçe kayıp büyüyor: "10 dk bekle" en kötü kuraldı → artık 5 dk mum kapanışı yeterli
         #     • endeks yukarıdayken stopu delen hisse tek başına zayıf (ertesi gün ort. -%1,7) → beklemeden ÇIK
@@ -740,6 +770,8 @@ def check_alerts(hold, data, state):
             prev["lvl"] = lvl
         elif prev.get("lvl") in ("cik", "kar") and lvl in ("tut", "dikkat"):
             prev["lvl"] = lvl
+        if mz_on:                                   # tek fiyat seansında sadece teorik eşleşme mesajları; diğer durumlar sürekli işlemde
+            msgs, buttons, prev = msgs[:mz_end], None, mz_prev
         state[key] = prev
         if msgs:
             say("\n\n".join(msgs) + "\n\nYatırım tavsiyesi değildir.", buttons)
@@ -963,6 +995,21 @@ def sr_canli(sr, p, bars):
     return out
 
 
+def muzayede_evre():
+    """Borsa İstanbul tek fiyat seansları (borsaistanbul.com işlem saatleri):
+    açılış: 09:40-09:55 emir toplama (30 sn içinde rastgele kesilir), 09:55 eşleşme, 10:00'a kadar açılış fiyatından işlem;
+    kapanış: 18:01-18:05 emir toplama, 18:05 eşleşme, 18:08-18:10 kapanış fiyatından işlem.
+    Döner: (evre, aşama) — evre "acilis"/"kapanis"/None, aşama "toplama"/"eslesti"."""
+    if now().weekday() >= 5:
+        return None, None
+    m = now().hour * 60 + now().minute + now().second / 60
+    if 9 * 60 + 40 <= m < 10 * 60:
+        return "acilis", ("toplama" if m < 9 * 60 + 55.5 else "eslesti")
+    if 18 * 60 <= m < 18 * 60 + 10:
+        return "kapanis", ("toplama" if m < 18 * 60 + 5.5 else "eslesti")
+    return None, None
+
+
 def devre_kontrol(sym, g, intraday):
     """⚡ Pay bazında devre kesici tespiti (gerçek zamanlı veriyle). Borsa ekranı gibi doğrudan bir 'durdu' bilgisi yok:
     hacim DK_DONMA saniyedir hiç değişmiyorsa ve fiyat son 20 dakikada ~%5 hareket ettiyse işlem durmuş (tek fiyat emir toplama) sayılır.
@@ -1081,7 +1128,7 @@ def canli_yaz(hold, data):
         if h and sym in SINIR and k["seviye"] == "cik":       # Telegram'la aynı: mum kapanışı beklenirken ÇIK değil
             k["seviye"] = "dikkat"
             k["dikkat"] = ["⏳ ÇIK sınırında: 5 dk mum stopun altında kapanırsa ÇIK"] + k.get("dikkat", [])
-        out.append({"sym": sym, "tutulan": bool(h), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev, "sr": sr_canli(base.get("sr"), last, bars), "devre": ({k_: DK[sym][k_] for k_ in ("yon", "ref", "tef", "t0")} if DK.get(sym, {}).get("aktif") else None),
+        out.append({"sym": sym, "tutulan": bool(h), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev, "sr": sr_canli(base.get("sr"), last, bars), "devre": ({k_: DK[sym][k_] for k_ in ("yon", "ref", "tef", "t0")} if DK.get(sym, {}).get("aktif") else None), "muzayede": ({k_: MZ[sym].get(k_) for k_ in ("evre", "asama", "ref", "tef", "stop", "t0")} if MZ.get(sym) and MZ[sym].get("evre") == muzayede_evre()[0] and MZ[sym].get("gun") == str(now().date()) else None),
                     "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
                     "stop_neden": ("bugünkü seviye: açılış - günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k["stop_neden"]), "cik": k["cik"][:3], "kar": k["kar"][:3],
                     "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "yakin": k.get("yakin", [])[:4], "cost": h.get("cost") if h else None,
@@ -1198,7 +1245,7 @@ def ajan_seans():
 
 def seans_mi(pay=0):
     m = now().hour * 60 + now().minute
-    return now().weekday() < 5 and 9 * 60 + 50 - pay <= m <= 18 * 60 + 20
+    return now().weekday() < 5 and 9 * 60 + 38 - pay <= m <= 18 * 60 + 20
 
 
 def sakla(hold, state):
@@ -1225,6 +1272,8 @@ def izle(hold, data, state):
     bas, son_kayit, son_canli, son_site, kirli = time.time(), time.time(), time.time(), time.time(), False
     son_ajan = 0
     print("sürekli izleme başladı, veri:", VERI_MODU or "?", "gecikme:", DELAY_MIN)
+    while not seans_mi() and seans_mi(pay=30):        # erken başladıysa 09:38'i bekle (açılış emir toplaması 09:40)
+        time.sleep(15)
     while seans_mi() and time.time() - bas < 5.5 * 3600:
         time.sleep(IZLE_SN)
         try:

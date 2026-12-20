@@ -1,7 +1,7 @@
 name: hisse-alarm
 on:
   schedule:
-    - cron: "50,55 6 * * 1-5"     # seans öncesi ısınma (09:50 TRT)
+    - cron: "20,30 6 * * 1-5"     # seans öncesi: 09:40 açılış emir toplamasını (teorik eşleşme) kaçırmamak için erken başlar
     - cron: "*/5 7-15 * * 1-5"    # seans: sürekli izleyen iş ~5,5 saat çalışır; biterse sıradaki zamanlanmış iş devralır
     - cron: "17 16-23,0-6 * * *"  # seans dışı saatte bir: Telegram komutlarını (geçtim / sattım) okur
   workflow_dispatch:

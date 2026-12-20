@@ -180,6 +180,16 @@ footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
 #robot table td,#robot table th{padding:4px 6px;font-size:12px}
 #robot tr.lead td{color:#fff;font-weight:700}
 /* ---- animasyon ---- */
+@keyframes mzNabiz{0%,100%{box-shadow:0 0 6px 1px var(--mzr),0 0 0 0 var(--mzr)}50%{box-shadow:0 0 16px 4px var(--mzr),0 0 0 6px transparent}}
+@keyframes mzTara{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@keyframes mzFlas{0%{transform:scale(1.18);filter:brightness(1.8)}100%{transform:none;filter:none}}
+.mzveil{position:absolute;inset:0 56px 24px 0;background:radial-gradient(ellipse at 50% 45%,rgba(6,10,18,.55),rgba(6,10,18,.82));backdrop-filter:saturate(.5);z-index:3;pointer-events:none;overflow:hidden}
+.mzveil::after{content:"";position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.05),transparent);animation:mzTara 3.2s linear infinite}
+.mzcizgi{position:absolute;left:0;right:56px;height:2px;z-index:4;pointer-events:none;background:var(--mzr);animation:mzNabiz 1.6s ease-in-out infinite;transition:top .6s ease}
+.mzkart{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;pointer-events:none;text-align:center;background:rgba(11,18,32,.92);border:1px solid var(--mzr);border-radius:14px;padding:10px 16px;min-width:230px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.mzkart .tef{font-size:30px;font-weight:800;letter-spacing:.5px;display:inline-block}
+.mzkart .tef.flas{animation:mzFlas .7s ease-out}
+.mzbar{height:4px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:8px;overflow:hidden}.mzbar>i{display:block;height:100%;background:var(--mzr);transition:width 1s linear}
 @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .anim{animation:fadeUp .35s ease both}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(25,230,140,.6)}70%{box-shadow:0 0 0 8px rgba(25,230,140,0)}100%{box-shadow:0 0 0 0 rgba(25,230,140,0)}}
@@ -520,7 +530,7 @@ function solEtiket(cs, el){
     const pl = asil(Object.assign({}, o, {title:"", axisLabelVisible:false}));
     if (o.title || o.axisLabelVisible){
       const d = document.createElement("div");
-      const renk = (o.color||"#8594a8").slice(0,7);
+      const renk = /^#/.test(o.color||"") ? o.color.slice(0,7) : (o.color||"#8594a8");
       d.style.cssText = `position:absolute;left:4px;background:${renk};color:#0b1220;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;white-space:nowrap;line-height:16px`;
       d.innerHTML = `${o.title ? o.title + " " : ""}<b>${fmt(o.price)}</b>`;
       kutu.appendChild(d); liste.push({d, f:o.price});
@@ -1145,6 +1155,35 @@ function showCanli(){
       if (x.cost) cs.createPriceLine({price:x.cost, color:"#22c7ff", lineWidth:1, lineStyle:2, axisLabelVisible:true, title:"maliyet"});
       if (x.onceki) cs.createPriceLine({price:x.onceki, color:"#8594a8", lineWidth:1, lineStyle:1, axisLabelVisible:false, title:"dünkü kapanış"});
       // ⚡ devre kesici devredeyse: durma anından sağa gölge + teorik eşleşme çizgisi
+      // 🌅🌇 açılış / kapanış seansı: grafik kararır, teorik eşleşme fiyatı nabız gibi atan çizgi + ortada canlı kart + geri sayım
+      if (x.muzayede){
+        const M = x.muzayede, ac = M.evre === "acilis", alti = M.tef <= M.stop;
+        const renk = alti ? "255,77,106" : "25,230,140";
+        el.style.position = "relative"; el.style.setProperty("--mzr", `rgb(${renk})`);
+        cs.createPriceLine({price:M.tef, color:`rgb(${renk})`, lineWidth:2, lineStyle:0, axisLabelVisible:true, title:(ac?"🌅":"🌇")+" teorik eşleşme"});
+        const veil = document.createElement("div"); veil.className = "mzveil"; el.appendChild(veil);
+        const cz = document.createElement("div"); cz.className = "mzcizgi"; el.appendChild(cz);
+        const kart = document.createElement("div"); kart.className = "mzkart"; el.appendChild(kart);
+        window.MZ_ONCE = window.MZ_ONCE || {};
+        const degisti = window.MZ_ONCE[x.sym] != null && window.MZ_ONCE[x.sym] !== M.tef; window.MZ_ONCE[x.sym] = M.tef;
+        const hedefDk = ac ? 9*60+55 : 18*60+5, basDk = ac ? 9*60+40 : 18*60+1;
+        const ciz = () => {
+          const y = cs.priceToCoordinate(M.tef); if (y != null) cz.style.top = (y-1) + "px";
+          const d = new Date(Date.now() + 3*3600e3), dk = d.getUTCHours()*60 + d.getUTCMinutes() + d.getUTCSeconds()/60;
+          const kalan = Math.max(0, hedefDk - dk), oran = Math.min(1, Math.max(0, (dk - basDk) / (hedefDk - basDk)));
+          const toplama = M.asama === "toplama" && kalan > 0;
+          kart.innerHTML = `<div style="font-size:12px;font-weight:700;letter-spacing:.06em;color:rgb(${renk})">${ac?"🌅 AÇILIŞ SEANSI":"🌇 KAPANIŞ SEANSI"} · ${toplama?"emir toplama":"eşleşme oldu"}</div>
+            <div style="margin-top:4px"><span class="tef${degisti?" flas":""}" style="color:rgb(${renk})">${fmt(M.tef)}</span> <span class="sub">TL</span></div>
+            <div style="font-size:12px">teorik eşleşme · ${ac?"dünkü kapanışa":"18:00 fiyatına"} göre <b style="color:rgb(${renk})">${pct((M.tef/M.ref-1)*100,2)}</b></div>
+            <div style="font-size:12.5px;margin-top:4px;font-weight:700;color:rgb(${renk})">${alti?`🔻 stopun (${fmt(M.stop)}) ALTINDA`:`✅ stopun (${fmt(M.stop)}) üstünde`}</div>
+            <div class="sub" style="font-size:11.5px;margin-top:2px">${toplama&&kalan<=20?`eşleşmeye ~${Math.floor(kalan)}:${String(Math.floor((kalan%1)*60)).padStart(2,"0")} · emir verip iptal edebilirsin`:toplama?"emir toplama sürüyor · emir verip iptal edebilirsin":(ac?"10:00'da sürekli işlem başlıyor":"18:08-18:10 kapanış fiyatından işlem")}</div>
+            <div class="mzbar"><i style="width:${(oran*100).toFixed(1)}%"></i></div>`;
+        };
+        setTimeout(ciz, 60); ch.timeScale().subscribeVisibleTimeRangeChange(ciz);
+        clearInterval(window.MZ_SAYAC); window.MZ_SAYAC = setInterval(()=>{ if (!el.isConnected){ clearInterval(window.MZ_SAYAC); return; } ciz(); }, 1000);
+        // eşleşme fiyatı çizgisi grafikte görünsün
+        cs.applyOptions({autoscaleInfoProvider: orig => { const r = orig(); if (!r) return r; return {priceRange:{minValue:Math.min(r.priceRange.minValue, M.tef, M.stop), maxValue:Math.max(r.priceRange.maxValue, M.tef)}, margins:r.margins}; }});
+      }
       if (x.devre){
         const dn = x.devre.yon === "asagi", renk = dn ? "255,77,106" : "34,199,255";
         cs.createPriceLine({price:x.devre.tef, color:`rgb(${renk})`, lineWidth:2, lineStyle:0, axisLabelVisible:true, title:"⚡ teorik eşleşme"});
@@ -1167,7 +1206,7 @@ function showCanli(){
         const pz = x.p || (x.bars.length ? x.bars[x.bars.length-1][4] : 0);
         kisa.forEach(z=>cs.createPriceLine({price:z.f, color: z.f > pz ? "#ffb547aa" : "#a78bfaaa", lineWidth:1, lineStyle:1, axisLabelVisible:true, title: z.f > pz ? "kısa direnç" : "kısa destek"}));
         // çizgiler ekranda kalsın: fiyatın ±%6'sındaki seviyeler grafiğin ölçeğine dahil edilir
-        const tum = [...kisa.map(z=>z.f), ...(sr ? [sr.R, sr.S].filter(Boolean).map(z=>z.f) : [])].filter(v=>pz && Math.abs(v/pz-1) <= 0.06);
+        const tum = [...kisa.map(z=>z.f), ...(sr ? [sr.R, sr.S].filter(Boolean).map(z=>z.f) : [])].filter(v=>pz && Math.abs(v/pz-1) <= 0.06).concat(x.muzayede ? [x.muzayede.tef, x.muzayede.stop] : []);
         if (tum.length) cs.applyOptions({autoscaleInfoProvider: orig => { const r = orig(); if (!r) return r;
           return {priceRange:{minValue: Math.min(r.priceRange.minValue, ...tum), maxValue: Math.max(r.priceRange.maxValue, ...tum)}, margins: r.margins}; }});
         const uz = (z, ad) => z ? `${ad} <b>${fmt(z.f)}</b> <span class="sub">(${pct((z.f/pz-1)*100,1)}, ${z.g}× test)</span>` : "";
