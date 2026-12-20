@@ -423,6 +423,11 @@ def portfoy_oneri(hold, data, by, n=3, butce=None, baslik=None):
     if not cap:
         return ("📦 Portföy önerisi için önce paranı yaz: /sermaye 57000 (ya da elindeki hissenin lotunu: /lot 9130)",)
     rp = hold.get("risk", 1.0)
+    e = ((data or {}).get("piyasa") or {}).get("endeks") or {}
+    zayif = bool(e.get("sma50") and e.get("deger") and e["deger"] < e["sma50"])
+    if zayif:
+        rp = rp / 2                      # piyasa 50 günlük ortalamanın altında: testlerde listeler zayıfladı → yarım risk
+    toplam = deger + (butce or 0) if butce else cap
     cands = [a for a in (data or {}).get("adaylar", []) if a["s"] not in held and a.get("stop") and a["stop"] < a["p"]][:n]
     if not cands:
         return ("📦 Şu an uygun aday yok.",)
@@ -430,12 +435,16 @@ def portfoy_oneri(hold, data, by, n=3, butce=None, baslik=None):
     lines = [f"{baslik} ({tl(cap)} TL, ⭐ sırasıyla; birini seç):" if baslik else f"📦 Önerilen portföy ({tl(cap)} TL, işlem başına risk %{rp:g}, ⭐ sırasıyla):"]
     btn, hepsi, top = [], [], 0
     for i, a in enumerate(cands, 1):
-        lot = int(cap / a["p"]) if butce else int(min(cap * rp / 100 / (a["p"] - a["stop"]), cap / n / a["p"]))   # bütçe: tamamıyla tek hisse
+        if butce:   # bütçe: tek hisse, ama stopta toplam paranın en fazla %risk'i gitsin; artan nakitte kalır
+            lot = int(min(cap / a["p"], toplam * rp / 100 / (a["p"] - a["stop"])))
+        else:
+            lot = int(min(cap * rp / 100 / (a["p"] - a["stop"]), cap / n / a["p"]))
         top += lot * a["p"]
         lines.append(f"{i}) {a['s']} {a['p']:.2f} TL · {lot} lot ≈ {tl(lot * a['p'])} TL · stop {a['stop']:.2f} · hedef {a['hedef']:.2f} · ⭐ {a.get('alinabilirlik', '-')}" + (f" · ÇIK riski %{a['cik_risk']}" if a.get("cik_risk") is not None else "") + f" · {', '.join(a.get('kaynak') or [])}")
         btn.append({"text": f"➕ {a['s']} aldım", "callback_data": f"ekle:{a['s']}:{lot}"})
         hepsi.append(f"{a['s']}.{lot}")
     lines.append("Aldığına bas; fiyatın farklıysa: /ekle SEMBOL fiyat lot" if butce else f"Toplam ≈ {tl(top)} TL. Aldıklarına bas; fiyatın farklıysa: /ekle SEMBOL fiyat lot")
+    lines.append(f"📐 Lotlar risk sınırlı: stop çalışırsa toplam paranın en fazla %{rp:g}'i gider" + (" (piyasa zayıf: BIST 100 50 günlük ortalamanın altında, risk yarıya indirildi)" if zayif else "") + ".")
     lines.append("Her birinin stopu ayrı izlenir ve fiyatla yukarı taşınır. Yatırım tavsiyesi değildir.")
     kb = [btn[i:i + 3] for i in range(0, len(btn), 3)] + ([] if butce else [[{"text": "✅ Hepsini aldım", "callback_data": "hepsi:" + ",".join(hepsi)}]])
     return ("\n".join(lines), kb)
