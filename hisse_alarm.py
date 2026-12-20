@@ -796,7 +796,7 @@ def site_yaz(hold, data, state):
 
 
 # ---------- 🔴 Canlı sekmesi: seans içinde 5 dakikalık mumlar + anlık TUT / ÇIK / KÂR AL ----------
-CANLI_V = 4      # hesaplama değişince seans dışında da kartlar yeniden yazılsın
+CANLI_V = 5      # hesaplama değişince seans dışında da kartlar yeniden yazılsın
 
 
 _YF = None
