@@ -101,13 +101,20 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
     R, S = sr.get("R"), sr.get("S")
     pay_sr = 0.25 * (atrp or 3.0) / 100
     srd = None
+    #   • direnç kırılımı sonrası (sr_kirilim_test, 5.635 kırılım): en iyisi TUTMAK (10 gün ort. +%2,0). Kırılımların %43'ü 3 gün içinde
+    #     direncin altına geri dönüyor (sahte kırılım), ama sonrasında 5 gün ort. sadece -%0,1 → sahte kırılım ÇIK değil DİKKAT.
+    #     "kırılan direncin altına inince sat" ortalamayı az düşürüyor (-%0,2), en kötü %10'u -%11,4'ten -%7,7'ye indiriyor.
     if S and p < S["f"] and S.get("g", 1) >= 2:
-        out.append(f"🧱 destek {S['f']:.2f} kırıldı ({S['g']} kez test edilmiş seviye; testte kırılım sonrası 5 günde ort. -%1,1)")
-        srd = "destek_kirildi"
+        if S.get("taze"):
+            dik.append(f"↩️ sahte kırılım olabilir: kırdığı direncin ({S['f']:.2f}) altına geri döndü (kırılımların %43'ü böyle; testte sonrası 5 gün ort. -%0,1)")
+            srd = "sahte_kirilim"
+        else:
+            out.append(f"🧱 destek {S['f']:.2f} kırıldı ({S['g']} kez test edilmiş seviye; testte kırılım sonrası 5 günde ort. -%1,1)")
+            srd = "destek_kirildi"
     if R:
         hi = s.get("dh") or p
         if p > R["f"]:
-            iyi.append(f"🚀 direnç {R['f']:.2f} kırıldı (testte sonraki 3 gün ort. +%0,5)")
+            iyi.append(f"🚀 direnç {R['f']:.2f} kırıldı: artık yeni destek (testte kırılımı tutmak 10 günde ort. +%2,0; satma)")
             srd = srd or "direnc_kirildi"
         elif hi >= R["f"] * (1 - pay_sr):
             dik.append(f"🧱 direnç {R['f']:.2f}'e değdi ve altında kaldı ({R['g']} kez test edilmiş): testte sonraki 5 gün ort. -%0,5; kârın bir kısmını almak düşünülebilir")

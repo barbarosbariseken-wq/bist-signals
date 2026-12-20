@@ -915,7 +915,7 @@ function srBlock(){
     <ul style="margin:6px 0 0 16px;font-size:13px">
       <li>Desteğin altında kapanış: 5 günde ${r("S_kir","r5")} (t ${t("S_kir","r5")}) → <b>ÇIK</b></li>
       <li>Dirence değip altında kalma: 5 günde ${r("R_ret","r5")} (t ${t("R_ret","r5")}) → <b>DİKKAT</b>, kâr alma düşünülebilir</li>
-      <li>Direnci yukarı kırma: 3 günde ${r("R_kir","r3")} (t ${t("R_kir","r3")}) → iyi işaret</li>
+      <li>Direnci yukarı kırma: 3 günde ${r("R_kir","r3")} (t ${t("R_kir","r3")}) → iyi işaret; kırılımdan sonra en iyi tepki TUTMAK (10 günde ort. +%2,0). Kırılımların %43'ü sahte (3 günde altına dönüş) ama sonrası 5 gün sadece −%0,1 → DİKKAT, ÇIK değil</li>
       <li>Desteğe değip sekme: 3 günde ${r("S_sek","r3")} (t ${t("S_sek","r3")}) → anlamlı değil, karara katılmadı</li></ul></div>`;
 }
 let HW = null, HWM = {};   // 📅 haftalık yükselebilecekler (haftalik_ogren.py)
@@ -1179,9 +1179,11 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   }
   // 🧱 destek / direnç (tut_karar.py ile aynı; sr_test sonuçları)
   const SR = s.sr || {}, R_ = SR.R, S_ = SR.S, paySR = 0.25*(atrp||3)/100;
-  if (S_ && S_.g >= 2 && p < S_.f) bad.push(`🧱 destek ${fmt(S_.f)} kırıldı (${S_.g} kez test edilmiş; testte kırılım sonrası 5 günde ort. −%1,1)`);
+  if (S_ && S_.g >= 2 && p < S_.f){
+    if (S_.taze) warn.push(`↩️ sahte kırılım olabilir: kırdığı direncin (${fmt(S_.f)}) altına geri döndü (kırılımların %43'ü böyle; testte sonrası 5 gün ort. −%0,1)`);
+    else bad.push(`🧱 destek ${fmt(S_.f)} kırıldı (${S_.g} kez test edilmiş; testte kırılım sonrası 5 günde ort. −%1,1)`); }
   if (R_){ const hi = s.dh || p;
-    if (p > R_.f) good.push(`🚀 direnç ${fmt(R_.f)} kırıldı (testte sonraki 3 gün ort. +%0,5)`);
+    if (p > R_.f) good.push(`🚀 direnç ${fmt(R_.f)} kırıldı: artık yeni destek (testte kırılımı tutmak 10 günde ort. +%2,0; satma)${SR.R2?` · sıradaki direnç ${fmt(SR.R2.f)}`:""}`);
     else if (hi >= R_.f*(1-paySR)) warn.push(`🧱 direnç ${fmt(R_.f)}'e değdi, altında kaldı (${R_.g} kez test edilmiş): testte sonraki 5 gün ort. −%0,5; kârın bir kısmını almak düşünülebilir`); }
   if (s.tir) good.push("son 1,5 haftadır yükseliş trendinde");
   if (e10 && e20 && p > e10 && e10 > e20) good.push("fiyat 10 ve 20 günlük ortalamaların üstünde");
