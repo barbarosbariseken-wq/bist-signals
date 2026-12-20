@@ -766,9 +766,11 @@ def firsat_tara(data, held):
     by = {x["s"]: x for x in data["stocks"]}
     ad = [a for a in data.get("adaylar", []) if a["s"] not in held and (a.get("alinabilirlik") or 0) >= FIRSAT_PUAN
           and (a.get("cik_risk") is None or a["cik_risk"] < 60)][:8]
-    if not ad or DELAY_MIN:
+    if not ad:
         return []
     q = quotes([a["s"] for a in ad])
+    if DELAY_MIN:              # sadece gerçek zamanlı veriyle (gecikmeli fiyatla "şimdi yükseliyor" denmez)
+        return []
     out = []
     for a in ad:
         g, base = q.get(a["s"]), by.get(a["s"])
