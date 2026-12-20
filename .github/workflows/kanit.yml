@@ -25,12 +25,16 @@ jobs:
       - name: Alınabilirlik puanı karnesi + ağırlık ayarı
         run: python puan_ogren.py 52
         continue-on-error: true
+      - name: TUT -> ÇIK geçiş analizi (ÇIK riski modeli)
+        run: python gecis_ogren.py 120
+        continue-on-error: true
       - name: Sakla
         run: |
           git config user.name "bist-bot"
           git config user.email "bist-bot@users.noreply.github.com"
           git add -f docs/kanit.json docs/ogren.json
           [ -f docs/puan_ayar.json ] && git add -f docs/puan_ayar.json || true
+          [ -f docs/gecis.json ] && git add -f docs/gecis.json || true
           if ! git diff --staged --quiet; then
             git commit -m "kanıt testi"
             git pull --rebase

@@ -712,10 +712,14 @@ def canli_yaz(hold, data):
         s_["p"] = last
         s_["d1"] = round((last / prev - 1) * 100, 2) if prev else base.get("d1")
         h = held.get(sym)
+        cand = next((a for a in data.get("adaylar", []) if a["s"] == sym), None)
         try:
-            k = karar(s_, h["cost"] if h else None, h["stop"] if h else None, data["ayar"]["risk_min"],
-                      days_held=bd_held(h) if h else None, target=h.get("target") if h else None, peak=h.get("peak") if h else None,
-                      acilis=bars[0][1] if h else None)
+            if h:
+                k = karar(s_, h["cost"], h["stop"], data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"),
+                          peak=h.get("peak"), acilis=bars[0][1])
+            else:   # aday: "bugün alsaydım" gözüyle (elinde tutma süresine bağlı kurallar uygulanmaz)
+                k = karar(s_, base["p"], (cand or {}).get("stop"), data["ayar"]["risk_min"], days_held=0,
+                          target=(cand or {}).get("hedef"), peak=base["p"])
         except Exception:
             k = {"seviye": None, "stop": None, "stop_neden": "", "cik": [], "kar": [], "dikkat": [], "iyi": []}
         out.append({"sym": sym, "tutulan": bool(h), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev,
