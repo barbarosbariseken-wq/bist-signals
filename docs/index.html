@@ -143,6 +143,15 @@ footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
 /* ---- yerleşim: solda menü, ortada içerik, sağda panelller ---- */
 .layout{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 #nav .tabs{margin:0}
+#altbox{margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 10px 6px}
+#altbox:empty{display:none}
+#altbox.must{border-color:#ffb547;box-shadow:0 0 12px rgba(255,181,71,.25)}
+#altbox .ah{font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--muted);text-transform:uppercase;margin-bottom:6px}
+#altbox .ai{border-top:1px solid var(--line);padding:7px 0}
+#altbox .ai:first-of-type{border-top:0}
+#altbox .ai .t{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13.5px}
+#altbox .ai .m{font-size:11.5px;color:var(--muted);margin-top:2px}
+#altbox .h_go{font-size:11.5px;padding:4px 8px;border-radius:8px;margin-top:5px;width:100%;background:transparent;color:var(--accent);border:1px solid var(--line);cursor:pointer}#altbox .h_go:hover{border-color:var(--accent)}
 @media (min-width:1200px){
  .wrap{max-width:1600px}
  .layout{grid-template-columns:230px minmax(0,1fr) 350px!important}
@@ -230,7 +239,7 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
   <div class="sub" id="sub">Yükleniyor…</div>
   <div class="warn">Bu sayfa bir <b>yatırım tavsiyesi değildir</b>. Listeler geçmiş fiyat ve hacim desenlerine bakan basit puanlamalardır; tahmin değildir. Haber, bilanço ve KAP duyuruları kontrol edilmez. Fiyatlar son tamamlanan işlem gününe aittir.</div>
   <div class="cards" id="cards"></div>
-  <div class="layout"><aside id="side2"></aside><nav id="nav"><div class="tabs" id="tabs" role="tablist"></div></nav><div class="main">
+  <div class="layout"><aside id="side2"></aside><nav id="nav"><div class="tabs" id="tabs" role="tablist"></div><div id="altbox"></div></nav><div class="main">
   <div class="desc" id="desc"></div>
   <div class="tools" id="tools">
     <input type="search" id="q" placeholder="Hisse ara (örn. HRKET)" autocomplete="off">
@@ -1347,6 +1356,7 @@ function buyWithBox(){
 function renderHold(){
   renderHedef();
   const el = $("hold"); if (!el || !DATA) return;
+  renderAlt(null);
   const by = Object.fromEntries(DATA.stocks.map(x=>[x.s,x]));
   let s = by[HOLD.sym];
   let h = `<div class="row2"><h3>💼 Benim hissem</h3><button class="ghost" id="h_edit">${editHold?"Kapat":"Düzenle"}</button></div>`;
@@ -1399,24 +1409,26 @@ function renderHold(){
 
   if (!HOLD.cost) h += `<div class="sub">Maliyetini «Düzenle»den girersen stop ve kâr uyarıları da çalışır.</div>`;
   h += sellRules(s, v);
-  const must = v.level==="degistir" || v.level==="kar";
-  const open = showAlt || must;
-  const cands = (DATA.adaylar||[]).filter(a=>a.s!==HOLD.sym).slice(0,5);
-  h += `<div style="margin:10px 0 6px" class="row2"><b>${must?"🔁 Daha sakin, devam edebileceğimiz hisseler":"Alternatifler"}</b>${must?"":`<button class="ghost" id="h_alt">${open?"Gizle":"Göster"}</button>`}</div>`;
-  if (open){
-    h += `<div class="row2 sub" style="gap:6px;margin:4px 0"><span>📐 Lot hesabı:</span><label style="display:flex;gap:4px;align-items:center">Sermaye <input id="h_cap" style="width:90px" inputmode="numeric" value="${TS.capital||""}" placeholder="TL"></label><label style="display:flex;gap:4px;align-items:center">Risk % <input id="h_rp" style="width:44px" inputmode="decimal" value="${TS.riskPct||1}"></label></div>`;
-    if (!cands.length) h += `<div class="sub">Şu an kriterlere uyan aday yok. Bekleyip nakitte kalmak da bir seçenektir.</div>`;
-    h += cands.map((a,i)=>`<div class="cand"><div class="row2"><b>${i+1}) ${symLink(a.s)} · ${fmt(a.p)} TL</b><button data-to="${esc(a.s)}" data-p="${a.p}" class="h_go">Buna geçtim</button></div>
-      <div class="sub">⭐ ${a.alinabilirlik??"–"}${a.cik_risk!=null?` · <span title="Geçmişte benzer hisselerin 3 gün içinde ÇIK'a dönme oranı">ÇIK riski %${a.cik_risk}</span>`:""} · günlük hareket %${a.atrp==null?"–":fmt(a.atrp,1)} · örnek stop ${fmt(a.stop)} · hedef ${fmt(a.hedef)} · en fazla 10 iş günü</div>${lotInfo(a.p, a.stop)}
-      <ul>${a.why.slice(0,3).map(w=>`<li>${esc(w)}</li>`).join("")}</ul></div>`).join("");
-    if (isOwner()) h += `<div class="sub">Nasıl seçildi: öğrenen katmanın şu an güvendiği listelerden (${esc(((OG&&OG.guvenilen)||[]).join(", ")||"4 haftalık sepet")}), ⭐ alınabilirlik puanına göre sıralı; riskli, düşüşte, tavanda, aşırı uzamış ve günlük hareketi %7'yi aşan çok oynak olanlar elendi, sakin ve hacimli olanlar öne alındı. Hepsini değil, birini seçeceksen puana ve hacme bak. Yatırım tavsiyesi değildir.</div>`;
-  }
+  renderAlt(v);
   if (HOLD.history && HOLD.history.length){
     h += `<details style="margin-top:8px"><summary><b>Geçiş geçmişi (${HOLD.history.length})</b></summary><ul>`
       + HOLD.history.slice().reverse().map(x=>`<li>${esc(x.date)}: ${esc(x.from)} → ${esc(x.to)} (${fmt(x.price)} TL)${x.fromCost&&x.exit?` · ${esc(x.from)} sonucu ${pct((x.exit/x.fromCost-1)*100)}`:""}</li>`).join("") + `</ul></details>`;
   }
   if (isOwner()) h += `<div class="sub" style="margin-top:8px">Telegram uyarıları "Buna geçtim" ile ya da bota <code>/gec SEMBOL fiyat</code> yazarak otomatik yeni hisseye geçer.</div>`;
   el.innerHTML = h; bindHold(); renderSanal(); renderRobot();
+}
+// 🔁 alternatifler: menünün altında, hep açık, sade
+function renderAlt(v){
+  const el = $("altbox"); if (!el || !DATA) return;
+  const must = v && (v.level==="degistir" || v.level==="kar");
+  const cands = (DATA.adaylar||[]).filter(a=>a.s!==HOLD.sym).slice(0,5);
+  el.className = must ? "must" : "";
+  let h = `<div class="ah">${must?"🔁 Geçilebilecekler":"🔁 Alternatifler"}</div>`;
+  if (!cands.length) h += `<div class="sub" style="font-size:12px">Şu an uygun aday yok; nakitte beklemek de bir seçenek.</div>`;
+  h += cands.map(a=>`<div class="ai"><div class="t"><b>${symLink(a.s)}</b><span>${fmt(a.p)} TL</span></div>
+    <div class="m">⭐ ${a.alinabilirlik??"–"} · stop ${fmt(a.stop)} · hedef ${fmt(a.hedef)}</div>
+    ${HOLD.sym?`<button data-to="${esc(a.s)}" data-p="${a.p}" class="h_go ghost">Buna geçtim</button>`:""}</div>`).join("");
+  el.innerHTML = h;
 }
 function bindHold(){
   if ($("h_edit")) $("h_edit").onclick = ()=>{ editHold=!editHold; renderHold(); };
@@ -1434,7 +1446,7 @@ function bindHold(){
     HOLD.sym = $("h_sym").value.trim().toUpperCase();
     const c = nz($("h_cost").value), st = nz($("h_stop").value);
     HOLD.cost = c>0?c:null; HOLD.stop = st>0?st:null; HOLD.date = $("h_date").value || null; { const l = parseInt(String($("h_lot").value).replace(/\D/g,"")); HOLD.lot = l>0?l:null; } HOLD.plan = null; editHold=false; saveHold(); renderHold(); };
-  document.querySelectorAll("#hold .h_go").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("#hold .h_go, #altbox .h_go").forEach(b=>b.onclick=()=>{
     const to=b.dataset.to, p=parseFloat(b.dataset.p);
     const ans = prompt(`${to} hissesine kaç TL'den geçtin?`, String(p).replace(".",","));
     if (ans===null) return;
