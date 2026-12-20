@@ -32,6 +32,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           PORTFOY: ${{ secrets.PORTFOY }}
           SNAPSHOT_KEY: ${{ secrets.SNAPSHOT_KEY }}
+          TV_SESSION: ${{ secrets.TV_SESSION }}
           KOMUT: ${{ github.event.inputs.komut }}
       - name: Sakla (sadece değiştiyse)
         run: |

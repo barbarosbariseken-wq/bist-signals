@@ -27,6 +27,7 @@ TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
 CHAT = str(os.environ.get("TELEGRAM_CHAT_ID", "")).strip()
 API = f"https://api.telegram.org/bot{TOKEN}/"
 KEY = (os.environ.get("SNAPSHOT_KEY") or "").strip()
+VERI_MODU = ""   # TradingView'ın bildirdiği: "streaming" = gerçek zamanlı, "delayed_streaming_900" = 15 dk gecikmeli
 DELAY_MIN = int(os.environ.get("VERI_GECIKME_DK", "15"))   # ücretsiz veri ~15 dk gecikmeli; gerçek zamanlı veride 0
 OPEN_MUTE_MIN = 30      # açılıştan sonraki ilk 30 dk: ÇIK yok, sadece ⚡ bilgi (sert kırılma hariç)
 CONFIRM_CHECKS = 2      # gün içi ÇIK için stop altında üst üste 2 kontrol (~10 dk)
@@ -94,14 +95,25 @@ def say(text, buttons=None):
 
 def quotes(syms):
     """TradingView'dan son fiyatlar (BIST için ~15 dk gecikmeli): {sym: {c, chg, h, l}}"""
+    global DELAY_MIN, VERI_MODU
     if not syms:
         return {}
     try:
-        r = requests.post("https://scanner.tradingview.com/turkey/scan", timeout=20, json={
-            "symbols": {"tickers": ["BIST:" + s for s in syms]}, "columns": ["name", "close", "change", "high", "low", "open"]})
+        # TV_SESSION (GitHub secret): TradingView hesabının oturum çerezi; BIST gerçek zamanlı paketi varsa fiyat gecikmesiz gelir.
+        # Gerçek zamanlı veri yalnız Telegram'a ve şifreli Supabase'e gider, herkese açık dosyalara yazılmaz.
+        sess = os.environ.get("TV_SESSION", "").strip()
+        hdr = {"Origin": "https://www.tradingview.com", "Referer": "https://www.tradingview.com/"}
+        if sess:
+            hdr["Cookie"] = f"sessionid={sess}"
+        r = requests.post("https://scanner.tradingview.com/turkey/scan", timeout=20, headers=hdr, json={
+            "symbols": {"tickers": ["BIST:" + s for s in syms]}, "columns": ["name", "close", "change", "high", "low", "open", "update_mode"]})
         out = {}
         for it in r.json().get("data", []):
             d = it["d"]
+            mod = str(d[6] if len(d) > 6 else "")
+            if mod:
+                VERI_MODU = mod
+                DELAY_MIN = 0 if mod == "streaming" else int(os.environ.get("VERI_GECIKME_DK", "15"))
             if d[1]:
                 out[d[0]] = {"c": float(d[1]), "chg": float(d[2] or 0), "h": float(d[3] or d[1]), "l": float(d[4] or d[1]),
                              "o": float(d[5]) if len(d) > 5 and d[5] else None}
@@ -377,12 +389,23 @@ def run_command(text, hold, data, state, by):
         say(karne_text(hold))
     elif cmd == "/gecikme":
         say(gecikme_rapor(hold))
+    elif cmd == "/veri":
+        q = quotes(["THYAO"] + [h["sym"] for h in hold.get("hisseler", [])][:3])
+        oturum = "var ✅" if os.environ.get("TV_SESSION", "").strip() else "yok ❌ (GitHub'da TV_SESSION secret'ı eklenmemiş)"
+        if VERI_MODU == "streaming":
+            dur = "⚡ GERÇEK ZAMANLI: fiyatlar gecikmesiz geliyor."
+        elif VERI_MODU:
+            dur = f"⏳ gecikmeli ({VERI_MODU}). Oturum çerezi eskimiş olabilir ya da hesapta BIST gerçek zamanlı paketi yok."
+        else:
+            dur = "TradingView yanıt vermedi."
+        say(f"📡 Veri kaynağı: TradingView\nOturum çerezi: {oturum}\nDurum: {dur}\n"
+            + "\n".join(f"{k}: {v['c']:.2f}" for k, v in q.items()))
     elif cmd == "/durum":
         say(status_text(hold, data) or "Şu an izlenen hisse yok. Yeni hisse: /gec SEMBOL")
     elif cmd in ("/yardim", "/yardım", "/start", "/help"):
         say("Komutlar:\n/gec PGSUS [fiyat] – o hisseye geçtim\n/sat [fiyat] – sattım, nakitteyim\n/maliyet 6,01 – maliyetimi düzelt\n"
             "/tarih 16.12 – alış tarihimi düzelt\n/lot 9130 – kaç lotum var\n/portfoy – önerilen hisselerle portföy\n/ekle PGSUS 167,9 100 – portföye hisse ekle\n/yari SANFM [fiyat] – yarısını sattım\n/sat PGSUS [fiyat] – tek hisseyi sat\n/sermaye 100000 – lot hesabı için\n/risk 1 – işlem başına risk %\n"
-            "/durum – şu anki durum\n/karne – gerçek işlemlerim\n/gecikme – canlı veri bana ne kazandırırdı?")
+            "/durum – şu anki durum\n/veri – fiyat gerçek zamanlı mı?\n/karne – gerçek işlemlerim\n/gecikme – canlı veri bana ne kazandırırdı?")
 
 
 def portfoy_oneri(hold, data, by, n=3, butce=None, baslik=None):
