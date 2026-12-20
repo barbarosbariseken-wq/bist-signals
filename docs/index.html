@@ -509,6 +509,36 @@ function chartLevels(sym){
   }
   return L.filter(l=>l.p>0);
 }
+function solEtiket(cs, el){
+  // yatay çizgilerin (stop, maliyet, destek, direnç…) adını ve fiyatını sağ eksen yerine grafiğin EN SOLUNA yaz
+  el.style.position = "relative";
+  const kutu = document.createElement("div"); kutu.style.cssText = "position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:4;overflow:hidden";
+  el.appendChild(kutu);
+  const liste = []; const asil = cs.createPriceLine.bind(cs);
+  cs.createPriceLine = o => {
+    const pl = asil(Object.assign({}, o, {title:"", axisLabelVisible:false}));
+    if (o.title || o.axisLabelVisible){
+      const d = document.createElement("div");
+      const renk = (o.color||"#8594a8").slice(0,7);
+      d.style.cssText = `position:absolute;left:4px;background:${renk};color:#0b1220;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;white-space:nowrap;line-height:16px`;
+      d.innerHTML = `${o.title ? o.title + " " : ""}<b>${fmt(o.price)}</b>`;
+      kutu.appendChild(d); liste.push({d, f:o.price});
+    }
+    return pl;
+  };
+  const yerlestir = () => {
+    if (!el.isConnected) return;
+    const dolu = [];
+    liste.sort((a,b)=>b.f-a.f).forEach(z => {
+      const y = cs.priceToCoordinate(z.f);
+      if (y == null || y < 0 || y > el.clientHeight - 30){ z.d.style.display = "none"; return; }
+      let t = y - 8; while (dolu.some(u => Math.abs(u - t) < 17)) t += 17;   // üst üste binmesin
+      dolu.push(t); z.d.style.display = "block"; z.d.style.top = t + "px";
+    });
+    requestAnimationFrame(() => setTimeout(yerlestir, 250));
+  };
+  setTimeout(yerlestir, 60);
+}
 function ipucu(ch, cs, el, gunici){
   // fare/parmak grafikteki noktanın üstündeyken yanında fiyatı (ve saati) yaz
   el.style.position = "relative";
@@ -559,7 +589,7 @@ function drawChart(){
     cs = CH.addCandlestickSeries({upColor:"#19e68c", downColor:"#ff4d6a", borderVisible:false, wickUpColor:"#19e68c", wickDownColor:"#ff4d6a"});
     cs.setData(rows.map(r=>({time:tm(r), open:r[1], high:r[2], low:r[3], close:r[4]})));
   }
-  ipucu(CH, cs, el, intra);
+  ipucu(CH, cs, el, intra); solEtiket(cs, el);
   const vs = CH.addHistogramSeries({priceFormat:{type:"volume"}, priceScaleId:"v", lastValueVisible:false, priceLineVisible:false});
   CH.priceScale("v").applyOptions({scaleMargins:{top:0.82, bottom:0}});
   vs.setData(rows.map(r=>({time:tm(r), value:r[5], color: r[4]>=r[1] ? "rgba(25,230,140,.35)" : "rgba(255,77,106,.35)"})));
@@ -1105,7 +1135,7 @@ function showCanli(){
         cs = ch.addCandlestickSeries({upColor:"#19e68c", downColor:"#ff4d6a", borderVisible:false, wickUpColor:"#19e68c", wickDownColor:"#ff4d6a"});
         cs.setData(x.bars.map(r=>({time:r[0]+3*3600, open:r[1], high:r[2], low:r[3], close:r[4]})));
       }
-      ipucu(ch, cs, el, true);
+      ipucu(ch, cs, el, true); solEtiket(cs, el);
       const vs = ch.addHistogramSeries({priceFormat:{type:"volume"}, priceScaleId:"v", lastValueVisible:false, priceLineVisible:false});
       ch.priceScale("v").applyOptions({scaleMargins:{top:0.8, bottom:0}});
       vs.setData(x.bars.map(r=>({time:r[0]+3*3600, value:r[5], color:r[4]>=r[1]?"rgba(25,230,140,.35)":"rgba(255,77,106,.35)"})));
