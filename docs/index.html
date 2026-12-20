@@ -342,6 +342,13 @@ const TABS = [
           {k:"_hn", label:"Neden", get:s=>0, cell:s=>{ const x = HWM[s.s]; return x && x.nedenler && x.nedenler.length ? `<span class="sub">${esc(x.nedenler.join(" · "))}</span>` : "–"; }, cls:"hide-s"}],
    filter:s=>!!HWM[s.s], score:s=>HWM[s.s]?HWM[s.s]["olasilik_%"]:0,
    why:s=>(HWM[s.s]&&HWM[s.s].nedenler)||[]},
+  {id:"azlot", label:"🪙 Az lotlu ucuzlar", scoreLabel:"Fiili değer (mn TL)", ascDefault:true,
+   descLite:"Fiili dolaşımdaki pay sayısı az (≤ 50 milyon) ve fiyatı düşük (≤ 20 TL) hisseler. 🪙 Az lot sepeti ajanı bunlarda sanal işlem yapıyor.",
+   desc:"Fiili dolaşımdaki pay ≤ 50 milyon adet, fiyat ≤ 20 TL, günlük ortalama hacim ≥ 1 milyon TL (alınıp satılabilsin). Sıra: fiili dolaşım değeri (pay × fiyat) en küçükten. Bu grup en oynak ve manipülasyona en açık grup; liste bilgi ve ajan denemesi içindir, yatırım tavsiyesi değildir. Veri: TradingView (her akşam).",
+   extra:[{k:"_al", label:"Fiili lot", get:s=>AZM[s.s]?AZM[s.s].lot_mn:null, cell:s=>AZM[s.s]?`${fmt(AZM[s.s].lot_mn,1)} mn`:"–"},
+          {k:"_ah", label:"Hacim (mn TL)", get:s=>AZM[s.s]?AZM[s.s].hacim_mn:null, cell:s=>AZM[s.s]?fmt(AZM[s.s].hacim_mn,1):"–", cls:"hide-s"}],
+   filter:s=>!!AZM[s.s], score:s=>AZM[s.s]?AZM[s.s].fiili_deger_mn:0,
+   why:s=>AZM[s.s]?[`Fiili dolaşımda ${fmt(AZM[s.s].lot_mn,1)} milyon pay (${AZM[s.s].kaynak}) · fiili değer ${fmt(AZM[s.s].fiili_deger_mn,0)} milyon TL · günlük hacim ${fmt(AZM[s.s].hacim_mn,1)} milyon TL`]:[]},
   {id:"tavan", descLite:"Son günlerde üst üste tavan ya da tavana yakın kapanan hisseler. Seri uzadıkça risk de artar.", label:"Tavan serileri", scoreLabel:"Seri (gün)",
    desc:"Son tamamlanan günden geriye doğru her gün en az %7 yükselerek (tavana yakın / tavan) kapanan hisseler. Tavan günü: ≥ %9,4. Seri uzadıkça tedbir ve ani düşüş riski artar.",
    filter:s=>s.tavan>=minStreak, score:s=>s.tavan, why:s=>[`${s.tavan} gün üst üste, ${s.tavanN} tanesi tavan, toplam %${fmt(s.tavanPct,0)}`]},
@@ -691,7 +698,7 @@ function render(){
   const key = sortKey && cols.find(c=>c.k===sortKey) ? sortKey : (BUY_TABS.has(t.id) ? "_buy" : "_sc");
   const twoKey = !sortKey && t.sortDefault && giToday();
   const col = cols.find(c=>c.k===key);
-  const asc = sortKey ? sortAsc : false;
+  const asc = sortKey ? sortAsc : !!t.ascDefault;
   rows.sort((a,b)=>{
     if (twoKey){ const d = cols.find(c=>c.k===t.sortDefault); const p=(d.get(b)||0)-(d.get(a)||0); if (p) return p;
       const w=(a.trade&&a.trade.warn?1:0)-(b.trade&&b.trade.warn?1:0); if (w) return w;
@@ -1071,6 +1078,7 @@ function otDuzelt(a){   // öğrenilmiş düzeltme puanı (oneri_takip.py): sade
   return o.oz.reduce((t,f,i)=>t + ((o.agirlik[f]||0) * (v[f]==null?0:(v[f]-o.ort[i])/o.sd[i])), 0);
 }
 let AJ = null;
+let AZM = {}; fetch("az_lot.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ AZM={}; ((j&&j.liste)||[]).forEach(x=>AZM[x.s]=x); if (DATA){ try{ renderTabs(); if (tab==="azlot") render(); }catch(_){} } }).catch(()=>{});
 fetch("ajanlar.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ AJ=j; if (tab==="ajanlar") showAjanlar(); try{ renderHold(); }catch(_){} }).catch(()=>{});
 fetch("strateji_lab.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ window.SLAB=j; if (tab==="ajanlar") showAjanlar(); try{ renderHold(); }catch(_){} }).catch(()=>{});
 function showAjanlar(){
@@ -1260,7 +1268,7 @@ function showKarne(cid, inline){
 
 function renderTabs(){
   // sade menü: kanıtı olan listeler önde; testte şu an çalışmayan/belirsiz olanlar "Arşiv"de (kapalı)
-  const G = {"defter": "Benim", "canli": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler", "ajanlar": "Öneriler",
+  const G = {"defter": "Benim", "canli": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler", "ajanlar": "Öneriler", "azlot": "Öneriler",
              "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer", "kanit": "Diğer",
              "tir": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta",
              "al": "Arşiv", "yatay": "Arşiv", "trade": "Arşiv", "hf": "Arşiv"};
