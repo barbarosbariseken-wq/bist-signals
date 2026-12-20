@@ -28,7 +28,8 @@ OUT = os.path.join("docs", "uyari_test.json")
 SURE = 10
 
 TUR = [  # (anahtar, ad, eşleşme: (liste, metin parçası))
-    ("kar", "💰 KÂR AL", ("kar", "")),
+    ("kar", "💰 KÂR AL (kâr bölgesi + kötüleşme)", ("kar", "")),
+    ("kar_temiz", "💰 kâr bölgesi, trend sağlam (KÂR AL denmiyor)", ("iyi", "trend sağlam")),
     ("direnc", "🧱 dirence değdi, geçemedi", ("dikkat", "direnç")),
     ("sahte", "↩️ sahte kırılım", ("dikkat", "sahte kırılım")),
     ("e10", "⚠️ 10 günlük ortalamanın altına indi", ("dikkat", "10 günlük ortalamanın altına")),

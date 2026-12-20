@@ -87,30 +87,48 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
     if st and abs(st["r8"]) <= 3 and st["rng8"] <= 6 and (days_held is None or days_held >= 8):   # yeni alınmışsa değil
         out.append(f"1,5 haftadır yerinde sayıyor (8 günde %{st['r8']:+.1f}): para boşta bekliyor")
     in_profit = bool(cost and p >= cost * 1.03)
+    hot = []
+    hedefte = bool(target and p >= target)
     if not out:
-        hot = []
-        if target and p >= target:
-            kar.append(f"🎯 hedefine ulaştı ({target:.2f} TL): tamamını satma; istersen yarısını sat (testte KÂR AL'da kalmak ort. +%1,3, yarısını satmak +%0,65 getirdi)")
         if r is not None and r >= 75:
-            hot.append(f"RSI {r:.0f}: aşırı alım bölgesi")
+            hot.append(f"RSI {r:.0f}: aşırı alım")
         if e20 and p >= e20 * 1.15:
-            hot.append(f"fiyat 20 günlük ortalamanın %{(p / e20 - 1) * 100:.0f} üstünde: çok uzadı")
-        if st and st["r8"] >= 15 and r is not None and r5 is not None and r < r5:
-            hot.append(f"8 günde %{st['r8']:.0f} yükseldi ama RSI dönmeye başladı ({r5:.0f} → {r:.0f})")
-        if in_profit:
-            kar += [h + "; tamamını satma, istersen yarısını al (testte kalmak ort. +%1,3)" for h in hot]
-        else:
-            dik += [h + ("; kârda değilsin, stopa sadık kal" if cost else "") for h in hot]
-    if not out and not kar:
+            hot.append(f"20 günlük ortalamanın %{(p / e20 - 1) * 100:.0f} üstünde")
+    # kötüleşme işaretleri (kâr bölgesinde olsun olmasın hesaplanır)
+    boz = []
+    if not out:
         if e10 and p < e10:
-            dik.append("fiyat 10 günlük ortalamanın altına indi: ilk zayıflama işareti")
+            boz.append("fiyat 10 günlük ortalamanın altına indi: ilk zayıflama işareti")
         if r is not None and r5 is not None and (r5 - r >= 15 or (r5 >= 60 and r < 50)):
-            dik.append(f"RSI {r5:.0f} → {r:.0f}: ivme hızla kayboluyor")
+            boz.append(f"RSI {r5:.0f} → {r:.0f}: ivme hızla kayboluyor")
+        if st and st["r8"] >= 15 and r is not None and r5 is not None and r < r5 and r5 >= 70:
+            boz.append(f"8 günde %{st['r8']:.0f} yükseldi ama RSI dönmeye başladı ({r5:.0f} → {r:.0f})")
         if d1 is not None and d1 <= -5:
-            dik.append(f"bugün %{d1:.1f}")
+            boz.append(f"bugün %{d1:.1f}")
         elif d5 is not None and d5 <= -4:
             # uyari_test: 5 günde %4+ düşüşte çıkmak, kalmaktan ort. %0,58 iyi (t -2,8) → ÇIK
-            (out if acik("d5_cik") else dik).append(f"son 5 günde %{d5:.1f}" + (" (testte burada çıkmak kalmaktan ort. %0,6 iyi)" if acik("d5_cik") else ""))
+            if acik("d5_cik"):
+                out.append(f"son 5 günde %{d5:.1f} (testte burada çıkmak kalmaktan ort. %0,6 iyi)")
+            else:
+                boz.append(f"son 5 günde %{d5:.1f}")
+    # 💰 KÂR AL ayrımı (kullanıcı isteği + uyari_test): kâr bölgesindeyken (hedefte ya da aşırı uzamış)
+    #   • kötüleşme YOKSA → KÂR AL deme, TUT: stop yükselerek kârı korur
+    #   • kötüleşme VARSA → KÂR AL: yarısını sat, kalanı stopla
+    #   • ÇIK koşulu varsa → tamamen sat (ÇIK)
+    kar_bolge = bool(in_profit and (hedefte or hot))
+    if not out:
+        neden = ("🎯 hedefe ulaştı" if hedefte else "") + ((" · " if hedefte else "") + ", ".join(hot) if hot else "")
+        if kar_bolge and boz:
+            kar.append(f"💰 kâr bölgesinde kötüleşme başladı ({neden}; {boz[0].split(':')[0]}): yarısını sat, kalanı stopla bırak")
+            dik += boz[1:]
+        elif kar_bolge and acik("kar_akilli"):
+            iyi.append(f"💰 kâr bölgesinde ({neden}) ama trend sağlam: satma, stop yükselerek kârını koruyor")
+        elif kar_bolge:
+            kar.append(f"💰 kâr bölgesinde ({neden}): tamamını satma; istersen yarısını sat")
+        else:
+            dik += boz
+            if hot and cost:
+                dik += [h + ": kârda değilsin, stopa sadık kal" for h in hot]
     # 🧱 destek / direnç (sr_test: 177 hisse · 3 yıl · 40 bin gün; yükseliş trendindeki hisselerde, tabana göre):
     #   • desteğin altında kapanış → sonraki 5 gün ort. -%1,1 (t -6,7)  → ÇIK
     #   • dirence değip altında kalma → sonraki 5 gün ort. -%0,5 (t -4,8) → DİKKAT (ivme kesiliyor; kâr alma düşünülebilir)

@@ -77,6 +77,11 @@ def main():
         "sahte_cik": ("↩️ sahte kırılımda ÇIK", karar_cik(uyari(u, "sahte")), uyari(u, "sahte")),
         "rsi_yakin_cik": ("🟠→🚨 RSI 40'a yaklaşınca ÇIK", karar_cik(uyari(u, "y_rsi")), uyari(u, "y_rsi")),
     }
+    kt = uyari(u, "kar_temiz")   # kâr bölgesi + trend sağlam: kalmak kötü değilse KÂR AL denmez
+    kd = None
+    if kt and kt.get("t") is not None:
+        kd = False if (kt["kal_ort_%"] <= -0.3 and kt["t"] <= -2) else (True if kt["kal_ort_%"] >= 0 else None)
+    tanim["kar_akilli"] = ("💰 trend sağlamsa KÂR AL deme (kötüleşince de)", kd, kt)
     S = ((sr or {}).get("yukselis_trendi") or {}).get("S_kir")
     dk = None
     if S:
