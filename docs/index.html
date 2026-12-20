@@ -855,7 +855,7 @@ function gecisBlock(){
   <p><b>Önceden haber veren ölçümler</b> (5 dilimde, düşükten yükseğe ÇIK oranı):</p>
   <table style="width:100%;font-size:12px"><tbody>${top.map(d=>`<tr><td>${esc(d.ad)}</td><td>${d.cik_orani.map((r,i)=>`<span style="padding:1px 5px;border-radius:5px;background:rgba(255,77,106,${Math.min(.6,(r||0)/100*2)})">%${r==null?"–":fmt(r,0)}</span>`).join(" ")}</td><td class="sub">sınırlar: ${d.sinirlar.map(v=>fmt(v,1)).join(" / ")}</td></tr>`).join("")}</tbody></table>
   <p><b>Model testi</b> (eski günlerle öğrenip yeni günlerde denendi): en riskli %20'de ÇIK oranı <b>%${T.riskli_cik??"–"}</b>, diğerlerinde <b>%${T.diger_cik??"–"}</b> · 3 günlük getiri ${T.riskli_r3==null?"–":pct(T.riskli_r3,2)} / ${T.diger_r3==null?"–":pct(T.diger_r3,2)} · AUC ${T.auc??"–"}<br>
-  ${GC.kullan?"✅ İşe yarıyor: geçiş adaylarından en riskli %20 eleniyor; Tut listesinde ve adaylarda ÇIK riski görünüyor.":"⏸ Model henüz yeterince ayırt edici değil: risk sadece bilgi olarak gösteriliyor, eleme yapılmıyor."}</p></div>`;
+  ${GC.kullan?"✅ İşe yarıyor: geçiş adaylarından en riskli %20 eleniyor; Tut listesinde ve adaylarda ÇIK riski görünüyor.":"⏸ ÇIK'ı tahmin edebiliyor ama seçim testinde riskli olanları elemek getiriyi iyileştirmedi (elenenler kalanlardan az kaybettirdi). Bu yüzden eleme yapılmıyor; risk sadece bilgi olarak gösteriliyor: yüksekse 'aldıktan sonra kısa sürede ÇIK gelebilir' demek, 'kötü hisse' demek değil."}</p></div>`;
 }
 function puanBlock(){
   if (!PA) return "";

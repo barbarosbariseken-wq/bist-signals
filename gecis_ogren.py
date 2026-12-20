@@ -197,7 +197,10 @@ def main(n_days=120):
     mu, sd, w, b0 = fit_logit(X, y)
     pall = sigmoid(((X - mu) / sd) @ w + b0)
     esik = float(np.quantile(pall, 0.8))
-    kullan = bool(test["auc"] and test["auc"] >= 0.58 and (test["riskli_cik"] or 0) > (test["diger_cik"] or 0) * 1.3)
+    # eleme sadece riskli grup GETİRİ olarak da kötüyse yapılır (seçim testi: ÇIK'ı iyi tahmin etmek tek başına yetmedi,
+    # elenenler kalanlardan daha az kaybettirdi). Aksi halde risk sadece bilgi olarak gösterilir.
+    kullan = bool(test["auc"] and test["auc"] >= 0.58 and (test["riskli_cik"] or 0) > (test["diger_cik"] or 0) * 1.3
+                  and test["riskli_r3"] is not None and test["diger_r3"] is not None and test["riskli_r3"] < test["diger_r3"] - 0.3)
     agirlik = sorted([{"key": k, "ad": OZ_AD[k], "etki": round(float(wi), 3)} for k, wi in zip(OZ, w)], key=lambda z: -abs(z["etki"]))
     out = {"tarih": rows[-1]["gun"], "gun_sayisi": n_days, "ufuk": UFUK, "ornek": len(rows), "cik_orani": round(100 * base, 1),
            "nedenler": nedenler, "dilimler": dilim, "test": test, "kullan": kullan, "esik": round(esik, 4),
