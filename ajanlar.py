@@ -22,6 +22,19 @@ MAX_POZ = 5
 RISK = 1.0
 MASRAF = 0.2        # her yön
 SURE = 10
+AGR = "agresif"         # 🔥 kazanç laboratuvarının ayarıyla tam yatırımlı haftalık sepet (bkz. kazanc_lab.py)
+
+
+def agr_ayar():
+    try:
+        a = json.load(open(os.path.join("docs", "kazanc_lab.json"), encoding="utf-8")).get("canli_ayar") or {}
+    except Exception:
+        a = {}
+    return {"N": int(a.get("N") or 3), "L": int(a.get("L") or 120), "stop": float(a.get("stop") or 2.0), "agirlik": a.get("agirlik") or "esit"}
+
+
+def agr_stop(p, atrp, k):
+    return p * (1 - min(10.0, max(3.0, k * (atrp or 3.0))) / 100)
 
 
 def yukle():
@@ -58,13 +71,16 @@ def deger(a, fiyat):
     return a["nakit"] + sum(p["lot"] * fiyat.get(p["sym"], p["giris"]) for p in a["pozlar"])
 
 
-def _al(a, sym, fiyat, gun, atrp, fiyatlar, risk=RISK):
+def _al(a, sym, fiyat, gun, atrp, fiyatlar, risk=RISK, pay=None, stop_k=None):
     if any(p["sym"] == sym for p in a["pozlar"]) or len(a["pozlar"]) >= MAX_POZ:
         return False
-    stop0 = plan_stop(fiyat, atrp)
+    stop0 = agr_stop(fiyat, atrp, stop_k) if stop_k else plan_stop(fiyat, atrp)
     eq = deger(a, fiyatlar)
-    lot = math.floor(min(a["nakit"] / (1 + MASRAF / 100) / max(1, MAX_POZ - len(a["pozlar"])) * 1.0,
-                         eq * risk / 100 / max(1e-9, fiyat - stop0) * fiyat) / fiyat)
+    if pay:                                     # 🔥 sepet: paranın pay'ı kadar (risk değil ağırlık)
+        lot = math.floor(min(a["nakit"] / (1 + MASRAF / 100), eq * pay) / fiyat)
+    else:
+        lot = math.floor(min(a["nakit"] / (1 + MASRAF / 100) / max(1, MAX_POZ - len(a["pozlar"])) * 1.0,
+                             eq * risk / 100 / max(1e-9, fiyat - stop0) * fiyat) / fiyat)
     if lot < 1:
         return False
     a["nakit"] -= lot * fiyat * (1 + MASRAF / 100)
@@ -95,18 +111,29 @@ def gun_sonu(data, karar, risk_min, bd_held, indir):
     lab = lab_durum()
     for k, a in st["ajanlar"].items():
         # 1) bekleyen alım seansta dolmadıysa: günün resmi açılışından doldur
-        for b in list(a["bekleyen"]):
+        for b in sorted(a["bekleyen"], key=lambda x: not x.get("sat")):      # önce satışlar (sepet yenileme), sonra alımlar
             df = frames.get(b["sym"])
             if b["sinyal_gun"] < gun and df is not None and pd.Timestamp(gun) in df.index:
                 row = df.loc[pd.Timestamp(gun)]
                 onceki = df["Close"][df.index < pd.Timestamp(gun)]
-                if len(onceki) and float(row["Open"]) < float(onceki.iloc[-1]) * 1.095:
-                    _al(a, b["sym"], float(row["Open"]), gun, b.get("atrp"), fiyat, b.get("risk", RISK))
+                if b.get("sat"):
+                    poz = next((p for p in a["pozlar"] if p["sym"] == b["sym"]), None)
+                    if poz:
+                        _sat(a, poz, float(row["Open"]), gun, "sepetten düştü (haftalık yenileme)")
+                elif len(onceki) and float(row["Open"]) < float(onceki.iloc[-1]) * 1.095:
+                    _al(a, b["sym"], float(row["Open"]), gun, b.get("atrp"), fiyat, b.get("risk", RISK), b.get("pay"), b.get("stop_k"))
             a["bekleyen"] = [x for x in a["bekleyen"] if x is not b]
         # 2) çıkışlar (kapanışa göre, sitenin kuralları)
         for poz in list(a["pozlar"]):
             s = by.get(poz["sym"])
             if not s:
+                continue
+            if k == AGR:                            # 🔥 sepet: sadece izleyen stop (yukarı) + haftalık yenileme; ÇIK/süre kuralı yok
+                poz["peak"] = max(poz["peak"], s["p"])
+                if s["p"] <= max(poz["stop0"], poz.get("kilit") or 0):
+                    _sat(a, poz, s["p"], gun, "izleyen stop (kapanış)")
+                else:
+                    poz["kilit"] = round(max(poz.get("kilit") or 0, agr_stop(s["p"], s.get("atrp"), agr_ayar()["stop"])), 4)
                 continue
             poz["peak"] = max(poz["peak"], s["p"])
             gun_say = bd_held({"date": poz["tarih"]})
@@ -121,6 +148,40 @@ def gun_sonu(data, karar, risk_min, bd_held, indir):
             except Exception:
                 pass
         # 3) yeni sinyaller → yarın açılışta al
+        if k == AGR:
+            if pd.Timestamp(gun).weekday() == 4 or not (a["pozlar"] or a["bekleyen"]):    # cuma (ya da ilk gün): sepet yeniden kurulur
+                A = agr_ayar()
+                sk = []
+                for sym, df in frames.items():
+                    if pd.Timestamp(gun) not in df.index or sym not in by:
+                        continue
+                    c = df["Close"].astype(float)[df.index <= pd.Timestamp(gun)]
+                    if len(c) <= A["L"] + 5 or (c.pct_change().abs() > 0.11).tail(A["L"]).any():
+                        continue
+                    if c.iloc[-1] <= c.ewm(span=50, adjust=False).mean().iloc[-1]:
+                        continue
+                    xb = xu[xu.index <= pd.Timestamp(gun)] if xu is not None else None
+                    rel = (c.iloc[-1] / c.iloc[-1 - A["L"]] - 1) * 100 - ((xb.iloc[-1] / xb.iloc[-1 - A["L"]] - 1) * 100 if xb is not None and len(xb) > A["L"] else 0)
+                    sk.append((float(rel), sym))
+                sec = [s_ for _, s_ in sorted(sk, reverse=True)[:A["N"]]]
+                sat = [{"sym": p["sym"], "sinyal_gun": gun, "sat": True} for p in a["pozlar"] if p["sym"] not in sec]
+                if A["agirlik"] == "esit":
+                    w = {s_: 1.0 / A["N"] for s_ in sec}
+                else:
+                    inv = {s_: 1.0 / max(0.5, by[s_].get("atrp") or 3) for s_ in sec}
+                    w = {s_: v / sum(inv.values()) for s_, v in inv.items()}
+                al = [{"sym": s_, "sinyal_gun": gun, "atrp": by[s_].get("atrp"), "pay": round(w[s_], 4), "stop_k": A["stop"]}
+                      for s_ in sec if not any(p["sym"] == s_ for p in a["pozlar"])]
+                a["bekleyen"], a["ayar"] = sat + al, A
+            eq = deger(a, fiyat)
+            if not a["egri"] or a["egri"][-1][0] != gun:
+                a["egri"].append([gun, round(eq, 0)])
+            kap = a["islemler"]
+            a["test"] = {"durum": "🔥 canlı deneme (sadece izleniyor)", "canli": False}
+            a["ozet"] = {"deger": round(eq, 0), "getiri_%": round((eq / BAS - 1) * 100, 2), "islem": len(kap),
+                         "kazanan_%": round(100 * sum(1 for x in kap if x["net"] > 0) / len(kap), 1) if kap else None,
+                         "ort_%": round(float(np.mean([x["net"] for x in kap])), 2) if kap else None}
+            continue
         aday = []
         for sym, df in frames.items():
             if pd.Timestamp(gun) not in df.index or sym not in by or len(df) < 260:
@@ -166,12 +227,16 @@ def seans(q, gun, karar_yok=None):
     degisti = False
     canli = {}
     for k, a in st["ajanlar"].items():
-        for b in list(a["bekleyen"]):
+        for b in sorted(a["bekleyen"], key=lambda x: not x.get("sat")):
             g = q.get(b["sym"])
             if b["sinyal_gun"] < gun and g and g.get("o"):
                 onceki = g["c"] / (1 + (g.get("chg") or 0) / 100)
-                if g["o"] < onceki * 1.095:
-                    _al(a, b["sym"], g["o"], gun, b.get("atrp"), {x: (q.get(x) or {}).get("c", 0) for x in q}, b.get("risk", RISK))
+                if b.get("sat"):
+                    poz = next((p for p in a["pozlar"] if p["sym"] == b["sym"]), None)
+                    if poz:
+                        _sat(a, poz, g["o"], gun, "sepetten düştü (haftalık yenileme)")
+                elif g["o"] < onceki * 1.095:
+                    _al(a, b["sym"], g["o"], gun, b.get("atrp"), {x: (q.get(x) or {}).get("c", 0) for x in q}, b.get("risk", RISK), b.get("pay"), b.get("stop_k"))
                 a["bekleyen"] = [x for x in a["bekleyen"] if x is not b]
                 degisti = True
         for poz in list(a["pozlar"]):

@@ -12,6 +12,7 @@ AD = {
     "guc": "💪 Piyasadan güçlü gidenler",
     "geri": "↘️ Trendde geri çekilme (RSI2)",
     "bosluk": "⤴️ Boşlukla açılıp tutunma",
+    "agresif": "🔥 Agresif güçlü sepet",
 }
 ACIKLAMA = {
     "kirilim": "Yükseliş trendinde (10g ort. > 20g ort.), dün direncin altında kapanan hisse bugün direncin üstünde kapandı.",
@@ -20,6 +21,7 @@ ACIKLAMA = {
     "guc": "Son 3 ayda BIST 100'ü en çok geçen, 50g ortalamanın üstündeki hisseler (haftada bir, cuma kapanışına göre).",
     "geri": "Uzun vadeli yükselişte (fiyat 100g ortalamanın üstünde) 2 günlük RSI 10'un altına düştü: kısa geri çekilme.",
     "bosluk": "Dünün en yükseğinin %1 üstünde açılıp gün içi aralığının üst çeyreğinde kapandı, hacim ortalamanın 1,5 katı.",
+    "agresif": "Paranın TAMAMI her hafta piyasadan en güçlü giden birkaç hissede (kazanç laboratuvarının seçtiği ayar: kaç hisse, kaç günlük güç, izleyen stop). Listeden düşen pazartesi açılışta satılır. Yüksek getiri, yüksek düşüş.",
 }
 
 

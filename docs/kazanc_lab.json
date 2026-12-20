@@ -2462,5 +2462,32 @@
   "atilan_hisse": 104,
   "kullanilan": 499
  },
- "kurgu": "günlük ±%11'i aşan (hatalı/bölünmüş veri) hisseler çıkarıldı; her cuma sıralama, pazartesi açılıştan al, masraf %0,4; ayar ilk yarıda seçildi, ikinci yarıda sınandı"
+ "kurgu": "günlük ±%11'i aşan (hatalı/bölünmüş veri) hisseler çıkarıldı; her cuma sıralama, pazartesi açılıştan al, masraf %0,4; ayar ilk yarıda seçildi, ikinci yarıda sınandı",
+ "canli_ayar": {
+  "N": 3,
+  "L": 120,
+  "stop": 2.0,
+  "agirlik": "esit",
+  "ilk": {
+   "toplam_%": 193.1,
+   "yillik_%": 199.6,
+   "max_dusus_%": -26.1,
+   "kazanan_hafta_%": 70.0,
+   "hafta": 50
+  },
+  "ikinci": {
+   "toplam_%": 222.9,
+   "yillik_%": 229.1,
+   "max_dusus_%": -40.6,
+   "kazanan_hafta_%": 63.0,
+   "hafta": 51
+  },
+  "tum": {
+   "toplam_%": 846.4,
+   "yillik_%": 214.8,
+   "max_dusus_%": -40.6,
+   "kazanan_hafta_%": 66.0,
+   "hafta": 101
+  }
+ }
 }

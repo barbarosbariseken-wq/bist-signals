@@ -163,9 +163,13 @@ def main():
     sonuc.sort(key=lambda r: -puan(r["ilk"]))
     sec = sonuc[0] if sonuc else None
     mevcut = next((r for r in sonuc if r["N"] == 5 and r["L"] == 60 and r["stop"] == 2.0 and r["agirlik"] == "esit"), None)
+    # 🔥 canlı sepetin ayarı: İKİ yarıda da iyi olan (en kötü yarısı en iyi olan) + düşüş cezası; stopsuz ayar seçilmez (düşüş -%60'lara iniyor)
+    sag = [r for r in sonuc if r["stop"]]
+    canli = max(sag, key=lambda r: min(r["ilk"]["toplam_%"], r["ikinci"]["toplam_%"]) + 0.5 * min(r["ilk"]["max_dusus_%"], r["ikinci"]["max_dusus_%"])) if sag else None
     out = {"guncel": str(pd.Timestamp.today().date()), "donem": [str(bas.date()), str(orta.date()), str(son.date())],
            "kiyas": {"ilk": kiyas(D, idx, bas, orta), "ikinci": kiyas(D, idx, orta, son), "tum": kiyas(D, idx, bas, son)},
            "secilen": sec, "mevcut_ayar": mevcut,
+           "canli_ayar": ({k: canli[k] for k in ("N", "L", "stop", "agirlik", "ilk", "ikinci", "tum")} if canli else None),
            "ikinci_yari_en_iyi5": sorted([{k: r[k] for k in r if k != "egri"} for r in sonuc], key=lambda r: -r["ikinci"]["toplam_%"])[:5],
            "tum_ayarlar": [{k: r[k] for k in r if k != "egri"} for r in sonuc],
            "veri_temizlik": {"atilan_hisse": len(ATILAN), "kullanilan": int(D[3].shape[1])},
