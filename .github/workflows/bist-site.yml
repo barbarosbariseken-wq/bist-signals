@@ -24,6 +24,9 @@ jobs:
       - name: Öneri takibi (5 gün sonra sonuç, kendi kendine öğrenme)
         run: python oneri_takip.py
         continue-on-error: true
+      - name: Az lotlu ucuz hisseler
+        run: python az_lot.py
+        continue-on-error: true
       - name: Ralli dedektörü
         run: python ralli.py
         continue-on-error: true
@@ -50,6 +53,7 @@ jobs:
             git add docs/data.json
             [ -f docs/gelisim.json ] && git add docs/gelisim.json || true
             [ -f docs/ralli.json ] && git add docs/ralli.json || true
+            [ -f docs/az_lot.json ] && git add docs/az_lot.json || true
             [ -f docs/oneri_takip.json ] && git add docs/oneri_takip.json
             [ -f docs/sanal.json ] && git add docs/sanal.json
             [ -f docs/site_robot.json ] && git add docs/site_robot.json

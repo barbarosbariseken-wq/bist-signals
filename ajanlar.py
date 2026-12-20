@@ -22,12 +22,22 @@ MAX_POZ = 5
 RISK = 1.0
 MASRAF = 0.2        # her yön
 SURE = 10
-AGR = "agresif"         # 🔥 kazanç laboratuvarının ayarıyla tam yatırımlı haftalık sepet (bkz. kazanc_lab.py)
+SEPET = {"agresif": "canli_ayar", "azlot": "canli_ayar_azlot"}   # 🔥🪙 kazanç laboratuvarının ayarıyla tam yatırımlı haftalık sepetler
 
 
-def agr_ayar():
+def evren(k):
+    """Sepetin seçebileceği hisseler: agresif = hepsi (None), azlot = docs/az_lot.json listesi."""
+    if k != "azlot":
+        return None
     try:
-        a = json.load(open(os.path.join("docs", "kazanc_lab.json"), encoding="utf-8")).get("canli_ayar") or {}
+        return {x["s"] for x in json.load(open(os.path.join("docs", "az_lot.json"), encoding="utf-8")).get("liste", [])}
+    except Exception:
+        return set()
+
+
+def agr_ayar(k="agresif"):
+    try:
+        a = json.load(open(os.path.join("docs", "kazanc_lab.json"), encoding="utf-8")).get(SEPET.get(k, "canli_ayar")) or {}
     except Exception:
         a = {}
     return {"N": int(a.get("N") or 3), "L": int(a.get("L") or 120), "stop": float(a.get("stop") or 2.0), "agirlik": a.get("agirlik") or "esit", "filtre": bool(a.get("filtre"))}
@@ -107,6 +117,7 @@ def gun_sonu(data, karar, risk_min, bd_held, indir):
     by = {x["s"]: x for x in data["stocks"]}
     fiyat = {s: x["p"] for s, x in by.items() if x.get("p")}
     likit = [x["s"] for x in data["stocks"] if (x.get("hacim") or 0) >= 10]
+    likit = sorted(set(likit) | ({x for x in (evren("azlot") or set()) if any(y["s"] == x for y in data["stocks"])}))
     frames, xu = indir(likit)
     lab = lab_durum()
     for k, a in st["ajanlar"].items():
@@ -128,12 +139,12 @@ def gun_sonu(data, karar, risk_min, bd_held, indir):
             s = by.get(poz["sym"])
             if not s:
                 continue
-            if k == AGR:                            # 🔥 sepet: sadece izleyen stop (yukarı) + haftalık yenileme; ÇIK/süre kuralı yok
+            if k in SEPET:                          # 🔥 sepet: sadece izleyen stop (yukarı) + haftalık yenileme; ÇIK/süre kuralı yok
                 poz["peak"] = max(poz["peak"], s["p"])
                 if s["p"] <= max(poz["stop0"], poz.get("kilit") or 0):
                     _sat(a, poz, s["p"], gun, "izleyen stop (kapanış)")
                 else:
-                    poz["kilit"] = round(max(poz.get("kilit") or 0, agr_stop(s["p"], s.get("atrp"), agr_ayar()["stop"])), 4)
+                    poz["kilit"] = round(max(poz.get("kilit") or 0, agr_stop(s["p"], s.get("atrp"), agr_ayar(k)["stop"])), 4)
                 continue
             poz["peak"] = max(poz["peak"], s["p"])
             gun_say = bd_held({"date": poz["tarih"]})
@@ -148,12 +159,13 @@ def gun_sonu(data, karar, risk_min, bd_held, indir):
             except Exception:
                 pass
         # 3) yeni sinyaller → yarın açılışta al
-        if k == AGR:
+        if k in SEPET:
             if pd.Timestamp(gun).weekday() == 4 or not (a["pozlar"] or a["bekleyen"]):    # cuma (ya da ilk gün): sepet yeniden kurulur
-                A = agr_ayar()
+                A = agr_ayar(k)
+                EV = evren(k)
                 sk = []
                 for sym, df in frames.items():
-                    if pd.Timestamp(gun) not in df.index or sym not in by:
+                    if pd.Timestamp(gun) not in df.index or sym not in by or (EV is not None and sym not in EV):
                         continue
                     c = df["Close"].astype(float)[df.index <= pd.Timestamp(gun)]
                     if len(c) <= A["L"] + 5 or (c.pct_change().abs() > 0.11).tail(A["L"]).any():

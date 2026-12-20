@@ -13,6 +13,7 @@ AD = {
     "geri": "↘️ Trendde geri çekilme (RSI2)",
     "bosluk": "⤴️ Boşlukla açılıp tutunma",
     "agresif": "🔥 Agresif güçlü sepet",
+    "azlot": "🪙 Az lotlu ucuz sepeti",
 }
 ACIKLAMA = {
     "kirilim": "Yükseliş trendinde (10g ort. > 20g ort.), dün direncin altında kapanan hisse bugün direncin üstünde kapandı.",
@@ -22,6 +23,7 @@ ACIKLAMA = {
     "geri": "Uzun vadeli yükselişte (fiyat 100g ortalamanın üstünde) 2 günlük RSI 10'un altına düştü: kısa geri çekilme.",
     "bosluk": "Dünün en yükseğinin %1 üstünde açılıp gün içi aralığının üst çeyreğinde kapandı, hacim ortalamanın 1,5 katı.",
     "agresif": "Paranın TAMAMI her hafta piyasadan en güçlü giden birkaç hissede (kazanç laboratuvarının seçtiği ayar: kaç hisse, kaç günlük güç, izleyen stop). Listeden düşen pazartesi açılışta satılır. Yüksek getiri, yüksek düşüş.",
+    "azlot": "Sadece az lotlu (fiili dolaşımdaki pay ≤ 50 milyon) ve ucuz (≤ 20 TL) hisselerde, agresif sepetle aynı yöntem: her hafta en güçlü birkaç hisseye paranın tamamı, izleyen stop. Bu grup en oynak ve manipülasyona en açık grup: deneme amaçlı.",
 }
 
 

@@ -51,12 +51,14 @@ def hazirla(frames, idx):
     return f(O), f(H), f(L), f(C), f(LIK), f(ATR), f(E50)
 
 
-def simule(D, idx, N=5, L=60, stop_k=None, agirlik="esit", bas=None, son=None, filtre=False):
+def simule(D, idx, N=5, L=60, stop_k=None, agirlik="esit", bas=None, son=None, filtre=False, evren=None):
     O, H, Lo, C, LIK, ATR, E50 = D
     gunler = C.index
     rel = C.pct_change(L) * 100 - (idx.pct_change(L) * 100).values[:, None]
     uygun = (C > E50) & (LIK >= MIN_AVG_TL_VOLUME)
     skor = rel.where(uygun)
+    if evren is not None:
+        skor = skor[[c for c in skor.columns if c in evren]]
     i0 = gunler.searchsorted(bas) if bas is not None else 260
     i1 = gunler.searchsorted(son) if son is not None else len(gunler) - 1
     nakit, poz, egri, haftalik = 1.0, {}, [], []
@@ -161,6 +163,22 @@ def main():
         sonuc.append({"N": N, "L": L, "stop": sk, "agirlik": ag, "filtre": fl, "ilk": {k: r1[k] for k in r1 if k != "egri"},
                       "ikinci": {k: r2[k] for k in r2 if k != "egri"}, "tum": {k: rt[k] for k in rt if k != "egri"}, "egri": rt["egri"]})
         print(N, L, sk, ag, fl, "ilk", r1["toplam_%"], "ikinci", r2["toplam_%"], "tüm", rt["toplam_%"], "düşüş", rt["max_dusus_%"])
+    # 🪙 az lotlu ucuz hisseler evreni (docs/az_lot.json; bugünkü liste — geçmişe uygulanınca yaklaşık sonuç)
+    try:
+        AZ = {x["s"] for x in json.load(open(os.path.join("docs", "az_lot.json"), encoding="utf-8")).get("liste", [])}
+    except Exception:
+        AZ = set()
+    az = []
+    if AZ:
+        for N, L, sk, ag, fl in itertools.product([3, 5], [20, 60, 120], [2.0, 3.0], ["esit"], [False, True]):
+            r1 = simule(D, idx, N, L, sk, ag, bas, orta, fl, AZ)
+            r2 = simule(D, idx, N, L, sk, ag, orta, son, fl, AZ)
+            rt = simule(D, idx, N, L, sk, ag, bas, son, fl, AZ)
+            if r1 and r2 and rt:
+                az.append({"N": N, "L": L, "stop": sk, "agirlik": ag, "filtre": fl, "ilk": {k: r1[k] for k in r1 if k != "egri"},
+                           "ikinci": {k: r2[k] for k in r2 if k != "egri"}, "tum": {k: rt[k] for k in rt if k != "egri"}})
+                print("azlot", N, L, sk, fl, r1["toplam_%"], r2["toplam_%"], rt["max_dusus_%"])
+    canli_az = max(az, key=lambda r: min(r["ilk"]["toplam_%"], r["ikinci"]["toplam_%"]) + 0.5 * min(r["ilk"]["max_dusus_%"], r["ikinci"]["max_dusus_%"])) if az else None
     # dürüst seçim: İLK yarıda en iyi (getiri / düşüş dengesi) → İKİNCİ yarıda ne yaptı?
     puan = lambda r: r["toplam_%"] + 0.5 * r["max_dusus_%"]
     sonuc.sort(key=lambda r: -puan(r["ilk"]))
@@ -175,6 +193,8 @@ def main():
            "canli_ayar": ({k: canli[k] for k in ("N", "L", "stop", "agirlik", "filtre", "ilk", "ikinci", "tum")} if canli else None),
            "ikinci_yari_en_iyi5": sorted([{k: r[k] for k in r if k != "egri"} for r in sonuc], key=lambda r: -r["ikinci"]["toplam_%"])[:5],
            "tum_ayarlar": [{k: r[k] for k in r if k != "egri"} for r in sonuc],
+           "azlot": {"evren": len(AZ), "ayarlar": az, "veride_olan": len([t for t in AZ if t in D[3].columns])},
+           "canli_ayar_azlot": canli_az,
            "veri_temizlik": {"atilan_hisse": len(ATILAN), "kullanilan": int(D[3].shape[1])},
            "kurgu": "günlük ±%11'i aşan (hatalı/bölünmüş veri) hisseler çıkarıldı; her cuma sıralama, pazartesi açılıştan al, masraf %0,4; ayar ilk yarıda seçildi, ikinci yarıda sınandı"}
     json.dump(out, open(OUT, "w"), ensure_ascii=False, indent=1)
