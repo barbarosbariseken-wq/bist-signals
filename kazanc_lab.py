@@ -1,0 +1,171 @@
+"""💰 Kazanç laboratuvarı: "işlem başına iyi" yetmez, PARA BÜYÜMELİ. Testi geçen tek seçim kuralını (💪 piyasadan güçlü gidenler)
+gerçek bir portföy gibi çalıştırır ve farklı ayarlarını (kaç hisse, ne zaman satılır, stop, ne kadar risk) karşılaştırır.
+
+Portföy simülasyonu (gerçekçi):
+  • Her cuma kapanışında likit hisseler son L günde BIST 100'ü ne kadar geçtiğine göre sıralanır (50g ortalamanın üstündekiler).
+  • Pazartesi AÇILIŞTAN ilk N alınır (tavanda açılırsa alınmaz), listeden düşen satılır. Masraf %0,2 alış + %0,2 satış.
+  • Stop (varsa): gün içi en düşük stopa değerse stoptan (stopun altında açıldıysa açılıştan) satılır; boşalan yer cumaya kadar nakit.
+  • Ağırlık: eşit (paranın tamamı N hisseye) — "risk severim" ayarı; ya da oynaklığa göre (sakin hisseye daha çok).
+Ölçülenler: toplam getiri, yıllık getiri, en büyük düşüş (tepeden dibe), kazanan hafta %, BIST 100 ve tüm likit hisselerle kıyas.
+DÜRÜSTLÜK: ayar ilk yarıda seçilir, ikinci yarıda (hiç görmediği dönemde) sınanır — "geçmişe uydurma" ayrı raporlanır.
+Çıktı: docs/kazanc_lab.json. Kullanım: python kazanc_lab.py"""
+import itertools
+import json
+import os
+
+import numpy as np
+import pandas as pd
+import yfinance as yf
+
+from fiyat import all_bist
+from haftalik import INDEX_SYMBOL
+from sinyal import MIN_AVG_TL_VOLUME, SYMBOLS
+from site_uret import clean, download_frames
+
+OUT = os.path.join("docs", "kazanc_lab.json")
+MASRAF = 0.2
+
+
+def hazirla(frames, idx):
+    """Her hisse için hizalı tablolar: açılış, yüksek, düşük, kapanış, likidite, atr%, e50."""
+    gunler = idx.index
+    O, H, L, C, LIK, ATR, E50 = {}, {}, {}, {}, {}, {}, {}
+    for t, df in frames.items():
+        if len(df) < 120:
+            continue
+        df = df.reindex(gunler)
+        c = df["Close"].astype(float)
+        O[t], H[t], L[t], C[t] = df["Open"].astype(float), df["High"].astype(float), df["Low"].astype(float), c
+        LIK[t] = (c * df["Volume"].astype(float)).rolling(20, min_periods=15).mean()
+        tr = pd.concat([df["High"] - df["Low"], (df["High"] - c.shift()).abs(), (df["Low"] - c.shift()).abs()], axis=1).max(axis=1)
+        ATR[t] = tr.rolling(14, min_periods=10).mean() / c * 100
+        E50[t] = c.ewm(span=50, adjust=False).mean()
+    f = lambda d: pd.DataFrame(d)
+    return f(O), f(H), f(L), f(C), f(LIK), f(ATR), f(E50)
+
+
+def simule(D, idx, N=5, L=60, stop_k=None, agirlik="esit", bas=None, son=None):
+    O, H, Lo, C, LIK, ATR, E50 = D
+    gunler = C.index
+    rel = C.pct_change(L) * 100 - (idx.pct_change(L) * 100).values[:, None]
+    uygun = (C > E50) & (LIK >= MIN_AVG_TL_VOLUME)
+    skor = rel.where(uygun)
+    i0 = gunler.searchsorted(bas) if bas is not None else 260
+    i1 = gunler.searchsorted(son) if son is not None else len(gunler) - 1
+    nakit, poz, egri, haftalik = 1.0, {}, [], []
+    hedef_liste = None
+    for i in range(max(i0, L + 5), min(i1, len(gunler) - 1) + 1):
+        d = gunler[i]
+        # 1) pazartesi (cumadan sonraki ilk gün) açılış: yeniden dengele
+        if hedef_liste is not None:
+            for t in list(poz):
+                if t not in hedef_liste:
+                    px = O.at[d, t]
+                    px = C.iat[i - 1, C.columns.get_loc(t)] if not px or np.isnan(px) else px
+                    nakit += poz[t]["lot"] * px * (1 - MASRAF / 100)
+                    del poz[t]
+            deger = nakit + sum(p["lot"] * (C.iat[i - 1, C.columns.get_loc(t)]) for t, p in poz.items())
+            yeni = [t for t in hedef_liste if t not in poz]
+            if yeni:
+                if agirlik == "esit":
+                    w = {t: 1.0 / N for t in yeni}
+                else:                                   # oynaklığa göre: atr küçükse pay büyük
+                    inv = {t: 1.0 / max(0.5, ATR.iat[i - 1, ATR.columns.get_loc(t)] or 3) for t in hedef_liste}
+                    s_ = sum(inv.values())
+                    w = {t: inv[t] / s_ for t in yeni}
+                for t in yeni:
+                    px = O.at[d, t]
+                    onceki = C.iat[i - 1, C.columns.get_loc(t)]
+                    if not px or np.isnan(px) or px >= onceki * 1.095:      # tavanda açılış: alınamaz
+                        continue
+                    tutar = min(nakit, deger * w[t])
+                    if tutar <= 0:
+                        continue
+                    lot = tutar / (px * (1 + MASRAF / 100))
+                    nakit -= tutar
+                    atr = ATR.iat[i - 1, ATR.columns.get_loc(t)] or 3
+                    st = px * (1 - min(10, max(3, stop_k * atr)) / 100) if stop_k else None
+                    poz[t] = {"lot": lot, "giris": px, "stop": st, "peak": px}
+            hedef_liste = None
+        # 2) gün içi stop
+        if stop_k:
+            for t in list(poz):
+                p = poz[t]
+                lo, op = Lo.at[d, t], O.at[d, t]
+                if p["stop"] and lo == lo and lo <= p["stop"]:
+                    px = min(p["stop"], op) if op == op else p["stop"]
+                    nakit += p["lot"] * px * (1 - MASRAF / 100)
+                    del poz[t]
+                else:
+                    c_ = C.at[d, t]
+                    if c_ == c_ and c_ > p["peak"]:
+                        p["peak"] = c_
+                        atr = ATR.at[d, t] or 3
+                        p["stop"] = max(p["stop"], c_ * (1 - min(10, max(3, stop_k * atr)) / 100))   # izleyen stop, sadece yukarı
+        deger = nakit + sum(p["lot"] * (C.at[d, t] if C.at[d, t] == C.at[d, t] else p["giris"]) for t, p in poz.items())
+        egri.append((d, deger))
+        # 3) cuma kapanışı: gelecek haftanın listesi
+        if d.weekday() == 4 or (i + 1 < len(gunler) and gunler[i + 1].isocalendar()[1] != d.isocalendar()[1]):
+            sk = skor.iloc[i].dropna().sort_values(ascending=False)
+            hedef_liste = list(sk.index[:N])
+    if len(egri) < 20:
+        return None
+    e = pd.Series([v for _, v in egri], index=[d for d, _ in egri])
+    hf = e.resample("W-FRI").last().pct_change().dropna()
+    tepe = e.cummax()
+    yil = len(e) / 250
+    return {"toplam_%": round((e.iloc[-1] - 1) * 100, 1), "yillik_%": round((e.iloc[-1] ** (1 / yil) - 1) * 100, 1) if yil > 0.2 else None,
+            "max_dusus_%": round(float(((e / tepe) - 1).min()) * 100, 1), "kazanan_hafta_%": round(100 * float((hf > 0).mean()), 0),
+            "hafta": int(len(hf)), "egri": [[str(d.date()), round(float(v), 4)] for d, v in e.iloc[::5].items()]}
+
+
+def kiyas(D, idx, bas, son):
+    C, LIK = D[3], D[4]
+    sl = slice(C.index.searchsorted(bas), C.index.searchsorted(son) + 1)
+    x = idx.iloc[sl]
+    likit = C.iloc[sl].where(LIK.iloc[sl] >= MIN_AVG_TL_VOLUME)
+    ort = (1 + likit.pct_change().mean(axis=1).fillna(0)).cumprod()
+    return {"bist100_%": round((float(x.iloc[-1] / x.iloc[0]) - 1) * 100, 1), "tum_likit_%": round((float(ort.iloc[-1]) - 1) * 100, 1)}
+
+
+def main():
+    uni = all_bist()
+    tickers = sorted(uni) if uni else [t[:-3] for t in SYMBOLS]
+    frames = download_frames(tickers, "3y")
+    raw = yf.download(INDEX_SYMBOL, period="3y", interval="1d", auto_adjust=True, progress=False)
+    if isinstance(raw.columns, pd.MultiIndex):
+        raw.columns = raw.columns.get_level_values(0)
+    idx = clean(raw)["Close"].astype(float)
+    D = hazirla(frames, idx)
+    gunler = idx.index
+    bas, son = gunler[260], gunler[-1]
+    orta = gunler[(gunler.searchsorted(bas) + len(gunler) - 1) // 2]
+    ayarlar = list(itertools.product([3, 5, 10], [20, 60, 120], [None, 2.0, 3.0], ["esit", "oynak"]))
+    sonuc = []
+    for N, L, sk, ag in ayarlar:
+        r1 = simule(D, idx, N, L, sk, ag, bas, orta)
+        r2 = simule(D, idx, N, L, sk, ag, orta, son)
+        rt = simule(D, idx, N, L, sk, ag, bas, son)
+        if not (r1 and r2 and rt):
+            continue
+        sonuc.append({"N": N, "L": L, "stop": sk, "agirlik": ag, "ilk": {k: r1[k] for k in r1 if k != "egri"},
+                      "ikinci": {k: r2[k] for k in r2 if k != "egri"}, "tum": {k: rt[k] for k in rt if k != "egri"}, "egri": rt["egri"]})
+        print(N, L, sk, ag, "ilk", r1["toplam_%"], "ikinci", r2["toplam_%"], "tüm", rt["toplam_%"], "düşüş", rt["max_dusus_%"])
+    # dürüst seçim: İLK yarıda en iyi (getiri / düşüş dengesi) → İKİNCİ yarıda ne yaptı?
+    puan = lambda r: r["toplam_%"] + 0.5 * r["max_dusus_%"]
+    sonuc.sort(key=lambda r: -puan(r["ilk"]))
+    sec = sonuc[0] if sonuc else None
+    mevcut = next((r for r in sonuc if r["N"] == 5 and r["L"] == 60 and r["stop"] == 2.0 and r["agirlik"] == "esit"), None)
+    out = {"guncel": str(pd.Timestamp.today().date()), "donem": [str(bas.date()), str(orta.date()), str(son.date())],
+           "kiyas": {"ilk": kiyas(D, idx, bas, orta), "ikinci": kiyas(D, idx, orta, son), "tum": kiyas(D, idx, bas, son)},
+           "secilen": sec, "mevcut_ayar": mevcut,
+           "ikinci_yari_en_iyi5": sorted([{k: r[k] for k in r if k != "egri"} for r in sonuc], key=lambda r: -r["ikinci"]["toplam_%"])[:5],
+           "tum_ayarlar": [{k: r[k] for k in r if k != "egri"} for r in sonuc],
+           "kurgu": "her cuma sıralama, pazartesi açılıştan al, masraf %0,4; ayar ilk yarıda seçildi, ikinci yarıda sınandı"}
+    json.dump(out, open(OUT, "w"), ensure_ascii=False, indent=1)
+    if sec:
+        print("SEÇİLEN (ilk yarıda en iyi):", {k: sec[k] for k in ("N", "L", "stop", "agirlik")}, "ilk", sec["ilk"]["toplam_%"], "→ ikinci yarı", sec["ikinci"]["toplam_%"], out["kiyas"])
+
+
+if __name__ == "__main__":
+    main()
