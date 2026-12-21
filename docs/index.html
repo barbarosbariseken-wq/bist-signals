@@ -204,6 +204,12 @@ footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
 .fiyatYukari{animation:fyY .9s ease-out}.fiyatAsagi{animation:fyA .9s ease-out}
 @keyframes fyY{0%{background:rgba(25,230,140,.35);transform:scale(1.06)}100%{background:transparent;transform:none}}
 @keyframes fyA{0%{background:rgba(255,77,106,.35);transform:scale(1.06)}100%{background:transparent;transform:none}}
+.canliBtn{display:inline-flex;align-items:center;gap:6px;padding:3px 9px 3px 8px;border-radius:999px;font:700 10.5px/1 inherit;letter-spacing:.12em;color:#2ec5ff;
+  background:linear-gradient(135deg,rgba(46,197,255,.14),rgba(25,230,140,.10));border:1px solid rgba(46,197,255,.55);box-shadow:0 0 0 0 rgba(46,197,255,.35),inset 0 0 8px rgba(46,197,255,.15);cursor:pointer;white-space:nowrap;transition:transform .15s,box-shadow .2s}
+.canliBtn:hover{transform:translateY(-1px);box-shadow:0 0 14px rgba(46,197,255,.45),inset 0 0 10px rgba(46,197,255,.25);color:#fff}
+.canliBtn svg polyline{fill:none;stroke:#19e68c;stroke-width:1.6;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:cbEkg 1.8s linear infinite}
+.canliBtn .cbNokta{width:6px;height:6px;border-radius:50%;background:#ff4d6a;box-shadow:0 0 6px #ff4d6a;animation:cbNok 1.2s ease-in-out infinite}
+@keyframes cbEkg{to{stroke-dashoffset:-40}}@keyframes cbNok{50%{opacity:.25}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .anim{animation:fadeUp .35s ease both}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(25,230,140,.6)}70%{box-shadow:0 0 0 8px rgba(25,230,140,0)}100%{box-shadow:0 0 0 0 rgba(25,230,140,0)}}
@@ -1992,7 +1998,7 @@ function canliSatir(sym, sabah){
   const r = c.canli_etiket||"", renk = /🟢/.test(r) ? "#19e68c" : /🔴/.test(r) ? "#ff4d6a" : "#ffb547";
   return `<div class="m" style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:2px">
     <span><b style="color:${renk}">${esc(r)}</b> · <b style="color:${(c.d1||0)>=0?"#19e68c":"#ff4d6a"}">${fmt(c.p)} ${pct(c.d1,2)}</b>${c.alici!=null?` · alıcı %${c.alici}`:""}${c.seviye==="cik"?" · 🚨 canlı karar ÇIK":c.seviye==="dikkat"?" · ⚠️ dikkat":""}</span>
-    <button class="ghost" style="padding:2px 8px;font-size:11.5px" onclick="try{const L=JSON.parse(localStorage.getItem('bist_cl_sec')||'null')||(HOLD.sym?[HOLD.sym]:[]);if(!L.includes('${esc(sym)}'))L.push('${esc(sym)}');localStorage.setItem('bist_cl_sec',JSON.stringify(L));}catch(_){};window.CL_ODAK='${esc(sym)}';goTab('canli')">📈 Canlı</button></div>`;
+    <button class="canliBtn" onclick="try{const L=JSON.parse(localStorage.getItem('bist_cl_sec')||'null')||(HOLD.sym?[HOLD.sym]:[]);if(!L.includes('${esc(sym)}'))L.push('${esc(sym)}');localStorage.setItem('bist_cl_sec',JSON.stringify(L));}catch(_){};window.CL_ODAK='${esc(sym)}';goTab('canli')"><i class="cbNokta"></i>CANLI<svg viewBox="0 0 24 12" width="22" height="11"><polyline points="0,8 5,8 7,3 10,11 13,1 16,8 24,8"/></svg></button></div>`;
 }
 // 🔁 alternatifler: menünün altında, hep açık, sade
 function renderAlt(v){
