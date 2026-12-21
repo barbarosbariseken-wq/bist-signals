@@ -1146,6 +1146,7 @@ async function anlikCek(){
     const v = r && r.veri; if (!v || !v.f || v.t <= ANLIK_T) return;
     ANLIK_T = v.t;
     if (v.b && v.b.length && Date.now()/1000 - v.t < 30) bantCanli(v.b);
+    if (Date.now()/1000 - v.t < 30) xuCanli(v);
     if (tab !== "canli") return;
     const tNow = Math.floor(v.t) + 3*3600;
     Object.entries(v.f).forEach(([sym, a])=>{
@@ -2453,6 +2454,21 @@ function bantCanli(b){
     bd.className = "bd " + (r.d>0?"up":r.d<0?"down":""); bd.textContent = `${r.d>0?"▲":r.d<0?"▼":""}${fmt(Math.abs(r.d),2)}%`;
   });
 }
+// ⚡ başlıktaki BIST 100 ve yükselen/düşen: seansta 1–2 sn'de bir canlı
+let XU_CANLI = 0;
+function xuCanli(v){
+  const x = v.f && v.f.XU100; if (!x || !x[0]) return;
+  XU_CANLI = Date.now();
+  const el = $("xu"), c = x[0], ch = x[1] || 0, once = window.XU_ONCE;
+  el.innerHTML = `<span class="live" title="seans içi, gerçek zamanlı"></span><span class="xul">BIST 100</span> <b class="xuB">${fmt(c,2)}</b> <span class="xuc ${ch>0?"up":ch<0?"down":""}">${ch>0?"▲":ch<0?"▼":""} %${fmt(Math.abs(ch),2)}</span> <span class="sub">canlı · ${new Date(v.t*1000).toLocaleTimeString("tr-TR",{timeZone:"Europe/Istanbul"})}</span>`;
+  if (once != null && once !== c){ const b = el.querySelector(".xuB"); b.classList.add(c > once ? "bYuk" : "bAsa"); }
+  window.XU_ONCE = c;
+  const g = v.g, sp = $("sub");
+  if (g && sp){ let gs = sp.querySelector(".gsCanli");
+    const txt = `<span class="up">${g[0]}</span> yükselen / <span class="down">${g[1]}</span> düşen · ${g[2]} tavan / ${g[3]} taban <span class="sub">(canlı)</span>`;
+    if (!gs){ sp.innerHTML = sp.innerHTML.replace(/<span class="up">\d+<\/span> yükselen \/ <span class="down">\d+<\/span> düşen · \d+ tavan \/ \d+ taban/, `<span class="gsCanli">${txt}</span>`); }
+    else gs.innerHTML = txt; }
+}
 function renderTape(){
   if (!DATA) return;
   if (Date.now() - BANT_CANLI < 30000) return;        // canlı bant akıyorsa eski veriyle ezme
@@ -2477,6 +2493,7 @@ function header(){
   const live = GI && GI.endeks && DATA.referans_gun < GI.gun ? GI.endeks : null;
   const val = live ? live.c : (e ? e.deger : null), ch = live ? live.chg : (e ? e.d1 : null);
   renderTape();
+  if (Date.now() - XU_CANLI < 30000) return;     // canlı akış varsa eski veriyle ezme
   $("xu").innerHTML = val==null ? "" : `${live?'<span class="live" title="seans içi"></span>':""}<span class="xul">BIST 100</span> <b>${fmt(val,2)}</b> <span class="xuc ${ch>0?"up":ch<0?"down":""}">${ch>0?"▲":ch<0?"▼":""} %${fmt(Math.abs(ch),2)}</span> <span class="sub">${live?`seans içi ${esc(live.son)}`:"kapanış"}</span>`;
 }
 
