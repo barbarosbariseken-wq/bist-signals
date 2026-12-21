@@ -1487,7 +1487,7 @@ function showCanli(){
         } catch(_){}
         const uz = (z, ad) => z ? `${ad} <b>${fmt(z.f)}</b> <span class="sub">(${pct((z.f/pz-1)*100,1)}, ${z.g}× test)</span>` : "";
         const bilgi = el.parentNode.querySelector(".srbilgi") || (()=>{ const d = document.createElement("div"); d.className = "srbilgi sub"; d.style.cssText = "font-size:12px;margin-top:4px"; el.parentNode.insertBefore(d, el); return d; })();
-        bilgi.innerHTML = sr ? `🧱 ${[uz(sr.R, "<span style='color:#ffb547'>ana direnç</span>"), uz(sr.S, "<span style='color:#a78bfa'>ana destek</span>")].filter(Boolean).join(" · ")}${kisa.length?` · kısa vade: ${kisa.map(z=>`<span style="color:${z.f>pz?"#ffb547":"#a78bfa"}">${fmt(z.f)}</span>`).join(", ")}`:""}` : ""; }
+        bilgi.innerHTML = (x.onceki ? `📏 ${ttMetin(x.onceki, pz)}${sr?" · ":""}` : "") + (sr ? `🧱 ${[uz(sr.R, "<span style='color:#ffb547'>ana direnç</span>"), uz(sr.S, "<span style='color:#a78bfa'>ana destek</span>")].filter(Boolean).join(" · ")}${kisa.length?` · kısa vade: ${kisa.map(z=>`<span style="color:${z.f>pz?"#ffb547":"#a78bfa"}">${fmt(z.f)}</span>`).join(", ")}`:""}` : ""); }
       const ar = (window.CL_ARALIK||[])[i];
       const tumGun = () => ch.timeScale().fitContent();
       if (ar){ try { ch.timeScale().setVisibleRange(ar); ch.__kullanici = true; } catch(_){ tumGun(); } } else tumGun();
@@ -2126,11 +2126,20 @@ function canliSirala(arr, sk){
   if (!arr.some(z=>CA(sk(z)))) return arr;
   return arr.map((z,i)=>({z, i, k: (CA(sk(z))||{}).canli_skor ?? 0})).sort((a,b)=>(b.k - a.k) || (a.i - b.i)).map(o=>o.z);
 }
+// 📏 BIST günlük fiyat limitleri: baz (dünkü kapanış) ±%10, fiyat adımına yuvarlanır (tavan aşağı, taban yukarı)
+function fiyatAdimi(p){ return p < 20 ? 0.01 : p < 50 ? 0.02 : p < 100 ? 0.05 : p < 250 ? 0.10 : p < 500 ? 0.25 : p < 1000 ? 0.50 : p < 2500 ? 1 : 2.5; }
+function tavanTaban(baz){
+  if (!baz) return null;
+  const yu = (v, f) => { let a = fiyatAdimi(v), x = f(v / a - 1e-9) * a; a = fiyatAdimi(x); x = f(v / a - 1e-9) * a; return Math.round(x * 100) / 100; };
+  return {tavan: yu(baz * 1.10, v=>Math.floor(v + 1e-6)), taban: yu(baz * 0.90, v=>Math.ceil(v))};
+}
+function ttMetin(baz, p){ const t = tavanTaban(baz); if (!t) return "";
+  return `<span style="color:#ff4d6a">taban ${fmt(t.taban)}</span> · <span style="color:#19e68c">tavan ${fmt(t.tavan)}</span>${p?` <span class="sub">(tavana %${fmt((t.tavan/p-1)*100,1)})</span>`:""}`; }
 function canliSatir(sym, sabah){
   const c = CA(sym); if (!c) return "";
   const r = c.canli_etiket||"", renk = /🟢/.test(r) ? "#19e68c" : /🔴/.test(r) ? "#ff4d6a" : "#ffb547";
   return `<div class="m" style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:2px">
-    <span><b style="color:${renk}">${esc(r)}</b> · <b style="color:${(c.d1||0)>=0?"#19e68c":"#ff4d6a"}">${fmt(c.p)} ${pct(c.d1,2)}</b>${c.alici!=null?` · alıcı %${c.alici}`:""}${c.seviye==="cik"?" · 🚨 canlı karar ÇIK":c.seviye==="dikkat"?" · ⚠️ dikkat":""}</span>
+    <span><b style="color:${renk}">${esc(r)}</b> · <b style="color:${(c.d1||0)>=0?"#19e68c":"#ff4d6a"}">${fmt(c.p)} ${pct(c.d1,2)}</b>${c.alici!=null?` · alıcı %${c.alici}`:""}${c.onceki?` · <span style="font-size:11px">${ttMetin(c.onceki)}</span>`:""}${c.seviye==="cik"?" · 🚨 canlı karar ÇIK":c.seviye==="dikkat"?" · ⚠️ dikkat":""}</span>
     <button class="canliBtn" onclick="try{const L=JSON.parse(localStorage.getItem('bist_cl_sec')||'null')||(HOLD.sym?[HOLD.sym]:[]);if(!L.includes('${esc(sym)}'))L.push('${esc(sym)}');localStorage.setItem('bist_cl_sec',JSON.stringify(L));}catch(_){};window.CL_ODAK='${esc(sym)}';goTab('canli')"><i class="cbNokta"></i>CANLI<svg viewBox="0 0 24 12" width="22" height="11"><polyline points="0,8 5,8 7,3 10,11 13,1 16,8 24,8"/></svg></button></div>`;
 }
 // 🔁 alternatifler: menünün altında, hep açık, sade
