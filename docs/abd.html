@@ -39,6 +39,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:12px;margin-top:6px}
     <div class="chart" id="egriBt"></div><table id="tabBt"></table>
     <div class="sub" style="font-size:11.5px;margin-top:6px">Sınama bugünkü S&amp;P 500 listesiyle yapıldı (endeksten düşenler yok: sonuçlar biraz iyimser). Robotların asıl karnesi yukarıdaki canlı hesaplar.</div></div>
 
+  <div class="card" id="olay" style="display:none"></div>
   <div class="card"><b>🏆 ABD uzman taraması</b> <span class="sub" style="font-size:12px">Minervini trend şablonu · IBD tarzı RS sırası · 52 hafta zirvesine uzaklık · sıkışma · hacimli kırılım</span>
     <div id="rejim" style="margin:6px 0;font-size:13px"></div><table id="tabH"></table>
     <details><summary>Bu sütunlar ne demek?</summary><div class="sub" style="font-size:12px;line-height:1.6">
@@ -53,7 +54,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:12px;margin-top:6px}
 const fmt=(v,d=2)=>v==null||isNaN(v)?"–":Number(v).toLocaleString("tr-TR",{minimumFractionDigits:d,maximumFractionDigits:d});
 const pct=(v,d=1)=>v==null?"–":`<span class="${v>=0?"up":"down"}">${v>=0?"+":""}${fmt(v,d)}%</span>`;
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const RENK={bizim:"#19e68c",momentum:"#7c5cff",trend:"#22c7ff",minervini:"#ffd54a",canslim:"#ff7ad9",ema21:"#4dd0e1",rsi2:"#ffb547",gece:"#ff7ad9",spy:"#8594a8"};
+const RENK={bizim:"#19e68c",momentum:"#7c5cff",trend:"#22c7ff",minervini:"#ffd54a",canslim:"#ff7ad9",ema21:"#4dd0e1",ogrenen:"#ffffff",rsi2:"#ffb547",gece:"#ff7ad9",spy:"#8594a8"};
 function egriCiz(el, A){
   const ch = LightweightCharts.createChart(el,{layout:{background:{color:"transparent"},textColor:"#8594a8"},grid:{vertLines:{color:"#1c2738"},horzLines:{color:"#1c2738"}},
     rightPriceScale:{borderColor:"#1c2738"},timeScale:{borderColor:"#1c2738"},localization:{locale:"tr-TR",priceFormatter:p=>"$"+fmt(p,0)}});
@@ -68,6 +69,22 @@ function tablo(A, canli){
   return `<tr><th>Robot</th><th>Değer</th><th>Getiri</th><th>SPY'a göre</th><th>En kötü düşüş</th><th>İşlem</th><th>Kazanan</th><th>Ort. işlem</th></tr>`+
     L.map(([k,a,o])=>`<tr><td><span style="color:${RENK[k]}">●</span> ${esc(a.ad)}</td><td>$${fmt(o.deger,0)}</td><td>${pct(o["getiri_%"])}</td><td>${k==="spy"?"–":pct(o["getiri_%"]-(spy["getiri_%"]||0))}</td><td class="down">${fmt(o["en_kotu_dusus_%"],1)}%</td><td>${o.islem}</td><td>${o["kazanan_%"]==null?"–":"%"+fmt(o["kazanan_%"],0)}</td><td>${pct(o["ort_islem_%"],2)}</td></tr>`).join("");
 }
+fetch("abd/olaylar.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(O=>{ if(!O) return;
+  const el=document.getElementById("olay"); el.style.display="block";
+  const rj={tam:"🟢 yükselişte",yarim:"🟡 kararsız",kapali:"🔴 düşüşte"}[O.rejim]||"";
+  const sat=(k,v)=>{ const g=v.genel||{}, r=v[O.rejim]||{}, c=v.canli, kul=O.kullanilan_up.includes(k)||O.kullanilan_dn.includes(k), up=v.yon==="up";
+    const renk=x=>x==null?"#8594a8":x>=60?"#19e68c":x>=52?"#ffb547":"#ff4d6a";
+    return `<tr><td title="${esc(v.aciklama)}">${up?"⬆️":"⬇️"} ${esc(v.ad)}</td><td>${g.n||"–"}</td><td style="color:${renk(g.isabet10)};font-weight:700">${g.isabet10==null?"–":"%"+fmt(g.isabet10,0)}</td>
+      <td>${pct(g.f10,2)}</td><td>${pct(g.x10,2)}</td><td>${r.n?`<span style="color:${renk(r.isabet10)}">%${fmt(r.isabet10,0)}</span> <span class="sub">(${r.n})</span>`:"–"}</td>
+      <td>${g.tutarli?"✅":"–"}</td><td>${c?`%${fmt(c.isabet10,0)} <span class="sub">(${c.n})</span>`:'<span class="sub">birikiyor</span>'}</td><td>${kul?'<b class="up">🧠 kullanılıyor</b>':'<span class="sub">kullanılmıyor</span>'}</td></tr>`; };
+  const bas=`<tr><th>Sinyal</th><th>olay</th><th>10g isabet</th><th>10g ort.</th><th>SPY'a göre</th><th>bugünkü rejimde</th><th>2 yılda tutarlı</th><th>canlı</th><th>öğrenen</th></tr>`;
+  const S=Object.entries(O.sinyaller);
+  el.innerHTML=`<b>🔬 Olay ajanı: hangi sinyalden sonra ne oluyor?</b> <span class="sub" style="font-size:12px">son ~3 yıl · S&amp;P 500 · ertesi açılıştan alınsa 10 işlem günü sonra · piyasa şu an ${rj}</span>
+    <div style="margin-top:8px;font-weight:700;color:#19e68c">⬆️ Yukarı kırılım sinyalleri</div><table>${bas}${S.filter(([k,v])=>v.yon==="up").map(([k,v])=>sat(k,v)).join("")}</table>
+    <div style="margin-top:10px;font-weight:700;color:#ff4d6a">⬇️ Aşağı kırılım uyarıları <span class="sub" style="font-weight:400;font-size:11px">(isabet = sonrasında düşme oranı)</span></div><table>${bas}${S.filter(([k,v])=>v.yon==="dn").map(([k,v])=>sat(k,v)).join("")}</table>
+    <div class="sub" style="font-size:11.5px;margin-top:6px">Sinyal adının üstüne gelince tanımı çıkar. 🧠 Öğrenen robot sadece "kullanılıyor" olanlarla işlem yapar: yükselişte 10g isabet ≥%52, SPY'ı ≥%0,4 geçen, istatistiksel olarak anlamlı (t≥2) ve iki yılda da tutarlı olanlar; aşağıda aynı ölçütün tersi. Canlıda 20+ kayıtta isabeti sınamadakinden 15 puan düşen sinyal kendiliğinden elenir. Her gece güncellenir.</div>
+    ${(O.bugun||[]).length?`<div style="margin-top:10px;font-weight:700">📅 ${esc(O.guncel)} sinyalleri</div><div style="font-size:12.5px;line-height:1.8">${O.bugun.slice(0,40).map(z=>{ const v=O.sinyaller[z.sinyal]; return `<span style="display:inline-block;margin-right:10px;${z.kullan?"":"opacity:.55"}">${v.yon==="up"?"⬆️":"⬇️"} <b>${esc(z.sym)}</b> $${fmt(z.p)} <span class="sub">${esc(v.ad)}${z.isabet10!=null?` · %${fmt(z.isabet10,0)} isabet, ${pct(z.x10,1)}`:""}</span>${z.kullan?" 🧠":""}</span>`; }).join("")}</div>`:""}`;
+}).catch(()=>{});
 fetch("abd/karsilastir.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(K=>{ if(!K) return;
   const el=document.getElementById("kars"); el.style.display="block";
   const A=K.piyasalar.abd.ajanlar, B=K.piyasalar.bist.ajanlar;
