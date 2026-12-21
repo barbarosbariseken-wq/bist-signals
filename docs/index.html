@@ -1394,6 +1394,17 @@ function showCanli(){
   const bugun = todayTR();
   const TUM2 = TUM.filter(x=>x.tutulan || GIZ[x.sym] !== bugun);
   TUM.length = 0; TUM.push(...TUM2);
+  // 📌 sunucunun kaydında olmayan seçili hisse (seans dışı eklendi ya da sunucu henüz almadı): günün grafiği sitenin kendi dosyasından (docs/grafik)
+  window.GRF_C = window.GRF_C || {};
+  SEC.filter(sym=>!TUM.some(x=>x.sym===sym)).forEach(sym=>{
+    const G = window.GRF_C[sym];
+    if (G === undefined){ window.GRF_C[sym] = null; fetch(`grafik/${sym}.json?t=${Date.now()}`).then(r=>r.ok?r.json():false).then(j=>{ window.GRF_C[sym] = j || false; if (tab==="canli") showCanli(); }).catch(()=>{ window.GRF_C[sym] = false; }); return; }
+    if (!G || !(G.d||[]).length) return;
+    const st = (DATA && DATA.stocks || []).find(z=>z.s===sym) || {}, bars = G.d.map(b=>[b[0], b[1], b[2], b[3], b[4], b[5]||0]);
+    const p = livePrice(sym) || bars[bars.length-1][4], d1 = st.d1, onceki = st.p && d1!=null ? st.p/(1+d1/100) : null;
+    TUM.push({sym, p, d1: onceki ? (p/onceki-1)*100 : d1, onceki, bars, gun: new Date((bars[bars.length-1][0]+3*3600)*1000).toISOString().slice(0,10),
+      tutulan:false, canli_etiket: seansSimdi() ? "📌 eklendi · sunucu birkaç sn içinde canlıya alır" : "🌙 seans dışı · son günün grafiği", yerel:true});
+  });
   const HS = TUM.filter(x=>SEC.includes(x.sym));
   let CLM = "mum"; try { CLM = localStorage.getItem("bist_clmode") || "mum"; } catch(_){}
   const lv = {cik:["🚨 ÇIK","var(--down)"], kar:["💰 KÂR AL","var(--warn)"], dikkat:["⚠️ DİKKAT","var(--warn)"], tut:["✅ TUT","var(--up)"]};
@@ -1422,7 +1433,7 @@ function showCanli(){
           return `<div style="text-align:right;line-height:1.05" data-anlik="${esc(x.sym)}"><div class="fiyatBuyuk ${fl}" style="color:${yon}">${fmt(x.p)}<span style="font-size:16px;opacity:.75"> TL</span></div>
             <div style="font-size:14px;font-weight:700;color:${yon}">${(x.d1||0)>0?"▲":(x.d1||0)<0?"▼":"■"} ${pct(x.d1,2)}</div>${x.onceki?`<div style="font-size:11.5px;color:#8594a8;margin-top:1px">dünkü kapanış ${fmt(x.onceki)}</div>`:""}</div>`; })()}
       </div>
-      <div class="sub">🛑 stop ${fmt(x.stop)}${x.stop_neden?` (${esc(x.stop_neden)})`:""}${x.cost?` · maliyet ${fmt(x.cost)} ${pct(kz,1)}${x.lot?` · ${fmt(x.lot*(x.p-x.cost),0)} TL`:""}`:""}${x.target?` · 🎯 ${fmt(x.target)}`:""}</div>
+      ${x.yerel?"":`<div class="sub">🛑 stop ${fmt(x.stop)}${x.stop_neden?` (${esc(x.stop_neden)})`:""}${x.cost?` · maliyet ${fmt(x.cost)} ${pct(kz,1)}${x.lot?` · ${fmt(x.lot*(x.p-x.cost),0)} TL`:""}`:""}${x.target?` · 🎯 ${fmt(x.target)}`:""}</div>`}
       <div id="cl_${i}" style="height:${x.tutulan?360:240}px;margin-top:6px;padding-left:14px"></div>
       ${x.seviye!=="cik"&&x.yakin&&x.yakin.length?`<ul style="margin:6px 0 0 16px;color:#ff9f43;font-size:12.5px">${x.yakin.map(w=>`<li>🟠 ${esc(w)}</li>`).join("")}</ul>`:""}
       ${x.gorus?(()=>{ const G = x.gorus, rk = G.karar==="cik"?"#ff4d6a":G.karar==="bekle"?"#19e68c":"#ffb547";

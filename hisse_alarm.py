@@ -1947,7 +1947,8 @@ def canli_yaz(hold, data):
     today = str(now().date())
     mins = now().hour * 60 + now().minute
     seans = now().weekday() < 5 and 9 * 60 + 38 <= mins <= 18 * 60 + 30     # 09:40 açılış emir toplaması dahil
-    if not seans and hold.get("canli_gun") == today and hold.get("canli_v") == CANLI_V:
+    iz_ = sorted(izle_listesi())
+    if not seans and hold.get("canli_gun") == today and hold.get("canli_v") == CANLI_V and hold.get("canli_izle") == iz_:
         return False
     by = {x["s"]: x for x in data["stocks"]}
     held = {h["sym"]: h for h in hold["hisseler"]}
@@ -2330,7 +2331,7 @@ def canli_yaz(hold, data):
         print("canlı yazılamadı:", repr(e)[:200])
         return False
     if ok and not seans:
-        hold["canli_gun"], hold["canli_v"] = today, CANLI_V
+        hold["canli_gun"], hold["canli_v"], hold["canli_izle"] = today, CANLI_V, sorted(izle_listesi())
         return True
     return False
 
