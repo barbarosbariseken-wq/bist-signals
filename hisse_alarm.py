@@ -231,12 +231,20 @@ def log_trade(hold, h, exit_price, nasil, lot=None):
     hold["islemler"] = hold["islemler"][-200:]
     satilan_ekle(hold, t["sym"], t["satis"], t["satis_tarih"])
     t["satis_saat"] = now().strftime("%H:%M")
+    t["satis_durum"] = (_SON_DURUM.get(t["sym"]) or {}).get("seviye")
+    t["alis_durum"] = h.get("alis_durum")
+    t["alis_saat"] = h.get("saat")
     isaret_ekle(hold, t["sym"], "sat", t["satis"], t.get("lot"))
     return t
 
 
 def isaret_ekle(hold, sym, tip, p, lot, saat=None):
     """Canlı grafikte gösterilecek alış/satış işareti (bugünün)."""
+    if tip == "al":
+        for h_ in hold.get("hisseler", []):
+            if h_["sym"] == sym and not h_.get("alis_durum"):
+                d_ = _SON_DURUM.get(sym) or {}
+                h_["alis_durum"] = d_.get("alim") or d_.get("seviye") or "izlenmiyordu"
     hold.setdefault("isaret", []).append({"sym": sym, "tip": tip, "p": round(p, 4), "lot": lot, "gun": str(now().date()), "saat": saat or now().strftime("%H:%M")})
     hold["isaret"] = hold["isaret"][-60:]
 
@@ -1531,6 +1539,7 @@ def alim_gorus(sym, p, stop, hedef, base, bars, onceki, k, cs_, piyasa, hold):
 
 
 GUN_DETAY = []
+_SON_DURUM = {}   # sembol → sistemin o anki görüşü (seviye, alım görüşü): işlem anında karneye yazılır
 KIRLI = [False]      # canli_yaz içinde hold değiştiyse (görüş kaydı, hedef bildirimi) izleme döngüsü kaydetsin
 
 
@@ -2162,6 +2171,8 @@ def canli_yaz(hold, data):
             say(gun_hedef_mesaj(hold, out, gun_kz, hedef_g) + ek)
     except Exception as e:
         print("günlük hedef:", repr(e)[:150])
+    for x in out:
+        _SON_DURUM[x["sym"]] = {"seviye": x.get("seviye"), "alim": (x.get("alim") or {}).get("karar"), "gorus": (x.get("gorus") or {}).get("karar")}
     # 🔁 sattığın hisseler: kart işareti + yeniden alım koşulu oluşunca bildirim (gün içinde en fazla 2 kez, 30 dk arayla)
     sat_by = {z["sym"]: z for z in hold.get("satilan", [])}
     for x in out:
