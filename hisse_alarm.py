@@ -125,7 +125,7 @@ def quotes(syms):
     return quotes_tv(syms)
 
 
-def quotes_tv(syms, timeout=20):
+def quotes_tv(syms, timeout=20, mod_guncelle=True):
     """TradingView'dan son fiyatlar (BIST için ~15 dk gecikmeli): {sym: {c, chg, h, l}}"""
     global DELAY_MIN, VERI_MODU
     if not syms:
@@ -139,13 +139,18 @@ def quotes_tv(syms, timeout=20):
             hdr["Cookie"] = f"sessionid={sess}"
         r = requests.post("https://scanner.tradingview.com/turkey/scan", timeout=timeout, headers=hdr, json={
             "symbols": {"tickers": ["BIST:" + s for s in syms]}, "columns": ["name", "close", "change", "high", "low", "open", "update_mode", "volume"]})
-        out = {}
+        out, modlar = {}, []
         for it in r.json().get("data", []):
             d = it["d"]
             mod = str(d[6] if len(d) > 6 else "")
             if mod:
-                VERI_MODU = mod
-                DELAY_MIN = 0 if mod == "streaming" else int(os.environ.get("VERI_GECIKME_DK", "15"))
+                modlar.append(mod)
+        # gecikme durumu: listedeki TEK bir gecikmeli kâğıt (endeks, varant, sığ hisse) tüm sistemi "gecikmeli" sanmasın
+        if mod_guncelle and modlar:
+            VERI_MODU = "streaming" if "streaming" in modlar else modlar[-1]
+            DELAY_MIN = 0 if VERI_MODU == "streaming" else int(os.environ.get("VERI_GECIKME_DK", "15"))
+        for it in r.json().get("data", []):
+            d = it["d"]
             if d[1]:
                 out[d[0]] = {"c": float(d[1]), "chg": float(d[2] or 0), "h": float(d[3] or d[1]), "l": float(d[4] or d[1]),
                              "o": float(d[5]) if len(d) > 5 and d[5] else None, "v": float(d[7]) if len(d) > 7 and d[7] else None}
@@ -1727,10 +1732,10 @@ def bant_dongu(data, dur):
     while not dur.is_set():
         try:
             open_now = now().weekday() < 5 and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
-            if open_now and DELAY_MIN == 0 and not muzayede_evre()[0] and data:
+            if open_now and not muzayede_evre()[0] and data:
                 bant_ = [x["s"] for x in data.get("stocks", [])]
                 likit_ = {x["s"] for x in data.get("stocks", []) if (x.get("hacim") or 0) >= 20}
-                q_all = quotes_tv(bant_, timeout=8)
+                q_all = quotes_tv(bant_, timeout=8, mod_guncelle=False)
                 if q_all:
                     _HIZLI["b"] = [[k_, round(q_all[k_]["c"], 2), round(q_all[k_]["chg"], 2)] for k_ in
                                    sorted((k_ for k_ in q_all if k_ in likit_), key=lambda k_: -abs(q_all[k_]["chg"]))[:30]]
@@ -1757,7 +1762,7 @@ def hizli_dongu(hold, data, dur):
         _HIZLI["nabiz"] = t0                   # izleyici (bekçi) bu iş parçacığının yaşadığını buradan anlar
         try:
             open_now = now().weekday() < 5 and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
-            if open_now and DELAY_MIN == 0 and not muzayede_evre()[0]:
+            if open_now and not muzayede_evre()[0]:      # gecikme durumu da olsa yaz: kaynak düzelince kendiliğinden toparlanır
                 held_ = [h["sym"] for h in hold["hisseler"]]
                 syms = list(dict.fromkeys(held_ + alt_semboller(data) + robot_semboller() + ["XU100"]))
                 q = quotes_tv(syms, timeout=4)
