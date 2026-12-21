@@ -237,6 +237,18 @@ def handle_commands(hold, data, state):
             if str(m.get("chat", {}).get("id")) != CHAT:
                 continue
             texts.append((m.get("text") or "").strip())
+    # 🔁 siteden tek dokunuşla hisse değişimi: /start gecis_ESKİ_satışkuruş_YENİ_alışkuruş_lot → /sat + /gec + /lot
+    _t2 = []
+    for text in texts:
+        if text.startswith("/start gecis_"):
+            p_ = text.split("_")
+            if len(p_) >= 6 and p_[2].isdigit() and p_[4].isdigit() and p_[5].isdigit():
+                if any(h["sym"] == p_[1].upper() for h in hold["hisseler"]):
+                    _t2.append(f"/sat {p_[1].upper()} {int(p_[2]) / 100}")
+                _t2 += [f"/gec {p_[3].upper()} {int(p_[4]) / 100}", f"/lot {int(p_[5])}"]
+                continue
+        _t2.append(text)
+    texts = _t2
     for text in texts:
         run_command(text, hold, data, state, by)
     if first:

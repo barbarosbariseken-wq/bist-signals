@@ -1805,7 +1805,19 @@ function renderHold(){
   renderAlt(null); renderRejim(); renderKarneW();
   const by = Object.fromEntries(DATA.stocks.map(x=>[x.s,x]));
   let s = by[HOLD.sym];
-  let h = `<div class="row2"><h3>💼 Benim hissem</h3><button class="ghost" id="h_edit">${editHold?"Kapat":"Düzenle"}</button></div>`;
+  let h = `<div class="row2"><h3>💼 Benim hissem</h3><span><button class="ghost" id="h_gecis" title="Sattım / başka hisseye geçtim">🔁 Değiştirdim</button> <button class="ghost" id="h_edit">${editHold?"Kapat":"Düzenle"}</button></span></div>`;
+  if (window.GECIS_AC){
+    const eskiP = HOLD.sym ? (livePrice(HOLD.sym) || ((DATA.stocks.find(z=>z.s===HOLD.sym)||{}).p) || "") : "";
+    h += `<div class="wk" style="padding:10px;margin:6px 0;border-color:#2ec5ff">
+      <b>🔁 Hisse değişimi</b> <span class="sub" style="font-size:11.5px">tek dokunuşla Telegram'a gider; sistem stop/hedef/uyarıları yeni hisseye taşır</span>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;font-size:12.5px">
+        ${HOLD.sym?`<label>${esc(HOLD.sym)} satış fiyatı<input id="gc_sp" inputmode="decimal" value="${eskiP?fmt(eskiP):""}"></label>`:`<span class="sub">Elinde hisse yok</span>`}
+        <label>Yeni hisse (boş = nakit)<input id="gc_ys" placeholder="NETGL" style="text-transform:uppercase"></label>
+        <label>Alış fiyatı<input id="gc_yp" inputmode="decimal" placeholder="19,38"></label>
+        <label>Lot<input id="gc_lot" inputmode="numeric" placeholder="2870"></label>
+      </div>
+      <button id="gc_ok" style="margin-top:8px;width:100%">✅ Telegram'a gönder (açılınca BAŞLAT'a bas)</button></div>`;
+  }
   if (editHold){
     h += `<label>Hisse<input id="h_sym" value="${esc(HOLD.sym||"")}"></label>
       <label>Maliyetin (TL, isteğe bağlı)<input id="h_cost" value="${HOLD.cost??""}"></label>
@@ -2007,6 +2019,24 @@ function renderAlt(v){
   el.innerHTML = h;
 }
 function bindHold(){
+  { const g = $("h_gecis"); if (g) g.onclick = ()=>{ window.GECIS_AC = !window.GECIS_AC; renderHold(); }; }
+  { const ok = $("gc_ok"); if (ok) ok.onclick = ()=>{
+      const nm = v => { const x = parseFloat(String(v||"").replace(/\./g,"").replace(",", ".")); return isFinite(x) ? x : null; };
+      const sp = nm(($("gc_sp")||{}).value), ys = String(($("gc_ys")||{}).value||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,""),
+            yp = nm(($("gc_yp")||{}).value), lot = parseInt(String(($("gc_lot")||{}).value||"").replace(/\D/g,""),10);
+      let link;
+      if (ys){
+        if (!yp || !lot){ alert("Yeni hissenin alış fiyatını ve lotunu yaz."); return; }
+        link = `gecis_${HOLD.sym||"YOK"}_${Math.round((sp||0)*100)}_${ys}_${Math.round(yp*100)}_${lot}`;
+        Object.assign(HOLD, {sym:ys, cost:yp, lot, date:todayTR(), plan:null});      // site hemen güncellenir; sunucu da Telegram'dan
+      } else {
+        if (!HOLD.sym){ return; }
+        link = `sat_${HOLD.sym}_${Math.round((sp||0)*100)}`;
+        Object.assign(HOLD, {sym:"", cost:null, lot:null, date:null, plan:null});
+      }
+      saveHold(); window.GECIS_AC = false; renderHold();
+      location.href = `https://t.me/BistIstanbulSinyal_bot?start=${link}`;
+    }; }
   if ($("h_edit")) $("h_edit").onclick = ()=>{ editHold=!editHold; renderHold(); };
   if ($("h_alt")) $("h_alt").onclick = ()=>{ showAlt=!showAlt; renderHold(); };
   const capSave = ()=>{ const c = nz(String($("h_cap").value).replace(/\./g,"")), r = nz($("h_rp").value); TS.capital = c>0?c:0; TS.riskPct = r>0&&r<=5?r:1; saveTS(); renderHold(); };
@@ -2124,7 +2154,13 @@ async function pullServer(){
   if (!SB_TOK) return;
   try { const r = await rpc("bist_sunucu_oku", {p_token:SB_TOK}); if (r && !r.hata){ SV = r;
     const hs = (r.alarm && r.alarm.veri && r.alarm.veri.hisseler) || [];
-    if (!HOLD.sym && hs[0]) { Object.assign(HOLD, {sym:hs[0].sym, cost:hs[0].cost, date:hs[0].date, lot:hs[0].lot||null, plan:null}); saveHold(); }   // Telegram'daki hisseyi panele al
+    // 🔁 elindeki hisse sunucudakiyle (Telegram / tek dokunuşla geçiş) her zaman aynı: geçtiysen ya da sattıysan site de güncellenir
+    if (r.alarm && r.alarm.veri && Array.isArray(r.alarm.veri.hisseler)){
+      const sv = hs[0];
+      if (sv && (HOLD.sym !== sv.sym || HOLD.cost !== sv.cost || (sv.lot && HOLD.lot !== sv.lot))) { Object.assign(HOLD, {sym:sv.sym, cost:sv.cost, date:sv.date, lot:sv.lot||null, plan:null}); saveHold(); if (DATA) try{ renderHold(); }catch(_){} }
+      else if (!sv && HOLD.sym && window.SV_ILK) { Object.assign(HOLD, {sym:"", cost:null, date:null, lot:null, plan:null}); saveHold(); if (DATA) try{ renderHold(); }catch(_){} }
+      window.SV_ILK = true;
+    }
     const sig = JSON.stringify([r.alarm && r.alarm.guncel, r.ajan && r.ajan.guncel, r.canli && r.canli.veri && (r.canli.veri.hisseler||[]).map(x=>[x.sym,x.seviye,x.stop])]);
     try { const altsig = JSON.stringify(((r.canli && r.canli.veri && r.canli.veri.hisseler)||[]).filter(x=>!x.tutulan).map(x=>[x.sym, x.canli_etiket, x.p, x.seviye]));
       if (altsig !== window.ALT_SIG){ window.ALT_SIG = altsig; renderAlt(window.ALT_V || null); } } catch(_){}
