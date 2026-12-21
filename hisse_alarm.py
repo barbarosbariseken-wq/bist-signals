@@ -334,6 +334,16 @@ def cur_price(sym, by):
 
 
 def run_command(text, hold, data, state, by):
+    if text.startswith("/start dg_") or text.startswith("/start ds_"):   # siteden: dg_ESKI_satkurus_lot_YENI_aliskurus_lot_HHMM | ds_ESKI_satkurus_lot_HHMM
+        p_ = text.split()[1].split("_")
+        try:
+            saat = p_[-1][:2] + ":" + p_[-1][2:4] if p_[-1].isdigit() and len(p_[-1]) == 4 else now().strftime("%H:%M")
+            run_command(f"/islem s {p_[1]} {int(p_[2]) / 100} {p_[3]} {saat}", hold, data, state, by)
+            if p_[0] == "dg" and len(p_) >= 8:
+                run_command(f"/islem a {p_[4]} {int(p_[5]) / 100} {p_[6]} {saat}", hold, data, state, by)
+        except Exception as e:
+            say(f"❓ Geçiş okunamadı: {repr(e)[:80]}")
+        return
     if text.startswith("/start gec_"):
         parts = text.split("_")
         text = f"/gec {parts[1]} {int(parts[2]) / 100 if len(parts) > 2 and parts[2].isdigit() else ''}"
