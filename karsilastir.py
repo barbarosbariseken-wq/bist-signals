@@ -39,7 +39,7 @@ def main():
     bist = [x["s"] for x in json.load(open("docs/data.json", encoding="utf-8"))["stocks"]]
     Db = abd.indir([s + ".IS" for s in bist] + ["XU100.IS"])
     Db = {k.replace(".IS", "") if k != "XU100.IS" else "SPY": v for k, v in Db.items()}
-    Db = {k: v for k, v in Db.items() if (v["Close"].pct_change().abs() < 0.25).all() or k == "SPY"}   # bölünme/bedelsiz bozuk seriler
+    Db = {k: v for k, v in Db.items() if (v["Close"].pct_change().abs().fillna(0) < 0.25).all() or k == "SPY"}   # bölünme/bedelsiz bozuk seriler
     Xb = {s: abd.gostergeler(d, Db["SPY"]["Close"]) for s, d in Db.items()}
     gb = list(Xb["SPY"].index)[252:]
     sonuc["bist"] = {"bas": str(gb[0].date()), "son": str(gb[-1].date()), "A": calis(Xb, gb)}
