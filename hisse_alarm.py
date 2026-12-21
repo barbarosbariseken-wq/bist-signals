@@ -1568,6 +1568,15 @@ def gorus_ozet_metin(A):
                 continue
             ks = f" (tüm görüşler %{kon['g1']['ort']:+.2f})" if kon and kon["g1"]["ort"] is not None else ""
             sat.append(f"{isim}: n={g['n']} · 1 gün sonra ort. %{g['ort']:+.2f}{ks} · yükselen %{g['yukari']}")
+    ay = [(k_, by[("alimyeri", k_)]) for k_ in ("hemen", "ideal", "derin") if ("alimyeri", k_) in by]
+    if ay:
+        sat.append("🎯 Alım yeri karnesi (alış fiyatından sonra, gün sonu / 1 gün / 5 gün):")
+        for k_, g in ay:
+            sat.append(f"  {k_}: n={g['gun']['n']} · gün sonu %{(g['gun']['ort'] or 0):+.2f} · 1g %{(g['g1']['ort'] or 0):+.2f} · 5g %{(g['g5']['ort'] or 0):+.2f}")
+        n_h = by.get(("alimyeri", "hemen"), {}).get("gun", {}).get("n") or 0
+        n_i = by.get(("alimyeri", "ideal"), {}).get("gun", {}).get("n") or 0
+        if n_h:
+            sat.append(f"  İdeal seviye gösterilen hisselerin %{n_i / n_h * 100:.0f}'inde geldi (gelmeyenlerde alım kaçtı).")
     sat.append("Çıkardım dediklerinde sonrası EKSİ ise zarardan kaçırıyor; beklemeye değer/alırdım dediklerinde ARTI ise haklı. "
                "30+ kayıt olmadan sonuç şans olabilir.")
     return "\n".join(sat)
@@ -1986,6 +1995,29 @@ def canli_yaz(hold, data):
                 + (f" · ≈ {lot_ * (x['p'] - h['cost']):+,.0f} TL".replace(",", ".") if lot_ else "")
                 + f"\nSattıysan dokun: https://t.me/{BOT_ADI}?start=isl_s_{x['sym']}_{round(x['p'] * 100)}_{lot_}_{now().strftime('%H%M')}"
                 + "\nKural sınanmadı; trend güçlüyse (TUT) kalmak geçmişte ort. daha iyiydi. Karar senin.")
+    # 🎯 alım yeri takibi: gösterildiği an "hemen" fiyatı, sonra fiyat ideal/derin seviyeye inerse o an kaydedilir;
+    # akşam karnesi: üç alım şeklinin sonrası (gün/1g/5g) ve ideal seviyenin ne sıklıkla geldiği (kaçırma oranı)
+    if seans and 10 * 60 + 5 <= mins <= 17 * 60 + 55:
+        try:
+            AT = hold.setdefault("ay_takip", {})
+            for x in out:
+                Y = x.get("alim_yeri")
+                if x["tutulan"] or not Y or (x.get("alim") or {}).get("karar") == "alma":
+                    continue
+                z = AT.get(x["sym"])
+                if not z or z.get("gun") != today:
+                    z = AT[x["sym"]] = {"gun": today, "ideal": Y["ideal"], "derin": Y["derin"], "hemen": Y["agresif"], "t": int(time.time()), "i": False, "d": False}
+                    hold.setdefault("gorus_log", []).append({"t": int(time.time()), "gun": today, "sym": x["sym"], "tur": "alimyeri", "karar": "hemen", "p": Y["agresif"]})
+                    KIRLI[0] = True
+                for k_, ad_ in (("i", "ideal"), ("d", "derin")):
+                    if not z[k_] and x["p"] <= z[ad_]:
+                        z[k_] = True
+                        hold["gorus_log"].append({"t": int(time.time()), "gun": today, "sym": x["sym"], "tur": "alimyeri", "karar": ad_, "p": z[ad_]})
+                        KIRLI[0] = True
+            for k_ in [k_ for k_, z in AT.items() if z.get("gun") != today and z.get("gun", "") < str(now().date() - timedelta(days=20))]:
+                AT.pop(k_)
+        except Exception as e:
+            print("alım yeri takibi:", repr(e)[:120])
     # 🧪 ajan görüşü kaydı: her hissede görüş DEĞİŞTİĞİNDE (ve günün ilk görüşü) fiyatıyla birlikte; sonuçlar gün sonu ölçülür
     if seans and 10 * 60 + 5 <= mins <= 17 * 60 + 55:
         try:

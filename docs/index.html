@@ -1302,7 +1302,7 @@ function showCanli(){
               <span>✅ <b>İdeal ${fmt(Y.ideal)}</b> <span class="sub">(%${fmt(Y.uzak,1)} · ${esc(Y.neden)})</span></span>
               <span>🔽 Derin ${fmt(Y.derin)}</span>
               <span>⚡ Hemen ${fmt(Y.agresif)}</span></div>
-            ${Y.rr&&Y.rr_simdi?`<div class="sub" style="font-size:11.5px;margin-top:2px">Risk/ödül: idealde <b>1:${fmt(Y.rr,1)}</b>, şimdi alırsan 1:${fmt(Y.rr_simdi,1)} · ideale gelmezse alım kaçabilir: istersen yarısını şimdi, yarısını idealden</div>`:""}</div>`; })():""}
+            ${Y.rr&&Y.rr_simdi?`<div class="sub" style="font-size:11.5px;margin-top:2px">Risk/ödül: idealde <b>1:${fmt(Y.rr,1)}</b>, şimdi alırsan 1:${fmt(Y.rr_simdi,1)} · ideale gelmezse alım kaçabilir: istersen yarısını şimdi, yarısını idealden</div>`:""}${ayKarne()}</div>`; })():""}
           ${gorusKarne("alim", G.karar)}
           <div class="sub" style="font-size:11px;margin-top:4px">Testte işe yarayan tek alım kuralı «piyasadan güçlü gitmek»; diğerleri zamanlama/risk uyarısı, tek tek test edilmedi. Yatırım tavsiyesi değil, karar senin.</div></div>`; })():""}
       ${why&&why.length?`<ul class="sub" style="margin:6px 0 0 16px">${why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}</div>`;
@@ -2633,6 +2633,13 @@ function gunBarBagla(){
   b.addEventListener("touchmove", ev=>{ ciz(ev.touches[0]); }, {passive:true}); b.addEventListener("touchend", ()=>{ setTimeout(()=>pan.style.display="none", 1500); });
 }
 // 🧪 bu görüşün şimdiye kadarki karnesi (sunucu her akşam ölçer)
+function ayKarne(){
+  const A = SV&&SV.canli&&SV.canli.veri&&SV.canli.veri.gorus_analiz; const g = k => A && (A.gruplar||[]).find(z=>z.tur==="alimyeri" && z.karar===k);
+  const h = g("hemen"), i = g("ideal");
+  if (!h || !h.gun || !h.gun.n) return `<div class="sub" style="font-size:11px;margin-top:3px">🧪 Takipte: hemen / ideal / derin alımın sonucu ve idealin gelme oranı her akşam ölçülüyor.</div>`;
+  const oran = i && i.gun ? Math.round(i.gun.n / h.gun.n * 100) : 0;
+  return `<div style="font-size:11px;margin-top:3px">🧪 Karne: ideal ${oran}% geldi · 1 gün sonra hemen ${pct(h.g1&&h.g1.ort,2)}${i&&i.g1&&i.g1.n?` / ideal ${pct(i.g1.ort,2)}`:""} (n=${h.gun.n})</div>`;
+}
 function gorusKarne(tur, karar){
   const A = SV&&SV.canli&&SV.canli.veri&&SV.canli.veri.gorus_analiz;
   const g = A && (A.gruplar||[]).find(z=>z.tur===tur && z.karar===karar), k = A && (A.gruplar||[]).find(z=>z.tur===tur && z.karar==="_tum");
