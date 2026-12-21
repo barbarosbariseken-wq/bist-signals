@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🇺🇸 ABD Robotları · BIST Tarama</title>
+<link rel="icon" href="icon-512.png">
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{--bg:#070c14;--card:#0d1622;--line:#1f2d3d;--txt:#e6edf6;--sub:#8594a8;--up:#19e68c;--down:#ff4d6a;--warn:#ffb547;--accent:#22c7ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 600px at 10% -10%,#12305044,transparent),var(--bg);color:var(--txt);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1200px;margin:0 auto;padding:16px}
+h1{margin:0;font-size:24px;background:linear-gradient(90deg,#22c7ff,#19e68c,#7c5cff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--sub)}.up{color:var(--up)}.down{color:var(--down)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+table{width:100%;border-collapse:collapse}td,th{padding:7px 8px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}th{color:var(--sub);font-weight:600;font-size:12px}
+td:first-child,th:first-child{text-align:left}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px}
+.ajan h3{margin:0 0 2px;font-size:16px}.big{font-size:24px;font-weight:800}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;border:1px solid var(--line)}
+a{color:var(--accent)}.chart{height:260px}
+details summary{cursor:pointer;color:var(--sub);font-size:12px;margin-top:6px}
+.uyari{border-color:#ffb54766;background:#ffb5470d;font-size:12.5px}
+</style>
+</head>
+<body><div class="wrap">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+    <div><h1>🇺🇸 ABD Robotları</h1><div class="sub" style="font-size:12px">S&amp;P 500 · sanal para · robotlar kendi kendine al-sat yapar</div></div>
+    <div><span id="spy"></span> · <a href="index.html">← BIST Tarama</a></div></div>
+  <div class="card uyari"><b>Sanal hesaplar:</b> gerçek emir yok. Her robot 100.000 $ ile başladı; kararlar ABD kapanışından sonra verilir, emirler ertesi gün açılışta gerçekleşmiş sayılır (stoplar gün içinde). Masraf %0,05/işlem. Yatırım tavsiyesi değildir.</div>
+
+  <div class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap"><b>📊 Canlı sanal hesaplar</b><span class="sub" id="canliT"></span></div>
+    <div class="chart" id="egriCanli"></div><table id="tabCanli"></table></div>
+
+  <div class="grid" id="ajanlar"></div>
+
+  <div class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap"><b>🧪 Geçmiş sınama (son ~2 yıl, aynı kurallar)</b><span class="sub" id="btT"></span></div>
+    <div class="chart" id="egriBt"></div><table id="tabBt"></table>
+    <div class="sub" style="font-size:11.5px;margin-top:6px">Sınama bugünkü S&amp;P 500 listesiyle yapıldı (endeksten düşenler yok: sonuçlar biraz iyimser). Robotların asıl karnesi yukarıdaki canlı hesaplar.</div></div>
+
+  <div class="card"><b>💪 Piyasadan (SPY) güçlü gidenler</b> <span class="sub" style="font-size:12px">son 20 gün, likit hisseler</span><table id="tabH"></table></div>
+</div>
+<script>
+const fmt=(v,d=2)=>v==null||isNaN(v)?"–":Number(v).toLocaleString("tr-TR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const pct=(v,d=1)=>v==null?"–":`<span class="${v>=0?"up":"down"}">${v>=0?"+":""}${fmt(v,d)}%</span>`;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const RENK={bizim:"#19e68c",momentum:"#7c5cff",trend:"#22c7ff",rsi2:"#ffb547",gece:"#ff7ad9",spy:"#8594a8"};
+function egriCiz(el, A){
+  const ch = LightweightCharts.createChart(el,{layout:{background:{color:"transparent"},textColor:"#8594a8"},grid:{vertLines:{color:"#1c2738"},horzLines:{color:"#1c2738"}},
+    rightPriceScale:{borderColor:"#1c2738"},timeScale:{borderColor:"#1c2738"},localization:{locale:"tr-TR",priceFormatter:p=>"$"+fmt(p,0)}});
+  Object.entries(A).forEach(([k,a])=>{ const e=(a.egri||[]).filter(x=>x&&x[1]); if(e.length<1) return;
+    const s=ch.addLineSeries({color:RENK[k]||"#fff",lineWidth:k==="spy"?1:2,lineStyle:k==="spy"?2:0,title:a.ad.replace(/^\S+\s/,"")});
+    s.setData(e.map(x=>({time:x[0],value:x[1]}))); });
+  ch.timeScale().fitContent();
+}
+function tablo(A, canli){
+  const L=Object.entries(A).map(([k,a])=>[k,a,canli?a.ozet:a]).sort((x,y)=>y[2]["getiri_%"]-x[2]["getiri_%"]);
+  const spy=(canli?A.spy&&A.spy.ozet:A.spy)||{};
+  return `<tr><th>Robot</th><th>Değer</th><th>Getiri</th><th>SPY'a göre</th><th>En kötü düşüş</th><th>İşlem</th><th>Kazanan</th><th>Ort. işlem</th></tr>`+
+    L.map(([k,a,o])=>`<tr><td><span style="color:${RENK[k]}">●</span> ${esc(a.ad)}</td><td>$${fmt(o.deger,0)}</td><td>${pct(o["getiri_%"])}</td><td>${k==="spy"?"–":pct(o["getiri_%"]-(spy["getiri_%"]||0))}</td><td class="down">${fmt(o["en_kotu_dusus_%"],1)}%</td><td>${o.islem}</td><td>${o["kazanan_%"]==null?"–":"%"+fmt(o["kazanan_%"],0)}</td><td>${pct(o["ort_islem_%"],2)}</td></tr>`).join("");
+}
+Promise.all(["abd/ajanlar.json","abd/backtest.json","abd/data.json"].map(u=>fetch(u+"?t="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null))).then(([C,B,D])=>{
+  if (D){ document.getElementById("spy").innerHTML=`S&amp;P 500 (SPY) <b>$${fmt(D.spy.p)}</b> ${pct(D.spy.d1,2)} ${D.spy.ust200?'<span class="pill up">200g ort. üstü</span>':'<span class="pill down">200g ort. altı</span>'}`;
+    document.getElementById("tabH").innerHTML=`<tr><th>Hisse</th><th>Fiyat</th><th>Gün</th><th>SPY'dan güç (20g)</th><th>RSI</th><th>12-1 ay mom.</th><th>Trend</th></tr>`+
+      D.hisseler.slice(0,25).map(h=>`<tr><td><b>${esc(h.s)}</b></td><td>$${fmt(h.p)}</td><td>${pct(h.d1,2)}</td><td>${pct(h.rs20)}</td><td>${fmt(h.rsi,0)}</td><td>${pct(h.mom)}</td><td>${h.trend?"📈":"–"}</td></tr>`).join(""); }
+  if (C){ document.getElementById("canliT").textContent=`başlangıç ${C.baslangic} · son ABD seansı ${C.son_gun}`;
+    egriCiz(document.getElementById("egriCanli"), C.ajanlar); document.getElementById("tabCanli").innerHTML=tablo(C.ajanlar,true);
+    document.getElementById("ajanlar").innerHTML=Object.entries(C.ajanlar).map(([k,a])=>`<div class="card ajan" style="border-top:3px solid ${RENK[k]}">
+      <h3>${esc(a.ad)}</h3><div class="sub" style="font-size:12px">${esc(a.aciklama)}</div>
+      <div style="display:flex;justify-content:space-between;align-items:end;margin:8px 0"><span class="big">$${fmt(a.ozet.deger,0)}</span><span>${pct(a.ozet["getiri_%"])}</span></div>
+      ${a.pozlar.length?`<table><tr><th>Elinde</th><th>Giriş</th><th>Şimdi</th><th>K/Z</th><th>Stop</th></tr>${a.pozlar.map(p=>`<tr><td><b>${esc(p.sym)}</b>${p.sat?' <span class="pill" title="'+esc(p.sat)+'">yarın sat</span>':""}</td><td>$${fmt(p.giris)}</td><td>$${fmt(p.fiyat)}</td><td>${pct(p["kz_%"])}</td><td>${p.stop?"$"+fmt(p.stop):"–"}</td></tr>`).join("")}</table>`:`<div class="sub">Şu an nakitte.</div>`}
+      ${a.bekleyen.length?`<div style="font-size:12px;margin-top:6px">⏳ Yarın açılışta alacak: <b>${a.bekleyen.map(esc).join(", ")}</b></div>`:""}
+      <details><summary>Son işlemler (${a.islemler.length})</summary>${a.islemler.slice().reverse().slice(0,15).map(t=>`<div style="font-size:12px">${esc(t.cikis_t)} <b>${esc(t.sym)}</b> $${fmt(t.giris)} → $${fmt(t.cikis)} ${pct(t.net,2)} <span class="sub">${esc(t.neden)}</span></div>`).join("")||'<div class="sub" style="font-size:12px">Henüz kapanan işlem yok.</div>'}</details></div>`).join(""); }
+  if (B){ document.getElementById("btT").textContent=`${B.bas} → ${B.guncel}`; egriCiz(document.getElementById("egriBt"), B.ajanlar); document.getElementById("tabBt").innerHTML=tablo(B.ajanlar,false); }
+});
+</script>
+</body></html>

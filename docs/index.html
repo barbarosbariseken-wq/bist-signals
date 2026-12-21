@@ -2638,7 +2638,7 @@ function loadUserState(u){
   TS = Object.assign({}, TS_DEF, {journal:[]});
   try { const r = localStorage.getItem(HKEY); if (r) HOLD = Object.assign(HOLD, JSON.parse(r)); } catch(e) {}
   try { const r = localStorage.getItem(TS_KEY); if (r) TS = Object.assign(TS, JSON.parse(r)); } catch(e) {}
-  $("who").innerHTML = `👤 ${esc(u)} <span id="cloud" class="sub"></span>${OWNERS.includes(u)?` · <a href="#" id="popset" title="Hisse durumu değişince ve güçlü fırsatta ekranda uyarı + ses">🔔 Uyarılar</a>`:""} · <a href="#" id="logout">Çıkış</a>`;
+  $("who").innerHTML = `👤 ${esc(u)} <span id="cloud" class="sub"></span> · <a href="abd.html" title="S&P 500'de sanal al-sat yapan robotlar">🇺🇸 ABD robotları</a>${OWNERS.includes(u)?` · <a href="#" id="popset" title="Hisse durumu değişince ve güçlü fırsatta ekranda uyarı + ses">🔔 Uyarılar</a>`:""} · <a href="#" id="logout">Çıkış</a>`;
   if ($("popset")) $("popset").onclick = e => { e.preventDefault(); popAyar(); };
   if (OWNERS.includes(u)) setTimeout(()=>{ try { popBaslat(); } catch(_){} }, 0);   // uyarı kodu sayfanın sonunda yükleniyor
   $("logout").onclick = async e => { e.preventDefault(); if (SB_TOK) { try { await rpc("bist_cikis", {p_token:SB_TOK}); } catch(_) {} }
