@@ -1389,51 +1389,50 @@ _OZEL = {}
 
 
 def ozel_kontrol(hold, data, q_all):
-    """⭐ Özel takip hissesi: (1) destek/direnç kırılımı (sitenin S/R seviyeleri, ±%0,5 onay), (2) gün içi ±%4 / ±%7 hareket,
-    (3) 20 sn'lik hacim patlaması (son 20 dk ortalamasının 4×'i ve en az 0,3 mn TL), (4) tavan / taban. Her olay günde bir kez."""
+    """⭐ Sessiz özel takip (docs/ozel_takip.json): mesaj ATMAZ, Canlı'ya koymaz. Sadece ALIM için yeterli şart oluşunca bir kez önerir:
+    (1) ana direnç (sitenin S/R'si) %0,5–4 üstünde kırıldı (testte direnç kırılımı +%0,6/3 gün, %43 sahte),
+    (2) hacim temposu güçlü (son 20 dk, günün önceki ortalamasının ≥1,5×'i),
+    (3) piyasadan güçlü (20 günlük değişim BIST 100'ün üstünde: testte işe yarayan tek alım kuralı),
+    (4) kovalanmıyor (bugün < %7) ve saat 10:15–17:30. Günde en fazla bir öneri; karneye yazılır."""
     t_ = now(); mins = t_.hour * 60 + t_.minute; gun = str(t_.date())
-    if not (10 * 60 <= mins <= 18 * 60):
+    if not (10 * 60 + 15 <= mins <= 17 * 60 + 30) or hedef_sessiz(hold):
         return
     by = {x["s"]: x for x in data.get("stocks", [])}
+    xu20 = (((data.get("piyasa") or {}).get("endeks") or {}).get("d20")) or 0
     for sym in ozel_liste():
         g = q_all.get(sym) or {}
         p, chg, v = g.get("c"), g.get("chg"), g.get("v") or 0
         if not p or chg is None:
             continue
-        O = _OZEL.setdefault(sym, {"gun": gun, "olay": set(), "iz": []})
+        O = _OZEL.setdefault(sym, {"gun": gun, "oneri": False, "iz": []})
         if O["gun"] != gun:
-            O.update(gun=gun, olay=set(), iz=[])
-        O["iz"] = [z for z in O["iz"] if time.time() - z[0] < 1500] + [(time.time(), p, v)]
-        sr = (by.get(sym) or {}).get("sr") or {}
-        msg = []
-        for k, ad, yon in (("R", "DİRENCİ", 1), ("R2", "2. DİRENCİ", 1), ("S", "DESTEĞİ", -1), ("S2", "2. DESTEĞİ", -1)):
-            f = (sr.get(k) or {}).get("f")
-            if not f:
-                continue
-            if yon > 0 and p >= f * 1.005 and ("k" + k) not in O["olay"]:
-                O["olay"].add("k" + k); msg.append(f"🚀 {ad} KIRDI: {f:.2f} üstünde ({p:.2f})")
-            if yon < 0 and p <= f * 0.995 and ("k" + k) not in O["olay"]:
-                O["olay"].add("k" + k); msg.append(f"🔻 {ad} KAYBETTİ: {f:.2f} altında ({p:.2f})")
-        for e in (4, 7):
-            if chg >= e and f"u{e}" not in O["olay"]:
-                O["olay"].add(f"u{e}"); msg.append(f"📈 günlük %{chg:+.1f}")
-            if chg <= -e and f"d{e}" not in O["olay"]:
-                O["olay"].add(f"d{e}"); msg.append(f"📉 günlük %{chg:+.1f}")
-        if abs(chg) >= 9.3 and "tt" not in O["olay"]:
-            O["olay"].add("tt"); msg.append("🔒 TAVANDA" if chg > 0 else "🔒 TABANDA")
-        iz = O["iz"]
-        if len(iz) >= 10:
-            dv = [(iz[i][2] - iz[i - 1][2]) for i in range(1, len(iz)) if iz[i][2] >= iz[i - 1][2]]
-            if len(dv) >= 8:
-                son, ort = dv[-1], (sum(dv[:-1]) / len(dv[:-1]) or 1)
-                if son >= 4 * ort and son * p >= 3e5 and time.time() - O.get("hac_t", 0) > 900:
-                    O["hac_t"] = time.time(); yon_ = "yukarı" if iz[-1][1] >= iz[-2][1] else "aşağı"
-                    msg.append(f"⚡ HACİM PATLAMASI ({son * p / 1e6:.1f} mn TL, ortalamanın {son / ort:.0f}×'i, fiyat {yon_})")
-        if msg:
-            say(f"⭐ {sym} ÖZEL TAKİP · {p:.2f} TL (%{chg:+.2f})\n" + "\n".join("• " + m for m in msg)
-                + f"\nSeviyeler: destek {(sr.get('S') or {}).get('f', 0):.2f} / {(sr.get('S2') or {}).get('f', 0):.2f} · direnç {(sr.get('R') or {}).get('f', 0):.2f} / {(sr.get('R2') or {}).get('f', 0):.2f}. Yatırım tavsiyesi değil.")
-            hold.setdefault("gorus_log", []).append({"t": int(time.time()), "gun": gun, "sym": sym, "tur": "ozel", "karar": msg[0][:30], "p": round(p, 4)})
-            KIRLI[0] = True
+            O.update(gun=gun, oneri=False, iz=[])
+        O["iz"] = [z for z in O["iz"] if time.time() - z[0] < 3 * 3600] + [(time.time(), p, v)]
+        if O["oneri"] or any(h["sym"] == sym for h in hold.get("hisseler", [])):
+            continue
+        x = by.get(sym) or {}
+        R = ((x.get("sr") or {}).get("R") or {}).get("f")
+        if not R or not (R * 1.005 <= p <= R * 1.04) or chg >= 7:
+            continue
+        iz = O["iz"]; son = [z for z in iz if time.time() - z[0] <= 1200]; once = [z for z in iz if time.time() - z[0] > 1200]
+        if len(son) < 3 or len(once) < 3:
+            continue
+        tempo_son = (son[-1][2] - son[0][2]) / max(1, son[-1][0] - son[0][0])
+        tempo_once = (once[-1][2] - once[0][2]) / max(1, once[-1][0] - once[0][0])
+        if tempo_once <= 0 or tempo_son < 1.5 * tempo_once:
+            continue
+        g20 = (x.get("d20") or 0) + chg
+        if g20 <= xu20:
+            continue
+        O["oneri"] = True
+        sr = x.get("sr") or {}
+        R2 = (sr.get("R2") or {}).get("f")
+        say(f"⭐🟢 {sym} ALINABİLİR (sessiz takipteki hissen): {p:.2f} TL (%{chg:+.1f})\n"
+            f"• {R:.2f} direncini kırdı, hacim temposu {tempo_son / tempo_once:.1f}×\n"
+            f"• piyasadan güçlü: 20 günde %{g20:+.1f} (BIST 100 %{xu20:+.1f})\n"
+            f"Plan: stop {R * 0.98:.2f} (direncin %2 altı) · hedef {R2:.2f}" if R2 else "Plan: stop {:.2f}".format(R * 0.98))
+        hold.setdefault("gorus_log", []).append({"t": int(time.time()), "gun": gun, "sym": sym, "tur": "ozel", "karar": "al", "p": round(p, 4)})
+        KIRLI[0] = True
 
 
 def izle_listesi():
@@ -1449,7 +1448,7 @@ def izle_listesi():
             if not _IZLE.get("uyar"):
                 print("izleme listesi okunamadı (supabase_izle.sql çalıştırıldı mı?):", repr(e)[:150])
                 _IZLE["uyar"] = True
-    return list(dict.fromkeys(list(_IZLE["liste"]) + ozel_liste()))
+    return _IZLE["liste"]
 
 
 _ROBOT = {"t": 0, "liste": []}
@@ -3102,7 +3101,7 @@ def ws_dongu(hold, data, dur):
                     son_kontrol = time.time()
                     tt_ = sorted(((k_, v_.get("chg") or 0) for k_, v_ in (_HIZLI.get("tum") or {}).items() if abs(v_.get("chg") or 0) >= 9.3), key=lambda z: -abs(z[1]))[:60]
                     _HIZLI["tt"] = {k_: c_ for k_, c_ in tt_}
-                    ist = {h_["sym"] for h_ in hold.get("hisseler", [])} | set(_DVA) | set(alt_semboller(data)[:10]) | set(_SATILAN) | set(_HIZLI["tt"]) | set(izle_listesi())
+                    ist = {h_["sym"] for h_ in hold.get("hisseler", [])} | set(_DVA) | set(alt_semboller(data)[:10]) | set(_SATILAN) | set(_HIZLI["tt"]) | set(izle_listesi()) | set(ozel_liste())
                     yeni = [s_ for s_ in ist if s_ not in abone]
                     if yeni:
                         ws.send(pk("quote_add_symbols", [qs] + ["BIST:" + s_ for s_ in yeni]))

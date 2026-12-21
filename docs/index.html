@@ -1171,7 +1171,6 @@ function otDuzelt(a){   // öğrenilmiş düzeltme puanı (oneri_takip.py): sade
   return o.oz.reduce((t,f,i)=>t + ((o.agirlik[f]||0) * (v[f]==null?0:(v[f]-o.ort[i])/o.sd[i])), 0);
 }
 let AJ = null;
-window.OZEL = []; fetch("ozel_takip.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ window.OZEL = (j&&j.liste)||[]; try{ if (tab==="canli") showCanli(); }catch(_){} }).catch(()=>{});
 let BLM = {}; fetch("benim_liste.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ BLM={}; ((j&&j.liste)||[]).forEach(x=>BLM[x.s]=x.sira); if (DATA){ try{ renderTabs(); if (tab==="liste") render(); }catch(_){} } }).catch(()=>{});
 let AZM = {}; fetch("az_lot.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ AZM={}; ((j&&j.liste)||[]).forEach(x=>AZM[x.s]=x); if (DATA){ try{ renderTabs(); if (tab==="azlot") render(); }catch(_){} } }).catch(()=>{});
 fetch("ajanlar.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ AJ=j; if (tab==="ajanlar") showAjanlar(); try{ renderHold(); }catch(_){} }).catch(()=>{});
@@ -1426,9 +1425,7 @@ function showCanli(){
   const TUM = [...(v.hisseler||[]).filter(x=>x.tutulan), ...(v.hisseler||[]).filter(x=>!x.tutulan&&x.satilan), ...(v.hisseler||[]).filter(x=>!x.tutulan&&!x.satilan).sort((a,b)=>(b.canli_skor||0)-(a.canli_skor||0))];
   // ✔ seçim: tiklenen hisseler aşağıda bu sırayla gösterilir (elindeki hisse varsayılan olarak tikli); seçim tarayıcıda saklanır
   let SEC = null; try { SEC = JSON.parse(localStorage.getItem("bist_cl_sec") || "null"); } catch(_){}
-  try { const oz = (window.OZEL||[]).map(z=>z.s), ek = JSON.parse(localStorage.getItem("bist_ozel_ek")||"[]");
-    oz.filter(z=>!ek.includes(z)).forEach(z=>{ SEC = SEC || []; if (!SEC.includes(z)) SEC.unshift(z); ek.push(z); });
-    localStorage.setItem("bist_ozel_ek", JSON.stringify(ek)); if (SEC) localStorage.setItem("bist_cl_sec", JSON.stringify(SEC)); } catch(_){}
+  try { const ek = JSON.parse(localStorage.getItem("bist_ozel_ek")||"[]"); if (ek.length && SEC){ SEC = SEC.filter(z=>!ek.includes(z)); localStorage.setItem("bist_cl_sec", JSON.stringify(SEC)); } localStorage.removeItem("bist_ozel_ek"); } catch(_){}
   if (!Array.isArray(SEC)) SEC = TUM.filter(x=>x.tutulan).map(x=>x.sym);
   // 🔁 yeni sattığın hisse bir kez otomatik tiklenir (tiki kaldırırsan geri gelmez)
   { let SE = {}; try { SE = JSON.parse(localStorage.getItem("bist_cl_sat_ek")||"{}"); } catch(_){}
@@ -1471,7 +1468,7 @@ function showCanli(){
     h += `<div class="wk" id="clk_${esc(x.sym)}" style="position:relative;padding:12px;border-color:${x.tutulan?L[1]:"var(--line)"}">
       <div data-damga="${esc(x.sym)}">${damgaHtml(x.sym)}</div>
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
-        <div><div><b style="font-size:17px">${symLink(x.sym)}</b>${(window.OZEL||[]).some(z=>z.s===x.sym)?` <span title="${esc(((window.OZEL||[]).find(z=>z.s===x.sym)||{}).not||"")}" style="font-size:11px;font-weight:800;color:#ffd166;border:1px solid #ffd16688;border-radius:6px;padding:1px 6px">⭐ ÖZEL TAKİP</span>`:""} <span data-tt="${esc(x.sym)}">${ttRozet(x.sym)}</span> ${x.tutulan?`<span class="sub">· elinde${x.lot?` ${fmt(x.lot,0)} lot`:""}</span>`:`<span class="sub">· aday${x.guven==="yuksek"?" · 🟢 testli seçim":""}</span> ${x.canli_etiket?`<b style="font-size:12.5px;color:${/🟢/.test(x.canli_etiket)?"#19e68c":/🔴/.test(x.canli_etiket)?"#ff4d6a":"#ffb547"}">${esc(x.canli_etiket)}</b>`:""}`}</div>
+        <div><div><b style="font-size:17px">${symLink(x.sym)}</b> <span data-tt="${esc(x.sym)}">${ttRozet(x.sym)}</span> ${x.tutulan?`<span class="sub">· elinde${x.lot?` ${fmt(x.lot,0)} lot`:""}</span>`:`<span class="sub">· aday${x.guven==="yuksek"?" · 🟢 testli seçim":""}</span> ${x.canli_etiket?`<b style="font-size:12.5px;color:${/🟢/.test(x.canli_etiket)?"#19e68c":/🔴/.test(x.canli_etiket)?"#ff4d6a":"#ffb547"}">${esc(x.canli_etiket)}</b>`:""}`}</div>
         <b style="color:${L[1]}">${L[0]}${x.seviye!=="cik"&&x.yakin&&x.yakin.length?` <span style="color:#ff9f43">· 🟠 ÇIK'a yakın</span>`:""}</b></div>
         ${(()=>{ const yon = (x.d1||0) > 0 ? "#19e68c" : (x.d1||0) < 0 ? "#ff4d6a" : "#e6edf6";
           window.CL_SONF = window.CL_SONF || {}; const once = window.CL_SONF[x.sym]; window.CL_SONF[x.sym] = x.p;
