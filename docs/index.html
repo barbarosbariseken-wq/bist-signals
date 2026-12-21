@@ -1239,7 +1239,13 @@ function showCanli(){
         const acilisF = x.acilis || (x.bars[0] && T(x.bars[0]) === seansBas ? x.bars[0][1] : null);
         if (acilisF) veri = [{time:seansBas, value:acilisF}, ...veri.filter(v=>v.time > seansBas)];
         veri = sirala(veri);
-        cs.setData(sirala(veri.concat(bosluk(veri[0].time, veri[veri.length-1].time))));
+        // ⏱ zaman ekseni orantılı olsun (Midas gibi): her 30 sn bir yuva; boş yuvaya son fiyat taşınır, son fiyattan sonrası 18:10'a kadar boş.
+        // (kütüphane her noktaya eşit yer verir: düzensiz aralıklı fiyat izi grafiği "kendi kendine kaydırıyordu")
+        const G = 30, son = Math.ceil(veri[veri.length-1].time / G) * G, ilk = Math.floor(veri[0].time / G) * G, izgara = [];
+        let j = 0, deger = veri[0].value;
+        for (let t = ilk; t <= son; t += G){ while (j < veri.length && veri[j].time <= t){ deger = veri[j].value; j++; } izgara.push({time:t, value:deger}); }
+        for (let t = son + G; t <= gun0 + 18*3600 + 600; t += G) izgara.push({time:t});
+        cs.setData(izgara);
       } else {
         cs = ch.addCandlestickSeries({upColor:"#19e68c", downColor:"#ff4d6a", borderVisible:false, wickUpColor:"#19e68c", wickDownColor:"#ff4d6a"});
         const mum = x.bars.map(r=>({time:T(r), open:r[1], high:r[2], low:r[3], close:r[4]}));
