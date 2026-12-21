@@ -1174,7 +1174,16 @@ function showCanli(){
       if (x.onceki) cs.createPriceLine({price:x.onceki, color:"#8594a8", lineWidth:1, lineStyle:1, axisLabelVisible:false, title:"dünkü kapanış"});
       // ⚡ devre kesici devredeyse: durma anından sağa gölge + teorik eşleşme çizgisi
       // 🌅🌇 açılış / kapanış seansı: grafik kararır, teorik eşleşme fiyatı nabız gibi atan çizgi + ortada canlı kart + geri sayım
-      if (x.muzayede){
+      if (x.muzayede && x.muzayede.tef == null){
+        // TradingView emir toplamada teorik fiyat göndermiyorsa: sahte fiyat gösterme, durumu söyle
+        const M = x.muzayede, ac = M.evre === "acilis";
+        el.style.position = "relative"; el.style.setProperty("--mzr", "rgb(133,148,168)");
+        const veil = document.createElement("div"); veil.className = "mzveil"; el.appendChild(veil);
+        const kart = document.createElement("div"); kart.className = "mzkart"; el.appendChild(kart);
+        kart.innerHTML = `<div style="font-size:12px;font-weight:700;letter-spacing:.06em;color:#8594a8">${ac?"🌅 AÇILIŞ SEANSI":"🌇 KAPANIŞ SEANSI"} · ${M.asama==="toplama"?"emir toplama":"eşleşme oldu"}</div>
+          <div style="font-size:15px;font-weight:700;margin-top:6px">⏳ Teorik eşleşme verisi gelmiyor</div>
+          <div class="sub" style="font-size:12px;margin-top:4px;max-width:260px">TradingView bu sırada fiyatı ${ac?"dünkü kapanışta":"18:00 fiyatında"} tutuyor. ${ac?"Açılış fiyatı 10:00'da":"Kapanış fiyatı 18:05'ten sonra"} gelir. Teorik fiyatı aracı kurumunun ekranından izle.</div>`;
+      } else if (x.muzayede){
         const M = x.muzayede, ac = M.evre === "acilis", alti = M.tef <= M.stop;
         const renk = alti ? "255,77,106" : "25,230,140";
         el.style.position = "relative"; el.style.setProperty("--mzr", `rgb(${renk})`);
@@ -1233,7 +1242,7 @@ function showCanli(){
         const pz = x.p || (x.bars.length ? x.bars[x.bars.length-1][4] : 0);
         kisa.forEach(z=>cs.createPriceLine({price:z.f, color: z.f > pz ? "#ffb547aa" : "#a78bfaaa", lineWidth:1, lineStyle:1, axisLabelVisible:true, title: z.f > pz ? "kısa direnç" : "kısa destek"}));
         // çizgiler ekranda kalsın: fiyatın ±%6'sındaki seviyeler grafiğin ölçeğine dahil edilir
-        const tum = [...kisa.map(z=>z.f), ...(sr ? [sr.R, sr.S].filter(Boolean).map(z=>z.f) : [])].filter(v=>pz && Math.abs(v/pz-1) <= 0.06).concat(x.muzayede ? [x.muzayede.tef, x.muzayede.stop] : []);
+        const tum = [...kisa.map(z=>z.f), ...(sr ? [sr.R, sr.S].filter(Boolean).map(z=>z.f) : [])].filter(v=>pz && Math.abs(v/pz-1) <= 0.06).concat(x.muzayede && x.muzayede.tef != null ? [x.muzayede.tef, x.muzayede.stop] : []);
         if (tum.length) cs.applyOptions({autoscaleInfoProvider: orig => { const r = orig(); if (!r) return r;
           return {priceRange:{minValue: Math.min(r.priceRange.minValue, ...tum), maxValue: Math.max(r.priceRange.maxValue, ...tum)}, margins: r.margins}; }});
         const uz = (z, ad) => z ? `${ad} <b>${fmt(z.f)}</b> <span class="sub">(${pct((z.f/pz-1)*100,1)}, ${z.g}× test)</span>` : "";

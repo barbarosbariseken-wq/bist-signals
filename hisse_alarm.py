@@ -634,12 +634,22 @@ def check_alerts(hold, data, state):
             m_ = MZ.get(sym)
             if not m_ or m_.get("evre") != EVRE or m_.get("gun") != today:
                 m_ = MZ[sym] = {"evre": EVRE, "gun": today, "t0": time.time(), "ref": ref, "taraf": None}
-            m_.update({"tef": g["c"], "stop": st_, "asama": ASAMA})
+            # TradingView tarayıcısı emir toplamada teorik fiyatı göndermeyebiliyor (21.12.2026 açılışında fiyat dünkü kapanışta dondu):
+            # referansla birebir aynıysa "veri yok" sayılır — sahte "teorik eşleşme" gösterilmez, mesaj atılmaz
+            if abs(g["c"] - ref) < 1e-9 and not m_.get("veri"):
+                m_.update({"tef": None, "stop": st_, "asama": ASAMA})
+                lvl = prev.get("lvl") or "tut"
+                mz_on, mz_end, mz_prev = True, len(msgs), copy.deepcopy(prev)
+                continue_mz = False
+            else:
+                m_["veri"] = True
+                continue_mz = True
+            m_.update({"tef": g["c"] if continue_mz else None, "stop": st_, "asama": ASAMA})
             # günlük herkese açık: fiyat yazılmaz (lisanslı gerçek zamanlı veri), sadece TEF'in referanstan farklı gelip gelmediği
             print(f"[{now().strftime('%H:%M:%S')}] {EVRE}/{ASAMA} {sym}: TEF {'referanstan FARKLI (canlı geliyor)' if abs(g['c'] - ref) > 1e-9 else 'referansla AYNI (gelmiyor olabilir)'}", flush=True)
-            yeni = "alti" if g["c"] <= st_ else "ustu"
+            yeni = ("alti" if g["c"] <= st_ else "ustu") if continue_mz else m_["taraf"]
             ad, ad_k = ("AÇILIŞ", "açılış") if EVRE == "acilis" else ("KAPANIŞ", "kapanış")
-            if ASAMA == "toplama" and yeni != m_["taraf"]:
+            if continue_mz and ASAMA == "toplama" and yeni != m_["taraf"]:
                 if m_["taraf"] is None and yeni == "alti":
                     msgs.append(f"{'🌅' if EVRE == 'acilis' else '🌇'} {sym} {ad} SEANSI: teorik eşleşme {g['c']:.2f} (%{(g['c'] / ref - 1) * 100:+.1f}) stopun ({st_:.2f}) ALTINDA.\n"
                                 f"Böyle kalırsa {'stopun altında açılır' if EVRE == 'acilis' else 'stopun altında kapanır'}. Emir toplama {'09:55' if EVRE == 'acilis' else '18:05'}'e kadar sürüyor; "
