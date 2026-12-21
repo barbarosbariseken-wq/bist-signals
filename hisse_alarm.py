@@ -1236,6 +1236,9 @@ def devre_kontrol(sym, g, intraday):
     d = DK.get(sym)
     son_degisim = max((x[0] for x, y in zip(h[1:], h[:-1]) if x[2] != y[2]), default=h[0][0])
     durdu = t - son_degisim >= DK_DONMA and len(h) >= 4
+    if d and d.get("aktif") and t > (d.get("bitis") or d["t0"] + 1020) + 180:
+        d["aktif"] = False                                       # beklenen süreden çok uzun: gerçek durma değildi (sığ işlem), sessizce kapat
+        return None
     if d and d.get("aktif"):
         if not durdu:                                            # hacim yeniden akıyor: eşleşme oldu, işlem devam
             d["aktif"] = False
@@ -1249,18 +1252,24 @@ def devre_kontrol(sym, g, intraday):
     fiyatlar = [x[1] for x in h]
     # izleme yeni başladıysa (20 dk geçmiş yok) ya da hareket daha önce olduysa: günün en yüksek/düşüğü ve son 30 dk'lık
     # gerçek zamanlı mumlar da referans alınır; bu durumda yanlış alarm olmasın diye donma süresi 2 dk aranır
-    ek = [v for v in (g.get("h"), g.get("l")) if v]
-    for b_, v_ in (LIVE_BARS.get(sym) or {}).items():
-        if t - b_ <= 1800:
-            ek += [v_[1], v_[2]]
-    if ek and t - son_degisim >= 120:
-        fiyatlar = fiyatlar + ek
+    # izleme yeni başladıysa (20 dk geçmiş yok): son 20 dk'lık gerçek zamanlı 5 dk mumlar da referans (günün en yüksek/düşüğü DEĞİL:
+    # saatler önceki dip/tepe yanlış alarm veriyordu — SANFM 21.12: 15:00 dibi 6,01'e göre 16:15'te "yukarı devre kesti" sanıldı)
+    if h[0][0] > t - 900:
+        for b_, v_ in (LIVE_BARS.get(sym) or {}).items():
+            if t - b_ <= 1200:
+                fiyatlar = fiyatlar + [v_[1], v_[2]]
     yuk, dus = (g["c"] / min(fiyatlar) - 1) * 100, (g["c"] / max(fiyatlar) - 1) * 100
-    if yuk >= DK_ESIK:
+    tepede = g["c"] >= max(fiyatlar) * 0.998            # devre kesici harekette son fiyat, hareketin ucunda donar
+    dipte = g["c"] <= min(fiyatlar) * 1.002
+    if yuk >= DK_ESIK and tepede:
         yon, ref = "yukari", min(fiyatlar)
-    elif dus <= -DK_ESIK:
+    elif dus <= -DK_ESIK and dipte:
         yon, ref = "asagi", max(fiyatlar)
     else:
+        return None
+    # durmadan önce işlem canlı mıydı? (sığ hissede 1–2 dk işlem olmaması normaldir: son 5 dk'da en az 3 hacim değişimi aranır)
+    once = [x for x in h if son_degisim - 300 <= x[0] <= son_degisim]
+    if sum(1 for x, y in zip(once[1:], once[:-1]) if x[2] != y[2]) < 3:
         return None
     # ⏱ tahmini süre (pazara göre; BIST: Yıldız Pazar 5 dk emir toplama + 2 dk eşleştirme, Ana/Alt Pazar 15 + 2 dk).
     # Pazar bilgisi veride yok: günlük hacmi büyük (≥ 100 mn TL) hisseler Yıldız sayılır. Gerçek bitiş: hacim yeniden akınca.
