@@ -19,6 +19,7 @@ import time
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import re
 import requests
 from cryptography.fernet import Fernet, InvalidToken
 
@@ -229,7 +230,15 @@ def log_trade(hold, h, exit_price, nasil, lot=None):
     hold.setdefault("islemler", []).append(t)
     hold["islemler"] = hold["islemler"][-200:]
     satilan_ekle(hold, t["sym"], t["satis"], t["satis_tarih"])
+    t["satis_saat"] = now().strftime("%H:%M")
+    isaret_ekle(hold, t["sym"], "sat", t["satis"], t.get("lot"))
     return t
+
+
+def isaret_ekle(hold, sym, tip, p, lot, saat=None):
+    """Canlı grafikte gösterilecek alış/satış işareti (bugünün)."""
+    hold.setdefault("isaret", []).append({"sym": sym, "tip": tip, "p": round(p, 4), "lot": lot, "gun": str(now().date()), "saat": saat or now().strftime("%H:%M")})
+    hold["isaret"] = hold["isaret"][-60:]
 
 
 BOT_ADI = "BistIstanbulSinyal_bot"
@@ -339,6 +348,10 @@ def run_command(text, hold, data, state, by):
         parts = text.split("_")
         cmd0 = "/hedef" if text.startswith("/start hedef_") else "/stop"
         text = f"{cmd0} {int(parts[2]) / 100 if len(parts) > 2 and parts[2].isdigit() else ''}".strip()
+    elif text.startswith("/start isl_"):                                        # grafikten: isl_a|s_SYM_kurus_lot_HHMM
+        p_ = text.split("_")
+        if len(p_) >= 6 and p_[3].isdigit():
+            text = f"/islem {p_[1]} {p_[2]} {int(p_[3]) / 100} {p_[4]} {p_[5][:2]}:{p_[5][2:4]}"
     elif text.startswith("/start ekle_"):                                       # siteden: ekle_SYM_kurus_lot
         parts = text.split("_")
         text = f"/ekle {parts[1]} {int(parts[2]) / 100 if len(parts) > 2 and parts[2].isdigit() else '-'} {parts[3] if len(parts) > 3 else ''}".strip()
@@ -372,6 +385,7 @@ def run_command(text, hold, data, state, by):
         stop0, tgt = plan_for(by.get(sym), price)
         hold["hisseler"] = [{"sym": sym, "cost": round(price, 4), "date": str(now().date()), "stop": stop0, "target": tgt, "peak": round(price, 4)}]
         state.pop(hk(sym), None)
+        isaret_ekle(hold, sym, "al", price, None)
         say(f"✅ Tamam, artık {sym} hissesini izliyorum" + (f" ({', '.join(kayit)} karnene işlendi)" if kayit else "") +
             f".\nMaliyet {price:.2f} · başlangıç stopu {stop0:.2f} · hedef 1 {tgt:.2f}{lot_text(hold, price, stop0)}\n"
             "Stop fiyat yükseldikçe yukarı taşınır. Maliyet farklıysa: /maliyet 167,50 · tarih farklıysa: /tarih 16.12")
@@ -438,6 +452,7 @@ def run_command(text, hold, data, state, by):
         hold["hisseler"].append({"sym": sym, "cost": round(price, 4), "date": str(now().date()), "stop": stop0,
                                  "target": tgt, "peak": round(price, 4), "lot": lot or None})
         state.pop(hk(sym), None)
+        isaret_ekle(hold, sym, "al", price, lot or None)
         say(f"➕ {sym} portföye eklendi: maliyet {price:.2f}" + (f" · {lot} lot (≈{lot * price:,.0f} TL)".replace(",", ".") if lot else "")
             + f" · başlangıç stopu {stop0:.2f} · hedef 1 {tgt:.2f}. Stop fiyatla yukarı taşınacak. İzlenenler: "
             + ", ".join(h["sym"] for h in hold["hisseler"]))
@@ -488,6 +503,44 @@ def run_command(text, hold, data, state, by):
                 f"🔁 {sym_}'i {SATILAN_GUN} işlem günü izliyorum: yeniden alım için koşullar oluşursa sitede ve burada haber veririm.")
         else:
             say(f"❓ {sym_} için kayıtlı satış bulamadım.")
+    elif cmd == "/islem" and len(parts) >= 5:                # /islem a|s SYM fiyat lot [HH:MM] — grafikteki noktadan alış/satış
+        tip, sym, fiyat = parts[1].lower(), parts[2].upper(), num(parts[3])
+        lot = int(num(parts[4].replace(".", "")) or 0)
+        saat = parts[5] if len(parts) > 5 and re.match(r"^\d\d:\d\d$", parts[5]) else now().strftime("%H:%M")
+        if not fiyat or lot <= 0:
+            say("❓ Fiyat ya da lot okunamadı."); return
+        if tip == "s":
+            h = next((h for h in hold["hisseler"] if h["sym"] == sym), None)
+            if not h:
+                say(f"❓ {sym} elinde görünmüyor."); return
+            lot_s = min(lot, h.get("lot") or lot)
+            t = log_trade(hold, h, fiyat, "satış", lot=lot_s)
+            t["satis_saat"] = saat
+            if h.get("lot") and lot_s < h["lot"]:
+                h["lot"] -= lot_s
+                kalan = f"Kalan {h['lot']} lot izlenmeye devam."
+            else:
+                hold["hisseler"] = [z for z in hold["hisseler"] if z is not h]
+                kalan = "Hissenin tamamı satıldı; 10 işlem günü yeniden alım için izliyorum."
+            hold["isaret"][-1]["saat"] = saat
+            tlz = f"{lot_s * (fiyat - t['alis']):+,.0f}".replace(",", ".")
+            say(f"🔴 {sym} {saat}'te {fiyat:.2f}'den {lot_s} lot SATIŞ kaydedildi (net %{t['net']:+.1f}, ≈ {tlz} TL). " + kalan
+                + " Grafikte işaretlendi.")
+        else:
+            ex = next((h for h in hold["hisseler"] if h["sym"] == sym), None)
+            if ex and ex.get("lot"):
+                ex["cost"] = round((ex["cost"] * ex["lot"] + fiyat * lot) / (ex["lot"] + lot), 4)
+                ex["lot"] += lot
+                msg = f"ortalama maliyet {ex['cost']:.2f} · toplam {ex['lot']} lot"
+            else:
+                stop_, tgt = plan_for(by.get(sym), fiyat)
+                hold["hisseler"].append({"sym": sym, "cost": round(fiyat, 4), "date": str(now().date()), "saat": saat, "stop": stop_,
+                                         "target": tgt, "peak": round(fiyat, 4), "lot": lot})
+                state.pop(hk(sym), None)
+                msg = f"başlangıç stopu {stop_:.2f} · hedef {tgt:.2f} · stopta en fazla ≈ {lot * (fiyat - stop_):,.0f} TL kayıp".replace(",", ".")
+            hold["satilan"] = [z for z in hold.get("satilan", []) if z["sym"] != sym]
+            isaret_ekle(hold, sym, "al", fiyat, lot, saat)
+            say(f"🟢 {sym} {saat}'te {fiyat:.2f}'den {lot} lot ALIŞ kaydedildi: {msg}. Grafikte işaretlendi.")
     elif cmd == "/gunhedef" and len(parts) >= 2:
         v = num(parts[1].replace(".", ""))
         if v and v > 0:
@@ -1582,6 +1635,8 @@ def canli_yaz(hold, data):
                     "stop_neden": ("bugünkü seviye: açılış - günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k["stop_neden"]), "cik": k["cik"][:3], "kar": k["kar"][:3],
                     "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "yakin": k.get("yakin", [])[:4], "gorus": (ajan_gorus(sym, last, k.get("bugun_stop") or k["stop"], [b_ for b_ in bars if b_[0] >= bugun_ts], base, prev, yakin=bool(k.get("yakin")), seviye=k["seviye"]) if h and k["seviye"] != "cik" else None), "cost": h.get("cost") if h else None,
                     "lot": h.get("lot") if h else None, "target": h.get("target") if h else None,
+                    "isaret": [[int(datetime.fromisoformat(f"{z['gun']}T{z['saat']}:00").replace(tzinfo=TZ).timestamp()), z["tip"], z["p"], z.get("lot")]
+                               for z in hold.get("isaret", []) if z["sym"] == sym and z["gun"] == bar_day],
                     "alim": None if h else _guvenli(alim_gorus, sym, last, (cand or {}).get("stop"), (cand or {}).get("hedef"), base,
                                                        [b_ for b_ in bars if b_[0] >= bugun_ts], prev, k, cs_, data.get("piyasa"), hold)})
     # 💵 günlük kazanç hedefi: bugünkü kâr/zarar (elindeki + bugün kapattıkların); hedefe gelince bir kez Telegram
