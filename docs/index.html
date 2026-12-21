@@ -1277,6 +1277,17 @@ function kuyrukPanel(Q){
     let e = k.querySelector(".kuyrukSatir"); if (!e){ e = document.createElement("div"); e.className = "kuyrukSatir"; e.style.cssText = "font-size:11.5px;margin-top:2px;font-weight:700"; k.appendChild(e); }
     e.style.color = q[0]==="tavan" ? "#19e68c" : "#ff4d6a"; e.textContent = `🔒 ${q[0]}da ${q[2]!=null?tl(q[2]):"–"} lot bekliyor`; });
 }
+// 🔁 seri tavan adayları (bugün tavandakiler, ertesi gün tavan ihtimali: tavan_seri_test)
+function seriPanel(L){
+  const K = $("karne"); if (!K) return;
+  let el = document.getElementById("seriPanel");
+  if (!el){ el = document.createElement("div"); el.id = "seriPanel"; K.parentNode.insertBefore(el, K); }
+  el.style.display = (tab === "canli" && L && L.length) ? "block" : "none";
+  if (!L || !L.length) return;
+  el.innerHTML = `<div style="margin:4px 0 10px;padding:10px;border-radius:12px;background:#0d1a14;border:1px solid #19e68c55;font-size:12.5px">
+    <b>🔁 Seri tavan adayları</b> <span class="sub" style="font-size:11px">(bugün tavanda · testte ertesi gün tekrar tavan olma oranı; kilitli + düşük hacim = "çaktırmadan" gidenler)</span>
+    ${L.slice(0,10).map(z=>`<div style="margin-top:3px">${z[4]>=45?"⭐":"•"} <a href="#" onclick="openChart('${esc(z[0])}');return false"><b>${esc(z[0])}</b></a> ${fmt(z[6])} · ${z[1]}. gün tavan · ${z[2]?"🔒 kilitli":"açıldı"} · hacim ${esc(z[3])} → yarın tavan <b style="color:${z[4]>=45?"#19e68c":"#ffb547"}">%${fmt(z[4],0)}</b> <span class="sub">(açılış ort. ${pct(z[5],1)})</span></div>`).join("")}</div>`;
+}
 // ⚡🔻 şu an aşağı devre kesicide olan hisseler (tüm BIST): durma fiyatı, düşüş ve teorik eşleşme yönü
 function devrePanel(L){
   const K = $("karne"); if (!K) return;
@@ -1315,6 +1326,7 @@ async function anlikCek(){
     try { devrePanel(v.devre || []); } catch(_){}
     try { kuyrukPanel(v.kuyruk || {}); } catch(_){}
     window.ANLIK_F = v.f || {}; if (v.tt) window.TTM = v.tt;
+    try { seriPanel(v.seri || []); } catch(_){}
     try { ttGuncelle(); } catch(_){}
     if (tab !== "canli"){ Object.entries(v.f||{}).forEach(([sym,a])=>{ const pk = document.querySelector(`#pops .pop[data-et="durum:${sym}"] .pb > b`); if (pk && a[0]) pk.textContent = `${fmt(a[0])} TL`; }); return; }
     const tNow = Math.floor(v.t) + 3*3600;
@@ -2152,6 +2164,14 @@ function renderPortfoy(){
         <button class="ghost pfHedef" data-s="${esc(x.sym)}">🎯</button>
         <button class="ghost" onclick="openChart('${esc(x.sym)}')">📈</button></div></div>`; }).join("");
   el.innerHTML = `<div class="row2"><h3>💼 Portföyüm</h3><span class="sub" style="font-size:12px">${fmt(top,0)} TL · <b class="${kz>=0?"up":"down"}">${kz>=0?"+":"−"}${fmt(Math.abs(kz),0)} TL</b></span></div>
+    ${(()=>{ const gk = typeof cv.gun_kz === "number" ? cv.gun_kz : null, gh = cv.gun_hedef || 2500;
+      if (gk == null || gk > -gh) return "";
+      return `<div style="margin:8px 0 12px;padding:14px;border-radius:16px;text-align:center;background:radial-gradient(circle at 50% 0%,#ff4d6a44,#2a0b12);border:2px solid #ff4d6a">
+        <div style="font-size:40px;line-height:1">🛑</div>
+        <div style="font-size:18px;font-weight:900;margin-top:4px">BUGÜN SENİN GÜNÜN DEĞİL</div>
+        <div style="font-size:15px;margin:2px 0 6px"><b class="down">−${fmt(Math.abs(gk),0)} TL</b> · sınır −${fmt(gh,0)} TL</div>
+        <div style="font-size:13.5px;font-weight:800;color:#ffd166">Yeni işlem yok. Kaybı kovalama, stopu gevşetme, lot büyütme.</div>
+        <div class="sub" style="font-size:11.5px;margin-top:6px">Elindekilerde sistem ÇIK diyorsa çık, TUT diyorsa stopla bırak. Alım uyarıları bugün susturuldu; yarın sıfırdan.</div></div>`; })()}
     ${(()=>{ const gk = typeof cv.gun_kz === "number" ? cv.gun_kz : null, gh = cv.gun_hedef || 2500;
       if (gk == null || gk < gh) return "";
       const el_ = hs.filter(x=>x.lot), t = new Date(Date.now()+3*36e5).toISOString().slice(11,16).replace(":","");

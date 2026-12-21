@@ -1613,10 +1613,11 @@ def gorus_ozet_metin(A):
           ("alim", "al"): "🛒 'Bugün alırdım'", ("alim", "alma"): "🚫 'Bugün almazdım'", ("alim", "kararsiz"): "🤔 'Az lotla/beklerdim'",
           ("dip", "al"): "🎣 'Dipten dönüyor' (sattıkların)", ("dip_genel", "al"): "🎣 'Sert düşüşten dönüyor' (tüm hisseler)",
           ("zirve", "sat"): "🔺 'Zirveden dönüyor' (elindeki)", ("kalkis", "al"): "🚀 'Tabandan güçlü kalkış'",
-          ("devre", "al"): "🟢⚡ 'Devre sonrası yukarı eşleşti'", ("sr", "kirilim"): "🧱🚀 'Direnci kırıyor'", ("sr", "destek"): "🧱🎯 'Desteğe çekildi'"}
+          ("devre", "al"): "🟢⚡ 'Devre sonrası yukarı eşleşti'", ("sr", "kirilim"): "🧱🚀 'Direnci kırıyor'", ("sr", "destek"): "🧱🎯 'Desteğe çekildi'",
+          ("seri", "aday"): "🔁 'Seri tavan adayı'", ("seri", "sabah"): "🚀🔁 'Dün tavan, bugün de güçlü açtı'"}
     by = {(g["tur"], g["karar"]): g for g in A["gruplar"]}
     sat = [f"🧪 AJAN GÖRÜŞLERİ KARNESİ ({A['kayit']} görüş kaydı)"]
-    for tur in ("tut", "alim", "dip", "dip_genel", "zirve", "kalkis", "devre", "sr"):
+    for tur in ("tut", "alim", "dip", "dip_genel", "zirve", "kalkis", "devre", "sr", "seri"):
         kon = by.get((tur, "_tum"))
         for k_, isim in ad.items():
             if k_[0] != tur or k_ not in by:
@@ -1814,6 +1815,14 @@ def gece_mesaj(R):
                       f"(masrafı geçiyor, iki yılda da aynı yön)" + (f" · TAVANDA, tavanda {a['satici']:,.0f} lot satıcı var: tavandan emir gir".replace(",", ".") if a.get("tavan_al") and a.get("satici") else "") + (f"; açılıştan sonra ort. %{a['gun2']['ort']:+.2f} → açılışta sat" if a['gun2']['ort'] < 0 else ""))
     else:
         tl.append("\n✋ Bu akşam GÜVENDİĞİM aday yok: girme, nakitte kal; yarın sabah açılışta bakarız.")
+    sr_ = (_HIZLI.get("seri") or [])[:5]
+    if sr_:
+        tl.append("\n🔁 BUGÜN TAVAN KAPATANLAR (momentum; yarın tavan/tavana yakın açarsa haber veririm):")
+        for z in sr_:
+            W_ = _WS.get(z[0]) or {}
+            sat = W_.get("ask_size") if W_.get("ask") and W_.get("bid") and W_["ask"] <= W_["bid"] * 1.001 else 0
+            tl.append(f"• {z[0]} {z[6]:.2f}: {z[1]}. gün tavan · {'kilitli' if z[2] else 'açıldı'} · hacim {z[3]} → testte ertesi gün tavan %{z[4]:.0f}, açılış ort. %{(z[5] or 0):+.1f}"
+                      + (f" · tavanda {sat:,.0f} lot satıcı var".replace(",", ".") if sat else " · satıcı yok (alım zor)"))
     tl.append("Dayanak: 2 yıllık gece testi (bugünkü değişim + kapanışın gün içindeki yeri + hacim). Yatırım tavsiyesi değil, karar senin.")
     return "\n".join(tl)
 
@@ -2113,7 +2122,7 @@ def canli_yaz(hold, data):
                 for e_ in gece_["elde"]:
                     GT.append({"gun": today, "sym": e_["sym"], "tip": e_["karar"], "p": round(e_["oz"]["p"], 4), "tahmin": e_["gece"]["ort"], "yuk": e_["gece"]["yuk"]})
                 hold["gece_takip"] = GT[-600:]
-                say(gece_mesaj(gece_))
+                say(("🛑 Bugün zarar sınırına geldin: bu akşam GİRİŞ ÖNERMİYORUM, aşağıdakiler sadece bilgi.\n\n" if hold.get("gun_zarar_haber") == today else "") + gece_mesaj(gece_))
             if gece_:
                 hold["gece_son"] = dict(gece_, gun=today)
         except Exception as e:
@@ -2208,6 +2217,16 @@ def canli_yaz(hold, data):
     try:
         gun_kz = gunluk_kz(hold, data, out, today)
         hedef_g = gun_hedef_tl(hold, out, gun_kz)
+        zl_ = -hedef_g                                  # 🛑 günlük zarar sınırı = günlük hedef kadar (şimdi 2.500 TL)
+        if seans and gun_kz is not None and gun_kz <= zl_ and hold.get("gun_zarar_haber") != today:
+            hold["gun_zarar_haber"] = today
+            KIRLI[0] = True
+            el_ = [x for x in out if x["tutulan"]]
+            say(f"🛑🛑 BUGÜN SENİN GÜNÜN DEĞİL: {gun_kz:,.0f} TL (sınır −{hedef_g:,.0f})\n".replace(",", ".")
+                + "Bugün YENİ İŞLEM YOK. Kaybı kovalamak için alım yapma, stopları gevşetme, lot büyütme.\n"
+                + ("Elindekiler: " + " · ".join(f"{x['sym']} (stop {x.get('stop') or 0:.2f}, durum {x.get('seviye') or '–'})" for x in el_)
+                   + "\nSistem ÇIK diyorsa çık; TUT diyorsa stopla bırak. Yarın sıfırdan başlıyoruz." if el_ else "Elinde hisse yok: bugün bitti.")
+                + "\nAlım uyarıları bugün kapanışa kadar susturuldu. Kötü gün olur; önemli olan büyütmemek.")
         if seans and gun_kz is not None and gun_kz >= hedef_g and hold.get("gun_hedef_haber") != today:
             hold["gun_hedef_haber"] = today
             KIRLI[0] = True
@@ -2305,7 +2324,7 @@ def canli_yaz(hold, data):
         ok = sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "canli",
                                         "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gun_kz": gun_kz, "gun_detay": GUN_DETAY, "gorus_analiz": hold.get("gorus_analiz"), "hafta": hafta_, "hafta_kayit": (hold.get("hafta_kayit") or [])[-12:], "gece": (hold.get("gece_son") if (hold.get("gece_son") or {}).get("gun") == today else None),
                                                   "hedef_gece": (hold.get("hedef_gece") if (hold.get("hedef_gece") or {}).get("gun") == today else None),
-                                                  "gun_hedef": gun_hedef_tl(hold, out, gun_kz), "gun_hedef_yuzde": hold.get("gun_hedef_yuzde"), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
+                                                  "gun_hedef": gun_hedef_tl(hold, out, gun_kz), "gun_zarar": hold.get("gun_zarar_haber") == today, "gun_hedef_yuzde": hold.get("gun_hedef_yuzde"), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
                                                   "fiyatlar": {k_: v_ for k_, v_ in SON_FIYAT.items() if k_ in robot_semboller() and seans}}})
     except Exception as e:
         print("canlı yazılamadı:", repr(e)[:200])
@@ -2490,9 +2509,99 @@ HIZLI_SN = 1.0            # ⚡ anlık fiyat: saniyede bir
 _DIP = {}        # sembol → {"iz": [(t, p)], "son": t, "say": n, "gun": d, "dusus": t}
 
 
+_SERI_T = {}
+
+
+def seri_tablo():
+    if not _SERI_T.get("t") or time.time() - _SERI_T["t"] > 3600:
+        try:
+            _SERI_T["d"] = json.load(open(os.path.join("docs", "tavan_seri.json"), encoding="utf-8"))
+        except Exception:
+            _SERI_T["d"] = None
+        _SERI_T["t"] = time.time()
+    return _SERI_T.get("d")
+
+
+def seri_tavan_kontrol(hold, data, q_all):
+    """🔁 Seri tavan: tavan_seri_test (2 yıl, 7.433 tavan günü): tavan kapanışın ertesi günü %28 yine tavan, açılış ort. +%2,9 (%79 artı).
+    Kilitli (gün dibi tavanın ≤%1,5 altı) + düşük hacimli ("çaktırmadan") tavanlarda ertesi gün tavan %47–87 (seri uzadıkça artar).
+    1) Gün içi (15:00–17:58): tavandaki her hisse için seri/kilit/hacim → ertesi gün tavan ihtimali (sitede liste, ≥%45'e 16:30 sonrası bildirim).
+    2) Sabah (10:00–10:45): DÜN TAVAN kapatan hisse bugün tavan ya da tavana yakın (≥ %7) açtı/gidiyorsa → "momentum sürüyor" bildirimi."""
+    S = seri_tablo()
+    if not S:
+        return
+    t_ = now(); mins = t_.hour * 60 + t_.minute; today = str(t_.date())
+    by = {x["s"]: x for x in data.get("stocks", [])}
+    tv_ = 9.4
+    def seri_once(x):
+        sp = [v for v in (x.get("spark") or []) if v]
+        n = 0
+        for i in range(len(sp) - 1, 0, -1):
+            if sp[i] / sp[i - 1] * 100 - 100 >= tv_:
+                n += 1
+            else:
+                break
+        return n
+    TB = {(r["seri"], r["kilit"], r["hacim"]): r for r in S.get("tablo", [])}
+    SR = {r["seri"]: r for r in S.get("seri", [])}
+    durum = hold.setdefault("seri_haber", {})
+    if durum.get("gun") != today:
+        durum.clear(); durum["gun"] = today
+    if hedef_sessiz(hold):
+        return
+    # 2) sabah: dün tavan kapatanlar
+    if 10 * 60 <= mins <= 10 * 60 + 45:
+        for sym, x in by.items():
+            if (x.get("d1") or 0) < tv_ or ("s_" + sym) in durum:
+                continue
+            g = q_all.get(sym) or {}
+            if (g.get("chg") or 0) >= 7:
+                durum["s_" + sym] = 1
+                sn = seri_once(x)
+                r = SR.get(min(sn + 1, 4)) or {}
+                say(f"🚀🔁 {sym} DÜN TAVANDI, BUGÜN DE {'TAVANDA' if g['chg'] >= 9.3 else 'TAVANA YAKIN'}: %{g['chg']:+.1f} · {g['c']:.2f} TL\n"
+                    f"Momentum sürüyor: {sn} gündür tavan serisi. Testte {sn}. tavandan sonra ertesi gün tekrar tavan oranı %{(SR.get(min(sn, 4)) or {}).get('ert_tavan_%', '–')}.\n"
+                    + ("⚠️ Tavanda: satıcı yoksa alım zor; tavanı bozarsa dikkat. " if g["chg"] >= 9.3 else "Tavana yakın: tavanı kilitlerse seri sürer; tavandan uzaklaşırsa momentum zayıflıyor. ")
+                    + "Açılıştan sonra kovalamak riskli (testte tavan sonrası günlerde açılıştan kapanışa ort. geri verme var). Yatırım tavsiyesi değil.")
+                hold.setdefault("gorus_log", []).append({"t": int(time.time()), "gun": today, "sym": sym, "tur": "seri", "karar": "sabah", "p": round(g["c"], 4)})
+                KIRLI[0] = True
+    # 1) gün içi: tavandakiler
+    if 15 * 60 <= mins <= 17 * 60 + 58:
+        L = []
+        for sym, g in q_all.items():
+            if (g.get("chg") or 0) < 9.3 or not g.get("c"):
+                continue
+            x = by.get(sym) or {}
+            sn = seri_once(x) + 1
+            c0 = g["c"] / (1 + g["chg"] / 100)
+            kilit = bool(g.get("l") and g["l"] / c0 >= 1.0835)
+            hac = x.get("hacim") or 0
+            hr = (g.get("v") or 0) * g["c"] / (hac * 1e6) if hac else 1
+            hk = "dusuk" if hr < 0.7 else "normal" if hr < 2 else "yuksek"
+            r = TB.get((min(sn, 4), kilit, hk)) or SR.get(min(sn, 4)) or {}
+            P = r.get("ert_tavan_%")
+            if P is None:
+                continue
+            L.append([sym, sn, kilit, hk, P, r.get("acilis_%"), round(g["c"], 2)])
+            if P >= 45 and mins >= 16 * 60 + 30 and ("g_" + sym) not in durum:
+                durum["g_" + sym] = 1
+                W_ = _WS.get(sym) or {}
+                sat = W_.get("ask_size") if W_.get("ask") and W_.get("bid") and W_["ask"] <= W_["bid"] * 1.001 else 0
+                say(f"🔁🔒 SERİ TAVAN ADAYI: {sym} {g['c']:.2f} — {sn}. gün tavan · {'tahta KİLİTLİ (satıcı gelmedi)' if kilit else 'gün içinde açıldı'} · hacim {hk}\n"
+                    f"Testte bu tipte tavanların %{P:.0f}'i ertesi gün de tavan oldu (ertesi açılış ort. %{r.get('acilis_%', 0):+.1f}).\n"
+                    + (f"Tavanda {sat:,.0f} lot satıcı var: tavandan emir girilebilir.".replace(",", ".") if sat else "Tavanda satıcı yok: alım zor, kuyruğa girmek gerekir.")
+                    + "\nYarın açılışta tavan/tavana yakın açarsa haber vereceğim. Yatırım tavsiyesi değil.")
+                hold.setdefault("gorus_log", []).append({"t": int(time.time()), "gun": today, "sym": sym, "tur": "seri", "karar": "aday", "p": round(g["c"], 4)})
+                KIRLI[0] = True
+        L.sort(key=lambda z: -z[4])
+        _HIZLI["seri"] = L[:15]
+
+
 def hedef_sessiz(hold):
     """Günlük hedefe gelindiyse 17:50'ye kadar yeni alım uyarıları susar (o gün başka işlem yok)."""
     t_ = now()
+    if hold.get("gun_zarar_haber") == str(t_.date()):
+        return True                                       # zarar sınırı: gün boyu (akşam adayı da yok)
     return hold.get("gun_hedef_haber") == str(t_.date()) and t_.hour * 60 + t_.minute < 17 * 60 + 50
 
 
@@ -2835,6 +2944,10 @@ def bant_dongu(data, dur, hold=None):
                             genel_dip_kontrol(hold, data, q_all)
                         except Exception as e:
                             print("genel dip:", repr(e)[:120])
+                        try:
+                            seri_tavan_kontrol(hold, data, q_all)
+                        except Exception as e:
+                            print("seri tavan:", repr(e)[:120])
                 else:
                     bekle = min(120, bekle * 2)
         except Exception as e:
