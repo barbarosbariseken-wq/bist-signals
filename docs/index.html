@@ -1250,6 +1250,7 @@ function showCanli(){
           <b style="color:${rk}">🤖 Ajan görüşü: ${esc(G.metin)}</b> <span class="sub" style="font-size:11px">(ek görüş; geçerli durum kartın başındaki TUT/DİKKAT/ÇIK)</span>
           ${G.eksi.length?`<div style="margin-top:3px">${G.eksi.map(w=>`<div>➖ ${esc(w)}</div>`).join("")}</div>`:""}
           ${G.arti.length?`<div style="margin-top:3px">${G.arti.map(w=>`<div>➕ ${esc(w)}</div>`).join("")}</div>`:""}
+          ${gorusKarne("tut", G.karar)}
           <div class="sub" style="font-size:11px;margin-top:4px">Anlık duruma bakan görüş; işaretler tek tek test edilmedi. Karar senin, stop her durumda geçerli.</div></div>`; })():""}
       ${x.satilan?`<div style="margin-top:8px;padding:6px 10px;border-radius:10px;border:1px dashed #7c5cff;font-size:12.5px">🔁 <b>Sattığın hisse</b>: ${fmt(x.satilan.fiyat)}'den sattın (${esc(x.satilan.tarih.split("-").reverse().join("."))}) · şimdi ${fmt(x.p)} <b class="${(x.satilan.fark||0)<0?"down":"up"}">${pct(x.satilan.fark,1)}</b>. Yeniden alım koşulu oluşursa (🛒 Bugün alırdım) Telegram'a da yazarım.
         <a href="#" class="sub" style="margin-left:6px" onclick="const v=prompt('Satış fiyatını düzelt (ör. 6,15):','${String(x.satilan.fiyat).replace(".",",")}');if(v){const f=parseFloat(v.replace(',','.'));if(f>0)location.href='https://t.me/BistIstanbulSinyal_bot?start=satfix_${esc(x.sym)}_'+Math.round(f*100);}return false;">satış fiyatını düzelt</a></div>`:""}
@@ -1259,6 +1260,7 @@ function showCanli(){
           ${G.arti.length?`<div style="margin-top:3px">${G.arti.map(w=>`<div>➕ ${esc(w)}</div>`).join("")}</div>`:""}
           ${G.eksi.length?`<div style="margin-top:3px">${G.eksi.map(w=>`<div>➖ ${esc(w)}</div>`).join("")}</div>`:""}
           ${G.plan?`<div style="margin-top:4px"><b>${esc(G.plan)}</b></div>`:""}
+          ${gorusKarne("alim", G.karar)}
           <div class="sub" style="font-size:11px;margin-top:4px">Testte işe yarayan tek alım kuralı «piyasadan güçlü gitmek»; diğerleri zamanlama/risk uyarısı, tek tek test edilmedi. Yatırım tavsiyesi değil, karar senin.</div></div>`; })():""}
       ${why&&why.length?`<ul class="sub" style="margin:6px 0 0 16px">${why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}</div>`;
   });
@@ -1873,7 +1875,8 @@ function renderHedef(){
   h += `<div class="big">${fmt(now,0)} TL ${dun!=null?`<span style="font-size:14px;color:${dun>=0?"var(--up)":"var(--down)"}">${dun>=0?"▲ +":"▼ −"}${fmt(Math.abs(dun),0)} TL bugün</span>`:""} <span class="sub" style="font-size:13px">${v.liste?`portföy: ${esc(v.liste.join(", "))}`:v.hisse?`${esc(HOLD.sym)} ${fmt(HOLD.lot,0)} lot × ${fmt(v.p)}`:""}${v.nakit?` + nakit ${fmt(v.nakit,0)}`:""}</span></div>
     ${(()=>{ const cv = SV&&SV.canli&&SV.canli.veri; if (!cv || cv.gun_kz==null) return "";
         const gk = cv.gun_kz, gh = cv.gun_hedef || 5000, w = Math.max(0, Math.min(100, gk/gh*100)), ok = gk >= gh;
-        return `<div style="margin:6px 0 2px;font-size:13px">💵 Günlük hedef: <b class="${gk>=0?"up":"down"}">${gk>=0?"+":"−"}${fmt(Math.abs(gk),0)}</b> / ${fmt(gh,0)} TL ${ok?`<b style="color:#19e68c">🎯 GELDİN: kârı koru</b>`:`<span class="sub">(kalan ${fmt(Math.max(0,gh-gk),0)} TL)</span>`}</div>${bar(w, ok?"#19e68c":"linear-gradient(90deg,#ffb547,#19e68c)")}
+        setTimeout(gunBarBagla, 0);
+        return `<div style="margin:6px 0 2px;font-size:13px">💵 Günlük hedef: <b class="${gk>=0?"up":"down"}">${gk>=0?"+":"−"}${fmt(Math.abs(gk),0)}</b> / ${fmt(gh,0)} TL ${ok?`<b style="color:#19e68c">🎯 GELDİN: kârı koru</b>`:`<span class="sub">(kalan ${fmt(Math.max(0,gh-gk),0)} TL)</span>`}</div><div id="gunBar" style="cursor:crosshair;padding:3px 0">${bar(w, ok?"#19e68c":"linear-gradient(90deg,#ffb547,#19e68c)")}</div>
           ${(cv.gun_detay||[]).length?`<div class="sub" style="font-size:12px">${cv.gun_detay.map(d=>`${esc(d[0])} <b class="${d[1]>=0?"up":"down"}">${d[1]>=0?"+":"−"}${fmt(Math.abs(d[1]),0)}</b> <span style="font-size:11px">${esc(d[2])}</span>`).join(" · ")}</div>`:""}
           <div class="sub" style="font-size:11px">Elindeki + bugün kapattıkların (alış maliyetine göre). Hedefe gelince Telegram'a yazar (stop kilidi + varsa geçiş adayı). Değiştir: Telegram'da /gunhedef 6000</div>`; })()}
     <div class="sub">Yolun <b>%${fmt(lg,1)}</b>'i (dip ${fmt(H.dip,0)} → hedef, çarpan olarak)</div>${bar(lg,"linear-gradient(90deg,var(--accent),var(--up))")}
@@ -2523,6 +2526,39 @@ function xuCanli(v){
     const txt = `<span class="up">${g[0]}</span> yükselen / <span class="down">${g[1]}</span> düşen · ${g[2]} tavan / ${g[3]} taban <span class="sub">(canlı)</span>`;
     if (!gs){ sp.innerHTML = sp.innerHTML.replace(/<span class="up">\d+<\/span> yükselen \/ <span class="down">\d+<\/span> düşen · \d+ tavan \/ \d+ taban/, `<span class="gsCanli">${txt}</span>`); }
     else gs.innerHTML = txt; }
+}
+// 💵 günlük hedef çubuğu: üstünde gezdikçe yanda "hisse şu fiyata gelirse bugünkü kazancın şu" paneli
+function gunBarBagla(){
+  const b = document.getElementById("gunBar"); if (!b || b.dataset.bag) return; b.dataset.bag = 1;
+  let pan = document.getElementById("gunPanel");
+  if (!pan){ pan = document.createElement("div"); pan.id = "gunPanel"; pan.style.cssText = "position:fixed;z-index:60;display:none;pointer-events:none;width:240px;padding:10px 12px;border-radius:12px;background:#0d1622;border:1px solid #2a3a4a;box-shadow:0 10px 30px #000b;font-size:13px"; document.body.appendChild(pan); }
+  const ciz = e=>{
+    const cv = SV&&SV.canli&&SV.canli.veri; if (!cv || cv.gun_kz==null) return;
+    const el = (cv.gun_detay||[]).find(d=>d[3] && d[4]); if (!el) return;
+    const [sym, v, , lot, ref] = el, diger = cv.gun_kz - v, gh = cv.gun_hedef || 5000;
+    const r = b.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    const hedefKz = f * gh, fiyat = ref + (hedefKz - diger) / lot, simdi = livePrice(sym) || (ref + v/lot);
+    const yuz = (fiyat / simdi - 1) * 100, x = (fiyat / ref - 1) * 100;
+    pan.innerHTML = `<div class="sub" style="font-size:11px">${esc(sym)} şu fiyata gelirse</div>
+      <div style="font-size:22px;font-weight:800">${fmt(fiyat)} TL <span style="font-size:13px" class="${yuz>=0?"up":"down"}">${yuz>=0?"▲":"▼"} %${fmt(Math.abs(yuz),1)}</span></div>
+      <div class="sub" style="font-size:11px;margin-bottom:6px">şu an ${fmt(simdi)} · ${fmt(lot,0)} lot</div>
+      <div>Bugünkü kazancın: <b class="${hedefKz>=0?"up":"down"}" style="font-size:16px">+${fmt(hedefKz,0)} TL</b></div>
+      <div class="sub" style="font-size:11px">hedefin %${fmt(f*100,0)}'i${diger?` · diğer kapanan işlemler ${diger>=0?"+":"−"}${fmt(Math.abs(diger),0)} TL dahil`:""}</div>`;
+    pan.style.display = "block";
+    const L = r.right + 12 + 240 < innerWidth ? r.right + 12 : Math.max(4, r.left - 252);
+    pan.style.left = L + "px"; pan.style.top = Math.max(4, r.top - 50) + "px";
+  };
+  b.addEventListener("mousemove", ciz); b.addEventListener("mouseenter", ciz);
+  b.addEventListener("mouseleave", ()=>{ pan.style.display = "none"; });
+  b.addEventListener("touchmove", ev=>{ ciz(ev.touches[0]); }, {passive:true}); b.addEventListener("touchend", ()=>{ setTimeout(()=>pan.style.display="none", 1500); });
+}
+// 🧪 bu görüşün şimdiye kadarki karnesi (sunucu her akşam ölçer)
+function gorusKarne(tur, karar){
+  const A = SV&&SV.canli&&SV.canli.veri&&SV.canli.veri.gorus_analiz;
+  const g = A && (A.gruplar||[]).find(z=>z.tur===tur && z.karar===karar), k = A && (A.gruplar||[]).find(z=>z.tur===tur && z.karar==="_tum");
+  if (!g || !g.g1 || !g.g1.n) return `<div class="sub" style="font-size:11px;margin-top:4px">🧪 Bu görüşün karnesi: henüz ölçülmedi (her görüş kaydediliyor; sonuçlar ertesi akşam).</div>`;
+  const iyi = karar==="cik"||karar==="alma" ? g.g1.ort < (k&&k.g1.ort!=null?k.g1.ort:0) : g.g1.ort > (k&&k.g1.ort!=null?k.g1.ort:0);
+  return `<div style="font-size:11.5px;margin-top:4px">🧪 Bu görüşün karnesi (n=${g.g1.n}${g.g1.n<30?", az: şans olabilir":""}): sonraki gün ort. <b class="${g.g1.ort>=0?"up":"down"}">${pct(g.g1.ort,2)}</b>${g.g5&&g.g5.n?` · 5 gün ${pct(g.g5.ort,1)}`:""}${k&&k.g1.ort!=null?` (tüm görüşler ${pct(k.g1.ort,2)})`:""} → <b>${iyi?"şimdiye kadar haklı":"şimdiye kadar haklı değil"}</b></div>`;
 }
 function renderTape(){
   if (!DATA) return;

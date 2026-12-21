@@ -541,6 +541,9 @@ def run_command(text, hold, data, state, by):
             hold["satilan"] = [z for z in hold.get("satilan", []) if z["sym"] != sym]
             isaret_ekle(hold, sym, "al", fiyat, lot, saat)
             say(f"🟢 {sym} {saat}'te {fiyat:.2f}'den {lot} lot ALIŞ kaydedildi: {msg}. Grafikte işaretlendi.")
+    elif cmd == "/gorus":
+        A = hold.get("gorus_analiz")
+        say(gorus_ozet_metin(A) if A else f"🧪 Henüz sonuç yok: {len(hold.get('gorus_log', []))} görüş kaydedildi; ilk sonuçlar ertesi gün akşamı (18:00 sonrası) hesaplanır.")
     elif cmd == "/gunhedef" and len(parts) >= 2:
         v = num(parts[1].replace(".", ""))
         if v and v > 0:
@@ -1492,6 +1495,71 @@ def alim_gorus(sym, p, stop, hedef, base, bars, onceki, k, cs_, piyasa, hold):
 
 
 GUN_DETAY = []
+KIRLI = [False]      # canli_yaz içinde hold değiştiyse (görüş kaydı, hedef bildirimi) izleme döngüsü kaydetsin
+
+
+def gorus_analiz(hold):
+    """🧪 Ajan görüşlerinin sonucu: görüş anındaki fiyattan o günün kapanışına, 1 ve 5 işlem günü sonrasına getiri.
+    "Ben olsam çıkardım" doğruysa sonrasında fiyat DÜŞMELİ; "beklemeye değer"/"alırdım" doğruysa YÜKSELMELİ.
+    Karşılaştırma: aynı türdeki TÜM görüşlerin ortalaması (kontrol)."""
+    import yfinance as yf
+    L = [z for z in hold.get("gorus_log", []) if z.get("p")]
+    if not L:
+        return None
+    syms = sorted({z["sym"] for z in L})
+    kap = {}
+    for s_ in syms:
+        try:
+            df = yf.Ticker(s_ + ".IS").history(period="3mo", interval="1d", auto_adjust=False)
+            kap[s_] = [(str(i.date()), float(c)) for i, c in zip(df.index, df["Close"]) if c == c]
+        except Exception:
+            pass
+    def ileri(sym, gun, n):
+        seri = kap.get(sym) or []
+        idx = next((i for i, (d, _) in enumerate(seri) if d >= gun), None)
+        if idx is None or seri[idx][0] != gun or idx + n >= len(seri):
+            return None
+        return seri[idx + n][1]
+    G = {}
+    for z in L:
+        for ad, n in (("gun", 0), ("g1", 1), ("g5", 5)):
+            c = ileri(z["sym"], z["gun"], n)
+            if c is None:
+                continue
+            r = (c / z["p"] - 1) * 100
+            for k_ in ((z["tur"], z["karar"]), (z["tur"], "_tum")):
+                g = G.setdefault(k_, {"tur": k_[0], "karar": k_[1], "n": 0})
+                g.setdefault(ad, []).append(r)
+    out = []
+    for g in G.values():
+        o = {"tur": g["tur"], "karar": g["karar"]}
+        for ad in ("gun", "g1", "g5"):
+            v = g.get(ad) or []
+            o[ad] = {"n": len(v), "ort": round(sum(v) / len(v), 2) if v else None, "yukari": round(sum(r > 0 for r in v) / len(v) * 100) if v else None}
+        out.append(o)
+    return {"guncel": now().isoformat(timespec="minutes"), "kayit": len(L), "gruplar": out}
+
+
+def gorus_ozet_metin(A):
+    if not A:
+        return ""
+    ad = {("tut", "bekle"): "🟢 'Tutardım / beklemeye değer'", ("tut", "cik"): "🔴 'Ben olsam çıkardım'", ("tut", "kararsiz"): "🟡 'Kararsız/dikkatli'",
+          ("alim", "al"): "🛒 'Bugün alırdım'", ("alim", "alma"): "🚫 'Bugün almazdım'", ("alim", "kararsiz"): "🤔 'Az lotla/beklerdim'"}
+    by = {(g["tur"], g["karar"]): g for g in A["gruplar"]}
+    sat = [f"🧪 AJAN GÖRÜŞLERİ KARNESİ ({A['kayit']} görüş kaydı)"]
+    for tur in ("tut", "alim"):
+        kon = by.get((tur, "_tum"))
+        for k_, isim in ad.items():
+            if k_[0] != tur or k_ not in by:
+                continue
+            g = by[k_]["g1"]
+            if not g["n"]:
+                continue
+            ks = f" (tüm görüşler %{kon['g1']['ort']:+.2f})" if kon and kon["g1"]["ort"] is not None else ""
+            sat.append(f"{isim}: n={g['n']} · 1 gün sonra ort. %{g['ort']:+.2f}{ks} · yükselen %{g['yukari']}")
+    sat.append("Çıkardım dediklerinde sonrası EKSİ ise zarardan kaçırıyor; beklemeye değer/alırdım dediklerinde ARTI ise haklı. "
+               "30+ kayıt olmadan sonuç şans olabilir.")
+    return "\n".join(sat)
 
 
 def gunluk_kz(hold, data, out, today):
@@ -1507,7 +1575,7 @@ def gunluk_kz(hold, data, out, today):
         ref = h["cost"] if h.get("date") == today else (x.get("onceki") or (by.get(h["sym"]) or {}).get("p"))
         if ref:
             v = h["lot"] * (x["p"] - ref); kz += v; var = True
-            det.append([h["sym"], round(v), "elinde" + (" (bugün aldın, maliyetten)" if h.get("date") == today else " (dünkü kapanıştan)")])
+            det.append([h["sym"], round(v), "elinde" + (" (bugün aldın, maliyetten)" if h.get("date") == today else " (dünkü kapanıştan)"), h["lot"], ref])
     for t in hold.get("islemler", []):
         if t.get("satis_tarih") == today and t.get("lot") and t.get("alis"):
             v = t["lot"] * (t["satis"] - t["alis"]); kz += v; var = True
@@ -1644,6 +1712,24 @@ def canli_yaz(hold, data):
                                for z in hold.get("isaret", []) if z["sym"] == sym and z["gun"] == bar_day],
                     "alim": None if h else _guvenli(alim_gorus, sym, last, (cand or {}).get("stop"), (cand or {}).get("hedef"), base,
                                                        [b_ for b_ in bars if b_[0] >= bugun_ts], prev, k, cs_, data.get("piyasa"), hold)})
+    # 🧪 ajan görüşü kaydı: her hissede görüş DEĞİŞTİĞİNDE (ve günün ilk görüşü) fiyatıyla birlikte; sonuçlar gün sonu ölçülür
+    if seans and 10 * 60 + 5 <= mins <= 17 * 60 + 55:
+        try:
+            son_ = hold.setdefault("gorus_son", {})
+            for x in out:
+                g_ = x.get("gorus") if x["tutulan"] else x.get("alim")
+                if not g_ or not g_.get("karar") or not x.get("p"):
+                    continue
+                tur_ = "tut" if x["tutulan"] else "alim"
+                anahtar_ = f"{x['sym']}:{tur_}"
+                if son_.get(anahtar_) != f"{today}:{g_['karar']}":
+                    son_[anahtar_] = f"{today}:{g_['karar']}"
+                    KIRLI[0] = True
+                    hold.setdefault("gorus_log", []).append({"t": int(time.time()), "gun": today, "sym": x["sym"], "tur": tur_,
+                                                             "karar": g_["karar"], "p": round(x["p"], 4), "seviye": x.get("seviye")})
+            hold["gorus_log"] = hold.get("gorus_log", [])[-4000:]
+        except Exception as e:
+            print("görüş kaydı:", repr(e)[:120])
     # 💵 günlük kazanç hedefi: bugünkü kâr/zarar (elindeki + bugün kapattıkların); hedefe gelince bir kez Telegram
     gun_kz = None
     try:
@@ -1651,6 +1737,7 @@ def canli_yaz(hold, data):
         hedef_g = hold.get("gun_hedef") or (5000 if (hold.get("sermaye") or 0) < 100000 else 7500)
         if seans and gun_kz is not None and gun_kz >= hedef_g and hold.get("gun_hedef_haber") != today:
             hold["gun_hedef_haber"] = today
+            KIRLI[0] = True
             say(gun_hedef_mesaj(hold, out, gun_kz, hedef_g))
     except Exception as e:
         print("günlük hedef:", repr(e)[:150])
@@ -1690,7 +1777,7 @@ def canli_yaz(hold, data):
     secret = hmac.new(KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest()
     try:
         ok = sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "canli",
-                                        "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gun_kz": gun_kz, "gun_detay": GUN_DETAY,
+                                        "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gun_kz": gun_kz, "gun_detay": GUN_DETAY, "gorus_analiz": hold.get("gorus_analiz"),
                                                   "gun_hedef": hold.get("gun_hedef") or (5000 if (hold.get("sermaye") or 0) < 100000 else 7500), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
                                                   "fiyatlar": {k_: v_ for k_, v_ in SON_FIYAT.items() if k_ in robot_semboller() and seans}}})
     except Exception as e:
@@ -1735,6 +1822,15 @@ def main():
             json.dump(state, f, separators=(",", ":"))
     print("izlenen:", len(hold["hisseler"]), "| komut:", c1, "| durum değişti:", c2)
     # 🤖 canlı ajanlar: veri yenilenince gün sonu işlemleri (seans dışında, günde bir kez)
+    if not seans_mi() and now().hour >= 18 and now().weekday() < 5 and hold.get("gorus_analiz_gun") != str(now().date()) and hold.get("gorus_log"):
+        try:
+            A = gorus_analiz(hold)
+            hold["gorus_analiz"], hold["gorus_analiz_gun"] = A, str(now().date())
+            if now().weekday() == 4 and A:
+                say(gorus_ozet_metin(A))
+            save_hold(hold)
+        except Exception as e:
+            print("görüş analizi hatası:", repr(e)[:200])
     if data and not seans_mi():
         try:
             import ajanlar
@@ -1997,6 +2093,8 @@ def izle(hold, data, state):
             if time.time() - son_canli >= 3:                # büyük canlı kayıt (grafik, karar) 3 sn'de bir; anlık fiyat hızlı döngüde
                 canli_yaz(hold, data)
                 son_canli = time.time()
+                if KIRLI[0]:
+                    kirli, KIRLI[0] = True, False
             if c1 or time.time() - son_site >= 300:
                 site_yaz(hold, data, state)
                 son_site = time.time()
