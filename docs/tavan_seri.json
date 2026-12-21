@@ -1,0 +1,549 @@
+{
+ "tum": {
+  "n": 7433,
+  "ert_tavan_%": 28.2,
+  "acilis_%": 2.91,
+  "acilis_arti_%": 78.6,
+  "ert_%": 2.2
+ },
+ "seri": [
+  {
+   "seri": 1,
+   "n": 5339,
+   "ert_tavan_%": 22.6,
+   "acilis_%": 2.43,
+   "acilis_arti_%": 77.5,
+   "ert_%": 1.79
+  },
+  {
+   "seri": 2,
+   "n": 1203,
+   "ert_tavan_%": 35.7,
+   "acilis_%": 3.78,
+   "acilis_arti_%": 81.6,
+   "ert_%": 2.82
+  },
+  {
+   "seri": 3,
+   "n": 427,
+   "ert_tavan_%": 39.3,
+   "acilis_%": 3.93,
+   "acilis_arti_%": 78.7,
+   "ert_%": 2.54
+  },
+  {
+   "seri": 4,
+   "n": 464,
+   "ert_tavan_%": 63.8,
+   "acilis_%": 5.26,
+   "acilis_arti_%": 83.6,
+   "ert_%": 4.95
+  }
+ ],
+ "kilit": [
+  {
+   "kilit": false,
+   "n": 6902,
+   "ert_tavan_%": 26.0,
+   "acilis_%": 2.62,
+   "acilis_arti_%": 78.2,
+   "ert_%": 1.97
+  },
+  {
+   "kilit": true,
+   "n": 531,
+   "ert_tavan_%": 57.4,
+   "acilis_%": 6.64,
+   "acilis_arti_%": 83.8,
+   "ert_%": 5.14
+  }
+ ],
+ "once": [
+  {
+   "once": "dipten",
+   "n": 3473,
+   "ert_tavan_%": 28.8,
+   "acilis_%": 3.08,
+   "acilis_arti_%": 80.4,
+   "ert_%": 2.03
+  },
+  {
+   "once": "orta",
+   "n": 2813,
+   "ert_tavan_%": 24.5,
+   "acilis_%": 2.62,
+   "acilis_arti_%": 78.0,
+   "ert_%": 1.96
+  },
+  {
+   "once": "ucmus",
+   "n": 1147,
+   "ert_tavan_%": 35.7,
+   "acilis_%": 3.11,
+   "acilis_arti_%": 74.7,
+   "ert_%": 3.28
+  }
+ ],
+ "tablo": [
+  {
+   "seri": 1,
+   "kilit": false,
+   "hacim": "dusuk",
+   "n": 550,
+   "ert_tavan_%": 30.7,
+   "acilis_%": 3.18,
+   "acilis_arti_%": 78.7,
+   "ert_%": 3.11,
+   "y1": {
+    "n": 189,
+    "ert_tavan_%": 32.3,
+    "acilis_%": 3.12,
+    "acilis_arti_%": 79.4,
+    "ert_%": 3.38
+   },
+   "y2": {
+    "n": 361,
+    "ert_tavan_%": 29.9,
+    "acilis_%": 3.21,
+    "acilis_arti_%": 78.4,
+    "ert_%": 2.97
+   }
+  },
+  {
+   "seri": 1,
+   "kilit": false,
+   "hacim": "normal",
+   "n": 2400,
+   "ert_tavan_%": 20.7,
+   "acilis_%": 2.31,
+   "acilis_arti_%": 77.5,
+   "ert_%": 1.84,
+   "y1": {
+    "n": 1028,
+    "ert_tavan_%": 19.6,
+    "acilis_%": 2.38,
+    "acilis_arti_%": 77.0,
+    "ert_%": 2.03
+   },
+   "y2": {
+    "n": 1372,
+    "ert_tavan_%": 21.4,
+    "acilis_%": 2.26,
+    "acilis_arti_%": 77.8,
+    "ert_%": 1.71
+   }
+  },
+  {
+   "seri": 1,
+   "kilit": false,
+   "hacim": "yuksek",
+   "n": 2237,
+   "ert_tavan_%": 21.3,
+   "acilis_%": 2.15,
+   "acilis_arti_%": 76.9,
+   "ert_%": 1.27,
+   "y1": {
+    "n": 1007,
+    "ert_tavan_%": 23.1,
+    "acilis_%": 2.23,
+    "acilis_arti_%": 77.7,
+    "ert_%": 1.47
+   },
+   "y2": {
+    "n": 1230,
+    "ert_tavan_%": 19.8,
+    "acilis_%": 2.09,
+    "acilis_arti_%": 76.3,
+    "ert_%": 1.11
+   }
+  },
+  {
+   "seri": 1,
+   "kilit": true,
+   "hacim": "dusuk",
+   "n": 74,
+   "ert_tavan_%": 47.3,
+   "acilis_%": 6.82,
+   "acilis_arti_%": 91.9,
+   "ert_%": 4.8,
+   "y1": {
+    "n": 23,
+    "ert_tavan_%": 34.8,
+    "acilis_%": 6.27,
+    "acilis_arti_%": 95.7,
+    "ert_%": 3.51
+   },
+   "y2": {
+    "n": 51,
+    "ert_tavan_%": 52.9,
+    "acilis_%": 7.07,
+    "acilis_arti_%": 90.2,
+    "ert_%": 5.39
+   }
+  },
+  {
+   "seri": 1,
+   "kilit": true,
+   "hacim": "normal",
+   "n": 60,
+   "ert_tavan_%": 43.3,
+   "acilis_%": 4.92,
+   "acilis_arti_%": 75.0,
+   "ert_%": 3.2,
+   "y1": {
+    "n": 29,
+    "ert_tavan_%": 58.6,
+    "acilis_%": 6.68,
+    "acilis_arti_%": 89.7,
+    "ert_%": 5.56
+   },
+   "y2": {
+    "n": 31,
+    "ert_tavan_%": 29.0,
+    "acilis_%": 3.27,
+    "acilis_arti_%": 61.3,
+    "ert_%": 0.99
+   }
+  },
+  {
+   "seri": 2,
+   "kilit": false,
+   "hacim": "dusuk",
+   "n": 201,
+   "ert_tavan_%": 42.8,
+   "acilis_%": 5.24,
+   "acilis_arti_%": 88.1,
+   "ert_%": 4.07,
+   "y1": {
+    "n": 79,
+    "ert_tavan_%": 43.0,
+    "acilis_%": 4.67,
+    "acilis_arti_%": 86.1,
+    "ert_%": 4.3
+   },
+   "y2": {
+    "n": 122,
+    "ert_tavan_%": 42.6,
+    "acilis_%": 5.6,
+    "acilis_arti_%": 89.3,
+    "ert_%": 3.92
+   }
+  },
+  {
+   "seri": 2,
+   "kilit": false,
+   "hacim": "normal",
+   "n": 391,
+   "ert_tavan_%": 35.0,
+   "acilis_%": 3.38,
+   "acilis_arti_%": 83.4,
+   "ert_%": 2.53,
+   "y1": {
+    "n": 150,
+    "ert_tavan_%": 36.0,
+    "acilis_%": 3.77,
+    "acilis_arti_%": 86.7,
+    "ert_%": 3.1
+   },
+   "y2": {
+    "n": 241,
+    "ert_tavan_%": 34.4,
+    "acilis_%": 3.13,
+    "acilis_arti_%": 81.3,
+    "ert_%": 2.18
+   }
+  },
+  {
+   "seri": 2,
+   "kilit": false,
+   "hacim": "yuksek",
+   "n": 452,
+   "ert_tavan_%": 26.1,
+   "acilis_%": 2.5,
+   "acilis_arti_%": 76.8,
+   "ert_%": 1.71,
+   "y1": {
+    "n": 214,
+    "ert_tavan_%": 22.9,
+    "acilis_%": 2.66,
+    "acilis_arti_%": 75.7,
+    "ert_%": 1.73
+   },
+   "y2": {
+    "n": 238,
+    "ert_tavan_%": 29.0,
+    "acilis_%": 2.36,
+    "acilis_arti_%": 77.7,
+    "ert_%": 1.7
+   }
+  },
+  {
+   "seri": 2,
+   "kilit": true,
+   "hacim": "dusuk",
+   "n": 73,
+   "ert_tavan_%": 63.0,
+   "acilis_%": 7.75,
+   "acilis_arti_%": 91.8,
+   "ert_%": 6.36,
+   "y1": {
+    "n": 25,
+    "ert_tavan_%": 56.0,
+    "acilis_%": 9.09,
+    "acilis_arti_%": 100.0,
+    "ert_%": 6.54
+   },
+   "y2": {
+    "n": 48,
+    "ert_tavan_%": 66.7,
+    "acilis_%": 7.05,
+    "acilis_arti_%": 87.5,
+    "ert_%": 6.26
+   }
+  },
+  {
+   "seri": 2,
+   "kilit": true,
+   "hacim": "normal",
+   "n": 51,
+   "ert_tavan_%": 52.9,
+   "acilis_%": 5.77,
+   "acilis_arti_%": 76.5,
+   "ert_%": 4.27,
+   "y1": {
+    "n": 29,
+    "ert_tavan_%": 58.6,
+    "acilis_%": 6.81,
+    "acilis_arti_%": 82.8,
+    "ert_%": 5.51
+   },
+   "y2": {
+    "n": 22,
+    "ert_tavan_%": 45.5,
+    "acilis_%": 4.4,
+    "acilis_arti_%": 68.2,
+    "ert_%": 2.63
+   }
+  },
+  {
+   "seri": 3,
+   "kilit": false,
+   "hacim": "dusuk",
+   "n": 67,
+   "ert_tavan_%": 40.3,
+   "acilis_%": 4.8,
+   "acilis_arti_%": 85.1,
+   "ert_%": 2.74,
+   "y1": {
+    "n": 27,
+    "ert_tavan_%": 44.4,
+    "acilis_%": 3.68,
+    "acilis_arti_%": 85.2,
+    "ert_%": 4.52
+   },
+   "y2": {
+    "n": 40,
+    "ert_tavan_%": 37.5,
+    "acilis_%": 5.56,
+    "acilis_arti_%": 85.0,
+    "ert_%": 1.54
+   }
+  },
+  {
+   "seri": 3,
+   "kilit": false,
+   "hacim": "normal",
+   "n": 103,
+   "ert_tavan_%": 37.9,
+   "acilis_%": 3.37,
+   "acilis_arti_%": 87.4,
+   "ert_%": 2.15,
+   "y1": {
+    "n": 35,
+    "ert_tavan_%": 34.3,
+    "acilis_%": 3.45,
+    "acilis_arti_%": 85.7,
+    "ert_%": 2.03
+   },
+   "y2": {
+    "n": 68,
+    "ert_tavan_%": 39.7,
+    "acilis_%": 3.33,
+    "acilis_arti_%": 88.2,
+    "ert_%": 2.21
+   }
+  },
+  {
+   "seri": 3,
+   "kilit": false,
+   "hacim": "yuksek",
+   "n": 165,
+   "ert_tavan_%": 29.7,
+   "acilis_%": 2.46,
+   "acilis_arti_%": 70.3,
+   "ert_%": 1.21,
+   "y1": {
+    "n": 74,
+    "ert_tavan_%": 27.0,
+    "acilis_%": 2.0,
+    "acilis_arti_%": 63.5,
+    "ert_%": 0.36
+   },
+   "y2": {
+    "n": 91,
+    "ert_tavan_%": 31.9,
+    "acilis_%": 2.83,
+    "acilis_arti_%": 75.8,
+    "ert_%": 1.89
+   }
+  },
+  {
+   "seri": 3,
+   "kilit": true,
+   "hacim": "dusuk",
+   "n": 54,
+   "ert_tavan_%": 68.5,
+   "acilis_%": 8.01,
+   "acilis_arti_%": 92.6,
+   "ert_%": 5.67,
+   "y1": {
+    "n": 19,
+    "ert_tavan_%": 68.4,
+    "acilis_%": 8.2,
+    "acilis_arti_%": 94.7,
+    "ert_%": 6.27
+   },
+   "y2": {
+    "n": 35,
+    "ert_tavan_%": 68.6,
+    "acilis_%": 7.9,
+    "acilis_arti_%": 91.4,
+    "ert_%": 5.34
+   }
+  },
+  {
+   "seri": 4,
+   "kilit": false,
+   "hacim": "dusuk",
+   "n": 101,
+   "ert_tavan_%": 72.3,
+   "acilis_%": 6.19,
+   "acilis_arti_%": 89.1,
+   "ert_%": 6.19,
+   "y1": {
+    "n": 25,
+    "ert_tavan_%": 64.0,
+    "acilis_%": 4.76,
+    "acilis_arti_%": 92.0,
+    "ert_%": 5.52
+   },
+   "y2": {
+    "n": 76,
+    "ert_tavan_%": 75.0,
+    "acilis_%": 6.66,
+    "acilis_arti_%": 88.2,
+    "ert_%": 6.42
+   }
+  },
+  {
+   "seri": 4,
+   "kilit": false,
+   "hacim": "normal",
+   "n": 127,
+   "ert_tavan_%": 59.1,
+   "acilis_%": 4.0,
+   "acilis_arti_%": 80.3,
+   "ert_%": 4.45,
+   "y1": {
+    "n": 38,
+    "ert_tavan_%": 57.9,
+    "acilis_%": 3.06,
+    "acilis_arti_%": 76.3,
+    "ert_%": 4.72
+   },
+   "y2": {
+    "n": 89,
+    "ert_tavan_%": 59.6,
+    "acilis_%": 4.4,
+    "acilis_arti_%": 82.0,
+    "ert_%": 4.34
+   }
+  },
+  {
+   "seri": 4,
+   "kilit": false,
+   "hacim": "yuksek",
+   "n": 108,
+   "ert_tavan_%": 44.4,
+   "acilis_%": 2.64,
+   "acilis_arti_%": 75.9,
+   "ert_%": 2.21,
+   "y1": {
+    "n": 46,
+    "ert_tavan_%": 43.5,
+    "acilis_%": 3.01,
+    "acilis_arti_%": 82.6,
+    "ert_%": 2.53
+   },
+   "y2": {
+    "n": 62,
+    "ert_tavan_%": 45.2,
+    "acilis_%": 2.37,
+    "acilis_arti_%": 71.0,
+    "ert_%": 1.98
+   }
+  },
+  {
+   "seri": 4,
+   "kilit": true,
+   "hacim": "dusuk",
+   "n": 71,
+   "ert_tavan_%": 87.3,
+   "acilis_%": 9.0,
+   "acilis_arti_%": 95.8,
+   "ert_%": 8.03,
+   "y1": {
+    "n": 17,
+    "ert_tavan_%": 76.5,
+    "acilis_%": 9.35,
+    "acilis_arti_%": 100.0,
+    "ert_%": 6.92
+   },
+   "y2": {
+    "n": 54,
+    "ert_tavan_%": 90.7,
+    "acilis_%": 8.89,
+    "acilis_arti_%": 94.4,
+    "ert_%": 8.39
+   }
+  }
+ ],
+ "erken": [
+  {
+   "hacim": "dusuk",
+   "n": 165,
+   "tavan3_%": 22.4,
+   "ret3_%": 1.29,
+   "y1_%": 19.7,
+   "y2_%": 24.0
+  },
+  {
+   "hacim": "normal",
+   "n": 743,
+   "tavan3_%": 15.1,
+   "ret3_%": 0.36,
+   "y1_%": 16.6,
+   "y2_%": 14.0
+  },
+  {
+   "hacim": "yuksek",
+   "n": 731,
+   "tavan3_%": 16.0,
+   "ret3_%": -1.44,
+   "y1_%": 13.6,
+   "y2_%": 18.0
+  }
+ ],
+ "kontrol_tavan3_%": 6.8,
+ "not": "Örnek: tavan kapanış günü. kilit: gün dibi tavanın ≤%1,5 altı."
+}
