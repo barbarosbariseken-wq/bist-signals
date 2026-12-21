@@ -1886,7 +1886,7 @@ function renderHold(){
   renderAlt(null); renderRejim(); renderKarneW();
   const by = Object.fromEntries(DATA.stocks.map(x=>[x.s,x]));
   let s = by[HOLD.sym];
-  let h = `<div class="row2"><h3>💼 Benim hissem</h3><span><button class="ghost" id="h_gecis" title="Sattım / başka hisseye geçtim">🔁 Değiştirdim</button> <button class="ghost" id="h_edit">${editHold?"Kapat":"Düzenle"}</button></span></div>`;
+  let h = `<div class="row2"><h3>💼 Benim hissem</h3><span><button class="ghost" id="h_hedef" title="Satış hedefi ve stop koy">🎯 Hedef/Stop</button> <button class="ghost" id="h_gecis" title="Sattım / başka hisseye geçtim">🔁 Değiştirdim</button> <button class="ghost" id="h_edit">${editHold?"Kapat":"Düzenle"}</button></span></div>`;
   if (window.GECIS_AC){
     const eskiP = HOLD.sym ? (livePrice(HOLD.sym) || ((DATA.stocks.find(z=>z.s===HOLD.sym)||{}).p) || "") : "";
     h += `<div class="wk" style="padding:10px;margin:6px 0;border-color:#2ec5ff">
@@ -2100,6 +2100,20 @@ function renderAlt(v){
   el.innerHTML = h;
 }
 function bindHold(){
+  { const hb=$("h_hedef"); if (hb) hb.onclick=()=>{
+      const old=document.getElementById("hedefKutu"); if (old){ old.remove(); return; }
+      const sh=(SV&&SV.alarm&&SV.alarm.veri&&(SV.alarm.veri.hisseler||[])[0])||{};
+      const d=document.createElement("div"); d.id="hedefKutu"; d.style.cssText="margin:8px 0;padding:10px;border:1px solid #2a3a4a;border-radius:10px";
+      d.innerHTML=`<b>🎯 ${esc(HOLD.sym||"")}: satış hedefi ve stop</b><div class="sub" style="margin:4px 0 8px">Fiyat hedefe gelince Telegram'a ANINDA yazar (2 sn'de bir bakar). Stop sadece yukarı taşınabilir.</div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><span>Satış hedefi</span><input id="hd_h" type="text" inputmode="decimal" style="width:80px" value="${sh.hedef_el?String(sh.hedef_el).replace('.',','):''}" placeholder="ör. 20,00"><button id="hd_hk">Hedefi kaydet</button></div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span>Stop</span><input id="hd_s" type="text" inputmode="decimal" style="width:80px" placeholder="ör. 18,70"><button id="hd_sk">Stopu kaydet</button></div>
+        <div class="sub" style="margin-top:6px">Kaydet'e basınca Telegram açılır, <b>Başlat</b>'a bas; sunucu ~10 sn içinde alır.</div>`;
+      hb.closest(".row2").insertAdjacentElement("afterend", d);
+      const git=(k,v)=>{ const x=parseFloat(String(v).replace(",",".")); if(!(x>0)) return alert("Geçerli bir fiyat yaz");
+        location.href=`https://t.me/BistIstanbulSinyal_bot?start=${k}_${encodeURIComponent(HOLD.sym||"")}_${Math.round(x*100)}`; };
+      d.querySelector("#hd_hk").onclick=()=>git("hedef",d.querySelector("#hd_h").value);
+      d.querySelector("#hd_sk").onclick=()=>git("stop",d.querySelector("#hd_s").value);
+  }; }
   { const g = $("h_gecis"); if (g) g.onclick = ()=>{ window.GECIS_AC = !window.GECIS_AC; renderHold(); }; }
   { const ok = $("gc_ok"); if (ok) ok.onclick = ()=>{
       const nm = v => { const x = parseFloat(String(v||"").replace(/\./g,"").replace(",", ".")); return isFinite(x) ? x : null; };

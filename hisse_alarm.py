@@ -282,6 +282,10 @@ def run_command(text, hold, data, state, by):
         parts = text.split("_")
         cmd0 = "/yari" if text.startswith("/start yari_") else "/sat"
         text = f"{cmd0} {parts[1]} {int(parts[2]) / 100 if len(parts) > 2 and parts[2].isdigit() else ''}".strip()
+    elif text.startswith("/start hedef_") or text.startswith("/start stop_"):  # siteden: hedef_SYM_kurus / stop_SYM_kurus
+        parts = text.split("_")
+        cmd0 = "/hedef" if text.startswith("/start hedef_") else "/stop"
+        text = f"{cmd0} {int(parts[2]) / 100 if len(parts) > 2 and parts[2].isdigit() else ''}".strip()
     elif text.startswith("/start ekle_"):                                       # siteden: ekle_SYM_kurus_lot
         parts = text.split("_")
         text = f"/ekle {parts[1]} {int(parts[2]) / 100 if len(parts) > 2 and parts[2].isdigit() else '-'} {parts[3] if len(parts) > 3 else ''}".strip()
@@ -419,6 +423,23 @@ def run_command(text, hold, data, state, by):
             h["lot"] = l
             p = cur_price(h["sym"], by) or h["cost"]
             say(f"✅ {h['sym']} {l} lot · değer ≈ {l * p:,.0f} TL · kâr/zarar ≈ {l * (p - h['cost']):+,.0f} TL".replace(",", "."))
+    elif cmd == "/hedef" and hold["hisseler"]:
+        h = hold["hisseler"][0]
+        v = num(parts[1]) if len(parts) >= 2 else None
+        h["hedef_el"] = v
+        h.pop("hedef_el_haber", None)
+        say(f"🎯 {h['sym']} satış hedefin {v:.2f} TL. Fiyat buraya gelince ANINDA yazarım (gün içinde, 2 sn'de bir bakıyorum)." if v
+            else f"🎯 {h['sym']} satış hedefi kaldırıldı.")
+    elif cmd == "/stop" and len(parts) >= 2 and hold["hisseler"]:
+        h = hold["hisseler"][0]
+        v = num(parts[1])
+        if v:
+            eski = globals()["stop0"](h) or 0
+            if v >= eski:
+                h["stop_el"] = round(v, 4)
+            yeni = globals()["stop0"](h)
+            say(f"🛑 {h['sym']} stopu {yeni:.2f} TL" + (" (senin belirlediğin)" if v >= eski else f" — {v:.2f} mevcut stoptan ({eski:.2f}) aşağıda; stop aşağı inmez, {eski:.2f}'de kaldı")
+                + f". Fiyat buraya inerse anında yazarım.{lot_text(hold, cur_price(h['sym'], by) or h['cost'], yeni)}")
     elif cmd == "/sermaye" and len(parts) >= 2:
         c = num(parts[1].replace(".", "").replace(" ", ""))
         if c and c > 0:
@@ -525,7 +546,7 @@ def status_text(hold, data):
 # ---------- alarmlar ----------
 def stop0(h):
     """Stop sadece yukarı gider: başlangıç stopu ile bugüne kadar ulaşılan en yüksek stopun (kilit) büyüğü."""
-    return max(h.get("stop") or 0, h.get("stop_kilit") or 0) or None
+    return max(h.get("stop") or 0, h.get("stop_kilit") or 0, h.get("stop_el") or 0) or None
 
 
 def bd_held(h):
@@ -594,15 +615,22 @@ def check_alerts(hold, data, state):
         if live:
             s["p"], s["d1"] = g["c"], g["chg"]
             s["canli"] = bool(open_now)                    # gün içi fiyat: stop zirvesine katılmaz (sadece kapanışlar)
+            if g.get("h"):
+                s["dh"] = g["h"]          # bugünün gün içi en yükseği (dirence değdi mi?)
         if h.get("date") == today and h.get("stop_kilit") and h["stop_kilit"] > (h.get("stop") or 0) + 1e-9:
             h["stop_kilit"] = None                         # alış günü kapanış yok: kilit olamaz (gün içi fiyatla kilitlenmiş hatalı kilit temizlenir)
             changed = True
-            if g.get("h"):
-                s["dh"] = g["h"]          # bugünün gün içi en yükseği (dirence değdi mi?)
         if h.get("peak") and data.get("referans_gun", "") >= h.get("date", ""):
             if base["p"] > h["peak"]:                      # zirveyi kapanışlarla güncelle (alıştan beri)
                 h["peak"] = base["p"]
                 changed = True
+        # 🎯 kullanıcının satış hedefi: fiyat ilk kez buraya gelince anında haber (her hedef için bir kez)
+        if live and h.get("hedef_el") and s["p"] >= h["hedef_el"] and h.get("hedef_el_haber") != h["hedef_el"]:
+            h["hedef_el_haber"] = h["hedef_el"]
+            changed = True
+            say(f"🎯🎯 {sym} SATIŞ HEDEFİNE GELDİ: {s['p']:.2f} TL (hedefin {h['hedef_el']:.2f})\n"
+                f"Maliyete göre %{(s['p'] / h['cost'] - 1) * 100:+.1f}" + (f" · ≈ {h['lot'] * (s['p'] - h['cost']):+,.0f} TL".replace(",", ".") if h.get("lot") else "")
+                + "\nÇıkmak istiyorsan şimdi. Satınca: siteden 🔁 Değiştirdim ya da /sat", None)
         acilis = g.get("o") if (live and g) else (base.get("o") if data.get("referans_gun", "") >= h.get("date", "") else None)
         k = karar(s, h["cost"], stop0(h), data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"), peak=h.get("peak"), acilis=acilis)
         # 🔒 stop sadece yukarı: kademeli stop her kontrolde, bugünkü (açılışa göre) stop gün kapanınca kilitlenir
@@ -933,7 +961,7 @@ def site_ozet(hold, data, state):
                 gs, gn = kk["bugun_stop"], ("bugünkü seviye: açılışa göre" if kk.get("gunluk_stop") and kk["gunluk_stop"] > kk["stop"] else kk["stop_neden"])
             except Exception:
                 pass
-        hs.append({"sym": h["sym"], "cost": h.get("cost"), "stop": h.get("stop"), "stop_kilit": h.get("stop_kilit"), "target": h.get("target"),
+        hs.append({"sym": h["sym"], "cost": h.get("cost"), "stop": h.get("stop"), "stop_kilit": h.get("stop_kilit"), "stop_el": h.get("stop_el"), "hedef_el": h.get("hedef_el"), "target": h.get("target"),
                    "guncel_stop": gs, "stop_neden": gn, "yakin": yk,
                    "date": h.get("date"), "peak": h.get("peak"), "gun": bd, "lot": h.get("lot"), "sure": SURE_GUN, "durum": prev.get("lvl"),
                    "son_fiyat": (by.get(h["sym"]) or {}).get("p")})
