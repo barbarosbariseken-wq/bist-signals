@@ -1294,6 +1294,76 @@ def ajan_gorus(sym, p, stop, bars, base, onceki, yakin=True, seviye=None):
     return {"karar": karar_, "metin": metin, "eksi": eksi[:4], "arti": arti[:4]}
 
 
+def _guvenli(f, *a):
+    try:
+        return f(*a)
+    except Exception as e:
+        print("görüş hatası:", repr(e)[:120])
+        return None
+
+
+def alim_gorus(sym, p, stop, hedef, base, bars, onceki, k, cs_, piyasa, hold):
+    """🛒 Elinde olmayan hisse için "bugün alır mıydım?": anlık duruma bakan kural tabanlı görüş.
+    Testte işe yarayan tek alım kuralı piyasadan güçlü gitmek (+%2,7/işlem); diğer işaretler risk/zamanlama uyarısıdır, tek tek test edilmedi."""
+    if not p or not base:
+        return None
+    arti, eksi = [], []
+    puan = 0
+    en = (piyasa or {}).get("endeks") or {}
+    d20, xd20 = base.get("d20"), en.get("d20")
+    if d20 is not None and xd20 is not None:
+        fark = d20 - xd20
+        if fark >= 5:
+            arti.append(f"son 20 günde piyasadan %{fark:.0f} güçlü (testte işe yarayan tek alım kuralı)"); puan += 2
+        elif fark < 0:
+            eksi.append(f"son 20 günde piyasadan zayıf (%{fark:.0f})"); puan -= 2
+    e20 = base.get("e20")
+    if e20 and p > e20 * 1.25:
+        eksi.append(f"20 günlük ortalamanın %{(p / e20 - 1) * 100:.0f} üstünde: çok ısınmış, geri çekilme riski"); puan -= 1
+    d1 = (p / onceki - 1) * 100 if onceki else None
+    if d1 is not None:
+        if d1 >= 7:
+            eksi.append(f"bugün zaten %{d1:.1f} yükselmiş: kovalamak riskli"); puan -= 1
+        elif d1 <= -7:
+            eksi.append(f"bugün %{d1:.1f} düşüyor: düşen bıçağı tutma"); puan -= 1
+    if cs_:
+        if cs_[2] is not None and cs_[2] >= 60:
+            arti.append(f"gün içi alıcılar baskın (alıcı %{cs_[2]:.0f})"); puan += 1
+        elif cs_[2] is not None and cs_[2] <= 40:
+            eksi.append(f"gün içi satıcılar baskın (alıcı %{cs_[2]:.0f})"); puan -= 1
+    gb = [b for b in (bars or []) if len(b) > 5]
+    if gb:
+        tepe, dip = max(b[2] for b in gb), min(b[3] for b in gb)
+        if tepe > dip and (tepe - p) / (tepe - dip) > 0.7 and (d1 or 0) < 0:
+            eksi.append("fiyat günün dibine yakın, toparlanma yok"); puan -= 1
+    if k and k.get("seviye") in ("cik", "dikkat"):
+        neden = (k.get("cik") or k.get("dikkat") or [""])[0]
+        eksi.append(f"sistem şu an {'ÇIK' if k['seviye'] == 'cik' else 'DİKKAT'} diyor" + (f": {neden}" if neden else "")); puan -= 1
+    if stop and p > stop:
+        r = (p - stop) / p * 100
+        if r > 12:
+            eksi.append(f"stop %{r:.0f} aşağıda: tek hareketle büyük kayıp, lotu küçük tut")
+    elif stop and p <= stop:
+        eksi.append("fiyat plan stopunun altında"); puan -= 2
+    if en.get("piyasa_ok") is False:
+        eksi.append("piyasa zayıf (BIST 100 50 günlük ortalamanın altında): riski yarıya indir")
+    m = now().hour * 60 + now().minute
+    if 10 * 60 <= m < 10 * 60 + 15:
+        eksi.append("açılışın ilk 15 dk'sı gürültülü: 10:15'i beklerdim")
+    if puan >= 2:
+        karar_, metin = "al", "Bugün alırdım"
+    elif puan >= 0 and len(arti) >= 1:
+        karar_, metin = "kararsiz", "Alırdım ama az lotla, stopu koyarak"
+    elif puan >= 0:
+        karar_, metin = "kararsiz", "Kararsız: güçlü bir neden yok, beklerdim"
+    else:
+        karar_, metin = "alma", "Bugün almazdım"
+    plan = ""
+    if stop and p > stop and karar_ != "alma":
+        plan = f"Plan: stop {stop:.2f}" + (f" · hedef {hedef:.2f}" if hedef else "") + lot_text(hold, p, stop)
+    return {"karar": karar_, "metin": metin, "eksi": eksi[:5], "arti": arti[:4], "plan": plan, "alim": True}
+
+
 def canli_yaz(hold, data):
     """Elindeki hisseler + ilk 3 geçiş adayı için bugünün 5 dk mumlarını ve kararı Supabase'e (sadece senin hesabına) yazar.
     Seans içinde her çalışmada; seans dışında günde bir kez (son seansın grafiği kalsın diye)."""
@@ -1394,7 +1464,9 @@ def canli_yaz(hold, data):
                     "hacim_normal": prof, "acilis": (ACILIS.get(sym) or (None, None))[1] if (ACILIS.get(sym) or (None,))[0] == bar_day else None, "tik": [z for z in LIVE_TIK.get(sym, []) if z[0] >= bugun_ts][-1500:] if (bar_day == today and h) else [], "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
                     "stop_neden": ("bugünkü seviye: açılış - günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k["stop_neden"]), "cik": k["cik"][:3], "kar": k["kar"][:3],
                     "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "yakin": k.get("yakin", [])[:4], "gorus": (ajan_gorus(sym, last, k.get("bugun_stop") or k["stop"], [b_ for b_ in bars if b_[0] >= bugun_ts], base, prev, yakin=bool(k.get("yakin")), seviye=k["seviye"]) if h and k["seviye"] != "cik" else None), "cost": h.get("cost") if h else None,
-                    "lot": h.get("lot") if h else None, "target": h.get("target") if h else None})
+                    "lot": h.get("lot") if h else None, "target": h.get("target") if h else None,
+                    "alim": None if h else _guvenli(alim_gorus, sym, last, (cand or {}).get("stop"), (cand or {}).get("hedef"), base,
+                                                       [b_ for b_ in bars if b_[0] >= bugun_ts], prev, k, cs_, data.get("piyasa"), hold)})
     firsat = []
     if seans and 10 * 60 + 15 <= mins <= 17 * 60 + 45:      # açılışın ilk 15 dk gürültüsünde ve kapanışa yakın öneri yok
         try:

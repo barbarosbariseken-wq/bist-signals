@@ -1228,6 +1228,13 @@ function showCanli(){
           ${G.eksi.length?`<div style="margin-top:3px">${G.eksi.map(w=>`<div>➖ ${esc(w)}</div>`).join("")}</div>`:""}
           ${G.arti.length?`<div style="margin-top:3px">${G.arti.map(w=>`<div>➕ ${esc(w)}</div>`).join("")}</div>`:""}
           <div class="sub" style="font-size:11px;margin-top:4px">Anlık duruma bakan görüş; işaretler tek tek test edilmedi. Karar senin, stop her durumda geçerli.</div></div>`; })():""}
+      ${x.alim?(()=>{ const G = x.alim, rk = G.karar==="alma"?"#ff4d6a":G.karar==="al"?"#19e68c":"#ffb547", ik = G.karar==="alma"?"🚫":G.karar==="al"?"🛒":"🤔";
+        return `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;border:1px solid ${rk};background:${rk}12;font-size:12.5px">
+          <b style="color:${rk}">${ik} Bugün alır mıydım? ${esc(G.metin)}</b>
+          ${G.arti.length?`<div style="margin-top:3px">${G.arti.map(w=>`<div>➕ ${esc(w)}</div>`).join("")}</div>`:""}
+          ${G.eksi.length?`<div style="margin-top:3px">${G.eksi.map(w=>`<div>➖ ${esc(w)}</div>`).join("")}</div>`:""}
+          ${G.plan?`<div style="margin-top:4px"><b>${esc(G.plan)}</b></div>`:""}
+          <div class="sub" style="font-size:11px;margin-top:4px">Testte işe yarayan tek alım kuralı «piyasadan güçlü gitmek»; diğerleri zamanlama/risk uyarısı, tek tek test edilmedi. Yatırım tavsiyesi değil, karar senin.</div></div>`; })():""}
       ${why&&why.length?`<ul class="sub" style="margin:6px 0 0 16px">${why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}</div>`;
   });
   h += `</div>`;
