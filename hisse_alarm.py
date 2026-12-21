@@ -768,6 +768,22 @@ def check_alerts(hold, data, state):
         if kil > (h.get("stop_kilit") or 0) + 1e-9:
             h["stop_kilit"] = round(kil, 4)
             changed = True
+        # 🛑 canlı stop bildirimi: yeni aldığın hissede hemen; sonra stop her belirgin yükselişte (≥ %0,5, en sık 10 dk'da bir)
+        try:
+            ef = k.get("bugun_stop") or k["stop"]
+            sb = h.get("stop_bildir") or {}
+            if live and open_now and ef and ef < s["p"] and (not sb.get("f") or (ef >= sb["f"] * 1.005 and time.time() - sb.get("t", 0) >= 600)):
+                neden_ = ("bugünkü seviye: açılış − günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k.get("stop_neden") or "")
+                risk_tl = f" · stopta ≈ {h['lot'] * (s['p'] - ef):,.0f} TL risk".replace(",", ".") if h.get("lot") else ""
+                if not sb.get("f"):
+                    say(f"🛑 {sym} STOPUN: {ef:.2f} TL (şimdi {s['p']:.2f}, %{(ef / s['p'] - 1) * 100:.1f} aşağıda; maliyet {h['cost']:.2f}){risk_tl}\n"
+                        f"Nasıl: {neden_}. Stop sadece YUKARI gider; her yükselişte yazarım. Kendi stopun için: /stop 6,10")
+                else:
+                    say(f"🛑⬆️ {sym} stop yükseldi: {sb['f']:.2f} → {ef:.2f} (şimdi {s['p']:.2f}){risk_tl}\nNeden: {neden_}")
+                h["stop_bildir"] = {"f": round(ef, 4), "t": time.time()}
+                changed = True
+        except Exception as e:
+            print("stop bildirimi:", repr(e)[:120])
         key = hk(sym)
         prev = state.get(key, {})
         old = json.dumps(prev, sort_keys=True)
