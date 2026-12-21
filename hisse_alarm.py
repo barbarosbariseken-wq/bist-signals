@@ -125,7 +125,7 @@ def quotes(syms):
     return quotes_tv(syms)
 
 
-def quotes_tv(syms):
+def quotes_tv(syms, timeout=20):
     """TradingView'dan son fiyatlar (BIST için ~15 dk gecikmeli): {sym: {c, chg, h, l}}"""
     global DELAY_MIN, VERI_MODU
     if not syms:
@@ -137,7 +137,7 @@ def quotes_tv(syms):
         hdr = {"Origin": "https://www.tradingview.com", "Referer": "https://www.tradingview.com/"}
         if sess:
             hdr["Cookie"] = f"sessionid={sess}"
-        r = requests.post("https://scanner.tradingview.com/turkey/scan", timeout=20, headers=hdr, json={
+        r = requests.post("https://scanner.tradingview.com/turkey/scan", timeout=timeout, headers=hdr, json={
             "symbols": {"tickers": ["BIST:" + s for s in syms]}, "columns": ["name", "close", "change", "high", "low", "open", "update_mode", "volume"]})
         out = {}
         for it in r.json().get("data", []):
@@ -978,8 +978,8 @@ SB_KEY = "sb_publishable_s9Qb4kihzZ-rb2kdf6U5fw_iSp-1n9L"     # herkese açık o
 SAHIP = "barbarosbaris.eken"
 
 
-def sb_rpc(fn, args):
-    r = requests.post(f"{SB_URL}/rest/v1/rpc/{fn}", json=args, timeout=20,
+def sb_rpc(fn, args, timeout=20):
+    r = requests.post(f"{SB_URL}/rest/v1/rpc/{fn}", json=args, timeout=timeout,
                       headers={"apikey": SB_KEY, "Content-Type": "application/json"})
     r.raise_for_status()
     return r.json() if r.text else None
@@ -1720,43 +1720,76 @@ def hafiza_oku():
 HIZLI_SN = 1.0            # ⚡ anlık fiyat: saniyede bir
 
 
+def bant_dongu(data, dur):
+    """Ayrı iş parçacığı: kayan bant + yükselen/düşen için TÜM hisseler, 6 sn'de bir AYRI istekle.
+    Büyük istek yavaşlar ya da reddedilirse elindeki hissenin hızlı fiyatını asla bekletmez; hata olursa seyrekleşir."""
+    bekle = 6
+    while not dur.is_set():
+        try:
+            open_now = now().weekday() < 5 and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
+            if open_now and DELAY_MIN == 0 and not muzayede_evre()[0] and data:
+                bant_ = [x["s"] for x in data.get("stocks", [])]
+                likit_ = {x["s"] for x in data.get("stocks", []) if (x.get("hacim") or 0) >= 20}
+                q_all = quotes_tv(bant_, timeout=8)
+                if q_all:
+                    _HIZLI["b"] = [[k_, round(q_all[k_]["c"], 2), round(q_all[k_]["chg"], 2)] for k_ in
+                                   sorted((k_ for k_ in q_all if k_ in likit_), key=lambda k_: -abs(q_all[k_]["chg"]))[:30]]
+                    ch_ = [v_["chg"] for v_ in q_all.values()]
+                    tv_ = (data.get("ayar") or {}).get("tavan_yuzde", 9.5)
+                    _HIZLI["g"] = [sum(c > 0 for c in ch_), sum(c < 0 for c in ch_), sum(c >= tv_ for c in ch_), sum(c <= -tv_ for c in ch_), len(ch_)]
+                    bekle = 6
+                else:
+                    bekle = min(60, bekle * 2)
+        except Exception as e:
+            print("bant döngüsü:", repr(e)[:120])
+            bekle = min(60, bekle * 2)
+        dur.wait(bekle)
+
+
 def hizli_dongu(hold, data, dur):
     """Ayrı iş parçacığı: saniyede bir TradingView'den fiyat alır, 5 dk mumları/fiyat izini besler ve Supabase'e küçük
-    'anlik' kaydını yazar (site saniyede bir okur). Ağır hesaplar (karar, grafik verisi) ana döngüde kalır, fiyatı geciktirmez."""
+    'anlik' kaydını yazar (site saniyede bir okur). Takılmaya karşı: kısa zaman aşımı (4 sn), hata olursa kısa bekleme,
+    her durumda "kalp atışı" yazılır (site verinin kaç sn eski olduğunu ve nedenini gösterir)."""
     secret = hmac.new(KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest() if KEY else None
-    n_ = 0
+    hata_n, son_kalp = 0, 0
     while not dur.is_set():
         t0 = time.time()
+        _HIZLI["nabiz"] = t0                   # izleyici (bekçi) bu iş parçacığının yaşadığını buradan anlar
         try:
             open_now = now().weekday() < 5 and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
             if open_now and DELAY_MIN == 0 and not muzayede_evre()[0]:
                 held_ = [h["sym"] for h in hold["hisseler"]]
                 syms = list(dict.fromkeys(held_ + alt_semboller(data) + robot_semboller() + ["XU100"]))
-                n_ += 1
-                bant_ = []
-                if n_ % 2 == 0 and data:       # 2 sn'de bir: sitenin üstündeki kayan bant için tüm likit hisseler
-                    bant_ = [x["s"] for x in data.get("stocks", [])]          # tümü: canlı yükselen/düşen sayısı için
-                    likit_ = {x["s"] for x in data.get("stocks", []) if (x.get("hacim") or 0) >= 20}
-                q_all = quotes_tv(list(dict.fromkeys(syms + bant_)))
-                q = {k_: q_all[k_] for k_ in syms if k_ in q_all}
-                if bant_ and q_all:
-                    _HIZLI["b"] = [[k_, round(q_all[k_]["c"], 2), round(q_all[k_]["chg"], 2)] for k_ in
-                                   sorted((k_ for k_ in bant_ if k_ in q_all and k_ in likit_), key=lambda k_: -abs(q_all[k_]["chg"]))[:30]]
-                    ch_ = [q_all[k_]["chg"] for k_ in bant_ if k_ in q_all]
-                    tv_ = (data.get("ayar") or {}).get("tavan_yuzde", 9.5)
-                    _HIZLI["g"] = [sum(c > 0 for c in ch_), sum(c < 0 for c in ch_), sum(c >= tv_ for c in ch_), sum(c <= -tv_ for c in ch_), len(ch_)]
+                q = quotes_tv(syms, timeout=4)
                 if q:
+                    hata_n = 0
                     _HIZLI["t"], _HIZLI["q"] = time.time(), q
                     canli_mum({k_: v_ for k_, v_ in q.items() if k_ != "XU100"})
                     for k_, v_ in q.items():
                         SON_FIYAT[k_] = [v_.get("c"), v_.get("chg")]
                     if secret:
                         sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "anlik",
-                                                   "p_veri": {"t": time.time(), "b": _HIZLI.get("b"), "g": _HIZLI.get("g"), "f": {k_: [v_.get("c"), v_.get("chg"), v_.get("v")] for k_, v_ in q.items()}}})
+                                                   "p_veri": {"t": time.time(), "b": _HIZLI.get("b"), "g": _HIZLI.get("g"),
+                                                              "f": {k_: [v_.get("c"), v_.get("chg"), v_.get("v")] for k_, v_ in q.items()}}}, timeout=4)
+                else:
+                    hata_n += 1
+                    if secret and time.time() - son_kalp > 5:        # veri yok ama sistem ayakta: site nedenini göstersin
+                        son_kalp = time.time()
+                        sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "anlik",
+                                                   "p_veri": {"t": time.time(), "hata": f"fiyat kaynağı yanıt vermiyor ({hata_n}. deneme)", "son_ok": _HIZLI.get("t")}}, timeout=4)
+                    dur.wait(min(5, 0.5 * hata_n))
         except Exception as e:
             print("hızlı döngü:", repr(e)[:150])
-            dur.wait(5)
+            dur.wait(2)
         dur.wait(max(0.1, HIZLI_SN - (time.time() - t0)))
+
+
+def hizli_baslat(hold, data):
+    dur = threading.Event()
+    threading.Thread(target=hizli_dongu, args=(hold, data, dur), daemon=True).start()
+    threading.Thread(target=bant_dongu, args=(data, dur), daemon=True).start()
+    _HIZLI["nabiz"] = time.time()
+    return dur
 
 
 def kod_guncel_mi():
@@ -1782,14 +1815,27 @@ def izle(hold, data, state):
     while not seans_mi() and seans_mi(pay=90):        # erken başladıysa 09:38'i bekle: GitHub zamanlanmış işleri bazen hiç başlatmıyor,
                                                        # bu yüzden 08:17 / 09:17 saatlik işler de bekleyip seansa girer
         time.sleep(15)
-    dur = threading.Event()
-    threading.Thread(target=hizli_dongu, args=(hold, data, dur), daemon=True).start()
+    dur = hizli_baslat(hold, data)
+
+    def ana_bekci():                 # 🐕 ana döngü 5 dk'dır tur atmıyorsa (bir istek takıldı) işi aynı yerde yeniden başlat
+        while True:
+            time.sleep(15)
+            if time.time() - (_HIZLI.get("ana") or time.time()) > 300:
+                print("bekçi: ana döngü takıldı, yeniden başlatılıyor (hafıza korunuyor)", flush=True)
+                try:
+                    hafiza_yaz(bas)
+                except Exception:
+                    pass
+                os.execv(sys.executable, [sys.executable] + sys.argv)
+    _HIZLI["ana"] = time.time()
+    threading.Thread(target=ana_bekci, daemon=True).start()
     global HIZLI_ACIK
     HIZLI_ACIK = True
     tur_bas, son_komut = time.time(), 0
     while seans_mi() and time.time() - bas < 5.5 * 3600:
         time.sleep(max(0.2, IZLE_SN - (time.time() - tur_bas)))     # tur 2 sn'de bir başlar (işin süresi düşülür)
         tur_bas = time.time()
+        _HIZLI["ana"] = tur_bas
         try:
             c1 = False
             if time.time() - son_komut >= 10:                        # Telegram komutları (geçtim/sattım) 10 sn'de bir yeter
@@ -1816,6 +1862,11 @@ def izle(hold, data, state):
         if kirli and (c1 or time.time() - son_kayit >= 600):
             sakla(hold, state)
             son_kayit, kirli = time.time(), False
+        # 🐕 bekçi: hızlı fiyat iş parçacığı 30 sn'dir nefes almıyorsa (takıldı/öldü) yenisini başlat
+        if time.time() - (_HIZLI.get("nabiz") or time.time()) > 30:
+            print("bekçi: hızlı döngü takıldı, yeniden başlatılıyor", flush=True)
+            dur.set()
+            dur = hizli_baslat(hold, data)
         # 🔄 kod güncellendiyse: kaydet, yeni kodu çek, hafızayı koruyarak kendini yeniden başlat (grafik izi silinmez)
         if time.time() - son_kod >= 60:
             son_kod = time.time()

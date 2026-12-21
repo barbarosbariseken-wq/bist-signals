@@ -1138,12 +1138,27 @@ function showAjanlar(){
 }
 // ⚡ Anlık fiyat: saniyede bir küçük kayıt okunur; büyük fiyat ve grafiğin ucu yeniden çizmeden güncellenir (eş zamanlı)
 let ANLIK_T = 0, ANLIK_TIMER = null;
+// 🩺 canlı veri sağlığı: fiyat 10 sn'den eskiyse ekranın altında neden ve ne kadar süredir olduğunu göster
+function canliSaglik(v){
+  let el = document.getElementById("canliSaglik");
+  if (!el){ el = document.createElement("div"); el.id = "canliSaglik"; el.style.cssText = "position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99;padding:8px 14px;border-radius:10px;background:#2a1418;border:1px solid #ff4d6a;color:#ffd0d8;font-size:13px;display:none;box-shadow:0 6px 20px #0008"; document.body.appendChild(el); }
+  const m = new Date().toLocaleString("sv-SE",{timeZone:"Europe/Istanbul"}).slice(11,16), seans = m >= "10:01" && m <= "18:00" && new Date().getDay()%6 !== 0;
+  if (!seans || !v){ el.style.display = "none"; return; }
+  const sonOk = v.f ? v.t : (v.son_ok || 0), yas = Date.now()/1000 - sonOk;
+  if (yas < 10){ el.style.display = "none"; return; }
+  const kalp = Date.now()/1000 - v.t;
+  el.innerHTML = kalp > 30 ? `⚠️ Sunucu ${Math.round(kalp)} sn'dir yanıt vermiyor; bekçi kendini yeniden başlatıyor. Fiyatlar donmuş olabilir.`
+                           : `⚠️ Canlı fiyat ${Math.round(yas)} sn'dir gelmiyor: ${esc(v.hata||"kaynak yavaş")}. Sunucu otomatik yeniden deniyor.`;
+  el.style.display = "block";
+}
 async function anlikCek(){
   if (!SB_TOK || document.hidden) return;
   if (tab !== "canli" && (window.ANLIK_SAY = (window.ANLIK_SAY||0) + 1) % 2) return;   // diğer sekmelerde 2 sn'de bir (bant için)
   try {
     const r = await rpc("bist_sunucu_anlik", {p_token:SB_TOK});
-    const v = r && r.veri; if (!v || !v.f || v.t <= ANLIK_T) return;
+    const v = r && r.veri;
+    canliSaglik(v);
+    if (!v || !v.f || v.t <= ANLIK_T) return;
     ANLIK_T = v.t;
     if (v.b && v.b.length && Date.now()/1000 - v.t < 30) bantCanli(v.b);
     if (Date.now()/1000 - v.t < 30) xuCanli(v);
