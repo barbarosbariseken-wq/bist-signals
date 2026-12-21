@@ -29,6 +29,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:12px;margin-top:6px}
     <div><span id="spy"></span> · <a href="index.html">← BIST Tarama</a></div></div>
   <div class="card uyari"><b>Sanal hesaplar:</b> gerçek emir yok. Her robot 100.000 $ ile başladı; kararlar ABD kapanışından sonra verilir, emirler ertesi gün açılışta gerçekleşmiş sayılır (stoplar gün içinde). Masraf %0,05/işlem. Yatırım tavsiyesi değildir.</div>
 
+  <div class="card" id="kars" style="display:none"></div>
   <div class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap"><b>📊 Canlı sanal hesaplar</b><span class="sub" id="canliT"></span></div>
     <div class="chart" id="egriCanli"></div><table id="tabCanli"></table></div>
 
@@ -59,6 +60,16 @@ function tablo(A, canli){
   return `<tr><th>Robot</th><th>Değer</th><th>Getiri</th><th>SPY'a göre</th><th>En kötü düşüş</th><th>İşlem</th><th>Kazanan</th><th>Ort. işlem</th></tr>`+
     L.map(([k,a,o])=>`<tr><td><span style="color:${RENK[k]}">●</span> ${esc(a.ad)}</td><td>$${fmt(o.deger,0)}</td><td>${pct(o["getiri_%"])}</td><td>${k==="spy"?"–":pct(o["getiri_%"]-(spy["getiri_%"]||0))}</td><td class="down">${fmt(o["en_kotu_dusus_%"],1)}%</td><td>${o.islem}</td><td>${o["kazanan_%"]==null?"–":"%"+fmt(o["kazanan_%"],0)}</td><td>${pct(o["ort_islem_%"],2)}</td></tr>`).join("");
 }
+fetch("abd/karsilastir.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(K=>{ if(!K) return;
+  const el=document.getElementById("kars"); el.style.display="block";
+  const A=K.piyasalar.abd.ajanlar, B=K.piyasalar.bist.ajanlar;
+  const en=(P,f)=>Object.entries(P).filter(([k])=>k!=="spy").sort((x,y)=>y[1][f]-x[1][f])[0];
+  const ea=en(A,"getiri_tl_%"), eb=en(B,"getiri_tl_%");
+  el.innerHTML=`<b>⚖️ BIST mi ABD mi? Aynı robotlar, aynı kurallar, aynı dönem</b> <span class="sub" style="font-size:12px">${K.piyasalar.abd.bas} → ${K.piyasalar.abd.son} · USD/TRY ${fmt(K.kur_bas)} → ${fmt(K.kur_son)}</span>
+  <table style="margin-top:6px"><tr><th>Robot</th><th>🇹🇷 BIST (TL)</th><th>🇺🇸 ABD (TL'ye çevrilmiş)</th><th>🇹🇷 BIST ($)</th><th>🇺🇸 ABD ($)</th><th>En kötü düşüş BIST / ABD</th></tr>
+  ${Object.keys(A).map(k=>`<tr><td>${esc(A[k].ad)}</td><td>${pct(B[k]["getiri_tl_%"])}</td><td>${pct(A[k]["getiri_tl_%"])}</td><td>${pct(B[k]["getiri_usd_%"])}</td><td>${pct(A[k]["getiri_usd_%"])}</td><td><span class="down">${fmt(B[k]["en_kotu_dusus_%"],0)}% / ${fmt(A[k]["en_kotu_dusus_%"],0)}%</span></td></tr>`).join("")}</table>
+  <div class="sub" style="font-size:11.5px;margin-top:6px">TL sütunları Türk yatırımcının cebine giren getiri: ABD tarafında kur artışı da dahil. Masraf: BIST %0,2, ABD %0,1 (komisyon + kur makası) işlem başına. Sınama bugünkü endeks listeleriyle (biraz iyimser). Vergi dahil değil. Yatırım tavsiyesi değildir.</div>`;
+}).catch(()=>{});
 Promise.all(["abd/ajanlar.json","abd/backtest.json","abd/data.json"].map(u=>fetch(u+"?t="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null))).then(([C,B,D])=>{
   if (D){ document.getElementById("spy").innerHTML=`S&amp;P 500 (SPY) <b>$${fmt(D.spy.p)}</b> ${pct(D.spy.d1,2)} ${D.spy.ust200?'<span class="pill up">200g ort. üstü</span>':'<span class="pill down">200g ort. altı</span>'}`;
     document.getElementById("tabH").innerHTML=`<tr><th>Hisse</th><th>Fiyat</th><th>Gün</th><th>SPY'dan güç (20g)</th><th>RSI</th><th>12-1 ay mom.</th><th>Trend</th></tr>`+
