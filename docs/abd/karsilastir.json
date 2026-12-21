@@ -9,48 +9,56 @@
    "ajanlar": {
     "bizim": {
      "ad": "🇹🇷 Bizim kurallar",
-     "getiri_tl_%": 98.4,
-     "getiri_usd_%": 35.5,
+     "getiri_tl_%": 99.0,
+     "getiri_usd_%": 35.9,
      "en_kotu_dusus_%": -40.1,
      "islem": 187,
      "kazanan_%": 35.3
     },
     "momentum": {
      "ad": "🚀 Momentum",
-     "getiri_tl_%": 173.7,
-     "getiri_usd_%": 87.0,
+     "getiri_tl_%": 174.4,
+     "getiri_usd_%": 87.4,
      "en_kotu_dusus_%": -46.5,
      "islem": 74,
      "kazanan_%": 35.1
     },
     "trend": {
      "ad": "📈 Trend takip",
-     "getiri_tl_%": 151.0,
-     "getiri_usd_%": 71.4,
+     "getiri_tl_%": 151.5,
+     "getiri_usd_%": 71.8,
      "en_kotu_dusus_%": -23.2,
      "islem": 179,
      "kazanan_%": 36.9
     },
-    "rsi2": {
-     "ad": "🎣 RSI-2 dip",
-     "getiri_tl_%": 4.4,
-     "getiri_usd_%": -28.7,
-     "en_kotu_dusus_%": -35.4,
-     "islem": 1200,
-     "kazanan_%": 57.2
+    "minervini": {
+     "ad": "🏆 Minervini (SEPA)",
+     "getiri_tl_%": 30.0,
+     "getiri_usd_%": -11.2,
+     "en_kotu_dusus_%": -16.1,
+     "islem": 125,
+     "kazanan_%": 29.6
     },
-    "gece": {
-     "ad": "🌙 Gece",
-     "getiri_tl_%": 14.0,
-     "getiri_usd_%": -22.2,
-     "en_kotu_dusus_%": -28.0,
-     "islem": 1051,
-     "kazanan_%": 38.2
+    "canslim": {
+     "ad": "📰 O'Neil CAN SLIM",
+     "getiri_tl_%": 55.2,
+     "getiri_usd_%": 6.0,
+     "en_kotu_dusus_%": -26.9,
+     "islem": 107,
+     "kazanan_%": 22.4
+    },
+    "ema21": {
+     "ad": "🌊 Lider geri çekilme (21 EMA)",
+     "getiri_tl_%": 109.1,
+     "getiri_usd_%": 42.8,
+     "en_kotu_dusus_%": -14.6,
+     "islem": 336,
+     "kazanan_%": 34.5
     },
     "spy": {
      "ad": "📊 S&P 500 al-tut",
-     "getiri_tl_%": 83.8,
-     "getiri_usd_%": 25.5,
+     "getiri_tl_%": 84.1,
+     "getiri_usd_%": 25.7,
      "en_kotu_dusus_%": -18.7,
      "islem": 0,
      "kazanan_%": null
@@ -85,21 +93,29 @@
      "islem": 208,
      "kazanan_%": 39.4
     },
-    "rsi2": {
-     "ad": "🎣 RSI-2 dip",
-     "getiri_tl_%": -49.8,
-     "getiri_usd_%": -65.6,
-     "en_kotu_dusus_%": -57.9,
-     "islem": 1235,
-     "kazanan_%": 55.1
+    "minervini": {
+     "ad": "🏆 Minervini (SEPA)",
+     "getiri_tl_%": 44.0,
+     "getiri_usd_%": -1.4,
+     "en_kotu_dusus_%": -10.5,
+     "islem": 106,
+     "kazanan_%": 33.0
     },
-    "gece": {
-     "ad": "🌙 Gece",
-     "getiri_tl_%": -47.6,
-     "getiri_usd_%": -64.1,
-     "en_kotu_dusus_%": -47.6,
-     "islem": 973,
-     "kazanan_%": 25.8
+    "canslim": {
+     "ad": "📰 O'Neil CAN SLIM",
+     "getiri_tl_%": 27.2,
+     "getiri_usd_%": -12.9,
+     "en_kotu_dusus_%": -34.0,
+     "islem": 170,
+     "kazanan_%": 26.5
+    },
+    "ema21": {
+     "ad": "🌊 Lider geri çekilme (21 EMA)",
+     "getiri_tl_%": 47.7,
+     "getiri_usd_%": 1.1,
+     "en_kotu_dusus_%": -20.3,
+     "islem": 343,
+     "kazanan_%": 32.7
     },
     "spy": {
      "ad": "📊 BIST 100 al-tut",
