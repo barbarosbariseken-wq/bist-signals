@@ -1,0 +1,101 @@
+{
+ "aciklama": "🔺 Yüklü alımla fırlayıp tepeden satış gelen hisseler: o an satmak doğru mu? (Yahoo 5 dk, son ~60 gün, tüm BIST)",
+ "sonuc": {
+  "y2_h0_g0.5": {
+   "n": 19130,
+   "tepe_asildi_%": 57.1,
+   "kapanisa_ort": -0.08,
+   "kapanis_eksi_%": 51.7,
+   "sonra_en_dusuk_ort": -2.59,
+   "t": -3.12
+  },
+  "y2_h0_g1.0": {
+   "n": 16615,
+   "tepe_asildi_%": 50.1,
+   "kapanisa_ort": -0.02,
+   "kapanis_eksi_%": 50.7,
+   "sonra_en_dusuk_ort": -2.6,
+   "t": -0.81
+  },
+  "y2_h3_g0.5": {
+   "n": 12250,
+   "tepe_asildi_%": 49.9,
+   "kapanisa_ort": -0.38,
+   "kapanis_eksi_%": 55.3,
+   "sonra_en_dusuk_ort": -2.57,
+   "t": -12.63
+  },
+  "y2_h3_g1.0": {
+   "n": 10189,
+   "tepe_asildi_%": 43.8,
+   "kapanisa_ort": -0.33,
+   "kapanis_eksi_%": 54.0,
+   "sonra_en_dusuk_ort": -2.6,
+   "t": -9.36
+  },
+  "y3_h0_g0.5": {
+   "n": 11718,
+   "tepe_asildi_%": 54.1,
+   "kapanisa_ort": -0.11,
+   "kapanis_eksi_%": 52.2,
+   "sonra_en_dusuk_ort": -2.87,
+   "t": -3.1
+  },
+  "y3_h0_g1.0": {
+   "n": 10559,
+   "tepe_asildi_%": 48.8,
+   "kapanisa_ort": -0.06,
+   "kapanis_eksi_%": 51.6,
+   "sonra_en_dusuk_ort": -2.86,
+   "t": -1.62
+  },
+  "y3_h3_g0.5": {
+   "n": 7628,
+   "tepe_asildi_%": 49.2,
+   "kapanisa_ort": -0.49,
+   "kapanis_eksi_%": 56.7,
+   "sonra_en_dusuk_ort": -2.94,
+   "t": -11.14
+  },
+  "y3_h3_g1.0": {
+   "n": 6676,
+   "tepe_asildi_%": 44.1,
+   "kapanisa_ort": -0.45,
+   "kapanis_eksi_%": 56.0,
+   "sonra_en_dusuk_ort": -2.95,
+   "t": -9.34
+  },
+  "y5_h0_g0.5": {
+   "n": 4748,
+   "tepe_asildi_%": 49.1,
+   "kapanisa_ort": -0.24,
+   "kapanis_eksi_%": 51.8,
+   "sonra_en_dusuk_ort": -3.44,
+   "t": -3.53
+  },
+  "y5_h0_g1.0": {
+   "n": 4438,
+   "tepe_asildi_%": 45.6,
+   "kapanisa_ort": -0.19,
+   "kapanis_eksi_%": 51.8,
+   "sonra_en_dusuk_ort": -3.41,
+   "t": -2.67
+  },
+  "y5_h3_g0.5": {
+   "n": 3146,
+   "tepe_asildi_%": 47.3,
+   "kapanisa_ort": -0.6,
+   "kapanis_eksi_%": 55.5,
+   "sonra_en_dusuk_ort": -3.56,
+   "t": -7.24
+  },
+  "y5_h3_g1.0": {
+   "n": 2916,
+   "tepe_asildi_%": 43.7,
+   "kapanisa_ort": -0.57,
+   "kapanis_eksi_%": 55.7,
+   "sonra_en_dusuk_ort": -3.56,
+   "t": -6.54
+  }
+ }
+}
