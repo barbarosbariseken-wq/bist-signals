@@ -2186,6 +2186,18 @@ def canli_yaz(hold, data):
         if x["p"] < A_["derin"] * 0.99:
             A_["durum"] = "gecersiz"
         elif x["p"] <= A_["ideal"] * 1.002:
+            if A_["durum"] != "bolgede" and seans and 10 * 60 + 15 <= mins <= 17 * 60 + 50 and not A_.get("haber") \
+                    and (x.get("alim") or {}).get("karar") in ("al", "kararsiz"):
+                A_["haber"] = True                         # 🎯 alternatif ideal alım yerine geldi: günde bir kez
+                G_ = x.get("alim") or {}
+                stop_ = next((c_.get("stop") for c_ in alt_liste(data) if c_.get("s") == x["sym"]), None)
+                say(f"🎯🟢 {x['sym']} İDEAL ALIM YERİNE GELDİ: {x['p']:.2f} TL (ideal {A_['ideal']:.2f} · {Y.get('neden', '')})\n"
+                    f"Görüş: {G_.get('metin', '')}" + (f" · {(G_.get('arti') or [''])[0]}" if G_.get("arti") else "")
+                    + f"\nDerin seviye {A_['derin']:.2f}: bunun %1 altı kırılırsa alım geçersiz" + (f" · plan stopu {stop_:.2f}" if stop_ else "")
+                    + (f" · risk/ödül 1:{Y['rr']}" if Y.get("rr") else "")
+                    + "\nAlım yeri sınanmadı (karnesi tutuluyor). Karar senin.")
+                hold.setdefault("gorus_log", []).append({"t": int(time.time()), "gun": today, "sym": x["sym"], "tur": "alimyeri", "karar": "alarm", "p": round(x["p"], 4)})
+                KIRLI[0] = True
             A_["durum"] = "bolgede"
         elif A_["durum"] != "gecersiz":
             A_["durum"] = "bekle"
