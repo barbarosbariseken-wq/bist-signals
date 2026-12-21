@@ -176,7 +176,11 @@ class Ajan:
                 "ort_islem_%": round(float(np.mean(T)), 2) if T else None}
 
 
-def likit(X, gun, min_dolar=5e7):
+LIKIT_MIN = 5e7          # 20 günlük ortalama işlem hacmi alt sınırı (yerel para); BIST karşılaştırmasında TL olarak değişir
+
+
+def likit(X, gun, min_dolar=None):
+    min_dolar = LIKIT_MIN if min_dolar is None else min_dolar
     return [s for s in X if s != "SPY" and gun in X[s].index and (X[s].at[gun, "dolar"] or 0) >= min_dolar]
 
 

@@ -1,0 +1,70 @@
+"""⚖️ BIST mi ABD mi? Aynı 5 robot + endeks al-tut, aynı kurallar, aynı dönem (son ~2 yıl), iki piyasada.
+Sonuçlar hem TL hem dolar cinsinden (USD/TRY ile çevrilir): Türk yatırımcı için asıl soru "TL olarak hangisi daha çok kazandırdı".
+Masraf: BIST işlem başı %0,2 (al-sat ~%0,4), ABD işlem başı %0,1 (Türk aracı kurumu komisyonu + kur makası yaklaşık).
+Çıktı: docs/abd/karsilastir.json. Yatırım tavsiyesi değildir."""
+import json
+
+import pandas as pd
+import yfinance as yf
+
+import abd
+
+
+def kur():
+    d = yf.download("TRY=X", period="3y", interval="1d", progress=False, auto_adjust=True)
+    c = d["Close"]
+    c = c.iloc[:, 0] if hasattr(c, "columns") else c
+    c.index = pd.to_datetime(c.index).tz_localize(None)
+    return c.dropna()
+
+
+def calis(X, gunler):
+    A = abd.yeni_ajanlar()
+    abd.calistir(A, X, gunler)
+    return A
+
+
+def main():
+    fx = kur()
+    sonuc = {}
+    # 🇺🇸 ABD
+    abd.MASRAF, abd.LIKIT_MIN = 0.001, 5e7
+    syms = abd.evren()
+    D = abd.indir(syms + ["SPY"])
+    X = {s: abd.gostergeler(d, D["SPY"]["Close"]) for s, d in D.items()}
+    g = list(X["SPY"].index)[252:]
+    sonuc["abd"] = {"bas": str(g[0].date()), "son": str(g[-1].date()), "A": calis(X, g)}
+    # 🇹🇷 BIST (aynı motor; "SPY" yerine BIST 100)
+    abd.MASRAF, abd.LIKIT_MIN = 0.002, 2e7
+    bist = [x["s"] for x in json.load(open("docs/data.json", encoding="utf-8"))["stocks"]]
+    Db = abd.indir([s + ".IS" for s in bist] + ["XU100.IS"])
+    Db = {k.replace(".IS", "") if k != "XU100.IS" else "SPY": v for k, v in Db.items()}
+    Db = {k: v for k, v in Db.items() if (v["Close"].pct_change().abs() < 0.25).all() or k == "SPY"}   # bölünme/bedelsiz bozuk seriler
+    Xb = {s: abd.gostergeler(d, Db["SPY"]["Close"]) for s, d in Db.items()}
+    gb = list(Xb["SPY"].index)[252:]
+    sonuc["bist"] = {"bas": str(gb[0].date()), "son": str(gb[-1].date()), "A": calis(Xb, gb)}
+
+    out = {"aciklama": __doc__.split("\n")[1], "kur_bas": None, "kur_son": None, "piyasalar": {}}
+    for pz, R in sonuc.items():
+        f0 = float(fx.asof(pd.Timestamp(R["bas"]))); f1 = float(fx.asof(pd.Timestamp(R["son"])))
+        out["kur_bas"], out["kur_son"] = round(f0, 2), round(f1, 2)
+        sat = {}
+        for k, a in R["A"].items():
+            o = a.ozet()
+            r = o["getiri_%"] / 100
+            if pz == "abd":
+                usd, tl = r, (1 + r) * f1 / f0 - 1
+            else:
+                tl, usd = r, (1 + r) * f0 / f1 - 1
+            sat[k] = {"ad": abd.AJANLAR[k][3].replace("S&P 500 (kontrol)", "S&P 500 al-tut" if pz == "abd" else "BIST 100 al-tut"),
+                      "getiri_tl_%": round(tl * 100, 1), "getiri_usd_%": round(usd * 100, 1), "en_kotu_dusus_%": o["en_kotu_dusus_%"],
+                      "islem": o["islem"], "kazanan_%": o["kazanan_%"]}
+        out["piyasalar"][pz] = {"bas": R["bas"], "son": R["son"], "ajanlar": sat}
+        for k, v in sat.items():
+            print(pz.upper(), k, v)
+    print("USD/TRY", out["kur_bas"], "→", out["kur_son"])
+    json.dump(out, open("docs/abd/karsilastir.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+
+if __name__ == "__main__":
+    main()
