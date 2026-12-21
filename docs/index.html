@@ -185,7 +185,11 @@ footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
 @keyframes mzFlas{0%{transform:scale(1.18);filter:brightness(1.8)}100%{transform:none;filter:none}}
 .mzveil{position:absolute;inset:0 56px 24px 0;background:radial-gradient(ellipse at 50% 45%,rgba(6,10,18,.55),rgba(6,10,18,.82));backdrop-filter:saturate(.5);z-index:3;pointer-events:none;overflow:hidden}
 .mzveil::after{content:"";position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.05),transparent);animation:mzTara 3.2s linear infinite}
-.mzcizgi{position:absolute;left:0;right:56px;height:2px;z-index:4;pointer-events:none;background:var(--mzr);animation:mzNabiz 1.6s ease-in-out infinite;transition:top .6s ease}
+.mzcizgi{position:absolute;left:0;right:56px;height:44px;z-index:4;pointer-events:none;transition:top .6s ease;overflow:visible}
+.mzcizgi svg{width:100%;height:44px;overflow:visible}
+.mzcizgi .iz{fill:none;stroke:var(--mzr);stroke-width:1.5;opacity:.28}
+.mzcizgi .nabiz{fill:none;stroke:var(--mzr);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px var(--mzr)) drop-shadow(0 0 10px var(--mzr));stroke-dasharray:var(--mzd) var(--mzt);animation:mzKos 2.4s linear infinite}
+@keyframes mzKos{from{stroke-dashoffset:var(--mzd)}to{stroke-dashoffset:calc(-1 * var(--mzt))}}
 .mzkart{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;pointer-events:none;text-align:center;background:rgba(11,18,32,.92);border:1px solid var(--mzr);border-radius:14px;padding:10px 16px;min-width:230px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 .mzkart .tef{font-size:30px;font-weight:800;letter-spacing:.5px;display:inline-block}
 .mzkart .tef.flas{animation:mzFlas .7s ease-out}
@@ -543,7 +547,7 @@ function solEtiket(cs, el){
     const pl = asil(Object.assign({}, o, {title:"", axisLabelVisible:false}));
     if (o.title || o.axisLabelVisible){
       const d = document.createElement("div");
-      const renk = /^#/.test(o.color||"") ? o.color.slice(0,7) : (o.color||"#8594a8");
+      const renk = /^#/.test(o.color||"") ? o.color.slice(0,7) : (o.color||"#8594a8").replace(/rgba\(([^,]+),([^,]+),([^,]+),[^)]+\)/, "rgb($1,$2,$3)");
       d.style.cssText = `position:absolute;left:4px;background:${renk};color:#0b1220;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;white-space:nowrap;line-height:16px`;
       d.innerHTML = `${o.title ? o.title + " " : ""}<b>${fmt(o.price)}</b>`;
       kutu.appendChild(d); liste.push({d, f:o.price});
@@ -1174,15 +1178,24 @@ function showCanli(){
         const M = x.muzayede, ac = M.evre === "acilis", alti = M.tef <= M.stop;
         const renk = alti ? "255,77,106" : "25,230,140";
         el.style.position = "relative"; el.style.setProperty("--mzr", `rgb(${renk})`);
-        cs.createPriceLine({price:M.tef, color:`rgb(${renk})`, lineWidth:2, lineStyle:0, axisLabelVisible:true, title:(ac?"🌅":"🌇")+" teorik eşleşme"});
+        cs.createPriceLine({price:M.tef, color:`rgba(${renk},.35)`, lineWidth:1, lineStyle:2, axisLabelVisible:true, title:(ac?"🌅":"🌇")+" teorik eşleşme"});
         const veil = document.createElement("div"); veil.className = "mzveil"; el.appendChild(veil);
         const cz = document.createElement("div"); cz.className = "mzcizgi"; el.appendChild(cz);
+        // EKG gibi kalp atışı: çizgi boyunca düz-düz-zirve; parlak bir ışık soldan sağa koşar
+        const ekg = () => { const w = Math.max(200, el.clientWidth - 56), P = 150; let d = "M0,22";
+          for (let x = 0; x < w; x += P){ d += ` L${x+P*0.42},22 L${x+P*0.48},17 L${x+P*0.53},22 L${x+P*0.57},26 L${x+P*0.62},2 L${x+P*0.67},40 L${x+P*0.72},18 L${x+P*0.77},22`; }
+          d += ` L${w},22`;
+          cz.innerHTML = `<svg viewBox="0 0 ${w} 44" preserveAspectRatio="none"><path class="iz" d="${d}"/><path class="nabiz" d="${d}"/></svg>`;
+          const pth = cz.querySelector(".nabiz"), L = pth.getTotalLength();
+          cz.style.setProperty("--mzd", Math.round(Math.min(260, L*0.18))); cz.style.setProperty("--mzt", Math.round(L));
+          pth.style.animationDuration = Math.max(2.2, L/420) + "s"; };
+        ekg();
         const kart = document.createElement("div"); kart.className = "mzkart"; el.appendChild(kart);
         window.MZ_ONCE = window.MZ_ONCE || {};
         const degisti = window.MZ_ONCE[x.sym] != null && window.MZ_ONCE[x.sym] !== M.tef; window.MZ_ONCE[x.sym] = M.tef;
         const hedefDk = ac ? 9*60+55 : 18*60+5, basDk = ac ? 9*60+40 : 18*60+1;
         const ciz = () => {
-          const y = cs.priceToCoordinate(M.tef); if (y != null) cz.style.top = (y-1) + "px";
+          const y = cs.priceToCoordinate(M.tef); if (y != null) cz.style.top = (y-22) + "px";
           const d = new Date(Date.now() + 3*3600e3), dk = d.getUTCHours()*60 + d.getUTCMinutes() + d.getUTCSeconds()/60;
           const kalan = Math.max(0, hedefDk - dk), oran = Math.min(1, Math.max(0, (dk - basDk) / (hedefDk - basDk)));
           const toplama = M.asama === "toplama" && kalan > 0;
