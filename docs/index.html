@@ -1296,6 +1296,13 @@ function showCanli(){
           ${G.arti.length?`<div style="margin-top:3px">${G.arti.map(w=>`<div>➕ ${esc(w)}</div>`).join("")}</div>`:""}
           ${G.eksi.length?`<div style="margin-top:3px">${G.eksi.map(w=>`<div>➖ ${esc(w)}</div>`).join("")}</div>`:""}
           ${G.plan?`<div style="margin-top:4px"><b>${esc(G.plan)}</b></div>`:""}
+          ${x.alim_yeri&&G.karar!=="alma"?(()=>{ const Y = x.alim_yeri; return `<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#0d1622;border:1px solid #2a3a4a">
+            🎯 <b>Alım yeri</b> <span class="sub" style="font-size:11px">(kovalama: emri bu seviyelere gir)</span>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:3px">
+              <span>✅ <b>İdeal ${fmt(Y.ideal)}</b> <span class="sub">(%${fmt(Y.uzak,1)} · ${esc(Y.neden)})</span></span>
+              <span>🔽 Derin ${fmt(Y.derin)}</span>
+              <span>⚡ Hemen ${fmt(Y.agresif)}</span></div>
+            ${Y.rr&&Y.rr_simdi?`<div class="sub" style="font-size:11.5px;margin-top:2px">Risk/ödül: idealde <b>1:${fmt(Y.rr,1)}</b>, şimdi alırsan 1:${fmt(Y.rr_simdi,1)} · ideale gelmezse alım kaçabilir: istersen yarısını şimdi, yarısını idealden</div>`:""}</div>`; })():""}
           ${gorusKarne("alim", G.karar)}
           <div class="sub" style="font-size:11px;margin-top:4px">Testte işe yarayan tek alım kuralı «piyasadan güçlü gitmek»; diğerleri zamanlama/risk uyarısı, tek tek test edilmedi. Yatırım tavsiyesi değil, karar senin.</div></div>`; })():""}
       ${why&&why.length?`<ul class="sub" style="margin:6px 0 0 16px">${why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}</div>`;

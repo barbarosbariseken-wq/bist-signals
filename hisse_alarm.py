@@ -1573,6 +1573,42 @@ def gorus_ozet_metin(A):
     return "\n".join(sat)
 
 
+def alim_yeri(p, bars, base, stop, hedef, onceki):
+    """🎯 Alım yeri (profesyonel bakış): kovalamak yerine fiyatın geri çekileceği makul seviyeler.
+    • VWAP (günün hacim ağırlıklı ortalama fiyatı): kurumsal alıcıların referansı; trend günlerinde geri çekilmeler genelde burada karşılanır
+    • en yakın kısa vade destek (altta)  • açılış fiyatı / dünkü kapanış (yuvarlak referanslar)
+    Seviyeler fiyatın en fazla 1 ATR altında ve plan stopunun üstünde olmalı. Döner: ideal, aralık, agresif, gerekçe, risk/ödül. SINANMADI."""
+    if not p:
+        return None
+    atr = (base or {}).get("atrp") or 3
+    bug = [b for b in (bars or []) if len(b) > 5]
+    adaylar = []
+    vol = sum(b[5] for b in bug)
+    if vol > 0:
+        vwap = sum((b[2] + b[3] + b[4]) / 3 * b[5] for b in bug) / vol
+        adaylar.append((vwap, "günün ortalama fiyatı (VWAP)"))
+    for z in ((base or {}).get("sr") or {}).get("kisa") or []:
+        if isinstance(z, dict) and z.get("f") and z["f"] < p:
+            adaylar.append((z["f"] * 1.003, f"destek {z['f']:.2f} (hemen üstü)"))
+    if bug and bug[0][1]:
+        adaylar.append((bug[0][1], "bugünkü açılış"))
+    if onceki:
+        adaylar.append((onceki * 1.002, "dünkü kapanış"))
+    alt_sinir = max(p * (1 - atr / 100), (stop or 0) * 1.01)
+    uygun = sorted([(f, n) for f, n in adaylar if alt_sinir <= f <= p * 0.998], key=lambda z: -z[0])
+    if uygun:
+        ideal, neden = uygun[0]
+        derin = uygun[1][0] if len(uygun) > 1 else max(alt_sinir, ideal * (1 - atr / 300))
+    else:
+        ideal, neden = p * (1 - atr / 400), "yakında destek yok: günlük oynaklığın çeyreği kadar geri çekilme"
+        derin = p * (1 - atr / 200)
+    ideal, derin = round(ideal, 2), round(min(derin, ideal), 2)
+    rr = round((hedef - ideal) / (ideal - stop), 1) if hedef and stop and ideal > stop else None
+    rr_simdi = round((hedef - p) / (p - stop), 1) if hedef and stop and p > stop else None
+    return {"ideal": ideal, "derin": derin, "agresif": round(p, 2), "neden": neden, "rr": rr, "rr_simdi": rr_simdi,
+            "uzak": round((ideal / p - 1) * 100, 1)}
+
+
 def gun_satis_bolgesi(h, x, base):
     """🎯 Bugün için satış bölgesi (elindeki hisse): açılıştan tipik gün içi yükseliş (0,6 × ATR) ile üstteki en yakın kısa vade
     direncin KÜÇÜĞÜ; maliyetin en az %1 üstü. Gün içi tavana yakın/aşılmışsa bir üst direnç. SINANMADI: her gün kaydedilir, karnesi ölçülür."""
@@ -1889,6 +1925,7 @@ def canli_yaz(hold, data):
                     "lot": h.get("lot") if h else None, "target": h.get("target") if h else None,
                     "isaret": [[int(datetime.fromisoformat(f"{z['gun']}T{z['saat']}:00").replace(tzinfo=TZ).timestamp()), z["tip"], z["p"], z.get("lot")]
                                for z in hold.get("isaret", []) if z["sym"] == sym and z["gun"] == bar_day],
+                    "alim_yeri": None if h else _guvenli(alim_yeri, last, [b_ for b_ in bars if b_[0] >= bugun_ts], base, (cand or {}).get("stop"), (cand or {}).get("hedef"), prev),
                     "alim": None if h else _guvenli(alim_gorus, sym, last, (cand or {}).get("stop"), (cand or {}).get("hedef"), base,
                                                        [b_ for b_ in bars if b_[0] >= bugun_ts], prev, k, cs_, data.get("piyasa"), hold)})
     # 🌅 sabah açılış tepkisi: dün akşam gece kararı verilen elindeki hisseler için "açılışta sat mı, tut mu?" (10:01–10:15, bir kez)
@@ -2030,7 +2067,10 @@ def canli_yaz(hold, data):
                     f"Şimdi {x['p']:.2f} TL · sen {z['fiyat']:.2f}'den sattın ({'%' + format(fark, '+.1f') + ' ' + ('altında' if fark < 0 else 'üstünde') if fark is not None else ''})\n"
                     + "\n".join("➕ " + w for w in a_.get("arti", [])) + ("\n" if a_.get("eksi") else "")
                     + "\n".join("➖ " + w for w in a_.get("eksi", []))
-                    + (f"\n{a_['plan']}" if a_.get("plan") else "") + "\nSitede Canlı sekmesinde kartı var. Karar senin, yatırım tavsiyesi değil.")
+                    + (f"\n{a_['plan']}" if a_.get("plan") else "")
+                    + (lambda Y: f"\n🎯 Alım yeri: ideal {Y['ideal']:.2f} ({Y['neden']}) · derin {Y['derin']:.2f} · hemen almak istersen {Y['agresif']:.2f}"
+                       + (f" · risk/ödül idealde 1:{Y['rr']} (şu an 1:{Y['rr_simdi']})" if Y.get('rr') and Y.get('rr_simdi') else "") if Y else "")(x.get("alim_yeri"))
+                    + "\nSitede Canlı sekmesinde kartı var. Karar senin, yatırım tavsiyesi değil.")
                 onceki = {"karar": "al", "gun": today, "say": gun_say + 1, "t": time.time()}
             else:
                 onceki = dict(onceki, karar="al")
