@@ -567,7 +567,7 @@ def run_command(text, hold, data, state, by):
         y = num(parts[1].replace("%", ""))
         if y and 0 < y <= 20:
             hold["gun_hedef_yuzde"] = y
-            say(f"💵 Günlük hedef portföyünün %{y:g}'i (her gün güncel değerle hesaplanır). Gelince yazarım. Sabit TL'ye dönmek için: /gunhedef 5000")
+            say(f"💵 Günlük hedef portföyünün %{y:g}'i (her gün güncel değerle hesaplanır). Gelince yazarım. Sabit TL'ye dönmek için: /gunhedef 2500")
     elif cmd == "/gunhedef" and len(parts) >= 2:
         v = num(parts[1].replace(".", ""))
         hold.pop("gun_hedef_yuzde", None)
@@ -1854,7 +1854,12 @@ def gun_hedef_tl(hold, out):
         deger = deger or hold.get("sermaye") or 0
         if deger:
             return round(deger * y / 100)
-    return hold.get("gun_hedef") or (5000 if (hold.get("sermaye") or 0) < 100000 else 7500)
+    if not hold.get("hedef_2500"):                     # 21.12: kullanıcı günlük hedefi 2.500 TL yaptı (tek seferlik geçiş)
+        hold["hedef_2500"] = True
+        hold["gun_hedef"] = 2500
+        hold.pop("gun_hedef_yuzde", None)
+        KIRLI[0] = True
+    return hold.get("gun_hedef") or 2500
 
 
 def gunluk_kz(hold, data, out, today):
