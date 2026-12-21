@@ -1583,6 +1583,7 @@ def hizli_dongu(hold, data, dur):
     """Ayrı iş parçacığı: saniyede bir TradingView'den fiyat alır, 5 dk mumları/fiyat izini besler ve Supabase'e küçük
     'anlik' kaydını yazar (site saniyede bir okur). Ağır hesaplar (karar, grafik verisi) ana döngüde kalır, fiyatı geciktirmez."""
     secret = hmac.new(KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest() if KEY else None
+    n_ = 0
     while not dur.is_set():
         t0 = time.time()
         try:
@@ -1590,7 +1591,15 @@ def hizli_dongu(hold, data, dur):
             if open_now and DELAY_MIN == 0 and not muzayede_evre()[0]:
                 held_ = [h["sym"] for h in hold["hisseler"]]
                 syms = list(dict.fromkeys(held_ + alt_semboller(data) + robot_semboller() + ["XU100"]))
-                q = quotes_tv(syms)
+                n_ += 1
+                bant_ = []
+                if n_ % 2 == 0 and data:       # 2 sn'de bir: sitenin üstündeki kayan bant için tüm likit hisseler
+                    bant_ = [x["s"] for x in data.get("stocks", []) if (x.get("hacim") or 0) >= 20]
+                q_all = quotes_tv(list(dict.fromkeys(syms + bant_)))
+                q = {k_: q_all[k_] for k_ in syms if k_ in q_all}
+                if bant_ and q_all:
+                    _HIZLI["b"] = [[k_, round(q_all[k_]["c"], 2), round(q_all[k_]["chg"], 2)] for k_ in
+                                   sorted((k_ for k_ in bant_ if k_ in q_all), key=lambda k_: -abs(q_all[k_]["chg"]))[:30]]
                 if q:
                     _HIZLI["t"], _HIZLI["q"] = time.time(), q
                     canli_mum({k_: v_ for k_, v_ in q.items() if k_ != "XU100"})
@@ -1598,7 +1607,7 @@ def hizli_dongu(hold, data, dur):
                         SON_FIYAT[k_] = [v_.get("c"), v_.get("chg")]
                     if secret:
                         sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "anlik",
-                                                   "p_veri": {"t": time.time(), "f": {k_: [v_.get("c"), v_.get("chg"), v_.get("v")] for k_, v_ in q.items()}}})
+                                                   "p_veri": {"t": time.time(), "b": _HIZLI.get("b"), "f": {k_: [v_.get("c"), v_.get("chg"), v_.get("v")] for k_, v_ in q.items()}}})
         except Exception as e:
             print("hızlı döngü:", repr(e)[:150])
             dur.wait(5)

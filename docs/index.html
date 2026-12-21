@@ -225,6 +225,9 @@ tr.row{transition:background .15s}
 #tape:hover .tape-in{animation-play-state:paused}
 @keyframes tape{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 .tape-in span b{color:#fff;margin-right:6px}
+.tape-in i.bp{font-style:normal;border-radius:3px;padding:0 2px}
+.bYuk{animation:bYuk 1s ease-out}.bAsa{animation:bAsa 1s ease-out}
+@keyframes bYuk{from{background:rgba(25,230,140,.45)}to{background:transparent}}@keyframes bAsa{from{background:rgba(255,77,106,.45)}to{background:transparent}}
 /* ---- kural listesi ve mini grafik ---- */
 .rules2{margin:6px 0;border-collapse:collapse;width:100%}
 .rules2 td{text-align:left!important;white-space:normal!important;padding:3px 4px;font-size:12px;border-top:1px solid var(--line);vertical-align:top}
@@ -1136,11 +1139,14 @@ function showAjanlar(){
 // ⚡ Anlık fiyat: saniyede bir küçük kayıt okunur; büyük fiyat ve grafiğin ucu yeniden çizmeden güncellenir (eş zamanlı)
 let ANLIK_T = 0, ANLIK_TIMER = null;
 async function anlikCek(){
-  if (tab !== "canli" || !SB_TOK || document.hidden) return;
+  if (!SB_TOK || document.hidden) return;
+  if (tab !== "canli" && (window.ANLIK_SAY = (window.ANLIK_SAY||0) + 1) % 2) return;   // diğer sekmelerde 2 sn'de bir (bant için)
   try {
     const r = await rpc("bist_sunucu_anlik", {p_token:SB_TOK});
     const v = r && r.veri; if (!v || !v.f || v.t <= ANLIK_T) return;
     ANLIK_T = v.t;
+    if (v.b && v.b.length && Date.now()/1000 - v.t < 30) bantCanli(v.b);
+    if (tab !== "canli") return;
     const tNow = Math.floor(v.t) + 3*3600;
     Object.entries(v.f).forEach(([sym, a])=>{
       const p = a[0], d1 = a[1]; if (!p) return;
@@ -2424,12 +2430,29 @@ function showRegister(msg){
 }
 
 
+// ⚡ kayan bant: seansta sunucudan canlı fiyat (2 sn); yerinde güncellenir, kayma animasyonu sıfırlanmaz
+let BANT_CANLI = 0, BANT_SET = "", BANT_KUR = 0;
+function bantHtml(rows){ return rows.map(x=>`<span data-b="${esc(x.s)}"><b>${esc(x.s)}</b><i class="bp">${fmt(x.p)}</i> <span class="bd ${x.d>0?"up":x.d<0?"down":""}">${x.d>0?"▲":x.d<0?"▼":""}${fmt(Math.abs(x.d),2)}%</span></span>`).join(""); }
+function bantCanli(b){
+  BANT_CANLI = Date.now();
+  const rows = b.map(a=>({s:a[0], p:a[1], d:a[2]})), set = rows.map(r=>r.s).join(",");
+  if (set !== BANT_SET && Date.now() - BANT_KUR > 30000){ BANT_SET = set; BANT_KUR = Date.now(); const one = bantHtml(rows); $("tapein").innerHTML = one + one; return; }
+  const by = Object.fromEntries(rows.map(r=>[r.s, r]));
+  document.querySelectorAll("#tapein [data-b]").forEach(el=>{
+    const r = by[el.dataset.b]; if (!r) return;
+    const bp = el.querySelector(".bp"), bd = el.querySelector(".bd"), yeni = fmt(r.p);
+    if (bp.textContent !== yeni){ const once = parseFloat(bp.textContent.replace(/\./g,"").replace(",", "."));
+      bp.textContent = yeni; bp.classList.remove("bYuk","bAsa"); void bp.offsetWidth; bp.classList.add(r.p > once ? "bYuk" : "bAsa"); }
+    bd.className = "bd " + (r.d>0?"up":r.d<0?"down":""); bd.textContent = `${r.d>0?"▲":r.d<0?"▼":""}${fmt(Math.abs(r.d),2)}%`;
+  });
+}
 function renderTape(){
   if (!DATA) return;
+  if (Date.now() - BANT_CANLI < 30000) return;        // canlı bant akıyorsa eski veriyle ezme
   const live = GI && DATA.referans_gun < GI.gun;
   const rows = DATA.stocks.map(x=>{ const g = live ? (GI.hisseler||{})[x.s] : null; return {s:x.s, p:g?g.c:x.p, d:g?g.chg:x.d1, h:x.hacim||0}; })
     .filter(x=>x.d!=null && x.h>=20).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d)).slice(0,30);
-  const one = rows.map(x=>`<span><b>${esc(x.s)}</b>${fmt(x.p)} <span class="${x.d>0?"up":x.d<0?"down":""}">${x.d>0?"▲":x.d<0?"▼":""}${fmt(Math.abs(x.d),2)}%</span></span>`).join("");
+  const one = bantHtml(rows);
   $("tapein").innerHTML = one + one;
 }
 
@@ -2455,6 +2478,7 @@ fetch("gunici.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ GI=j; i
 const giToday = () => GI && GI.gun === new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Istanbul"}) ? GI : null;
 const gi = s => { const g = giToday(); return g ? g.hisseler[s.s] : null; };
 function startApp(u, loaded){
+  if (!ANLIK_TIMER) ANLIK_TIMER = setInterval(anlikCek, 1000);   // ⚡ kayan bant da canlı (her sekmede)
   if (!loaded) loadUserState(u);
 fetch("data.json?t="+Date.now()).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(d=>{
   DATA=d;
