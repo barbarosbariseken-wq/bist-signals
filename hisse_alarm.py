@@ -623,17 +623,18 @@ def check_alerts(hold, data, state):
                 d_["stop"] = st_
                 if dk["yon"] == "asagi":
                     msgs.append(f"⚡ {sym} AŞAĞI YÖNLÜ DEVRE KESTİ: sürekli işlem durdu, ~10 dk tek fiyat emir toplama.\n"
-                                f"Teorik eşleşme {dk['tef']:.2f} (referans ~{dk['ref']:.2f}, %{(dk['tef'] / dk['ref'] - 1) * 100:+.1f}) · bugünkü stop {st_:.2f}\n"
+                                f"Son işlem {dk['tef']:.2f} (referans ~{dk['ref']:.2f}, %{(dk['tef'] / dk['ref'] - 1) * 100:+.1f}) · bugünkü stop {st_:.2f}\n"
+                                "Teorik eşleşme fiyatı veri kaynağında gelirse değiştikçe yazarım; gelmezse aracı kurumunun ekranından izle.\n"
                                 + ("🔻 Eşleşme STOPUN ALTINDA → satış emrini gir (stop civarı limitli). Emir toplama süresince emrini iptal edebilirsin; "
-                                   "eşleşme stopun üstüne çıkarsa hemen 'emri geri çek' diye yazarım. Takip ediyorum."
+                                   "fiyat stopun üstüne çıkarsa hemen 'emri geri çek' diye yazarım. Takip ediyorum."
                                    if alti else
-                                   "⏸ Eşleşme stopun üstünde → acele satma. Teorik eşleşmeyi izliyorum; stopun altına inerse hemen yazarım."))
+                                   "⏸ Fiyat stopun üstünde → acele satma. İzliyorum; stopun altına inerse hemen yazarım."))
                 else:
                     msgs.append(f"⚡ {sym} YUKARI YÖNLÜ DEVRE KESTİ (%5 kuralı): sürekli işlem durdu, ~10 dk tek fiyat emir toplama.\n"
-                                f"Teorik eşleşme {dk['tef']:.2f} (referans ~{dk['ref']:.2f}). Yeni bir kural; satma, izlemeye devam ediyorum. Durum {names.get(lvl, lvl)}.")
+                                f"Son işlem {dk['tef']:.2f} (referans ~{dk['ref']:.2f}). Yeni bir kural; satma, izlemeye devam ediyorum. Durum {names.get(lvl, lvl)}.")
                 prev["alarm"] = True
                 olay.append("devre")
-            elif dk["olay"] == "surer":
+            elif dk["olay"] == "surer" and d_.get("tef_var"):
                 yeni = "alti" if alti else "ustu"
                 if yeni != d_.get("taraf"):
                     d_["taraf"] = yeni
@@ -1059,11 +1060,21 @@ def devre_kontrol(sym, g, intraday):
         if not durdu:                                            # hacim yeniden akıyor: eşleşme oldu, işlem devam
             d["aktif"] = False
             return {"olay": "bitti", "tef": g["c"], "yon": d["yon"], "ref": d["ref"]}
+        if abs(g["c"] - d.get("p0", g["c"])) > 1e-9:
+            d["tef_var"] = True              # durma sırasında fiyat değişti: gelen fiyat teorik eşleşme
         d["tef"] = g["c"]
         return {"olay": "surer", "tef": g["c"], "yon": d["yon"], "ref": d["ref"], "durdu": True}
     if not durdu:
         return None
     fiyatlar = [x[1] for x in h]
+    # izleme yeni başladıysa (20 dk geçmiş yok) ya da hareket daha önce olduysa: günün en yüksek/düşüğü ve son 30 dk'lık
+    # gerçek zamanlı mumlar da referans alınır; bu durumda yanlış alarm olmasın diye donma süresi 2 dk aranır
+    ek = [v for v in (g.get("h"), g.get("l")) if v]
+    for b_, v_ in (LIVE_BARS.get(sym) or {}).items():
+        if t - b_ <= 1800:
+            ek += [v_[1], v_[2]]
+    if ek and t - son_degisim >= 120:
+        fiyatlar = fiyatlar + ek
     yuk, dus = (g["c"] / min(fiyatlar) - 1) * 100, (g["c"] / max(fiyatlar) - 1) * 100
     if yuk >= DK_ESIK:
         yon, ref = "yukari", min(fiyatlar)
@@ -1071,7 +1082,7 @@ def devre_kontrol(sym, g, intraday):
         yon, ref = "asagi", max(fiyatlar)
     else:
         return None
-    DK[sym] = {"aktif": True, "yon": yon, "ref": ref, "tef": g["c"], "t0": t}
+    DK[sym] = {"aktif": True, "yon": yon, "ref": ref, "tef": g["c"], "t0": t, "p0": g["c"], "tef_var": False}
     return {"olay": "basladi", "tef": g["c"], "yon": yon, "ref": ref, "durdu": True}
 
 
@@ -1298,7 +1309,7 @@ def canli_yaz(hold, data):
             k["dikkat"] = ["⏳ ÇIK sınırında: 5 dk mum stopun altında kapanırsa ÇIK"] + k.get("dikkat", [])
         cs_ = None if h else canli_skor(last, s_["d1"], bars, k["seviye"])
         out.append({"sym": sym, "tutulan": bool(h), "canli_skor": cs_ and cs_[0], "canli_etiket": cs_ and cs_[1], "alici": cs_ and cs_[2],
-                    "guven": (cand or {}).get("guven"), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev, "sr": sr_canli(base.get("sr"), last, bars), "devre": ({k_: DK[sym][k_] for k_ in ("yon", "ref", "tef", "t0")} if DK.get(sym, {}).get("aktif") else None), "muzayede": ({k_: MZ[sym].get(k_) for k_ in ("evre", "asama", "ref", "tef", "stop", "t0")} if MZ.get(sym) and MZ[sym].get("evre") == muzayede_evre()[0] and MZ[sym].get("gun") == str(now().date()) else None),
+                    "guven": (cand or {}).get("guven"), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev, "sr": sr_canli(base.get("sr"), last, bars), "devre": ({k_: DK[sym].get(k_) for k_ in ("yon", "ref", "tef", "t0", "tef_var")} if DK.get(sym, {}).get("aktif") else None), "muzayede": ({k_: MZ[sym].get(k_) for k_ in ("evre", "asama", "ref", "tef", "stop", "t0")} if MZ.get(sym) and MZ[sym].get("evre") == muzayede_evre()[0] and MZ[sym].get("gun") == str(now().date()) else None),
                     "hacim_normal": prof, "acilis": (ACILIS.get(sym) or (None, None))[1] if (ACILIS.get(sym) or (None,))[0] == bar_day else None, "tik": [z for z in LIVE_TIK.get(sym, []) if z[0] >= bugun_ts][-1500:] if (bar_day == today and h) else [], "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
                     "stop_neden": ("bugünkü seviye: açılış - günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k["stop_neden"]), "cik": k["cik"][:3], "kar": k["kar"][:3],
                     "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "yakin": k.get("yakin", [])[:4], "gorus": (ajan_gorus(sym, last, k.get("bugun_stop") or k["stop"], [b_ for b_ in bars if b_[0] >= bugun_ts], base, prev) if h and k.get("yakin") and k["seviye"] != "cik" else None), "cost": h.get("cost") if h else None,

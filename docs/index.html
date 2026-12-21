@@ -1310,14 +1310,15 @@ function showCanli(){
       }
       if (x.devre){
         const dn = x.devre.yon === "asagi", renk = dn ? "255,77,106" : "34,199,255";
-        cs.createPriceLine({price:x.devre.tef, color:`rgb(${renk})`, lineWidth:2, lineStyle:0, axisLabelVisible:true, title:"⚡ teorik eşleşme"});
+        const tefVar = x.devre.tef_var !== false;
+        if (tefVar) cs.createPriceLine({price:x.devre.tef, color:`rgb(${renk})`, lineWidth:2, lineStyle:0, axisLabelVisible:true, title:"⚡ teorik eşleşme"});
         const yer = () => {
           const t0 = Math.floor(x.devre.t0/300)*300 + 3*3600;
           let xs = ch.timeScale().timeToCoordinate(t0); if (xs == null) xs = el.clientWidth*0.85;
           let g = el.querySelector(".dkgolge");
           if (!g){ g = document.createElement("div"); g.className = "dkgolge"; el.style.position = "relative"; el.appendChild(g); }
           g.style.cssText = `position:absolute;top:0;bottom:24px;left:${Math.max(0,xs)}px;right:56px;background:repeating-linear-gradient(135deg,rgba(${renk},.16) 0 8px,rgba(${renk},.07) 8px 16px);border-left:2px solid rgb(${renk});pointer-events:none;z-index:3;display:flex;align-items:flex-start;justify-content:center`;
-          g.innerHTML = `<div style="position:absolute;top:8px;right:4px;white-space:nowrap;background:rgba(11,18,32,.9);border:1px solid rgb(${renk});border-radius:8px;padding:4px 8px;font-size:12px;color:#fff;text-align:center">⚡ DEVRE KESİCİ DEVREDE (${dn?"aşağı":"yukarı"})<br>teorik eşleşme <b>${fmt(x.devre.tef)}</b>${x.stop?` · stop ${fmt(x.stop)} ${x.devre.tef<=x.stop?"🔻 altında":"🔺 üstünde"}`:""}</div>`;
+          g.innerHTML = `<div style="position:absolute;top:8px;right:4px;white-space:nowrap;background:rgba(11,18,32,.9);border:1px solid rgb(${renk});border-radius:8px;padding:4px 8px;font-size:12px;color:#fff;text-align:center">⚡ DEVRE KESİCİ DEVREDE (${dn?"aşağı":"yukarı"})<br>${tefVar?`teorik eşleşme <b>${fmt(x.devre.tef)}</b>${x.stop?` · stop ${fmt(x.stop)} ${x.devre.tef<=x.stop?"🔻 altında":"🔺 üstünde"}`:""}`:`⏳ teorik eşleşme verisi gelmiyor<br><span style="color:#8594a8">fiyat durmadan önceki son işlemde; TEF'i aracı kurumundan izle</span>`}</div>`;
         };
         setTimeout(yer, 50); ch.timeScale().subscribeVisibleTimeRangeChange(yer);
       }
