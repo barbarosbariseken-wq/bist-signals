@@ -1491,23 +1491,28 @@ def alim_gorus(sym, p, stop, hedef, base, bars, onceki, k, cs_, piyasa, hold):
     return {"karar": karar_, "metin": metin, "eksi": eksi[:5], "arti": arti[:4], "plan": plan, "alim": True}
 
 
+GUN_DETAY = []
+
+
 def gunluk_kz(hold, data, out, today):
-    """Bugünkü TL kâr/zarar: elindekiler (bugün aldıysan maliyetten, değilse dünkü kapanıştan) + bugün kapattıkların."""
+    """Bugünkü TL kazanç: elindekiler (bugün aldıysan maliyetinden, değilse dünkü kapanıştan) + bugün KAPATTIĞIN işlemlerin
+    tamamının kârı (alış maliyetine göre; satış günü kazanılmış sayılır)."""
+    global GUN_DETAY
     by = {x["s"]: x for x in data.get("stocks", [])}
-    eski_ref = data.get("referans_gun", "") < today          # data.json dünü gösteriyor (seans içi)
-    kz, var = 0.0, False
+    kz, var, det = 0.0, False, []
     for h in hold.get("hisseler", []):
         x = next((z for z in out if z["sym"] == h["sym"]), None)
         if not x or not h.get("lot"):
             continue
         ref = h["cost"] if h.get("date") == today else (x.get("onceki") or (by.get(h["sym"]) or {}).get("p"))
         if ref:
-            kz += h["lot"] * (x["p"] - ref); var = True
+            v = h["lot"] * (x["p"] - ref); kz += v; var = True
+            det.append([h["sym"], round(v), "elinde" + (" (bugün aldın, maliyetten)" if h.get("date") == today else " (dünkü kapanıştan)")])
     for t in hold.get("islemler", []):
-        if t.get("satis_tarih") == today and t.get("lot"):
-            ref = t["alis"] if t.get("alis_tarih") == today else ((by.get(t["sym"]) or {}).get("p") if eski_ref else None)
-            if ref:
-                kz += t["lot"] * (t["satis"] - ref); var = True
+        if t.get("satis_tarih") == today and t.get("lot") and t.get("alis"):
+            v = t["lot"] * (t["satis"] - t["alis"]); kz += v; var = True
+            det.append([t["sym"], round(v), f"satış {t['satis']:.2f} (alış {t['alis']:.2f})"])
+    GUN_DETAY = det
     return round(kz) if var else None
 
 
@@ -1685,7 +1690,7 @@ def canli_yaz(hold, data):
     secret = hmac.new(KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest()
     try:
         ok = sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "canli",
-                                        "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gun_kz": gun_kz,
+                                        "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gun_kz": gun_kz, "gun_detay": GUN_DETAY,
                                                   "gun_hedef": hold.get("gun_hedef") or (5000 if (hold.get("sermaye") or 0) < 100000 else 7500), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
                                                   "fiyatlar": {k_: v_ for k_, v_ in SON_FIYAT.items() if k_ in robot_semboller() and seans}}})
     except Exception as e:
