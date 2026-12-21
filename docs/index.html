@@ -1647,10 +1647,18 @@ function renderSRobot(){
   let h = `<div class="row2"><h3>🧑‍💼 Site robotu</h3><span class="sub">trader gibi, sanal 100.000 TL</span></div>`;
   if (!SR){ el.innerHTML = h + `<div class="sub">İlk akşam taramasından sonra başlayacak. Her hafta başında sitenin geçiş adaylarından (⭐ sırasıyla) en fazla 3 hisse alır, sonra her akşam "Benim hissem"deki kararları uygular.</div>`; return; }
   const lv = {cik:"🚨 ÇIK", kar:"💰 KÂR AL", dikkat:"⚠️ DİKKAT", tut:"✅ TUT"};
-  h += `<div class="big">${fmt(SR.deger,0)} TL <span style="font-size:14px">${pct(SR.getiri,2)}</span></div>
+  // ⚡ seans içinde canlı: elindeki hisselerin anlık fiyatıyla değer (sunucu 2 sn'de bir yazar; sadece senin hesabına)
+  const FY = (SV && SV.canli && SV.canli.veri && SV.canli.veri.fiyatlar) || {};
+  const canliP = p => (FY[p.s] && FY[p.s][0]) || (typeof livePrice==="function" && livePrice(p.s)) || p.son;
+  const acikCanli = SR.acik.map(p=>Object.assign({}, p, {son: canliP(p)}));
+  const degerC = SR.nakit + acikCanli.reduce((a,p)=>a + p.lot*p.son, 0);
+  const getiriC = (degerC / (SR.baslangic||100000) - 1) * 100;
+  const canliMi = Object.keys(FY).length > 0;
+  window.SR_ONCE = window.SR_ONCE ?? degerC; const fl = degerC > window.SR_ONCE + 0.5 ? "fiyatYukari" : degerC < window.SR_ONCE - 0.5 ? "fiyatAsagi" : ""; window.SR_ONCE = degerC;
+  h += `<div class="big"><span class="${fl}" style="border-radius:6px;padding:0 4px">${fmt(degerC,0)} TL</span> <span style="font-size:14px">${pct(getiriC,2)}</span>${canliMi?` <span class="sub" style="font-size:11px">⚡ canlı</span>`:""}</div>
     <div class="sub">${esc(SR.basla.split("-").reverse().join("."))}'den beri · nakit ${fmt(SR.nakit,0)} TL · ${SR.genel.n} kapanmış işlem${SR.genel.n?` · ort. ${pct(SR.genel.ort,2)} · kazanan %${SR.genel.kazanan}`:""}</div>`;
   if ((SR.egri||[]).length > 1) h += miniChart(SR.egri.map(e=>e[1]), [{v:SR.baslangic}]);
-  if (SR.acik.length) h += `<div style="margin-top:6px"><b>Elindekiler</b>${SR.acik.map(p=>`<div class="sub"><b>${symLink(p.s)}</b> ${p.lot} lot · ${fmt(p.giris)} → ${fmt(p.son)} ${pct((p.son/p.giris-1)*100,1)} · stop ${fmt(p.stop)} · ${lv[p.durum]||""} · ${esc((p.kaynak||[]).join(", "))}</div>`).join("")}</div>`;
+  if (SR.acik.length) h += `<div style="margin-top:6px"><b>Elindekiler</b>${acikCanli.map(p=>`<div class="sub"><b>${symLink(p.s)}</b> ${p.lot} lot · ${fmt(p.giris)} → ${fmt(p.son)} ${pct((p.son/p.giris-1)*100,1)} · stop ${fmt(p.stop)} · ${lv[p.durum]||""} · ${esc((p.kaynak||[]).join(", "))}</div>`).join("")}</div>`;
   const L = Object.entries(SR.listeler||{});
   if (L.length) h += `<div style="margin-top:6px"><b>Hangi listeden aldığı ne kazandırdı?</b><table style="width:100%;font-size:12px"><tbody>${L.sort((a,b)=>(b[1].tl||0)-(a[1].tl||0)).map(([k,v])=>`<tr><td>${esc(LISTAD[k]||k)}</td><td>${v.n} işlem</td><td>${pct(v.ort,2)}</td><td>${fmt(v.tl,0)} TL</td></tr>`).join("")}</tbody></table></div>`;
   if ((SR.notlar||[]).length) h += `<details><summary class="sub">Robotun günlüğü</summary><ul class="sub">${SR.notlar.map(n=>`<li>${esc(n)}</li>`).join("")}${(SR.son_islemler||[]).slice(0,10).map(t=>`<li>${esc(t.c)} <b>${esc(t.s)}</b> sattı ${pct(t.net,1)} (${fmt(t.kz_tl,0)} TL) · ${esc(t.neden)}</li>`).join("")}</ul></details>`;
@@ -2190,6 +2198,7 @@ async function pullServer(){
       window.SV_ILK = true;
     }
     const sig = JSON.stringify([r.alarm && r.alarm.guncel, r.ajan && r.ajan.guncel, r.canli && r.canli.veri && (r.canli.veri.hisseler||[]).map(x=>[x.sym,x.seviye,x.stop])]);
+    try { const fsig = JSON.stringify((r.canli && r.canli.veri && r.canli.veri.fiyatlar)||{}); if (fsig !== window.SR_FSIG){ window.SR_FSIG = fsig; if (SR) renderSRobot(); } } catch(_){}
     try { const altsig = JSON.stringify(((r.canli && r.canli.veri && r.canli.veri.hisseler)||[]).filter(x=>!x.tutulan).map(x=>[x.sym, x.canli_etiket, x.p, x.seviye]));
       if (altsig !== window.ALT_SIG){ window.ALT_SIG = altsig; renderAlt(window.ALT_V || null); } } catch(_){}
     const asig = r.ajan_canli && r.ajan_canli.guncel;

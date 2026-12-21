@@ -529,8 +529,11 @@ def check_alerts(hold, data, state):
         return False
     by = {s["s"]: s for s in data["stocks"]}
     held_ = [h["sym"] for h in hold["hisseler"]]
-    q = quotes(held_ + [a for a in alt_semboller(data) if a not in held_] + ["XU100"])   # Alternatifler de canlı izlenir (sadece mum/sıralama için)
+    ek_ = [a for a in alt_semboller(data) if a not in held_]
+    q = quotes(held_ + ek_ + [r_ for r_ in robot_semboller() if r_ not in held_ and r_ not in ek_] + ["XU100"])   # Alternatifler de canlı izlenir (sadece mum/sıralama için)
     XU = q.pop("XU100", None)            # BIST 100: hisse tek başına mı düşüyor, piyasayla mı?
+    for k_, v_ in q.items():
+        SON_FIYAT[k_] = [v_.get("c"), v_.get("chg")]
     global XU_SON
     XU_SON = XU
     today = str(now().date())
@@ -1151,6 +1154,23 @@ def izle_listesi():
     return _IZLE["liste"]
 
 
+_ROBOT = {"t": 0, "liste": []}
+
+
+def robot_semboller():
+    """Site robotunun elindeki hisseler (docs/site_robot.json): sadece canlı fiyatları için izlenir (kart açılmaz)."""
+    if time.time() - _ROBOT["t"] >= 300:
+        _ROBOT["t"] = time.time()
+        try:
+            _ROBOT["liste"] = [p_["s"] for p_ in json.load(open(os.path.join("docs", "site_robot.json"), encoding="utf-8")).get("acik", [])]
+        except Exception:
+            _ROBOT["liste"] = []
+    return _ROBOT["liste"]
+
+
+SON_FIYAT = {}          # son canlı fiyatlar {sym: [fiyat, gün %]} (site robotu kartı canlı değer için)
+
+
 def alt_semboller(data):
     by = {x["s"] for x in data.get("stocks", [])}
     return list(dict.fromkeys([a["s"] for a in alt_liste(data)] + [s_ for s_ in izle_listesi() if s_ in by]))
@@ -1334,7 +1354,8 @@ def canli_yaz(hold, data):
     secret = hmac.new(KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest()
     try:
         ok = sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "canli",
-                                        "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat}})
+                                        "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
+                                                  "fiyatlar": {k_: v_ for k_, v_ in SON_FIYAT.items() if k_ in robot_semboller() and seans}}})
     except Exception as e:
         print("canlı yazılamadı:", repr(e)[:200])
         return False
