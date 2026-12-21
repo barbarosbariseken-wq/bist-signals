@@ -1212,7 +1212,7 @@ def canli_skor(p, d1, bars, seviye):
     return round(sk, 2), et, round(ab)
 
 
-def ajan_gorus(sym, p, stop, bars, base, onceki, yakin=True):
+def ajan_gorus(sym, p, stop, bars, base, onceki, yakin=True, seviye=None):
     """🤖 ÇIK'a yakınken "ben olsam ne yapardım": anlık duruma bakan kural tabanlı görüş.
     Test dayanağı: hisse endeks yükselirken stopa iniyorsa tek başına zayıf (iğne testi: ertesi gün ort. -%1,7);
     stopa yaklaşınca çıkmak ortalamada kalmaktan %0,3 iyi (uyarı testi) — ama bu ortalama; aşağıdaki işaretler tek tek test edilmedi."""
@@ -1249,6 +1249,8 @@ def ajan_gorus(sym, p, stop, bars, base, onceki, yakin=True):
             arti.append(f"stopun hemen üstünde/yakınında destek var ({z['f']:.2f})")
             break
     if not yakin:                       # stop uzakta: "tutar mıydım?"
+        if seviye == "dikkat":          # resmi durumla çelişmesin: sistem DİKKAT diyorsa görüş de bunu söyler
+            return {"karar": "kararsiz", "metin": "Tutardım ama dikkatli: sistem DİKKAT diyor, stopa sadık kal", "eksi": eksi[:4], "arti": arti[:4]}
         if len(eksi) >= 2 and len(eksi) > len(arti):
             return {"karar": "kararsiz", "metin": "Tutardım ama dikkatli izlerdim: zayıflama işaretleri var", "eksi": eksi[:4], "arti": arti[:4]}
         return {"karar": "bekle", "metin": "Ben olsam tutardım", "eksi": eksi[:4], "arti": arti[:4] or ["stop uzakta, durum TUT"]}
@@ -1363,7 +1365,7 @@ def canli_yaz(hold, data):
                     "guven": (cand or {}).get("guven"), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev, "sr": sr_canli(base.get("sr"), last, bars), "devre": ({k_: DK[sym].get(k_) for k_ in ("yon", "ref", "tef", "t0", "tef_var", "toplama_bit", "bitis", "pazar")} if DK.get(sym, {}).get("aktif") else None), "muzayede": ({k_: MZ[sym].get(k_) for k_ in ("evre", "asama", "ref", "tef", "stop", "t0")} if MZ.get(sym) and MZ[sym].get("evre") == muzayede_evre()[0] and MZ[sym].get("gun") == str(now().date()) else None),
                     "hacim_normal": prof, "acilis": (ACILIS.get(sym) or (None, None))[1] if (ACILIS.get(sym) or (None,))[0] == bar_day else None, "tik": [z for z in LIVE_TIK.get(sym, []) if z[0] >= bugun_ts][-1500:] if (bar_day == today and h) else [], "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
                     "stop_neden": ("bugünkü seviye: açılış - günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k["stop_neden"]), "cik": k["cik"][:3], "kar": k["kar"][:3],
-                    "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "yakin": k.get("yakin", [])[:4], "gorus": (ajan_gorus(sym, last, k.get("bugun_stop") or k["stop"], [b_ for b_ in bars if b_[0] >= bugun_ts], base, prev, yakin=bool(k.get("yakin"))) if h and k["seviye"] != "cik" else None), "cost": h.get("cost") if h else None,
+                    "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "yakin": k.get("yakin", [])[:4], "gorus": (ajan_gorus(sym, last, k.get("bugun_stop") or k["stop"], [b_ for b_ in bars if b_[0] >= bugun_ts], base, prev, yakin=bool(k.get("yakin")), seviye=k["seviye"]) if h and k["seviye"] != "cik" else None), "cost": h.get("cost") if h else None,
                     "lot": h.get("lot") if h else None, "target": h.get("target") if h else None})
     firsat = []
     if seans and 10 * 60 + 15 <= mins <= 17 * 60 + 45:      # açılışın ilk 15 dk gürültüsünde ve kapanışa yakın öneri yok

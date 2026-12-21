@@ -1218,7 +1218,7 @@ function showCanli(){
       ${x.seviye!=="cik"&&x.yakin&&x.yakin.length?`<ul style="margin:6px 0 0 16px;color:#ff9f43;font-size:12.5px">${x.yakin.map(w=>`<li>🟠 ${esc(w)}</li>`).join("")}</ul>`:""}
       ${x.gorus?(()=>{ const G = x.gorus, rk = G.karar==="cik"?"#ff4d6a":G.karar==="bekle"?"#19e68c":"#ffb547";
         return `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;border:1px solid ${rk};background:${rk}12;font-size:12.5px">
-          <b style="color:${rk}">🤖 Ajan görüşü: ${esc(G.metin)}</b>
+          <b style="color:${rk}">🤖 Ajan görüşü: ${esc(G.metin)}</b> <span class="sub" style="font-size:11px">(ek görüş; geçerli durum kartın başındaki TUT/DİKKAT/ÇIK)</span>
           ${G.eksi.length?`<div style="margin-top:3px">${G.eksi.map(w=>`<div>➖ ${esc(w)}</div>`).join("")}</div>`:""}
           ${G.arti.length?`<div style="margin-top:3px">${G.arti.map(w=>`<div>➕ ${esc(w)}</div>`).join("")}</div>`:""}
           <div class="sub" style="font-size:11px;margin-top:4px">Anlık duruma bakan görüş; işaretler tek tek test edilmedi. Karar senin, stop her durumda geçerli.</div></div>`; })():""}
@@ -1607,6 +1607,13 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
     const erken = kAcik("rsi_yakin_cik") ? yakin.filter(t=>t.startsWith("RSI ")) : [];   // "stopa yaklaştı" şimdilik ÇIK değil (tut_karar.py ERKEN_CIK ile aynı)
     if (erken.length){ bad.push(...erken.map(t=>t+" (testte burada çıkmak kalmaktan iyi)")); for (const t of erken) yakin.splice(yakin.indexOf(t),1); level2 = "degistir"; }
   }
+  // 🎯 tek karar: seans içinde sunucunun canlı kararı (Telegram ve Canlı sekmesiyle aynı) geçerlidir; site kendi hesabıyla çelişmesin
+  { const v_ = SV && SV.canli && SV.canli.veri, x = v_ && v_.seans && (v_.hisseler||[]).find(z=>z.tutulan && z.sym===s.s);
+    if (x && x.seviye){
+      const map = {cik:"degistir", kar:"kar", dikkat:"dikkat", tut:"tut"};
+      return {level: map[x.seviye]||level2, bad: x.seviye==="cik" ? (x.cik||[]) : [], kar: x.kar||[], warn: x.dikkat||[], good: x.iyi||[], yakin: x.yakin||[],
+              stop: x.kademeli || x.stop, stopWhy: x.stop_neden || stopWhy, tiers, peak, trail:peak*(1-trailPct/100), gunStop, acilis, bugunStop: x.stop || null, sunucu: true};
+    } }
   return {level: level2, bad, kar, warn, good, yakin, stop, stopWhy, tiers, peak, trail:peak*(1-trailPct/100), gunStop, acilis, bugunStop: Math.max(stop||0, gunStop||0)||null};
 }
 function withCtx(ctx, fn){ const saved = HOLD; HOLD = Object.assign({}, HOLD, ctx); try { return fn(); } finally { HOLD = saved; } }
