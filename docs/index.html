@@ -510,6 +510,9 @@ async function openChart(sym, ev){
     <div class="sub">${x&&x.buy?`⭐ ${x.buy.sc} · `:""}${tags.map(esc).join(" · ")||""}${x&&x.rsi!=null?` · RSI ${fmt(x.rsi,0)}`:""}${x&&x.atrp?` · günlük hareket %${fmt(x.atrp,1)}`:""}</div>`;
   $("chr").innerHTML = [["1g","1 gün (5 dk)"],["1h","1 hafta (30 dk)"],["1a","1 ay"],["3a","3 ay"],["6a","6 ay"]].map(([k,l])=>`<button data-r="${k}" class="${k===CHS.rng?"on":""}">${l}</button>`).join("")
     + `<a class="sub" style="margin-left:auto;align-self:center" href="https://tr.tradingview.com/chart/?symbol=BIST%3A${encodeURIComponent(sym)}" target="_blank" rel="noopener">TradingView'de aç ↗</a>`;
+  if (isOwner()) $("chh").insertAdjacentHTML("beforeend", `<label style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:4px 10px;border-radius:999px;border:1px solid #2ec5ff;cursor:pointer;font-size:13px">
+    <input type="checkbox" id="izle_cb" ${IZLE.includes(sym)?"checked":""} style="accent-color:#2ec5ff;margin:0"> 📌 Canlı'ya ekle <span class="sub" style="font-size:11.5px">(seans içinde canlı izlenir)</span></label>`);
+  { const cb = $("izle_cb"); if (cb) cb.onchange = ()=>izleDegis(sym, cb.checked); }
   { const m = (()=>{ try { return localStorage.getItem("bist_clmode")||"mum"; } catch(_){ return "mum"; } })();
     $("chr").insertAdjacentHTML("beforeend", `<span style="flex:1"></span><button data-m="mum" class="${m==="mum"?"on":""}">🕯 Mum</button><button data-m="cizgi" class="${m==="cizgi"?"on":""}">📈 Çizgi</button>`);
     $("chr").querySelectorAll("button[data-m]").forEach(b=>b.onclick=()=>{ try { localStorage.setItem("bist_clmode", b.dataset.m); } catch(_){}
@@ -2066,9 +2069,19 @@ const syncKey = () => "bist_sync_t:" + USER;
 function localT(){ try { return +localStorage.getItem(syncKey()) || 0; } catch(e){ return 0; } }
 function setLocalT(t){ try { localStorage.setItem(syncKey(), String(t)); } catch(e) {} }
 function hasLocalData(){ return !!(HOLD.sym || (HOLD.history||[]).length || (TS.journal||[]).length || (TS.hist||[]).length); }
+// 📌 Canlı izleme listesi: kartından "Canlı'ya ekle" ile eklenen hisseler. Bulutla eşitlenir; alarm sunucusu da okuyup canlı izler.
+let IZLE = (()=>{ try { return JSON.parse(localStorage.getItem("bist_izle")||"[]"); } catch(_){ return []; } })();
+function izleKaydet(){ try { localStorage.setItem("bist_izle", JSON.stringify(IZLE)); } catch(_){} syncDirty(); }
+function izleDegis(sym, on){
+  IZLE = IZLE.filter(z=>z!==sym); if (on) IZLE.push(sym);
+  izleKaydet();
+  try { const L = JSON.parse(localStorage.getItem("bist_cl_sec")||"null") || []; const L2 = L.filter(z=>z!==sym); if (on) L2.push(sym); localStorage.setItem("bist_cl_sec", JSON.stringify(L2)); } catch(_){}
+  if (tab==="canli") showCanli();
+}
 function applyRemote(v, t){
   if (v && v.hold) { HOLD = Object.assign({sym:"", cost:null, stop:null, date:null, history:[]}, v.hold); try { localStorage.setItem(HKEY, JSON.stringify(HOLD)); } catch(e) {} }
   if (v && v.ts) { TS = Object.assign({}, TS_DEF, {journal:[]}, v.ts); try { localStorage.setItem(TS_KEY, JSON.stringify(TS)); } catch(e) {} }
+  if (v && Array.isArray(v.izle)) { IZLE = v.izle; try { localStorage.setItem("bist_izle", JSON.stringify(IZLE)); } catch(_){} }
   setLocalT(t);
 }
 function cloudBadge(msg){ const el = $("cloud"); if (el) el.textContent = msg; }
@@ -2081,7 +2094,7 @@ function syncDirty(){
 async function pushCloud(){
   if (!SB_TOK) return;
   try {
-    const r = await rpc("bist_yaz", {p_token:SB_TOK, p_veri:{hold:HOLD, ts:TS}, p_guncel:localT()});
+    const r = await rpc("bist_yaz", {p_token:SB_TOK, p_veri:{hold:HOLD, ts:TS, izle:IZLE}, p_guncel:localT()});
     if (r && r.hata === "oturum") { cloudLost(); return; }
     if (r && !r.kabul) await pullCloud(true);     // başka cihazda daha yeni kayıt var: onu al
     cloudBadge("☁ eşitlendi");

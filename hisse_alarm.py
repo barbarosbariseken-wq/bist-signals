@@ -1104,8 +1104,28 @@ def alt_liste(data):
     return _ALT["liste"]
 
 
+_IZLE = {"t": 0, "liste": []}
+
+
+def izle_listesi():
+    """Sitede "📌 Canlı'ya ekle" ile eklenen hisseler (Supabase, sadece hisse kodları); 30 sn'de bir okunur.
+    supabase_izle.sql bir kez çalıştırılmadıysa boş döner."""
+    if time.time() - _IZLE["t"] >= 30 and KEY and SB_URL:
+        _IZLE["t"] = time.time()
+        try:
+            secret = hmac.new(KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest()
+            r = sb_rpc("bist_sunucu_izle", {"p_secret": secret, "p_u": SAHIP})
+            _IZLE["liste"] = [str(x).upper()[:12] for x in (r or []) if isinstance(x, str)][:15]
+        except Exception as e:
+            if not _IZLE.get("uyar"):
+                print("izleme listesi okunamadı (supabase_izle.sql çalıştırıldı mı?):", repr(e)[:150])
+                _IZLE["uyar"] = True
+    return _IZLE["liste"]
+
+
 def alt_semboller(data):
-    return [a["s"] for a in alt_liste(data)]
+    by = {x["s"] for x in data.get("stocks", [])}
+    return list(dict.fromkeys([a["s"] for a in alt_liste(data)] + [s_ for s_ in izle_listesi() if s_ in by]))
 
 
 def canli_skor(p, d1, bars, seviye):
@@ -1247,6 +1267,10 @@ def canli_yaz(hold, data):
             s_["dh"] = max(b_[2] for b_ in bars if b_[0] >= bars[0][0])     # bugünün en yükseği (canlı mumlardan)
         h = held.get(sym)
         cand = next((a for a in alt_liste(data) if a["s"] == sym), None) or next((a for a in data.get("adaylar", []) if a["s"] == sym), None)
+        if not h and not cand:           # 📌 izleme listesinden: plan stopu (2×ATR) ve hedefi (2R)
+            from oneriler import plan_stop
+            st0 = plan_stop(base["p"], base.get("atrp"))
+            cand = {"s": sym, "stop": st0, "hedef": base["p"] + 2 * (base["p"] - st0), "guven": "izle"}
         try:
             if h:
                 k = karar(s_, h["cost"], stop0(h), data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"),
