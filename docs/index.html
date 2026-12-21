@@ -1211,7 +1211,9 @@ function showCanli(){
       // Midas gibi: zaman ekseni günün tamamı (10:00 → 18:10), grafik soldan sağa dolar; boş kalan kısım "boşluk" verisiyle ayrılır
       const T = r => r[0] + 3*3600;
       const gun0 = Math.floor(T(x.bars[x.bars.length-1]) / 86400) * 86400;
-      const bosluk = (ilk, son) => { const o = []; for (let t = gun0 + 10*3600; t <= gun0 + 18*3600 + 600; t += 300) if (t < ilk || t > son) o.push({time:t}); return o; };
+      // 09:50 ve 09:55 boş (veri yok, yazısı da gösterilmez): sadece "10:00" yazısı eksenin kenarında kesilmesin diye
+      ch.applyOptions({timeScale:{tickMarkFormatter:(t)=>{ if (t < gun0 + 10*3600) return ""; const d = new Date(t*1000); return `${String(d.getUTCHours()).padStart(2,"0")}:${String(d.getUTCMinutes()).padStart(2,"0")}`; }}});
+      const bosluk = (ilk, son) => { const o = []; for (let t = gun0 + 10*3600 - 1500; t <= gun0 + 18*3600 + 600; t += 300) if (t < ilk || t > son) o.push({time:t}); return o; };
       const sirala = a => a.sort((p,q)=>p.time-q.time).filter((v,i,a)=>!i || v.time !== a[i-1].time);
       const seansBas = gun0 + 10*3600;                          // 10:00 öncesi (emir toplama vb.) canlıda gösterilmez
       x = Object.assign({}, x, {bars: x.bars.filter(r=>T(r) >= seansBas)});
@@ -1350,12 +1352,13 @@ function showCanli(){
         const bilgi = el.parentNode.querySelector(".srbilgi") || (()=>{ const d = document.createElement("div"); d.className = "srbilgi sub"; d.style.cssText = "font-size:12px;margin-top:4px"; el.parentNode.insertBefore(d, el); return d; })();
         bilgi.innerHTML = sr ? `🧱 ${[uz(sr.R, "<span style='color:#ffb547'>ana direnç</span>"), uz(sr.S, "<span style='color:#a78bfa'>ana destek</span>")].filter(Boolean).join(" · ")}${kisa.length?` · kısa vade: ${kisa.map(z=>`<span style="color:${z.f>pz?"#ffb547":"#a78bfa"}">${fmt(z.f)}</span>`).join(", ")}`:""}` : ""; }
       const ar = (window.CL_ARALIK||[])[i];
-      if (ar){ try { ch.timeScale().setVisibleRange(ar); ch.__kullanici = true; } catch(_){ ch.timeScale().fitContent(); } } else ch.timeScale().fitContent();
+      const tumGun = () => ch.timeScale().fitContent();
+      if (ar){ try { ch.timeScale().setVisibleRange(ar); ch.__kullanici = true; } catch(_){ tumGun(); } } else tumGun();
       // kullanıcı tekerlekle yakınlaştırır ya da sürüklerse aralığı (saat olarak) hatırla; tek tıklama sayılmaz (çift tıklama: tüm güne dön)
       el.addEventListener("wheel", ()=>{ ch.__kullanici = true; }, {passive:true});
       el.addEventListener("mousemove", e=>{ if (e.buttons) ch.__kullanici = true; });
       el.addEventListener("touchmove", ()=>{ ch.__kullanici = true; }, {passive:true});
-      el.addEventListener("dblclick", ()=>{ ch.__kullanici = false; ch.timeScale().fitContent(); });
+      el.addEventListener("dblclick", ()=>{ ch.__kullanici = false; tumGun(); });
     } catch(e){ console.error("canlı grafik", x.sym, e); } });
     requestAnimationFrame(()=>requestAnimationFrame(degistir));     // yeni grafikler çizildikten sonra göster
   });
