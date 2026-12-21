@@ -1172,7 +1172,7 @@ def site_yaz(hold, data, state):
 
 
 # ---------- 🔴 Canlı sekmesi: seans içinde 5 dakikalık mumlar + anlık TUT / ÇIK / KÂR AL ----------
-CANLI_V = 8      # hesaplama değişince seans dışında da kartlar yeniden yazılsın
+CANLI_V = 9      # hesaplama değişince seans dışında da kartlar yeniden yazılsın
 
 
 _YF = None
@@ -1849,9 +1849,10 @@ def hafta_neden():
 def gun_hedef_tl(hold, out, gun_kz=None):
     """Günlük hedef (TL). Zorluk sabit kalsın diye yüzde: günün başındaki paranın %'si (para büyüdükçe TL hedef de büyür).
     21.12: 2.500 TL / 54.452 TL (günün başı) ≈ %4,6. /gunhedef 3000 yazılırsa sabit TL'ye döner."""
-    if not hold.get("hedef_yuzde_v2"):                 # tek seferlik geçiş: 2.500 TL'nin bugünkü yüzdesi
-        hold["hedef_yuzde_v2"] = True
-        hold["gun_hedef_yuzde"] = 4.6
+    if not hold.get("hedef_tl_v3"):                    # 21.12 21:30: kullanıcı kararı: hedef hep sabit 2.500 TL
+        hold["hedef_tl_v3"] = True
+        hold.pop("gun_hedef_yuzde", None)
+        hold["gun_hedef"] = 2500
         KIRLI[0] = True
     y = hold.get("gun_hedef_yuzde")
     if y:
