@@ -1472,7 +1472,7 @@ function makePlan(s){   // girişte sabitlenen satış planı: stop, hedef 1 (2R
 }
 function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   const bad=[], kar=[], warn=[], good=[];
-  const p=s.p, r=s.rsi, r5=s.rsi5, e10=s.e10, e20=s.e20, atrp=s.atrp, hi10=s.hi10;
+  const p=(typeof livePrice==="function" && livePrice(s.s)) || s.p, r=s.rsi, r5=s.rsi5, e10=s.e10, e20=s.e20, atrp=s.atrp, hi10=s.hi10;   // canlı fiyat varsa o
   const c=HOLD.cost||null;
   const sp=(s.spark||[]).filter(x=>x);
   let st=null;
@@ -1491,9 +1491,11 @@ function holdVerdict(s){   // tut_karar.py ile aynı kurallar
   if (c && peak >= c*1.03) tiers.push([c*1.005, `başabaş: kâr %3'ü gördü, stop maliyetin (+masraf) üstüne çekildi`]);
   if (c && peak >= c*1.08) tiers.push([c+(peak-c)*0.5, `kâr kilidi: görülen kârın yarısı korunuyor`]);
   if (c && P && P.t1hit) tiers.push([c, "hedef 1 sonrası: en az maliyet"]);
-  if (HOLD.maxStop) tiers.push([HOLD.maxStop, "daha önce ulaşılan stop (aşağı inmez)"]);
+  // alış günü henüz kapanış yok: kilit olamaz (gün içi fiyatla oluşmuş eski kilitler sayılmaz; sunucuyla aynı kural)
+  const alisGunu = HOLD.date === todayTR();
+  if (HOLD.maxStop && !alisGunu) tiers.push([HOLD.maxStop, "daha önce ulaşılan stop (aşağı inmez)"]);
   { const sv = ((SV && SV.alarm && SV.alarm.veri && SV.alarm.veri.hisseler) || []).find(x=>x.sym===HOLD.sym);
-    if (sv && sv.stop_kilit) tiers.push([+sv.stop_kilit, "🔒 kilitli stop: bugüne kadar ulaşılan en yüksek seviye (aşağı inmez)"]); }
+    if (sv && sv.stop_kilit && !alisGunu) tiers.push([+sv.stop_kilit, "🔒 kilitli stop: bugüne kadar ulaşılan en yüksek seviye (aşağı inmez)"]); }
   tiers.sort((a,b)=>b[0]-a[0]);
   const stop = tiers.length ? tiers[0][0] : null, stopWhy = tiers.length ? tiers[0][1] : "";
   // ---- ÇIK ----
@@ -2183,7 +2185,7 @@ async function pullServer(){
     // 🔁 elindeki hisse sunucudakiyle (Telegram / tek dokunuşla geçiş) her zaman aynı: geçtiysen ya da sattıysan site de güncellenir
     if (r.alarm && r.alarm.veri && Array.isArray(r.alarm.veri.hisseler)){
       const sv = hs[0];
-      if (sv && (HOLD.sym !== sv.sym || HOLD.cost !== sv.cost || (sv.lot && HOLD.lot !== sv.lot))) { Object.assign(HOLD, {sym:sv.sym, cost:sv.cost, date:sv.date, lot:sv.lot||null, plan:null}); saveHold(); if (DATA) try{ renderHold(); }catch(_){} }
+      if (sv && (HOLD.sym !== sv.sym || HOLD.cost !== sv.cost || (sv.lot && HOLD.lot !== sv.lot))) { Object.assign(HOLD, {sym:sv.sym, cost:sv.cost, date:sv.date, lot:sv.lot||null, plan:null, maxStop:null, peak:null, stop:sv.stop||null}); saveHold(); if (DATA) try{ renderHold(); }catch(_){} }
       else if (!sv && HOLD.sym && window.SV_ILK) { Object.assign(HOLD, {sym:"", cost:null, date:null, lot:null, plan:null}); saveHold(); if (DATA) try{ renderHold(); }catch(_){} }
       window.SV_ILK = true;
     }
