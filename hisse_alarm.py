@@ -1544,10 +1544,11 @@ def gorus_ozet_metin(A):
     if not A:
         return ""
     ad = {("tut", "bekle"): "🟢 'Tutardım / beklemeye değer'", ("tut", "cik"): "🔴 'Ben olsam çıkardım'", ("tut", "kararsiz"): "🟡 'Kararsız/dikkatli'",
-          ("alim", "al"): "🛒 'Bugün alırdım'", ("alim", "alma"): "🚫 'Bugün almazdım'", ("alim", "kararsiz"): "🤔 'Az lotla/beklerdim'"}
+          ("alim", "al"): "🛒 'Bugün alırdım'", ("alim", "alma"): "🚫 'Bugün almazdım'", ("alim", "kararsiz"): "🤔 'Az lotla/beklerdim'",
+          ("dip", "al"): "🎣 'Dipten dönüyor'"}
     by = {(g["tur"], g["karar"]): g for g in A["gruplar"]}
     sat = [f"🧪 AJAN GÖRÜŞLERİ KARNESİ ({A['kayit']} görüş kaydı)"]
-    for tur in ("tut", "alim"):
+    for tur in ("tut", "alim", "dip"):
         kon = by.get((tur, "_tum"))
         for k_, isim in ad.items():
             if k_[0] != tur or k_ not in by:
@@ -2005,6 +2006,57 @@ def hafiza_oku():
 HIZLI_SN = 1.0            # ⚡ anlık fiyat: saniyede bir
 
 
+_DIP = {}        # sembol → {"iz": [(t, p)], "son": t, "say": n, "gun": d, "dusus": t}
+
+
+def dip_kontrol(hold, q):
+    """🎣 Sattığın hisselerde ani düşüş + ilk dönüş: saniyelik fiyatla. Dibi önceden bilmek mümkün değil; en erken güvenli an
+    "sert düştü, dipten dönmeye başladı" anıdır. 1) son 15 dk tepesinden ≥ %1,5 düşüş olunca "sert düşüyor, hazır ol";
+    2) dipten ≥ %0,5 ve ≥ 2 fiyat adımı dönünce, fiyat hâlâ satış fiyatının altındaysa "DİPTEN DÖNÜYOR: geri alım" (45 dk arayla,
+    günde en fazla 3). SINANMADI: her bildirim görüş karnesine 'dip' olarak yazılır, sonucu ölçülür."""
+    t_ = time.time()
+    gun_ = str(now().date())
+    sat_by = {z["sym"]: z for z in hold.get("satilan", [])}
+    for sym, z in sat_by.items():
+        g = q.get(sym)
+        if not g or not g.get("c"):
+            continue
+        p = g["c"]
+        D = _DIP.setdefault(sym, {"iz": [], "son": 0, "say": 0, "gun": gun_, "dusus": 0})
+        if D["gun"] != gun_:
+            D.update({"iz": [], "son": 0, "say": 0, "gun": gun_, "dusus": 0})
+        D["iz"].append((t_, p))
+        D["iz"] = [x for x in D["iz"] if t_ - x[0] <= 1800]
+        son15 = [x for x in D["iz"] if t_ - x[0] <= 900]
+        if len(son15) < 20:
+            continue
+        i_tepe = max(range(len(son15)), key=lambda i: son15[i][1])
+        tepe = son15[i_tepe][1]
+        sonra = son15[i_tepe:]
+        i_dip = min(range(len(sonra)), key=lambda i: sonra[i][1])
+        dip, t_dip = sonra[i_dip][1], sonra[i_dip][0]
+        dus = (dip / tepe - 1) * 100
+        adim = 0.01 if p < 20 else 0.02 if p < 50 else 0.05 if p < 100 else 0.1
+        lot_ = next((x.get("lot") for x in reversed(hold.get("islemler", [])) if x["sym"] == sym and x.get("lot")), None)
+        if dus <= -1.5 and p <= dip * 1.001 and t_ - D["dusus"] > 900:
+            D["dusus"] = t_
+            say(f"⚡ {sym} SERT DÜŞÜYOR: {p:.2f} TL (15 dk tepesi {tepe:.2f}, %{dus:.1f}) · sen {z['fiyat']:.2f}'den sattın.\n"
+                f"Dibi kimse bilemez: dönüş başlarsa ANINDA yazacağım, hazır ol.")
+        don = (p / dip - 1) * 100
+        if (dus <= -1.5 and don >= 0.5 and p - dip >= 2 * adim - 1e-9 and t_ - t_dip <= 600 and p < tepe * 0.995
+                and p <= z["fiyat"] * 1.003 and t_ - D["son"] > 2700 and D["say"] < 3):
+            D["son"], D["say"] = t_, D["say"] + 1
+            stop_ = round(dip - 2 * adim, 2)
+            say(f"🎣🟢 {sym} DİPTEN DÖNÜYOR: şimdi {p:.2f} TL\n"
+                f"Dip {dip:.2f} ({tepe:.2f}'den %{dus:.1f} düştü), dipten %{don:+.1f} döndü · sen {z['fiyat']:.2f}'den sattın (%{(p / z['fiyat'] - 1) * 100:+.1f})\n"
+                f"Geri alım fırsatı olabilir. Plan: stop {stop_:.2f} (dibin altı; kırılırsa çık) · hedef {tepe:.2f} (düşüş öncesi tepe)"
+                + (f" · {lot_} lotla stopta ≈ {lot_ * (p - stop_):,.0f} TL risk".replace(",", ".") if lot_ else "")
+                + (f"\nAldıysan dokun: https://t.me/{BOT_ADI}?start=isl_a_{sym}_{round(p * 100)}_{lot_}_{now().strftime('%H%M')}" if lot_ else "")
+                + "\nKural sınanmadı (karnesi tutuluyor). Dönüş sahte olabilir: stop şart. Karar senin.")
+            hold.setdefault("gorus_log", []).append({"t": int(t_), "gun": gun_, "sym": sym, "tur": "dip", "karar": "al", "p": round(p, 4)})
+            KIRLI[0] = True
+
+
 def bant_dongu(data, dur):
     """Ayrı iş parçacığı: kayan bant + yükselen/düşen için TÜM hisseler, 30 sn'de bir AYRI istekle (sık büyük istek kaynağı yavaşlatıyor).
     Büyük istek yavaşlar ya da reddedilirse elindeki hissenin hızlı fiyatını asla bekletmez; hata olursa seyrekleşir."""
@@ -2052,6 +2104,10 @@ def hizli_dongu(hold, data, dur):
                     hata_n = 0
                     _HIZLI["t"], _HIZLI["q"] = time.time(), q
                     canli_mum({k_: v_ for k_, v_ in q.items() if k_ != "XU100"})
+                    try:
+                        dip_kontrol(hold, q)
+                    except Exception as e:
+                        print("dip kontrol:", repr(e)[:120])
                     for k_, v_ in q.items():
                         SON_FIYAT[k_] = [v_.get("c"), v_.get("chg")]
                     if secret:
