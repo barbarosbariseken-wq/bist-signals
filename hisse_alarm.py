@@ -1063,7 +1063,7 @@ def canli_yaz(hold, data):
         return False
     today = str(now().date())
     mins = now().hour * 60 + now().minute
-    seans = now().weekday() < 5 and 9 * 60 + 55 <= mins <= 18 * 60 + 30
+    seans = now().weekday() < 5 and 9 * 60 + 38 <= mins <= 18 * 60 + 30     # 09:40 açılış emir toplaması dahil
     if not seans and hold.get("canli_gun") == today and hold.get("canli_v") == CANLI_V:
         return False
     by = {x["s"]: x for x in data["stocks"]}
