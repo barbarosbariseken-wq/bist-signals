@@ -70,6 +70,12 @@ def main():
                 hc = v[j] / vm[j] if vm[j] and vm[j] > 0 else 1
                 tv = chg >= 9.4
                 yari = 0 if tarih[j] < orta else 1
+                hi_ = (h[j] / c0 - 1) * 100
+                if hi_ >= 9.4 and chg < 9.0:                 # tavanı gördü ama bozdu (tavan altında kapattı)
+                    z = K.setdefault((L, "tavan_bozan", kova(chg, CHG), -1), {"g": [[], []], "d": [[], []]})
+                    z["g"][yari].append(gece); z["d"][yari].append(gun2)
+                    z = K.setdefault((L, "tavan_bozan", -1, -1), {"g": [[], []], "d": [[], []]})
+                    z["g"][yari].append(gece); z["d"][yari].append(gun2)
                 for key in ((L, kova(chg, CHG), kova(kc, KC), kova(hc, HC)), (L, kova(chg, CHG), kova(kc, KC), -1), (L, kova(chg, CHG), -1, -1)):
                     z = K.setdefault(key, {"g": [[], []], "d": [[], []]})
                     z["g"][yari].append(gece); z["d"][yari].append(gun2)
@@ -84,6 +90,9 @@ def main():
     out = {"aciklama": "Bugünkü değişim, kapanışın gün aralığındaki yeri ve hacme göre ertesi gün açılış boşluğu (gece) ve açılıştan kapanışa (gun2)",
            "chg": CHG, "kc": KC, "hc": HC, "masraf": 0.4, "orta": orta, "tablo": tablo}
     json.dump(out, open("docs/gece.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    for r in tablo:
+        if r["c"] == "tavan_bozan":
+            print("TAVAN BOZAN", "likit" if r["likit"] else "sığ", r["k"], r["gece"], "gun2", r["gun2"]["ort"])
     for r in sorted(tablo, key=lambda r: -(r["gece"]["ort"])):
         if r["likit"] and r["h"] == -1:
             print("chg", CHG[r["c"]], "kc", r["k"], r["gece"], "y1", r["gece_y1"] and r["gece_y1"]["ort"], "y2", r["gece_y2"] and r["gece_y2"]["ort"], "gun2", r["gun2"]["ort"])
