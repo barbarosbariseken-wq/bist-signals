@@ -94,7 +94,7 @@ def main():
         if r["c"] == "tavan_bozan":
             print("TAVAN BOZAN", "likit" if r["likit"] else "sığ", r["k"], r["gece"], "gun2", r["gun2"]["ort"])
     for r in sorted(tablo, key=lambda r: -(r["gece"]["ort"])):
-        if r["likit"] and r["h"] == -1:
+        if r["likit"] and r["h"] == -1 and not isinstance(r["c"], str):
             print("chg", CHG[r["c"]], "kc", r["k"], r["gece"], "y1", r["gece_y1"] and r["gece_y1"]["ort"], "y2", r["gece_y2"] and r["gece_y2"]["ort"], "gun2", r["gun2"]["ort"])
 
 
