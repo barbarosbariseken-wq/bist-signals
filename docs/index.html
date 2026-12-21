@@ -1245,6 +1245,33 @@ function showCanli(){
         const tum = [...kisa.map(z=>z.f), ...(sr ? [sr.R, sr.S].filter(Boolean).map(z=>z.f) : [])].filter(v=>pz && Math.abs(v/pz-1) <= 0.06).concat(x.muzayede && x.muzayede.tef != null ? [x.muzayede.tef, x.muzayede.stop] : []);
         if (tum.length) cs.applyOptions({autoscaleInfoProvider: orig => { const r = orig(); if (!r) return r;
           return {priceRange:{minValue: Math.min(r.priceRange.minValue, ...tum), maxValue: Math.max(r.priceRange.maxValue, ...tum)}, margins: r.margins}; }});
+        // 💧 para akışı (derinlik/AKD yerine, ücretsiz): 5 dk mumların hacmi yükselen/düşen mumlara göre
+        try {
+          const gb = x.bars.filter(b=>b[5]>0), tv = gb.reduce((a,b)=>a+b[5],0);
+          if (gb.length >= 2 && tv > 0){
+            const alis = gb.filter(b=>b[4]>b[1]).reduce((a,b)=>a+b[5],0), sat = gb.filter(b=>b[4]<b[1]).reduce((a,b)=>a+b[5],0);
+            const ab = alis + sat ? alis/(alis+sat)*100 : 50;
+            const son6 = gb.slice(-6), a6 = son6.filter(b=>b[4]>b[1]).reduce((a,b)=>a+b[5],0), s6 = son6.filter(b=>b[4]<b[1]).reduce((a,b)=>a+b[5],0);
+            const ab6 = a6 + s6 ? a6/(a6+s6)*100 : 50;
+            const med = [...gb.map(b=>b[5])].sort((a,b)=>a-b)[Math.floor(gb.length/2)];
+            const patla = gb.filter(b=>b[5] >= 3*med && med > 0).slice(-4);
+            const kat = x.hacim_normal ? tv / x.hacim_normal : null;
+            const renk = v => v >= 60 ? "#19e68c" : v <= 40 ? "#ff4d6a" : "#ffb547";
+            const sa = t => { const d = new Date((t+3*3600)*1000); return `${String(d.getUTCHours()).padStart(2,"0")}:${String(d.getUTCMinutes()).padStart(2,"0")}`; };
+            const ak = el.parentNode.querySelector(".akis") || (()=>{ const d = document.createElement("div"); d.className = "akis"; d.style.cssText = "margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:12.5px"; el.parentNode.insertBefore(d, el.nextSibling); return d; })();
+            ak.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>💧 Para akışı</b>
+                <span class="sub" style="font-size:11.5px">derinlik/AKD değil: hacmin yükselen ve düşen mumlara dağılımı</span></div>
+              <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px">
+                <div style="flex:1;min-width:180px">Bugün alıcı baskısı <b style="color:${renk(ab)}">%${fmt(ab,0)}</b>
+                  <div style="height:8px;border-radius:5px;background:#ff4d6a55;overflow:hidden;margin-top:4px"><i style="display:block;height:100%;width:${ab.toFixed(1)}%;background:#19e68c"></i></div></div>
+                <div style="flex:1;min-width:180px">Son 30 dk <b style="color:${renk(ab6)}">%${fmt(ab6,0)}</b> alıcı
+                  <div style="height:8px;border-radius:5px;background:#ff4d6a55;overflow:hidden;margin-top:4px"><i style="display:block;height:100%;width:${ab6.toFixed(1)}%;background:#19e68c"></i></div></div>
+                <div style="min-width:150px">Hacim ${kat!=null?`<b style="color:${kat>=1.5?"#19e68c":kat<0.7?"#8594a8":"var(--ink)"}">normalin ${fmt(kat,1)} katı</b><div class="sub" style="font-size:11px">önceki günlerin bu saatine göre</div>`:`<span class="sub">karşılaştırma yok</span>`}</div>
+              </div>
+              ${patla.length?`<div style="margin-top:6px">⚡ Hacim patlamaları: ${patla.map(b=>`<span style="color:${b[4]>=b[1]?"#19e68c":"#ff4d6a"}">${sa(b[0])} ${b[4]>=b[1]?"▲":"▼"} ${fmt(b[5]/med,0)}×</span>`).join(" · ")}</div>`:""}
+              <div class="sub" style="font-size:11px;margin-top:4px">%60 üstü alıcılar, %40 altı satıcılar baskın. Kimin aldığını değil, ne kadar güçlü alındığını gösterir.</div>`;
+          }
+        } catch(_){}
         const uz = (z, ad) => z ? `${ad} <b>${fmt(z.f)}</b> <span class="sub">(${pct((z.f/pz-1)*100,1)}, ${z.g}× test)</span>` : "";
         const bilgi = el.parentNode.querySelector(".srbilgi") || (()=>{ const d = document.createElement("div"); d.className = "srbilgi sub"; d.style.cssText = "font-size:12px;margin-top:4px"; el.parentNode.insertBefore(d, el); return d; })();
         bilgi.innerHTML = sr ? `🧱 ${[uz(sr.R, "<span style='color:#ffb547'>ana direnç</span>"), uz(sr.S, "<span style='color:#a78bfa'>ana destek</span>")].filter(Boolean).join(" · ")}${kisa.length?` · kısa vade: ${kisa.map(z=>`<span style="color:${z.f>pz?"#ffb547":"#a78bfa"}">${fmt(z.f)}</span>`).join(", ")}`:""}` : ""; }

@@ -38,6 +38,7 @@ CONFIRM_MIN = 10        # gün içi ÇIK: koşul 10 dk sürerse (dökme/iğneye 
 IZLE_SN = 10            # sürekli izlemede kontrol aralığı (saniye)
 IZ = {}                 # hızlı düşüş takibi için son fiyatlar (sadece bellekte): {sym: [(t, fiyat), ...]}
 MZ = {}                 # 🌅🌇 açılış/kapanış seansı teorik eşleşme takibi: {sym: {"evre", "tef", "ref", "stop", "taraf", "t0"}}
+LIVE_VOL = {}           # gerçek zamanlı 5 dk mum hacmi için: {sym: {mum_baş: o andaki günlük toplam hacim, "son": ...}}
 MZ_REF = {}             # kapanış seansı referansı: 18:00'den önceki son sürekli işlem fiyatı
 DK = {}                 # ⚡ devre kesici takibi (bellekte): {sym: {"yon", "t0", "ref", "tef", "msg"}}
 PX = {}                 # son 20 dk fiyat/hacim: {sym: [(t, fiyat, hacim), ...]}
@@ -712,7 +713,7 @@ def check_alerts(hold, data, state):
               if prev.get("pend_msg"):
                 igne = ""
                 if son:
-                    o_, h_, l_, c_ = son[-1]
+                    o_, h_, l_, c_ = son[-1][:4]
                     if h_ > l_ and l_ < k["bugun_stop"] <= c_ and (min(o_, c_) - l_) / (h_ - l_) >= 0.5:
                         igne = f"\n🪡 İğne: stopun altına {l_:.2f}'e kadar indi ama uzun alt fitille üstte kapandı (stop avı gibi). Yeni dikkat seviyesi iğnenin dibi {l_:.2f}."
                 msgs.append(f"↩️ {sym} ÇIK sınırından geri döndü: {s['p']:.2f} TL · 5 dk mum stopun ({k['bugun_stop']:.2f}) üstünde kapandı · durum {names[lvl]}" + igne)
@@ -1059,11 +1060,17 @@ def canli_mum(q):
     b = int(time.time() // 300 * 300)
     for sym, g in q.items():
         d = LIVE_BARS.setdefault(sym, {})
+        cum = g.get("v") or 0                       # günün toplam hacmi (TradingView): mum hacmi = farkı
+        vb = LIVE_VOL.setdefault(sym, {})
+        if b not in vb:
+            vb[b] = vb.get("son", cum)              # bu mumun başındaki toplam hacim
+        vb["son"] = cum
         if b in d:
-            o, h, l, _ = d[b]
+            o, h, l = d[b][0], d[b][1], d[b][2]
             d[b] = [o, max(h, g["c"]), min(l, g["c"]), g["c"]]
         else:
             d[b] = [g["c"]] * 4
+        d[b] = d[b][:4] + [max(0, cum - vb[b])]
 
 
 def canli_yaz(hold, data):
@@ -1096,6 +1103,14 @@ def canli_yaz(hold, data):
         try:
             d = df[sym + ".IS"] if isinstance(df.columns, pd.MultiIndex) else df
             d = d.dropna(subset=["Close"])
+            prof = None
+            if not d.empty:     # önceki günlerin aynı saate kadarki ortalama hacmi (hacmin "normal"i)
+                ix_ = (d.index if d.index.tz is not None else d.index.tz_localize("UTC")).tz_convert(TZ)
+                dk_ = now().hour * 60 + now().minute
+                oncekiler = [g_ for g_ in sorted(set(ix_.date)) if g_ < max(ix_.date)]
+                v_ = [float(d["Volume"][(ix_.date == g_) & ((ix_.hour * 60 + ix_.minute) < dk_)].sum()) for g_ in oncekiler]
+                v_ = [x_ for x_ in v_ if x_ > 0]
+                prof = round(sum(v_) / len(v_)) if v_ else None
             if not d.empty:     # sadece en son günün mumları (bugün henüz mum yoksa, ör. 09:40 açılış emir toplamasında: dünkü grafik)
                 gun_ = (d.index if d.index.tz is not None else d.index.tz_localize("UTC")).tz_convert(TZ).date
                 d = d[gun_ == max(gun_)]
@@ -1111,7 +1126,7 @@ def canli_yaz(hold, data):
         lb = LIVE_BARS.get(sym) or {}
         if bars and lb:
             son = bars[-1][0]
-            bars += [[t, *[round(v, 4) for v in lb[t]], 0] for t in sorted(lb) if t > son]
+            bars += [[t, *[round(v, 4) for v in lb[t][:4]], int(lb[t][4]) if len(lb[t]) > 4 else 0] for t in sorted(lb) if t > son]
         s_ = copy.deepcopy(base)
         bar_day = str(idx[-1].tz_convert(TZ).date())
         # seans kapandıysa resmi kapanışı kullan (5 dk mumlar bazen son dakikaları eksik veriyor: SANFM 6,22 yerine 6,11 gibi)
@@ -1144,7 +1159,7 @@ def canli_yaz(hold, data):
             k["seviye"] = "dikkat"
             k["dikkat"] = ["⏳ ÇIK sınırında: 5 dk mum stopun altında kapanırsa ÇIK"] + k.get("dikkat", [])
         out.append({"sym": sym, "tutulan": bool(h), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev, "sr": sr_canli(base.get("sr"), last, bars), "devre": ({k_: DK[sym][k_] for k_ in ("yon", "ref", "tef", "t0")} if DK.get(sym, {}).get("aktif") else None), "muzayede": ({k_: MZ[sym].get(k_) for k_ in ("evre", "asama", "ref", "tef", "stop", "t0")} if MZ.get(sym) and MZ[sym].get("evre") == muzayede_evre()[0] and MZ[sym].get("gun") == str(now().date()) else None),
-                    "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
+                    "hacim_normal": prof, "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
                     "stop_neden": ("bugünkü seviye: açılış - günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k["stop_neden"]), "cik": k["cik"][:3], "kar": k["kar"][:3],
                     "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "yakin": k.get("yakin", [])[:4], "cost": h.get("cost") if h else None,
                     "lot": h.get("lot") if h else None, "target": h.get("target") if h else None})
