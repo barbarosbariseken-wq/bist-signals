@@ -279,6 +279,7 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
 .sira{display:inline-block;min-width:20px;color:#8594a8;font-weight:700}
 @keyframes htNabiz{0%,100%{box-shadow:0 0 10px #19e68c55}50%{box-shadow:0 0 26px #19e68caa}}.hedefTamam{animation:htNabiz 2s ease-in-out infinite}
 .ttRoz{display:inline-block;font-size:11px;font-weight:900;padding:2px 7px;border-radius:6px;margin-left:4px;letter-spacing:.3px;vertical-align:middle}.ttRoz.tav{background:#19e68c;color:#04160d;box-shadow:0 0 8px #19e68c88}.ttRoz.tab{background:#ff4d6a;color:#fff;box-shadow:0 0 8px #ff4d6a88}
+@keyframes kqF{0%{background:#ffffff22}100%{background:transparent}}.kqFlas{animation:kqF .6s ease-out}
 </style>
 </head>
 <body>
@@ -1256,11 +1257,23 @@ function ttRozet(sym){
   const f = window.ANLIK_F && window.ANLIK_F[sym], chg = f && f[1] != null ? f[1] : window.TTM[sym];
   if (chg == null || Math.abs(chg) < 9.3) return "";
   const q = (window.KUYRUK||{})[sym], tav = chg > 0, tl = v => v>=1e6 ? fmt(v/1e6,1)+" mn" : fmt(v,0);
-  return `<span class="ttRoz ${tav?"tav":"tab"}" title="${tav?"Tavanda":"Tabanda"}${q&&q[2]!=null?`: ${tl(q[2])} lot ${tav?"alıcı":"satıcı"} bekliyor`:""}">${tav?"🔒 TAVANDA":"🔒 TABANDA"}${q&&q[2]!=null?` · ${tl(q[2])} lot`:""}</span>`;
+  return `<span class="ttRoz ${tav?"tav":"tab"}" title="${tav?"Tavanda":"Tabanda"}${q&&q[2]!=null?`: ${tl(q[2])} lot ${tav?"alıcı":"satıcı"} bekliyor`:""}">${tav?"🔒 TAVANDA":"🔒 TABANDA"}${q&&q[2]!=null?` · ${tl(q[2])} lot`:""}</span>${(window.KQ_FARK||{})[sym]||""}`;
 }
 function ttGuncelle(){ document.querySelectorAll("[data-tt]").forEach(e=>{ const h = ttRozet(e.dataset.tt); if (e.innerHTML !== h) e.innerHTML = h; }); }
+// kuyruk lot değişimi: her saniye önceki değerle kıyas (▲ artıyor / ▼ eriyor) + son 1 dk değişimi
+window.KQ_ONCE = window.KQ_ONCE || {}; window.KQ_IZ = window.KQ_IZ || {};
+function kuyrukFark(sym, lot){
+  if (lot == null) return "";
+  const now = Date.now(), iz = (window.KQ_IZ[sym] = (window.KQ_IZ[sym]||[]).filter(z=>now - z[0] < 65000)); iz.push([now, lot]);
+  const once = window.KQ_ONCE[sym]; window.KQ_ONCE[sym] = lot;
+  const dk = iz[0] && iz[0][1] ? (lot/iz[0][1]-1)*100 : 0;
+  const ok = once!=null && lot!==once ? (lot>once ? `<b style="color:#19e68c">▲</b>` : `<b style="color:#ff4d6a">▼</b>`) : "";
+  const dkT = Math.abs(dk) >= 1 ? ` <span style="font-size:10.5px;color:${dk>0?"#19e68c":"#ff4d6a"}">(1 dk ${dk>0?"+":""}${fmt(dk,0)}%${dk<=-25?" · ⚠️ eriyor":""})</span>` : "";
+  return ok + dkT;
+}
 function kuyrukPanel(Q){
   window.KUYRUK = Q;
+  const FK = {}; Object.entries(Q).forEach(([s_, q])=>{ FK[s_] = kuyrukFark(s_, q[2]); }); window.KQ_FARK = FK;
   const K = $("karne"); if (!K) return;
   let el = document.getElementById("kuyrukPanel");
   if (!el){ el = document.createElement("details"); el.id = "kuyrukPanel"; K.parentNode.insertBefore(el, K); }
@@ -1268,14 +1281,14 @@ function kuyrukPanel(Q){
   el.style.display = (tab === "canli" && L.length) ? "block" : "none";
   if (!L.length) return;
   const acik = el.open, tl = v => v>=1e6 ? fmt(v/1e6,1)+" mn" : fmt(v,0);
-  const sat = ([s_, q])=>`<div style="margin-top:2px"><a href="#" onclick="openChart('${esc(s_)}');return false"><b>${esc(s_)}</b></a> ${q[0]==="tavan"?"🔒🟢 tavan":"🔒🔴 taban"} ${fmt(q[1])} · <b>${q[2]!=null?tl(q[2]):"–"} lot</b> bekliyor${q[2]!=null?` <span class="sub">(≈ ${tl(q[2]*q[1])} TL)</span>`:""}${q[3]?` <span class="sub">· karşı tarafta ${tl(q[3])} lot</span>`:""}</div>`;
+  const sat = ([s_, q])=>`<div style="margin-top:2px"><a href="#" onclick="openChart('${esc(s_)}');return false"><b>${esc(s_)}</b></a> ${q[0]==="tavan"?"🔒🟢 tavan":"🔒🔴 taban"} ${fmt(q[1])} · <b>${q[2]!=null?tl(q[2]):"–"} lot</b> ${FK[s_]||""} bekliyor${q[2]!=null?` <span class="sub">(≈ ${tl(q[2]*q[1])} TL)</span>`:""}${q[3]?` <span class="sub">· karşı tarafta ${tl(q[3])} lot</span>`:""}</div>`;
   el.innerHTML = `<summary style="cursor:pointer;margin:4px 0 8px;font-size:13px"><b>🔒 Tavanda / tabanda bekleyenler</b> <span class="sub" style="font-size:11px">(${L.filter(z=>z[1][0]==="tavan").length} tavan · ${L.filter(z=>z[1][0]==="taban").length} taban · en iyi kademedeki lot; emir sayısı veride yok)</span></summary>
     <div style="font-size:12.5px;margin-bottom:8px">${L.filter(z=>z[1][0]==="tavan").sort((a,b)=>(b[1][2]||0)*b[1][1]-(a[1][2]||0)*a[1][1]).map(sat).join("")}${L.filter(z=>z[1][0]==="taban").sort((a,b)=>(b[1][2]||0)*b[1][1]-(a[1][2]||0)*a[1][1]).map(sat).join("")}</div>`;
   el.open = acik;
   // kartlarda: tavandaki/tabandaki hissenin büyük fiyatının altına
   L.forEach(([s_, q])=>{ const k = document.querySelector(`#karne [data-anlik="${s_}"]`); if (!k) return;
     let e = k.querySelector(".kuyrukSatir"); if (!e){ e = document.createElement("div"); e.className = "kuyrukSatir"; e.style.cssText = "font-size:11.5px;margin-top:2px;font-weight:700"; k.appendChild(e); }
-    e.style.color = q[0]==="tavan" ? "#19e68c" : "#ff4d6a"; e.textContent = `🔒 ${q[0]}da ${q[2]!=null?tl(q[2]):"–"} lot bekliyor`; });
+    e.style.color = q[0]==="tavan" ? "#19e68c" : "#ff4d6a"; const h_ = `🔒 ${q[0]}da ${q[2]!=null?tl(q[2]):"–"} lot ${FK[s_]||""} bekliyor`; if (e.innerHTML !== h_){ e.innerHTML = h_; e.classList.remove("kqFlas"); void e.offsetWidth; e.classList.add("kqFlas"); } });
 }
 // 🔁 seri tavan adayları (bugün tavandakiler, ertesi gün tavan ihtimali: tavan_seri_test)
 function seriPanel(L){

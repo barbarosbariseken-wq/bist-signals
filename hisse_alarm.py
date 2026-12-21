@@ -2989,7 +2989,7 @@ def hizli_dongu(hold, data, dur):
                         SON_FIYAT[k_] = [v_.get("c"), v_.get("chg")]
                     if secret:
                         sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "anlik",
-                                                   "p_veri": {"t": time.time(), "b": _HIZLI.get("b"), "g": _HIZLI.get("g"), "dip": _HIZLI.get("dip"), "devre": _HIZLI.get("devre"), "kuyruk": kuyruk_ozet(), "tt": _HIZLI.get("tt") or {}, "seri": _HIZLI.get("seri") or [],
+                                                   "p_veri": {"t": time.time(), "b": _HIZLI.get("b"), "g": _HIZLI.get("g"), "dip": _HIZLI.get("dip"), "devre": _HIZLI.get("devre"), "kuyruk": (lambda Q_: (kuyruk_kontrol_g(hold, Q_), Q_)[1])(kuyruk_ozet()), "tt": _HIZLI.get("tt") or {}, "seri": _HIZLI.get("seri") or [],
                                                               "f": {k_: [v_.get("c"), v_.get("chg"), v_.get("v")] for k_, v_ in q.items()}}}, timeout=4)
                 else:
                     hata_n += 1
@@ -3066,6 +3066,39 @@ def ws_dongu(hold, data, dur):
             print("canlı bağlantı:", type(e).__name__, str(e)[:80])
             dur.wait(bekle)
             bekle = min(120, bekle * 2)
+
+
+_KQ = {}
+
+
+def kuyruk_kontrol(hold, Q):
+    """🔒 Elindeki / sattığın / seri adayı hisse TAVANDA iken bekleyen alıcı lotu 2 dk içinde ≥ %40 erirse: "tavan çözülüyor" (hisse başına 15 dk'da bir).
+    Elindeki hisse TABANDA iken bekleyen satıcı lotu ≥ %40 erirse: "taban çözülüyor, alıcı geliyor"."""
+    t_ = time.time()
+    ilgi = {h["sym"] for h in hold.get("hisseler", [])} | set(_SATILAN) | {z[0] for z in (_HIZLI.get("seri") or [])[:8]}
+    for sym, q in Q.items():
+        lot = q[2]
+        if not lot or sym not in ilgi:
+            continue
+        iz = _KQ.setdefault(sym, {"iz": [], "son": 0})
+        iz["iz"] = [z for z in iz["iz"] if t_ - z[0] < 120] + [(t_, lot, q[0])]
+        tepe = max((z[1] for z in iz["iz"] if z[2] == q[0]), default=lot)
+        if tepe and lot <= tepe * 0.6 and t_ - iz["son"] > 900 and tepe * q[1] >= 2e5:
+            iz["son"] = t_
+            el = any(h["sym"] == sym for h in hold.get("hisseler", []))
+            if q[0] == "tavan":
+                say(f"⚠️🔓 {sym} TAVAN ÇÖZÜLÜYOR: tavanda bekleyen alıcı 2 dk'da {tepe:,.0f} → {lot:,.0f} lot (%{(lot / tepe - 1) * 100:.0f})\n".replace(",", ".")
+                    + ("Elindeyse: tavan bozulursa kâr hızla erir; satışı düşün ya da stopu yukarı çek." if el else "Seri tavan ihtimali zayıflıyor; tavanı bozarsa girme.") + " Karar senin.")
+            else:
+                say(f"🟢🔓 {sym} TABAN ÇÖZÜLÜYOR: tabanda bekleyen satıcı 2 dk'da {tepe:,.0f} → {lot:,.0f} lot (%{(lot / tepe - 1) * 100:.0f}): alıcı geliyor.".replace(",", "."))
+
+
+def kuyruk_kontrol_g(hold, Q):
+    try:
+        if hold is not None:
+            kuyruk_kontrol(hold, Q)
+    except Exception as e:
+        print("kuyruk kontrol:", repr(e)[:100])
 
 
 def kuyruk_ozet():
