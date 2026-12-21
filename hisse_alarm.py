@@ -1555,10 +1555,10 @@ def gorus_ozet_metin(A):
     ad = {("tut", "bekle"): "🟢 'Tutardım / beklemeye değer'", ("tut", "cik"): "🔴 'Ben olsam çıkardım'", ("tut", "kararsiz"): "🟡 'Kararsız/dikkatli'",
           ("alim", "al"): "🛒 'Bugün alırdım'", ("alim", "alma"): "🚫 'Bugün almazdım'", ("alim", "kararsiz"): "🤔 'Az lotla/beklerdim'",
           ("dip", "al"): "🎣 'Dipten dönüyor' (sattıkların)", ("dip_genel", "al"): "🎣 'Sert düşüşten dönüyor' (tüm hisseler)",
-          ("zirve", "sat"): "🔺 'Zirveden dönüyor' (elindeki)"}
+          ("zirve", "sat"): "🔺 'Zirveden dönüyor' (elindeki)", ("kalkis", "al"): "🚀 'Tabandan güçlü kalkış'"}
     by = {(g["tur"], g["karar"]): g for g in A["gruplar"]}
     sat = [f"🧪 AJAN GÖRÜŞLERİ KARNESİ ({A['kayit']} görüş kaydı)"]
-    for tur in ("tut", "alim", "dip", "dip_genel", "zirve"):
+    for tur in ("tut", "alim", "dip", "dip_genel", "zirve", "kalkis"):
         kon = by.get((tur, "_tum"))
         for k_, isim in ad.items():
             if k_[0] != tur or k_ not in by:
@@ -2302,7 +2302,7 @@ def genel_dip_kontrol(hold, data, q_all):
         if sym not in likit or not g.get("c"):
             continue
         iz = _GENEL.setdefault(sym, [])
-        iz.append((t_, g["c"], g.get("chg") or 0))
+        iz.append((t_, g["c"], g.get("chg") or 0, g.get("v") or 0))
         while iz and t_ - iz[0][0] > 1800:
             iz.pop(0)
         son = [x for x in iz if t_ - x[0] <= 1200]
@@ -2315,8 +2315,20 @@ def genel_dip_kontrol(hold, data, q_all):
         sonra = son[it:]; idp = min(range(len(sonra)), key=lambda i: sonra[i][1]); dip, td = sonra[idp][1], sonra[idp][0]
         dus, don = (dip / tepe - 1) * 100, (p / dip - 1) * 100
         tip = None
-        if (dus <= -2.5 and td - tt <= 720 and don >= 0.6 and p - dip >= 2 * adim - 1e-9 and t_ - td <= 600
-                and p <= tepe * 0.99 and chg > -8.5):
+        # 🚀 tabandan / derin düşüşten güçlü kalkış: gün içi en düşük ≤ −%6, son 30 dk'da dipten ≥ %2,5 toparlanma, hacim temposu ≥ 2×
+        l_gun = g.get("l") or min(x[1] for x in iz)
+        c0_ = p / (1 + chg / 100) if chg > -99 else None
+        if c0_ and (l_gun / c0_ - 1) * 100 <= -6 and chg < -1:
+            son30 = [x for x in iz if t_ - x[0] <= 1800]
+            dip30 = min(x[1] for x in son30)
+            kalk = (p / dip30 - 1) * 100
+            dakika = max(30, (now().hour * 60 + now().minute) - 600)
+            on_ = [x for x in iz if t_ - x[0] <= 600]
+            tempo = ((on_[-1][3] - on_[0][3]) / max(1, (on_[-1][0] - on_[0][0]) / 60)) / max(1, (g.get("v") or 0) / dakika) if len(on_) > 3 else 0
+            if dip30 <= l_gun * 1.01 and kalk >= 2.5 and tempo >= 2:
+                tip, tepe, dip, dus, don = "kalkis", c0_, dip30, (l_gun / c0_ - 1) * 100, kalk
+        if (not tip and dus <= -2.5 and td - tt <= 720 and don >= 0.6 and p - dip >= 2 * adim - 1e-9 and t_ - td <= 600
+                and p <= tepe * 0.99 and chg > -4):     # gün genelinde sert düşen (MAGEN −%7, haberli) hissede küçük dönüşler sayılmaz
             tip = "dip"
         # elindeki hissede: sert yükseliş → tepeden dönüş
         elif sym in elde:
@@ -2335,7 +2347,15 @@ def genel_dip_kontrol(hold, data, q_all):
             continue
         H["sym"][sym + tip] = t_
         H["saat"].append(t_)
-        if tip == "dip":
+        if tip == "kalkis":
+            K = (load_json(os.path.join("docs", "kalkis.json"), {}) or {}).get("sonuc", {}).get("d6_k2.5_h2") or {}
+            stop_ = round(dip - 2 * adim, 2)
+            say(f"🚀🟢 {sym} TABANDAN/DERİN DÜŞÜŞTEN GÜÇLÜ KALKIŞ: şimdi {p:.2f} TL (gün %{chg:+.1f})\n"
+                f"Gün içi en düşük %{dus:.1f}, dipten %+{don:.1f} toparladı, hacim temposu güçlü\n"
+                f"Hedef: nötr (dünkü kapanış {tepe:.2f}, %{(tepe / p - 1) * 100:+.1f}) · stop {stop_:.2f} (dibin altı, risk %{(p / stop_ - 1) * 100:.1f})"
+                + (f"\nTest (son 60 gün, n={K.get('n')}): nötre ulaşan %{K.get('notr_%')}, dibe geri dönen %{K.get('stop_%')}, kapanışa ort. %{K.get('kapanis_ort'):+.2f}" if K.get("n") else "")
+                + "\nTedbirli / haberli hisselerde dikkat: haber sistemde görünmüyor. Karar senin.")
+        elif tip == "dip":
             stop_ = round(dip - 2 * adim, 2)
             say(f"🎣🟢 {sym} SERT DÜŞÜŞTEN DÖNÜYOR: şimdi {p:.2f} TL (gün %{chg:+.1f})\n"
                 f"{tepe:.2f} → {dip:.2f} (%{dus:.1f}, birkaç dakikada) → dipten %{don:+.1f} döndü\n"
@@ -2348,7 +2368,8 @@ def genel_dip_kontrol(hold, data, q_all):
                 f"Maliyete göre %{(p / h['cost'] - 1) * 100:+.1f}. Ani çıkışların bir kısmı geri verilir: kârın bir kısmını almayı düşünebilirsin."
                 + (f"\nSattıysan dokun: https://t.me/{BOT_ADI}?start=isl_s_{sym}_{round(p * 100)}_{h.get('lot') or 0}_{now().strftime('%H%M')}" if h.get("lot") else "")
                 + "\nKural sınanmadı. Trend güçlüyse (TUT) kalmak geçmişte ortalamada daha iyiydi. Karar senin.")
-        hold.setdefault("gorus_log", []).append({"t": int(t_), "gun": gun_, "sym": sym, "tur": "dip_genel" if tip == "dip" else "zirve", "karar": "al" if tip == "dip" else "sat", "p": round(p, 4)})
+        hold.setdefault("gorus_log", []).append({"t": int(t_), "gun": gun_, "sym": sym, "tur": {"dip": "dip_genel", "kalkis": "kalkis"}.get(tip, "zirve"),
+                                                 "karar": "sat" if tip == "zirve" else "al", "p": round(p, 4)})
         KIRLI[0] = True
     _HIZLI["dip"] = sorted(liste, key=lambda z: z["dus"])[:8]
 
