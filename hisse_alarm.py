@@ -1922,7 +1922,18 @@ def canli_yaz(hold, data):
         if seans and gun_kz is not None and gun_kz >= hedef_g and hold.get("gun_hedef_haber") != today:
             hold["gun_hedef_haber"] = today
             KIRLI[0] = True
-            say(gun_hedef_mesaj(hold, out, gun_kz, hedef_g))
+            ek = ""
+            try:                                             # 🌙 hedefe gelindiği an: elindekiler yarına taşınmalı mı?
+                R = gece_karar(hold, data, out, mins, today)
+                if R and R["elde"]:
+                    ik = {"kal": "🟢 YARINA KAL", "cik": "🔴 BUGÜN ÇIK", "notr": "🟡 NÖTR"}
+                    ek = "\n\n🌙 Şu anki duruma göre yarın için:\n" + "\n".join(
+                        f"{ik[e['karar']]} — {e['sym']}: {e['metin']}" + (" → kârı alıp bugünü kapatmak mantıklı" if e["karar"] != "kal" else " → kârı stopla koru, yarına taşı")
+                        for e in R["elde"]) + "\n(Kapanışa 15 dk kala son karar tekrar gelecek: gün içinde durum değişebilir.)"
+                    hold["hedef_gece"] = {"gun": today, "elde": [{k_: e[k_] for k_ in ("sym", "karar", "metin")} for e in R["elde"]]}
+            except Exception as e:
+                print("hedef gece:", repr(e)[:120])
+            say(gun_hedef_mesaj(hold, out, gun_kz, hedef_g) + ek)
     except Exception as e:
         print("günlük hedef:", repr(e)[:150])
     # 🔁 sattığın hisseler: kart işareti + yeniden alım koşulu oluşunca bildirim (gün içinde en fazla 2 kez, 30 dk arayla)
@@ -1962,6 +1973,7 @@ def canli_yaz(hold, data):
     try:
         ok = sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "canli",
                                         "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gun_kz": gun_kz, "gun_detay": GUN_DETAY, "gorus_analiz": hold.get("gorus_analiz"), "gece": (hold.get("gece_son") if (hold.get("gece_son") or {}).get("gun") == today else None),
+                                                  "hedef_gece": (hold.get("hedef_gece") if (hold.get("hedef_gece") or {}).get("gun") == today else None),
                                                   "gun_hedef": hold.get("gun_hedef") or (5000 if (hold.get("sermaye") or 0) < 100000 else 7500), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
                                                   "fiyatlar": {k_: v_ for k_, v_ in SON_FIYAT.items() if k_ in robot_semboller() and seans}}})
     except Exception as e:
