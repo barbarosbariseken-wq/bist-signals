@@ -1545,10 +1545,11 @@ def gorus_ozet_metin(A):
         return ""
     ad = {("tut", "bekle"): "🟢 'Tutardım / beklemeye değer'", ("tut", "cik"): "🔴 'Ben olsam çıkardım'", ("tut", "kararsiz"): "🟡 'Kararsız/dikkatli'",
           ("alim", "al"): "🛒 'Bugün alırdım'", ("alim", "alma"): "🚫 'Bugün almazdım'", ("alim", "kararsiz"): "🤔 'Az lotla/beklerdim'",
-          ("dip", "al"): "🎣 'Dipten dönüyor'"}
+          ("dip", "al"): "🎣 'Dipten dönüyor' (sattıkların)", ("dip_genel", "al"): "🎣 'Sert düşüşten dönüyor' (tüm hisseler)",
+          ("zirve", "sat"): "🔺 'Zirveden dönüyor' (elindeki)"}
     by = {(g["tur"], g["karar"]): g for g in A["gruplar"]}
     sat = [f"🧪 AJAN GÖRÜŞLERİ KARNESİ ({A['kayit']} görüş kaydı)"]
-    for tur in ("tut", "alim", "dip"):
+    for tur in ("tut", "alim", "dip", "dip_genel", "zirve"):
         kon = by.get((tur, "_tum"))
         for k_, isim in ad.items():
             if k_[0] != tur or k_ not in by:
@@ -2057,10 +2058,80 @@ def dip_kontrol(hold, q):
             KIRLI[0] = True
 
 
-def bant_dongu(data, dur):
+_GENEL = {}       # tüm likit hisseler: sembol → [(t, p)] son 30 dk (bant döngüsünden, ~20 sn'de bir)
+_GENEL_HABER = {"gun": "", "sym": {}, "saat": []}
+
+
+def genel_dip_kontrol(hold, data, q_all):
+    """🎣 TÜM likit hisselerde SANFM tipi hareket: ≤12 dk içinde 20 dk tepesinden ≥ %2,5 sert düşüş, sonra dipten ≥ %0,6 dönüş
+    (fiyat hâlâ tepenin %1+ altında, tabana yapışık değil). Elindeki hissede tersi: ≤12 dk'da ≥ %2,5 sert yükseliş ve tepeden
+    ≥ %0,6 geri dönüş → "zirveden dönüyor". Telegram: hisse başına günde 1, toplam saatte en fazla 4; sitede liste. SINANMADI: karneye yazılır."""
+    t_, gun_ = time.time(), str(now().date())
+    H = _GENEL_HABER
+    if H["gun"] != gun_:
+        H.update({"gun": gun_, "sym": {}, "saat": []})
+    likit = {x["s"]: x for x in data.get("stocks", []) if (x.get("hacim") or 0) >= 20}
+    elde = {h["sym"]: h for h in hold.get("hisseler", [])}
+    liste = []
+    for sym, g in q_all.items():
+        if sym not in likit or not g.get("c"):
+            continue
+        iz = _GENEL.setdefault(sym, [])
+        iz.append((t_, g["c"], g.get("chg") or 0))
+        while iz and t_ - iz[0][0] > 1800:
+            iz.pop(0)
+        son = [x for x in iz if t_ - x[0] <= 1200]
+        if len(son) < 8:
+            continue
+        p, chg = g["c"], g.get("chg") or 0
+        adim = 0.01 if p < 20 else 0.02 if p < 50 else 0.05 if p < 100 else 0.1 if p < 250 else 0.25
+        # dip → dönüş
+        it = max(range(len(son)), key=lambda i: son[i][1]); tepe, tt = son[it][1], son[it][0]
+        sonra = son[it:]; idp = min(range(len(sonra)), key=lambda i: sonra[i][1]); dip, td = sonra[idp][1], sonra[idp][0]
+        dus, don = (dip / tepe - 1) * 100, (p / dip - 1) * 100
+        tip = None
+        if (dus <= -2.5 and td - tt <= 720 and don >= 0.6 and p - dip >= 2 * adim - 1e-9 and t_ - td <= 600
+                and p <= tepe * 0.99 and chg > -8.5):
+            tip = "dip"
+        # elindeki hissede: sert yükseliş → tepeden dönüş
+        elif sym in elde:
+            idb = min(range(len(son)), key=lambda i: son[i][1]); taban_, tb = son[idb][1], son[idb][0]
+            sonra2 = son[idb:]; itp = max(range(len(sonra2)), key=lambda i: sonra2[i][1]); zirve, tz = sonra2[itp][1], sonra2[itp][0]
+            yuk, geri = (zirve / taban_ - 1) * 100, (p / zirve - 1) * 100
+            if yuk >= 2.5 and tz - tb <= 720 and geri <= -0.6 and zirve - p >= 2 * adim - 1e-9 and t_ - tz <= 600 and chg < 9.3:
+                tip, tepe, dip, dus, don = "zirve", zirve, taban_, yuk, geri
+        if not tip:
+            continue
+        liste.append({"sym": sym, "tip": tip, "p": p, "tepe": tepe, "dip": dip, "dus": round(dus, 1), "don": round(don, 1), "t": int(t_)})
+        if H["sym"].get(sym + tip):
+            continue
+        H["saat"] = [x for x in H["saat"] if t_ - x < 3600]
+        if tip == "dip" and len(H["saat"]) >= 4 and sym not in elde and sym not in _SATILAN:
+            continue
+        H["sym"][sym + tip] = t_
+        H["saat"].append(t_)
+        if tip == "dip":
+            stop_ = round(dip - 2 * adim, 2)
+            say(f"🎣🟢 {sym} SERT DÜŞÜŞTEN DÖNÜYOR: şimdi {p:.2f} TL (gün %{chg:+.1f})\n"
+                f"{tepe:.2f} → {dip:.2f} (%{dus:.1f}, birkaç dakikada) → dipten %{don:+.1f} döndü\n"
+                f"Plan: stop {stop_:.2f} (dibin altı) · hedef {tepe:.2f} (düşüş öncesi) → kazanç payı %{(tepe / p - 1) * 100:.1f}, risk %{(p / stop_ - 1) * 100:.1f}\n"
+                "SANFM tipi hareket; kural sınanmadı (karnesi tutuluyor). Dönüş sahte olabilir: stop şart.")
+        else:
+            h = elde[sym]
+            say(f"🔺🟠 {sym} (elindeki) SERT YÜKSELİŞTEN DÖNÜYOR: şimdi {p:.2f} TL\n"
+                f"{dip:.2f} → {tepe:.2f} (%{dus:+.1f}, birkaç dakikada) → tepeden %{don:.1f} geri geldi\n"
+                f"Maliyete göre %{(p / h['cost'] - 1) * 100:+.1f}. Ani çıkışların bir kısmı geri verilir: kârın bir kısmını almayı düşünebilirsin."
+                + (f"\nSattıysan dokun: https://t.me/{BOT_ADI}?start=isl_s_{sym}_{round(p * 100)}_{h.get('lot') or 0}_{now().strftime('%H%M')}" if h.get("lot") else "")
+                + "\nKural sınanmadı. Trend güçlüyse (TUT) kalmak geçmişte ortalamada daha iyiydi. Karar senin.")
+        hold.setdefault("gorus_log", []).append({"t": int(t_), "gun": gun_, "sym": sym, "tur": "dip_genel" if tip == "dip" else "zirve", "karar": "al" if tip == "dip" else "sat", "p": round(p, 4)})
+        KIRLI[0] = True
+    _HIZLI["dip"] = sorted(liste, key=lambda z: z["dus"])[:8]
+
+
+def bant_dongu(data, dur, hold=None):
     """Ayrı iş parçacığı: kayan bant + yükselen/düşen için TÜM hisseler, 30 sn'de bir AYRI istekle (sık büyük istek kaynağı yavaşlatıyor).
     Büyük istek yavaşlar ya da reddedilirse elindeki hissenin hızlı fiyatını asla bekletmez; hata olursa seyrekleşir."""
-    bekle = 30
+    bekle = 20
     while not dur.is_set():
         try:
             open_now = now().weekday() < 5 and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
@@ -2074,7 +2145,12 @@ def bant_dongu(data, dur):
                     ch_ = [v_["chg"] for v_ in q_all.values()]
                     tv_ = (data.get("ayar") or {}).get("tavan_yuzde", 9.5)
                     _HIZLI["g"] = [sum(c > 0 for c in ch_), sum(c < 0 for c in ch_), sum(c >= tv_ for c in ch_), sum(c <= -tv_ for c in ch_), len(ch_)]
-                    bekle = 30
+                    bekle = 20
+                    if hold is not None:
+                        try:
+                            genel_dip_kontrol(hold, data, q_all)
+                        except Exception as e:
+                            print("genel dip:", repr(e)[:120])
                 else:
                     bekle = min(120, bekle * 2)
         except Exception as e:
@@ -2112,7 +2188,7 @@ def hizli_dongu(hold, data, dur):
                         SON_FIYAT[k_] = [v_.get("c"), v_.get("chg")]
                     if secret:
                         sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "anlik",
-                                                   "p_veri": {"t": time.time(), "b": _HIZLI.get("b"), "g": _HIZLI.get("g"),
+                                                   "p_veri": {"t": time.time(), "b": _HIZLI.get("b"), "g": _HIZLI.get("g"), "dip": _HIZLI.get("dip"),
                                                               "f": {k_: [v_.get("c"), v_.get("chg"), v_.get("v")] for k_, v_ in q.items()}}}, timeout=4)
                 else:
                     hata_n += 1
@@ -2130,7 +2206,7 @@ def hizli_dongu(hold, data, dur):
 def hizli_baslat(hold, data):
     dur = threading.Event()
     threading.Thread(target=hizli_dongu, args=(hold, data, dur), daemon=True).start()
-    threading.Thread(target=bant_dongu, args=(data, dur), daemon=True).start()
+    threading.Thread(target=bant_dongu, args=(data, dur, hold), daemon=True).start()
     _HIZLI["nabiz"] = time.time()
     return dur
 
