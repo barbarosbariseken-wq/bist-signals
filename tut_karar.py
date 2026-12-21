@@ -70,7 +70,9 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
     e10, e20, atrp, hi10 = s.get("e10"), s.get("e20"), s.get("atrp"), s.get("hi10")
     st = _spark_stats(s)
     stop0 = stop or (cost * 0.95 if cost else None)
-    peak = max(peak, p) if peak else max(hi10 or p, p)     # alıştan beri en yüksek (bilinmiyorsa son 10 gün)
+    # alıştan beri en yüksek KAPANIŞ (kural kapanışlarla test edildi). Gün içi canlı fiyat zirveye katılmaz: yoksa %7'lik
+    # oynaklığı olan bir hisse gün içinde bir anlık %3 kıpırdayınca stop başabaşa kilitlenip normal dalgada ÇIK verir (NETGL 21.12)
+    peak = (max(peak, p) if not s.get("canli") else peak) if peak else max(hi10 or p, p)
     eff, why = kademeli_stop(p, cost, stop0, atrp, peak)
     gs = gunluk_stop(acilis, eff, atrp, cost) if acilis and days_held != 0 else None
     if p <= eff:

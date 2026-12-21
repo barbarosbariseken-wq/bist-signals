@@ -1315,10 +1315,14 @@ function showCanli(){
         const yer = () => {
           const t0 = Math.floor(x.devre.t0/300)*300 + 3*3600;
           let xs = ch.timeScale().timeToCoordinate(t0); if (xs == null) xs = el.clientWidth*0.85;
+          // gölge sadece durduğu andan ŞİMDİYE kadar (geleceğe değil); en az 10 px görünsün
+          const tSimdi = Math.floor((Date.now()/1000 + 3*3600) / 300) * 300 + 300;
+          let xe = ch.timeScale().timeToCoordinate(tSimdi); if (xe == null) xe = el.clientWidth - 56;
+          xe = Math.max(xe, xs + 10);
           let g = el.querySelector(".dkgolge");
           if (!g){ g = document.createElement("div"); g.className = "dkgolge"; el.style.position = "relative"; el.appendChild(g); }
-          g.style.cssText = `position:absolute;top:0;bottom:24px;left:${Math.max(0,xs)}px;right:56px;background:repeating-linear-gradient(135deg,rgba(${renk},.16) 0 8px,rgba(${renk},.07) 8px 16px);border-left:2px solid rgb(${renk});pointer-events:none;z-index:3;display:flex;align-items:flex-start;justify-content:center`;
-          g.innerHTML = `<div style="position:absolute;top:8px;right:4px;white-space:nowrap;background:rgba(11,18,32,.9);border:1px solid rgb(${renk});border-radius:8px;padding:4px 8px;font-size:12px;color:#fff;text-align:center">⚡ DEVRE KESİCİ DEVREDE (${dn?"aşağı":"yukarı"})<br>${tefVar?`teorik eşleşme <b>${fmt(x.devre.tef)}</b>${x.stop?` · stop ${fmt(x.stop)} ${x.devre.tef<=x.stop?"🔻 altında":"🔺 üstünde"}`:""}`:`⏳ teorik eşleşme verisi gelmiyor<br><span style="color:#8594a8">fiyat durmadan önceki son işlemde; TEF'i aracı kurumundan izle</span>`}</div>`;
+          g.style.cssText = `position:absolute;top:0;bottom:24px;left:${Math.max(0,xs)}px;width:${Math.max(10, xe - Math.max(0,xs))}px;background:repeating-linear-gradient(135deg,rgba(${renk},.16) 0 8px,rgba(${renk},.07) 8px 16px);border-left:2px solid rgb(${renk});pointer-events:none;z-index:3;display:flex;align-items:flex-start;justify-content:center`;
+          g.innerHTML = `<div style="position:absolute;top:8px;left:8px;white-space:nowrap;background:rgba(11,18,32,.9);border:1px solid rgb(${renk});border-radius:8px;padding:4px 8px;font-size:12px;color:#fff;text-align:center">⚡ DEVRE KESİCİ DEVREDE (${dn?"aşağı":"yukarı"})<br>${tefVar?`teorik eşleşme <b>${fmt(x.devre.tef)}</b>${x.stop?` · stop ${fmt(x.stop)} ${x.devre.tef<=x.stop?"🔻 altında":"🔺 üstünde"}`:""}`:`⏳ teorik eşleşme verisi gelmiyor<br><span style="color:#8594a8">fiyat durmadan önceki son işlemde; TEF'i aracı kurumundan izle</span>`}</div>`;
         };
         setTimeout(yer, 50); ch.timeScale().subscribeVisibleTimeRangeChange(yer);
       }

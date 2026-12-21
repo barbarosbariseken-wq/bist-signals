@@ -577,6 +577,10 @@ def check_alerts(hold, data, state):
         live = bool(g) and (open_now or data.get("referans_gun", "") < today)
         if live:
             s["p"], s["d1"] = g["c"], g["chg"]
+            s["canli"] = bool(open_now)                    # gün içi fiyat: stop zirvesine katılmaz (sadece kapanışlar)
+        if h.get("date") == today and h.get("stop_kilit") and h["stop_kilit"] > (h.get("stop") or 0) + 1e-9:
+            h["stop_kilit"] = None                         # alış günü kapanış yok: kilit olamaz (gün içi fiyatla kilitlenmiş hatalı kilit temizlenir)
+            changed = True
             if g.get("h"):
                 s["dh"] = g["h"]          # bugünün gün içi en yükseği (dirence değdi mi?)
         if h.get("peak") and data.get("referans_gun", "") >= h.get("date", ""):
