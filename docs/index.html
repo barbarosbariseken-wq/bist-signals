@@ -1257,8 +1257,12 @@ function showCanli(){
         kisa.forEach(z=>cs.createPriceLine({price:z.f, color: z.f > pz ? "#ffb547aa" : "#a78bfaaa", lineWidth:1, lineStyle:1, axisLabelVisible:true, title: z.f > pz ? "kısa direnç" : "kısa destek"}));
         // çizgiler ekranda kalsın: fiyatın ±%6'sındaki seviyeler grafiğin ölçeğine dahil edilir
         const tum = [...kisa.map(z=>z.f), ...(sr ? [sr.R, sr.S].filter(Boolean).map(z=>z.f) : [])].filter(v=>pz && Math.abs(v/pz-1) <= 0.06).concat(x.muzayede && x.muzayede.tef != null ? [x.muzayede.tef, x.muzayede.stop] : []);
-        if (tum.length) cs.applyOptions({autoscaleInfoProvider: orig => { const r = orig(); if (!r) return r;
-          return {priceRange:{minValue: Math.min(r.priceRange.minValue, ...tum), maxValue: Math.max(r.priceRange.maxValue, ...tum)}, margins: r.margins}; }});
+        // grafiğin tam ortası dünkü kapanış (referans): üstü yeşil, altı kırmızı bölge simetrik görünür
+        const merkez = x.onceki || null;
+        cs.applyOptions({autoscaleInfoProvider: orig => { const r = orig(); if (!r) return r;
+          let lo = Math.min(r.priceRange.minValue, ...tum), hi = Math.max(r.priceRange.maxValue, ...tum);
+          if (merkez){ const d = Math.max(hi - merkez, merkez - lo, merkez * 0.005); lo = merkez - d; hi = merkez + d; }
+          return {priceRange:{minValue: lo, maxValue: hi}, margins: {above: 0.08, below: 0.16}}; }});
         // 💧 para akışı (derinlik/AKD yerine, ücretsiz): 5 dk mumların hacmi yükselen/düşen mumlara göre
         try {
           const gb = x.bars.filter(b=>b[5]>0), tv = gb.reduce((a,b)=>a+b[5],0);
