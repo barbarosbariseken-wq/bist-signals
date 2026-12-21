@@ -2150,34 +2150,43 @@ function renderPortfoy(){
   return true;
 }
 // 🏁 100 bin hedef kartı: 21.12.2026'da ~56 bin; 1 ya da 2 ayda 100 bin. Her gün kalan süreye göre "bugün gereken %" yeniden hesaplanır.
-const HK = {bas:56000, basT:"2026-12-21", hedef:100000, tatil:["2027-01-01"]};
-function isGun(a, b){ let n=0; const d=new Date(a+"T12:00:00"), e=new Date(b+"T12:00:00"); while (d < e){ d.setDate(d.getDate()+1); const g=d.getDay(), k=d.toISOString().slice(0,10); if (g && g<6 && !HK.tatil.includes(k)) n++; } return n; }
+const HK = {bas:54452, basT:"2026-12-20", ilk:"2026-12-21", hedef:100000, tatil:["2027-01-01"]};   // bas: 21.12 sabahı (56.825 − bugünkü 2.373)
+function isGunler(a, b){ const r=[]; const d=new Date(a+"T12:00:00"), e=new Date(b+"T12:00:00"); while (d < e){ d.setDate(d.getDate()+1); const g=d.getDay(), k=d.toISOString().slice(0,10); if (g && g<6 && !HK.tatil.includes(k)) r.push(k); } return r; }
+function isGun(a, b){ return isGunler(a, b).length; }
+// 🏁 100 bin hedefi: her işlem günü bir kutu. Fazla kazanç sonraki günlere taşar (bileşik): ilerleme = ln(değer/başlangıç) / ln(1+günlük oran) gün.
 function hedefKarti(top, cv){
   let ay = 2; try{ ay = +(localStorage.getItem("bist_hk_ay")||2) || 2; }catch(_){}
   let deger = top; try{ if (deger > 1000) localStorage.setItem("bist_hk_son", String(Math.round(deger))); else deger = +(localStorage.getItem("bist_hk_son")||0) || HK.bas; }catch(_){ if (!deger) deger = HK.bas; }
-  const bit = new Date(HK.basT+"T12:00:00"); bit.setMonth(bit.getMonth()+ay); const bitT = bit.toISOString().slice(0,10);
-  const bugun = new Date(Date.now()+3*36e5).toISOString().slice(0,10);
-  const top_g = isGun(HK.basT, bitT), gecen = Math.min(isGun(HK.basT, bugun), top_g), kalan = Math.max(1, top_g - gecen);
-  const plan_r = Math.pow(HK.hedef/HK.bas, 1/top_g) - 1, olmali = HK.bas*Math.pow(1+plan_r, gecen);
-  const gerek = deger >= HK.hedef ? 0 : Math.pow(HK.hedef/deger, 1/kalan) - 1;
-  const ilerleme = Math.max(0, Math.min(100, (deger-HK.bas)/(HK.hedef-HK.bas)*100)), plan_il = Math.max(0, Math.min(100, (olmali-HK.bas)/(HK.hedef-HK.bas)*100));
-  const fark = deger - olmali, gk = cv && typeof cv.gun_kz === "number" ? cv.gun_kz : null, gun_tl = deger*gerek;
-  const bitti = deger >= HK.hedef;
+  const bit = new Date(HK.ilk+"T12:00:00"); bit.setMonth(bit.getMonth()+ay); const bitT = bit.toISOString().slice(0,10);
+  const G = isGunler(HK.basT, bitT), N = G.length, bugun = new Date(Date.now()+3*36e5).toISOString().slice(0,10);
+  const r = Math.pow(HK.hedef/HK.bas, 1/N) - 1;
+  const ilerle = deger <= HK.bas ? 0 : Math.min(N, Math.log(deger/HK.bas)/Math.log(1+r));        // kaç günlük yol tamam
+  const tam = Math.floor(ilerle + 1e-9), kesir = ilerle - tam;
+  const bugIdx = G.findIndex(k=>k>=bugun), gecen = bugIdx < 0 ? N : bugIdx + (G[bugIdx]===bugun ? 1 : 0);   // bugün dahil geçen gün
+  const kalan = Math.max(1, N - Math.max(gecen, 0)), bitti = deger >= HK.hedef;
+  const gerek = bitti ? 0 : Math.pow(HK.hedef/deger, 1/Math.max(1, N - (G.includes(bugun) ? gecen - 1 : gecen))) - 1;
+  const gk = cv && typeof cv.gun_kz === "number" ? cv.gun_kz : null;
+  const fark = ilerle - gecen;                                                                     // + önde, − geride (gün)
+  const kutu = (k, i) => {
+    const ok = i < tam, yarim = i === tam && kesir > 0.01, gecmis = k < bugun, bu = k === bugun;
+    const renk = ok ? "#19e68c" : yarim ? "#4ad9ff" : (gecmis || bu) ? "#ffb547" : "#2a3a4f";
+    const ic = ok ? "✓" : yarim ? `<span style="font-size:9px">%${Math.round(kesir*100)}</span>` : "";
+    const dolgu = ok ? "background:#19e68c22;" : yarim ? `background:linear-gradient(0deg,#4ad9ff44 ${Math.round(kesir*100)}%,transparent ${Math.round(kesir*100)}%);` : "";
+    return `<div title="${k.split("-").reverse().join(".")}${ok?" · tamam":yarim?` · %${Math.round(kesir*100)} dolu (fazla kazanç taşındı)`:gecmis?" · geride":""}" style="width:30px;text-align:center">
+      <div style="height:26px;border-radius:7px;border:2px solid ${renk};${dolgu}display:flex;align-items:center;justify-content:center;font-weight:900;color:${renk};${bu?"box-shadow:0 0 8px "+renk:""}">${ic}</div>
+      <div style="font-size:9px;color:${bu?"#fff":"#6b7d93"};margin-top:2px">${k.slice(8)}.${k.slice(5,7)}</div></div>`; };
   return `<div style="margin:10px 0;padding:12px;border-radius:14px;background:linear-gradient(135deg,#101c2e,#0b1420);border:1px solid #2a3f5a">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:15px">🏁 100 bin hedefi</b>
       <span>${[1,2].map(a=>`<button class="${a===ay?"":"ghost"} hkSure" data-a="${a}" style="font-size:11px;padding:3px 9px">${a} ay</button>`).join(" ")}</span></div>
-    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px"><span style="font-size:22px;font-weight:800">${fmt(deger,0)} <span style="font-size:13px;color:#8aa">/ 100.000 TL</span></span>
-      <span class="sub" style="font-size:12px">son gün ${bitT.split("-").reverse().join(".")} · ${kalan} işlem günü kaldı</span></div>
-    <div style="position:relative;height:12px;border-radius:6px;background:#1a2636;margin:8px 0;overflow:hidden">
-      <div style="position:absolute;left:0;top:0;bottom:0;width:${ilerleme}%;background:linear-gradient(90deg,#19e68c,#4ad9ff);border-radius:6px"></div>
-      <div title="Plana göre bugün olman gereken yer" style="position:absolute;left:${plan_il}%;top:-2px;bottom:-2px;width:2px;background:#ffb547"></div></div>
-    ${bitti ? `<div style="color:#19e68c;font-weight:800">🎉 Hedefe ulaştın! Kârını koru, yeni hedefi birlikte belirleyelim.</div>` : `
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12.5px">
-      <div>📅 Bugün plana göre olman gereken: <b>${fmt(olmali,0)}</b></div>
-      <div>${fark>=0?"✅ Planın":"⏳ Planın"} <b class="${fark>=0?"up":"down"}">${fark>=0?"+":"−"}${fmt(Math.abs(fark),0)} TL</b> ${fark>=0?"önündesin":"gerisindesin"}</div>
-      <div>🎯 Bundan sonra her gün: <b style="color:#ffb547">%${fmt(gerek*100,2)}</b> (≈${fmt(gun_tl,0)} TL)</div>
-      <div>💵 Bugünkü kazancın: ${gk==null?"–":`<b class="${gk>=0?"up":"down"}">${gk>=0?"+":"−"}${fmt(Math.abs(gk),0)} TL</b>${gun_tl?` · hedefin %${fmt(Math.max(0,gk)/gun_tl*100,0)}'i`:""}`}</div></div>
-    <div class="sub" style="font-size:11px;margin-top:6px">Turuncu çizgi plandaki yerin. Geride kaldığın gün hedef % yükselir. Kaybı telafi etmek için stopları gevşetme ve büyük risk alma; ${gerek>0.03?"bu tempo çok yüksek, bazı günler tutmayacak ve bu normal.":"tempoyu koru."}</div>`}
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;flex-wrap:wrap;gap:4px"><span style="font-size:22px;font-weight:800">${fmt(deger,0)} <span style="font-size:13px;color:#8aa">/ 100.000 TL</span></span>
+      <span class="sub" style="font-size:12px">her gün <b>%${fmt(r*100,2)}</b> · son gün ${bitT.split("-").reverse().join(".")}</span></div>
+    <div style="margin:8px 0 4px;font-size:13px">✅ <b style="color:#19e68c">${fmt(ilerle,1)}</b> / ${N} gün tamam ${bitti?"":fark>=0.05?`· <b class="up">${fmt(fark,1)} gün öndesin</b>`:fark<=-0.05?`· <b class="down">${fmt(-fark,1)} gün gerideysin</b>`:"· tam planda"}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:5px">${G.map(kutu).join("")}</div>
+    ${bitti ? `<div style="color:#19e68c;font-weight:800;margin-top:8px">🎉 Hedefe ulaştın! Kârını koru, yeni hedefi birlikte belirleyelim.</div>` : `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12.5px;margin-top:8px">
+      <div>💵 Bugün: ${gk==null?"–":`<b class="${gk>=0?"up":"down"}">${gk>=0?"+":"−"}${fmt(Math.abs(gk),0)} TL</b>${deger-gk>0?` (%${fmt(gk/(deger-gk)*100,2)})`:""}`}</div>
+      <div>🎯 Kalan günlere göre: <b style="color:#ffb547">%${fmt(gerek*100,2)}</b>/gün</div></div>
+    <div class="sub" style="font-size:11px;margin-top:6px">Her kutu bir işlem günü (%${fmt(r*100,2)}). Fazla kazandığın gün artan kısım ertesi güne taşınır (mavi dolum); zarar edersen tikler geri gider. Turuncu: tarihi geçmiş ama henüz dolmamış gün. Öndeyken risk alma, tikleri koru.</div>`}
   </div>`;
 }
 // 📒 İşlemlerim: yaptığın her al-sat + ne doğru gidiyor / neye dikkat (1 ay sonunda alışkanlıkların netleşir)
