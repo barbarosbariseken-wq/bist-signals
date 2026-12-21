@@ -1116,11 +1116,13 @@ function showAjanlar(){
 }
 function showCanli(){
   $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
-  if (!CL_TIMER) CL_TIMER = setInterval(async ()=>{ if (tab!=="canli") return; await pullServer(); const v = SV && SV.canli; const sig = v && v.guncel; if (sig !== CL_SIG) showCanli(); }, 10000);
+  if (!CL_TIMER) CL_TIMER = setInterval(async ()=>{ if (tab!=="canli") return; await pullServer(); const v = SV && SV.canli; const sig = v && v.guncel; if (sig !== CL_SIG) showCanli(); }, 2000);
   const v = SV && SV.canli && SV.canli.veri;
   CL_CHARTS.forEach(c=>{ try{ c.remove(); }catch(_){} }); CL_CHARTS = [];
   if (!SB_TOK) { $("karne").innerHTML = `<div class="wk" style="padding:14px">Canlı sekmesi için hesabınla giriş yapmış olman gerekiyor.</div>`; return; }
   if (!v) { $("karne").innerHTML = `<div class="wk" style="padding:14px">Henüz canlı veri yok. Seans açıldıktan sonra (10:00) alarm sistemi 5 dakikada bir buraya mum gönderecek. ${SV===null?"Yükleniyor…":""}</div>`; if (SV===null) pullServer().then(()=>{ if (tab==="canli" && SV && SV.canli) showCanli(); }); return; }
+  // yakınlaştırma/kaydırma korunur: yeniden çizimden önce görünür aralık saklanır
+  window.CL_ARALIK = (CL_CHARTS||[]).map(c=>{ try{ return c.__kullanici ? c.timeScale().getVisibleLogicalRange() : null; }catch(_){ return null; } });
   CL_SIG = SV.canli.guncel;
   const HS = (v.hisseler||[]).filter(x=>x.tutulan);   // sadece elindeki hisseler (adaylar sol menüdeki Alternatifler'de)
   let CLM = "mum"; try { CLM = localStorage.getItem("bist_clmode") || "mum"; } catch(_){}
@@ -1287,7 +1289,13 @@ function showCanli(){
         const uz = (z, ad) => z ? `${ad} <b>${fmt(z.f)}</b> <span class="sub">(${pct((z.f/pz-1)*100,1)}, ${z.g}× test)</span>` : "";
         const bilgi = el.parentNode.querySelector(".srbilgi") || (()=>{ const d = document.createElement("div"); d.className = "srbilgi sub"; d.style.cssText = "font-size:12px;margin-top:4px"; el.parentNode.insertBefore(d, el); return d; })();
         bilgi.innerHTML = sr ? `🧱 ${[uz(sr.R, "<span style='color:#ffb547'>ana direnç</span>"), uz(sr.S, "<span style='color:#a78bfa'>ana destek</span>")].filter(Boolean).join(" · ")}${kisa.length?` · kısa vade: ${kisa.map(z=>`<span style="color:${z.f>pz?"#ffb547":"#a78bfa"}">${fmt(z.f)}</span>`).join(", ")}`:""}` : ""; }
-      ch.timeScale().fitContent();
+      const ar = (window.CL_ARALIK||[])[i];
+      if (ar){ ch.timeScale().setVisibleLogicalRange(ar); ch.__kullanici = true; } else ch.timeScale().fitContent();
+      // kullanıcı tekerlek/sürükleme ile oynarsa aralığı hatırla (çift tıklama: tüm güne dön)
+      el.addEventListener("wheel", ()=>{ ch.__kullanici = true; }, {passive:true});
+      el.addEventListener("mousedown", ()=>{ ch.__kullanici = true; });
+      el.addEventListener("touchstart", ()=>{ ch.__kullanici = true; }, {passive:true});
+      el.addEventListener("dblclick", ()=>{ ch.__kullanici = false; ch.timeScale().fitContent(); });
     });
   });
 }

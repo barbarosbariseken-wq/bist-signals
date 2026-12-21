@@ -35,7 +35,7 @@ DELAY_MIN = int(os.environ.get("VERI_GECIKME_DK", "15"))   # ücretsiz veri ~15 
 OPEN_MUTE_MIN = 30      # açılıştan sonraki ilk 30 dk: ÇIK yok, sadece ⚡ bilgi (sert kırılma hariç)
 CONFIRM_CHECKS = 2      # (eski, sayım) — artık süreye bakılıyor:
 CONFIRM_MIN = 10        # gün içi ÇIK: koşul 10 dk sürerse (dökme/iğneye kurban olmamak için); sert kırılmada beklemeden
-IZLE_SN = 10            # sürekli izlemede kontrol aralığı (saniye)
+IZLE_SN = 2             # sürekli izlemede kontrol aralığı (saniye): fiyat 2 sn'de bir
 IZ = {}                 # hızlı düşüş takibi için son fiyatlar (sadece bellekte): {sym: [(t, fiyat), ...]}
 MZ = {}                 # 🌅🌇 açılış/kapanış seansı teorik eşleşme takibi: {sym: {"evre", "tef", "ref", "stop", "taraf", "t0"}}
 LIVE_TIK = {}           # çizgi grafik için gerçek zamanlı fiyat izi: {sym: [[t, fiyat], ...]} (fiyat değişince ya da 30 sn'de bir)
@@ -1316,13 +1316,19 @@ def izle(hold, data, state):
     while not seans_mi() and seans_mi(pay=90):        # erken başladıysa 09:38'i bekle: GitHub zamanlanmış işleri bazen hiç başlatmıyor,
                                                        # bu yüzden 08:17 / 09:17 saatlik işler de bekleyip seansa girer
         time.sleep(15)
+    tur_bas, son_komut = time.time(), 0
     while seans_mi() and time.time() - bas < 5.5 * 3600:
-        time.sleep(IZLE_SN)
+        time.sleep(max(0.2, IZLE_SN - (time.time() - tur_bas)))     # tur 2 sn'de bir başlar (işin süresi düşülür)
+        tur_bas = time.time()
         try:
-            c1 = handle_commands(hold, data, state)
+            c1 = False
+            if time.time() - son_komut >= 10:                        # Telegram komutları (geçtim/sattım) 10 sn'de bir yeter
+                c1 = handle_commands(hold, data, state)
+                son_komut = time.time()
             c2 = check_alerts(hold, data, state)
         except Exception as e:
             print("izleme hatası:", repr(e)[:300])
+            time.sleep(8)                                            # veri kaynağı yavaşlattıysa geri çekil
             continue
         kirli = kirli or c1 or c2
         try:
