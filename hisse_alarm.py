@@ -1861,6 +1861,11 @@ def gun_hedef_tl(hold, out, gun_kz=None):
         bas = bas or hold.get("sermaye") or 0
         if bas > 0:
             return round(bas * y / 100)
+    # kilometre taşına göre: 100 bine kadar 2.500, 100 bin geçilince 5.000, 250 bin 10.000, 500 bin 20.000, 1 M 30.000 TL
+    deger = sum((h.get("lot") or 0) * next((z["p"] for z in out if z["sym"] == h["sym"]), h["cost"]) for h in hold.get("hisseler", []))
+    bas = (deger - (gun_kz or 0)) if deger else 0
+    if bas >= 100000:
+        return 30000 if bas >= 1000000 else 20000 if bas >= 500000 else 10000 if bas >= 250000 else 5000
     return hold.get("gun_hedef") or 2500
 
 
