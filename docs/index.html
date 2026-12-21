@@ -1845,6 +1845,10 @@ function renderHedef(){
       const prev = c && c.onceki ? c.onceki : (st.spark && st.spark.length>1 ? st.spark[st.spark.length-2] : null); if (prev){ d += lt*(livePrice(sy)-prev); ok = true; } });
     return ok ? d : null; })();
   h += `<div class="big">${fmt(now,0)} TL ${dun!=null?`<span style="font-size:14px;color:${dun>=0?"var(--up)":"var(--down)"}">${dun>=0?"▲ +":"▼ −"}${fmt(Math.abs(dun),0)} TL bugün</span>`:""} <span class="sub" style="font-size:13px">${v.liste?`portföy: ${esc(v.liste.join(", "))}`:v.hisse?`${esc(HOLD.sym)} ${fmt(HOLD.lot,0)} lot × ${fmt(v.p)}`:""}${v.nakit?` + nakit ${fmt(v.nakit,0)}`:""}</span></div>
+    ${(()=>{ const cv = SV&&SV.canli&&SV.canli.veri; if (!cv || cv.gun_kz==null) return "";
+        const gk = cv.gun_kz, gh = cv.gun_hedef || 5000, w = Math.max(0, Math.min(100, gk/gh*100)), ok = gk >= gh;
+        return `<div style="margin:6px 0 2px;font-size:13px">💵 Günlük hedef: <b class="${gk>=0?"up":"down"}">${gk>=0?"+":"−"}${fmt(Math.abs(gk),0)}</b> / ${fmt(gh,0)} TL ${ok?`<b style="color:#19e68c">🎯 GELDİN: kârı koru</b>`:`<span class="sub">(kalan ${fmt(Math.max(0,gh-gk),0)} TL)</span>`}</div>${bar(w, ok?"#19e68c":"linear-gradient(90deg,#ffb547,#19e68c)")}
+          <div class="sub" style="font-size:11px">Elindeki + bugün kapattıkların. Hedefe gelince Telegram'a yazar (stop kilidi + varsa geçiş adayı). Değiştir: Telegram'da /gunhedef 6000</div>`; })()}
     <div class="sub">Yolun <b>%${fmt(lg,1)}</b>'i (dip ${fmt(H.dip,0)} → hedef, çarpan olarak)</div>${bar(lg,"linear-gradient(90deg,var(--accent),var(--up))")}
     <div style="margin-top:6px">Kalan: <b>${fmt(Math.max(0,H.hedef-now),0)} TL</b> · <b>${fmt(kat,1)} kat</b> · sıradaki taş: <b>${(()=>{ const m = ms.find(x=>x>now); return m ? (m>=1e6?fmt(m/1e6,m%1e6?1:0)+" M":fmt(m/1e3,0)+" bin") : "✔"; })()}</b></div>
     <details style="margin-top:4px"><summary class="sub">Hesap ayrıntısı</summary>

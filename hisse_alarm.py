@@ -232,6 +232,7 @@ def log_trade(hold, h, exit_price, nasil, lot=None):
     return t
 
 
+BOT_ADI = "BistIstanbulSinyal_bot"
 SATILAN_GUN = 10          # sattığın hisse kaç gün izlensin (yeniden alım fırsatı için)
 _SATILAN = []             # alt_semboller'e eklenir: canlı fiyat + "bugün alır mıydım" görüşü hesaplanır
 
@@ -487,6 +488,11 @@ def run_command(text, hold, data, state, by):
                 f"🔁 {sym_}'i {SATILAN_GUN} işlem günü izliyorum: yeniden alım için koşullar oluşursa sitede ve burada haber veririm.")
         else:
             say(f"❓ {sym_} için kayıtlı satış bulamadım.")
+    elif cmd == "/gunhedef" and len(parts) >= 2:
+        v = num(parts[1].replace(".", ""))
+        if v and v > 0:
+            hold["gun_hedef"] = v
+            say(f"💵 Günlük kazanç hedefi {v:,.0f} TL.".replace(",", ".") + " Bugünkü kâr buraya gelince yazarım (günde bir kez).")
     elif cmd == "/hedef" and hold["hisseler"]:
         h = hold["hisseler"][0]
         v = num(parts[1]) if len(parts) >= 2 else None
@@ -1432,6 +1438,49 @@ def alim_gorus(sym, p, stop, hedef, base, bars, onceki, k, cs_, piyasa, hold):
     return {"karar": karar_, "metin": metin, "eksi": eksi[:5], "arti": arti[:4], "plan": plan, "alim": True}
 
 
+def gunluk_kz(hold, data, out, today):
+    """Bugünkü TL kâr/zarar: elindekiler (bugün aldıysan maliyetten, değilse dünkü kapanıştan) + bugün kapattıkların."""
+    by = {x["s"]: x for x in data.get("stocks", [])}
+    eski_ref = data.get("referans_gun", "") < today          # data.json dünü gösteriyor (seans içi)
+    kz, var = 0.0, False
+    for h in hold.get("hisseler", []):
+        x = next((z for z in out if z["sym"] == h["sym"]), None)
+        if not x or not h.get("lot"):
+            continue
+        ref = h["cost"] if h.get("date") == today else (x.get("onceki") or (by.get(h["sym"]) or {}).get("p"))
+        if ref:
+            kz += h["lot"] * (x["p"] - ref); var = True
+    for t in hold.get("islemler", []):
+        if t.get("satis_tarih") == today and t.get("lot"):
+            ref = t["alis"] if t.get("alis_tarih") == today else ((by.get(t["sym"]) or {}).get("p") if eski_ref else None)
+            if ref:
+                kz += t["lot"] * (t["satis"] - ref); var = True
+    return round(kz) if var else None
+
+
+def gun_hedef_mesaj(hold, out, kz, hedef_g):
+    tl = lambda v: f"{v:,.0f}".replace(",", ".")
+    m = [f"🎯💵 GÜNLÜK HEDEFE GELDİN: bugün +{tl(kz)} TL (hedef {tl(hedef_g)} TL)"]
+    h = (hold.get("hisseler") or [None])[0]
+    x = next((z for z in out if h and z["sym"] == h["sym"]), None)
+    if h and x and h.get("lot"):
+        ref = h["cost"] if h.get("date") == str(now().date()) else (x.get("onceki") or h["cost"])
+        kilit = round(max(stop0(h) or 0, ref + (x["p"] - ref) / 2), 2)
+        if kilit < x["p"] * 0.995:
+            m.append(f"\n🔒 Bugünkü kazancın yarısını kilitle: stopu {kilit:.2f}'e çek → dokun: https://t.me/{BOT_ADI}?start=stop_{h['sym']}_{round(kilit * 100)}")
+        if x.get("seviye") in ("kar", "dikkat", "cik"):
+            alt = [z for z in out if not z["tutulan"] and (z.get("alim") or {}).get("karar") == "al"]
+            alt.sort(key=lambda z: -(z.get("canli_skor") or 0))
+            if alt:
+                a = alt[0]
+                m.append(f"\n🔁 {h['sym']} zayıflıyor ({ {'kar': 'KÂR AL', 'dikkat': 'DİKKAT', 'cik': 'ÇIK'}[x['seviye']] }). Kârı alıp geçmek istersen en iyi aday: "
+                         f"{a['sym']} {a['p']:.2f} TL — " + "; ".join((a['alim'].get('arti') or [])[:2]))
+        else:
+            m.append(f"\n✅ {h['sym']} durumu {('TUT' if x.get('seviye') == 'tut' else x.get('seviye'))}: testte güçlü trendde satmak kalmaktan kötüydü (ort. −%1,5). Satma; stopu yukarı çekip kârı koru.")
+    m.append("\nHedefe gelince durmak da bir strateji: bugünkü kârı zarara çevirme.")
+    return "\n".join(m)
+
+
 def canli_yaz(hold, data):
     """Elindeki hisseler + ilk 3 geçiş adayı için bugünün 5 dk mumlarını ve kararı Supabase'e (sadece senin hesabına) yazar.
     Seans içinde her çalışmada; seans dışında günde bir kez (son seansın grafiği kalsın diye)."""
@@ -1535,6 +1584,16 @@ def canli_yaz(hold, data):
                     "lot": h.get("lot") if h else None, "target": h.get("target") if h else None,
                     "alim": None if h else _guvenli(alim_gorus, sym, last, (cand or {}).get("stop"), (cand or {}).get("hedef"), base,
                                                        [b_ for b_ in bars if b_[0] >= bugun_ts], prev, k, cs_, data.get("piyasa"), hold)})
+    # 💵 günlük kazanç hedefi: bugünkü kâr/zarar (elindeki + bugün kapattıkların); hedefe gelince bir kez Telegram
+    gun_kz = None
+    try:
+        gun_kz = gunluk_kz(hold, data, out, today)
+        hedef_g = hold.get("gun_hedef") or (5000 if (hold.get("sermaye") or 0) < 100000 else 7500)
+        if seans and gun_kz is not None and gun_kz >= hedef_g and hold.get("gun_hedef_haber") != today:
+            hold["gun_hedef_haber"] = today
+            say(gun_hedef_mesaj(hold, out, gun_kz, hedef_g))
+    except Exception as e:
+        print("günlük hedef:", repr(e)[:150])
     # 🔁 sattığın hisseler: kart işareti + yeniden alım koşulu oluşunca bildirim (gün içinde en fazla 2 kez, 30 dk arayla)
     sat_by = {z["sym"]: z for z in hold.get("satilan", [])}
     for x in out:
@@ -1571,7 +1630,8 @@ def canli_yaz(hold, data):
     secret = hmac.new(KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest()
     try:
         ok = sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "canli",
-                                        "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
+                                        "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gun_kz": gun_kz,
+                                                  "gun_hedef": hold.get("gun_hedef") or (5000 if (hold.get("sermaye") or 0) < 100000 else 7500), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
                                                   "fiyatlar": {k_: v_ for k_, v_ in SON_FIYAT.items() if k_ in robot_semboller() and seans}}})
     except Exception as e:
         print("canlı yazılamadı:", repr(e)[:200])
