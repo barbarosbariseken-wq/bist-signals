@@ -359,6 +359,14 @@ const TABS = [
           {k:"_hn", label:"Neden", get:s=>0, cell:s=>{ const x = HWM[s.s]; return x && x.nedenler && x.nedenler.length ? `<span class="sub">${esc(x.nedenler.join(" · "))}</span>` : "–"; }, cls:"hide-s"}],
    filter:s=>!!HWM[s.s], score:s=>HWM[s.s]?HWM[s.s]["olasilik_%"]:0,
    why:s=>(HWM[s.s]&&HWM[s.s].nedenler)||[]},
+  {id:"liste", label:"📋 Benim listem", scoreLabel:"Liste sırası", ascDefault:true,
+   descLite:"Senin 200 hisselik listen (fiili dolaşım değeri en düşük 200, Ekim 2026). 📋 Liste sepeti ajanı bunlarda sanal işlem yapıyor; tüm özellikler (puan, trend, kırılım, alım yeri…) bu hisseler için de çalışır.",
+   desc:"Kaynak: Borsa Rehber (KAP/MKK fiili dolaşım × 2 Ekim 2026 kapanışı). Fikir: fon ve spekülatif alımların az olduğu dönemlerde öne çıkabilecek, piyasa değeri makul ve takas olarak fonlardan arınmış şirketler. Liste Ekim tarihli; bugünkü durumları aşağıdaki sütunlarda. Kazanç laboratuvarı bu liste için ayrı sınama yapar (Ajanlar sekmesi). Yatırım tavsiyesi değildir.",
+   extra:[{k:"_ls", label:"20 gün", get:s=>s.d20, cell:s=>pct(s.d20,1)},
+          {k:"_lp", label:"⭐ puan", get:s=>s.buy?s.buy.sc:null, cell:s=>s.buy?fmt(s.buy.sc,0):"–", cls:"hide-s"}],
+   filter:s=>!!BLM[s.s], score:s=>BLM[s.s]||999,
+   why:s=>{ const f=[["buy","⭐ Al"],["trader","Trader"],["tut","Tut"],["tir","Yükselişe geçti"],["kalkis","Dipten kalkış"],["yatay","Dipte yatay"],["dus","Düşüşte"]].filter(([k])=>s[k]).map(([,l])=>l);
+     return [`Listede ${BLM[s.s]}. sırada`, f.length?"Şu an: "+f.join(" · "):"Şu an hiçbir listede değil"]; }},
   {id:"azlot", label:"🪙 Az lotlu ucuzlar", scoreLabel:"Fiili değer (mn TL)", ascDefault:true,
    descLite:"Fiili dolaşımdaki pay sayısı az (≤ 50 milyon) ve fiyatı düşük (≤ 20 TL) hisseler. 🪙 Az lot sepeti ajanı bunlarda sanal işlem yapıyor.",
    desc:"Fiili dolaşımdaki pay ≤ 50 milyon adet, fiyat ≤ 20 TL, günlük ortalama hacim ≥ 1 milyon TL (alınıp satılabilsin). Sıra: fiili dolaşım değeri (pay × fiyat) en küçükten. Bu grup en oynak ve manipülasyona en açık grup; liste bilgi ve ajan denemesi içindir, yatırım tavsiyesi değildir. Veri: TradingView (her akşam).",
@@ -1152,6 +1160,7 @@ function otDuzelt(a){   // öğrenilmiş düzeltme puanı (oneri_takip.py): sade
   return o.oz.reduce((t,f,i)=>t + ((o.agirlik[f]||0) * (v[f]==null?0:(v[f]-o.ort[i])/o.sd[i])), 0);
 }
 let AJ = null;
+let BLM = {}; fetch("benim_liste.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ BLM={}; ((j&&j.liste)||[]).forEach(x=>BLM[x.s]=x.sira); if (DATA){ try{ renderTabs(); if (tab==="liste") render(); }catch(_){} } }).catch(()=>{});
 let AZM = {}; fetch("az_lot.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ AZM={}; ((j&&j.liste)||[]).forEach(x=>AZM[x.s]=x); if (DATA){ try{ renderTabs(); if (tab==="azlot") render(); }catch(_){} } }).catch(()=>{});
 fetch("ajanlar.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ AJ=j; if (tab==="ajanlar") showAjanlar(); try{ renderHold(); }catch(_){} }).catch(()=>{});
 fetch("strateji_lab.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ window.SLAB=j; if (tab==="ajanlar") showAjanlar(); try{ renderHold(); }catch(_){} }).catch(()=>{});
@@ -1681,7 +1690,7 @@ function showKarne(cid, inline){
 
 function renderTabs(){
   // sade menü: kanıtı olan listeler önde; testte şu an çalışmayan/belirsiz olanlar "Arşiv"de (kapalı)
-  const G = {"defter": "Benim", "canli": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler", "ajanlar": "Öneriler", "azlot": "Öneriler",
+  const G = {"defter": "Benim", "canli": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler", "ajanlar": "Öneriler", "azlot": "Öneriler", "liste": "Benim",
              "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer", "kanit": "Diğer",
              "tir": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta",
              "al": "Arşiv", "yatay": "Arşiv", "trade": "Arşiv", "hf": "Arşiv"};
@@ -2471,9 +2480,10 @@ function canliEkle(sym, ev){
 }
 function canliSatir(sym, sabah){
   const c = CA(sym); if (!c) return "";
+  const lis = BLM[sym] ? `<span title="Benim listem: ${BLM[sym]}. sıra" style="font-size:11px;margin-right:4px">📋</span>` : "";
   const r = c.canli_etiket||"", renk = /🟢/.test(r) ? "#19e68c" : /🔴/.test(r) ? "#ff4d6a" : "#ffb547";
   return `<div class="m" style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:2px">
-    <span><b style="color:${renk}">${esc(r)}</b> · <b style="color:${(c.d1||0)>=0?"#19e68c":"#ff4d6a"}">${fmt(c.p)} ${pct(c.d1,2)}</b>${c.alici!=null?` · alıcı %${c.alici}`:""}${c.onceki?` · <span style="font-size:11px">${ttMetin(c.onceki)}</span>`:""}${(()=>{ const I = ttIhtimal(c); return I?` · <span style="font-size:11px" title="günü tavanda / tabanda kapatma ihtimali (son 60 gün ölçümü)">📈%${fmt(I.tavan,0)} 📉%${fmt(I.taban,0)}</span>`:""; })()}${c.seviye==="cik"?" · 🚨 canlı karar ÇIK":c.seviye==="dikkat"?" · ⚠️ dikkat":""}</span>
+    <span>${lis}<b style="color:${renk}">${esc(r)}</b> · <b style="color:${(c.d1||0)>=0?"#19e68c":"#ff4d6a"}">${fmt(c.p)} ${pct(c.d1,2)}</b>${c.alici!=null?` · alıcı %${c.alici}`:""}${c.onceki?` · <span style="font-size:11px">${ttMetin(c.onceki)}</span>`:""}${(()=>{ const I = ttIhtimal(c); return I?` · <span style="font-size:11px" title="günü tavanda / tabanda kapatma ihtimali (son 60 gün ölçümü)">📈%${fmt(I.tavan,0)} 📉%${fmt(I.taban,0)}</span>`:""; })()}${c.seviye==="cik"?" · 🚨 canlı karar ÇIK":c.seviye==="dikkat"?" · ⚠️ dikkat":""}</span>
     ${c.alim_yeri&&(!c.alim||c.alim.karar!=="alma")?`<span style="font-size:11px;color:${c.alim_yeri.durum==="bolgede"?"#19e68c":c.alim_yeri.durum==="gecersiz"?"#ff4d6a":"#8594a8"};margin-right:6px" title="yükselişte yukarı taşınır, düşüşte sabit kalır">🎯 ${c.alim_yeri.durum==="gecersiz"?"bekle (destek kırıldı)":c.alim_yeri.durum==="bolgede"?"alım bölgesinde "+fmt(c.alim_yeri.ideal):"ideal "+fmt(c.alim_yeri.ideal)+" · hemen "+fmt(c.alim_yeri.agresif)}</span>`:""}<button class="canliBtn" onclick="canliEkle('${esc(sym)}', event)"><i class="cbNokta"></i>CANLI<svg viewBox="0 0 24 12" width="22" height="11"><polyline points="0,8 5,8 7,3 10,11 13,1 16,8 24,8"/></svg></button></div>`;
 }
 // 🔁 alternatifler: menünün altında, hep açık, sade

@@ -1,0 +1,808 @@
+{
+"ad": "Benim listem: fiili dolaşım değeri en düşük 200 hisse",
+"kaynak": "Borsa Rehber (KAP/MKK fiili dolaşım × 2 Ekim 2026 kapanışı)",
+"tarih": "2026-10-02",
+"not": "Fon ve spekülatif alımların az olduğu dönemlerde öne çıkabilecek, piyasa değeri makul ve takas olarak fonlardan arınmış şirketler fikri (liste sahibinin notu).",
+"liste": [
+{
+"s": "ATAGY",
+"sira": 1
+},
+{
+"s": "EUYO",
+"sira": 2
+},
+{
+"s": "SKYLP",
+"sira": 3
+},
+{
+"s": "IDGYO",
+"sira": 4
+},
+{
+"s": "VKFYO",
+"sira": 5
+},
+{
+"s": "RODRG",
+"sira": 6
+},
+{
+"s": "VKING",
+"sira": 7
+},
+{
+"s": "GRNYO",
+"sira": 8
+},
+{
+"s": "AVTUR",
+"sira": 9
+},
+{
+"s": "MTRYO",
+"sira": 10
+},
+{
+"s": "ATLAS",
+"sira": 11
+},
+{
+"s": "MZHLD",
+"sira": 12
+},
+{
+"s": "GLBMD",
+"sira": 13
+},
+{
+"s": "AKYHO",
+"sira": 14
+},
+{
+"s": "LUKSK",
+"sira": 15
+},
+{
+"s": "TDGYO",
+"sira": 16
+},
+{
+"s": "DOGUB",
+"sira": 17
+},
+{
+"s": "AGYO",
+"sira": 18
+},
+{
+"s": "ERSU",
+"sira": 19
+},
+{
+"s": "OYAYO",
+"sira": 20
+},
+{
+"s": "CUSAN",
+"sira": 21
+},
+{
+"s": "SILVR",
+"sira": 22
+},
+{
+"s": "ULAS",
+"sira": 23
+},
+{
+"s": "IHYAY",
+"sira": 24
+},
+{
+"s": "SAMAT",
+"sira": 25
+},
+{
+"s": "BYDNR",
+"sira": 26
+},
+{
+"s": "DESPC",
+"sira": 27
+},
+{
+"s": "PAMEL",
+"sira": 28
+},
+{
+"s": "HUBVC",
+"sira": 29
+},
+{
+"s": "BAKAB",
+"sira": 30
+},
+{
+"s": "TSGYO",
+"sira": 31
+},
+{
+"s": "ORCAY",
+"sira": 32
+},
+{
+"s": "HATEK",
+"sira": 33
+},
+{
+"s": "BRKSN",
+"sira": 34
+},
+{
+"s": "IZINV",
+"sira": 35
+},
+{
+"s": "SANKO",
+"sira": 36
+},
+{
+"s": "YKSLN",
+"sira": 37
+},
+{
+"s": "COSMO",
+"sira": 38
+},
+{
+"s": "ICUGS",
+"sira": 39
+},
+{
+"s": "SEKFK",
+"sira": 40
+},
+{
+"s": "ZEDUR",
+"sira": 41
+},
+{
+"s": "DERIM",
+"sira": 42
+},
+{
+"s": "DITAS",
+"sira": 43
+},
+{
+"s": "IHEVA",
+"sira": 44
+},
+{
+"s": "OBASE",
+"sira": 45
+},
+{
+"s": "CEOEM",
+"sira": 46
+},
+{
+"s": "DOFER",
+"sira": 47
+},
+{
+"s": "BEYAZ",
+"sira": 48
+},
+{
+"s": "KRTEK",
+"sira": 49
+},
+{
+"s": "OYLUM",
+"sira": 50
+},
+{
+"s": "PRDGS",
+"sira": 51
+},
+{
+"s": "MEDTR",
+"sira": 52
+},
+{
+"s": "DURKN",
+"sira": 53
+},
+{
+"s": "IHGZT",
+"sira": 54
+},
+{
+"s": "ACSEL",
+"sira": 55
+},
+{
+"s": "ISSEN",
+"sira": 56
+},
+{
+"s": "SANEL",
+"sira": 57
+},
+{
+"s": "SMART",
+"sira": 58
+},
+{
+"s": "EYGYO",
+"sira": 59
+},
+{
+"s": "OZRDN",
+"sira": 60
+},
+{
+"s": "BIZIM",
+"sira": 61
+},
+{
+"s": "SEYKM",
+"sira": 62
+},
+{
+"s": "VERTU",
+"sira": 63
+},
+{
+"s": "FADE",
+"sira": 64
+},
+{
+"s": "DOKTA",
+"sira": 65
+},
+{
+"s": "ARZUM",
+"sira": 66
+},
+{
+"s": "INTEM",
+"sira": 67
+},
+{
+"s": "SEKUR",
+"sira": 68
+},
+{
+"s": "DCTTR",
+"sira": 69
+},
+{
+"s": "YAYLA",
+"sira": 70
+},
+{
+"s": "SONME",
+"sira": 71
+},
+{
+"s": "YESIL",
+"sira": 72
+},
+{
+"s": "BAYRK",
+"sira": 73
+},
+{
+"s": "DGGYO",
+"sira": 74
+},
+{
+"s": "GSDDE",
+"sira": 75
+},
+{
+"s": "DUNYH",
+"sira": 76
+},
+{
+"s": "TLMAN",
+"sira": 77
+},
+{
+"s": "ETYAT",
+"sira": 78
+},
+{
+"s": "PSDTC",
+"sira": 79
+},
+{
+"s": "OYYAT",
+"sira": 80
+},
+{
+"s": "MAKIM",
+"sira": 81
+},
+{
+"s": "GEDZA",
+"sira": 82
+},
+{
+"s": "MARBL",
+"sira": 83
+},
+{
+"s": "KLMSN",
+"sira": 84
+},
+{
+"s": "OZGYO",
+"sira": 85
+},
+{
+"s": "EUKYO",
+"sira": 86
+},
+{
+"s": "SERNT",
+"sira": 87
+},
+{
+"s": "TMPOL",
+"sira": 88
+},
+{
+"s": "DGNMO",
+"sira": 89
+},
+{
+"s": "SEGYO",
+"sira": 90
+},
+{
+"s": "ANGEN",
+"sira": 91
+},
+{
+"s": "HURGZ",
+"sira": 92
+},
+{
+"s": "KONKA",
+"sira": 93
+},
+{
+"s": "BMSCH",
+"sira": 94
+},
+{
+"s": "RNPOL",
+"sira": 95
+},
+{
+"s": "UNLU",
+"sira": 96
+},
+{
+"s": "EDATA",
+"sira": 97
+},
+{
+"s": "MEKAG",
+"sira": 98
+},
+{
+"s": "SOKE",
+"sira": 99
+},
+{
+"s": "MHRGY",
+"sira": 100
+},
+{
+"s": "BIGTK",
+"sira": 101
+},
+{
+"s": "OTTO",
+"sira": 102
+},
+{
+"s": "BLCYT",
+"sira": 103
+},
+{
+"s": "INGRM",
+"sira": 104
+},
+{
+"s": "GEDIK",
+"sira": 105
+},
+{
+"s": "PNLSN",
+"sira": 106
+},
+{
+"s": "ARFYE",
+"sira": 107
+},
+{
+"s": "CONSE",
+"sira": 108
+},
+{
+"s": "BOSSA",
+"sira": 109
+},
+{
+"s": "EGSER",
+"sira": 110
+},
+{
+"s": "MNDTR",
+"sira": 111
+},
+{
+"s": "BORLS",
+"sira": 112
+},
+{
+"s": "AVHOL",
+"sira": 113
+},
+{
+"s": "DMSAS",
+"sira": 114
+},
+{
+"s": "MSGYO",
+"sira": 115
+},
+{
+"s": "PRKME",
+"sira": 116
+},
+{
+"s": "MERKO",
+"sira": 117
+},
+{
+"s": "PKART",
+"sira": 118
+},
+{
+"s": "ISYAT",
+"sira": 119
+},
+{
+"s": "SEGMN",
+"sira": 120
+},
+{
+"s": "ARTMS",
+"sira": 121
+},
+{
+"s": "KUTPO",
+"sira": 122
+},
+{
+"s": "EKSUN",
+"sira": 123
+},
+{
+"s": "RUBNS",
+"sira": 124
+},
+{
+"s": "EPLAS",
+"sira": 125
+},
+{
+"s": "MAKTK",
+"sira": 126
+},
+{
+"s": "KIMMR",
+"sira": 127
+},
+{
+"s": "OSMEN",
+"sira": 128
+},
+{
+"s": "OSTIM",
+"sira": 129
+},
+{
+"s": "TURGG",
+"sira": 130
+},
+{
+"s": "BRKVY",
+"sira": 131
+},
+{
+"s": "INFO",
+"sira": 132
+},
+{
+"s": "KNFRT",
+"sira": 133
+},
+{
+"s": "BEGYO",
+"sira": 134
+},
+{
+"s": "DESA",
+"sira": 135
+},
+{
+"s": "MEPET",
+"sira": 136
+},
+{
+"s": "DZGYO",
+"sira": 137
+},
+{
+"s": "AKMGY",
+"sira": 138
+},
+{
+"s": "SNICA",
+"sira": 139
+},
+{
+"s": "SOHOE",
+"sira": 140
+},
+{
+"s": "MACKO",
+"sira": 141
+},
+{
+"s": "GARFA",
+"sira": 142
+},
+{
+"s": "SKTAS",
+"sira": 143
+},
+{
+"s": "ENSRI",
+"sira": 144
+},
+{
+"s": "AHSGY",
+"sira": 145
+},
+{
+"s": "HKTM",
+"sira": 146
+},
+{
+"s": "YAPRK",
+"sira": 147
+},
+{
+"s": "HOROZ",
+"sira": 148
+},
+{
+"s": "ULUFA",
+"sira": 149
+},
+{
+"s": "AVOD",
+"sira": 150
+},
+{
+"s": "VRGYO",
+"sira": 151
+},
+{
+"s": "PLTUR",
+"sira": 152
+},
+{
+"s": "BKRGY",
+"sira": 153
+},
+{
+"s": "DGATE",
+"sira": 154
+},
+{
+"s": "BULGS",
+"sira": 155
+},
+{
+"s": "EGEPO",
+"sira": 156
+},
+{
+"s": "NIBAS",
+"sira": 157
+},
+{
+"s": "PKENT",
+"sira": 158
+},
+{
+"s": "AZTEK",
+"sira": 159
+},
+{
+"s": "GOLDA",
+"sira": 160
+},
+{
+"s": "BNTAS",
+"sira": 161
+},
+{
+"s": "AKSUE",
+"sira": 162
+},
+{
+"s": "DYOBY",
+"sira": 163
+},
+{
+"s": "BINBN",
+"sira": 164
+},
+{
+"s": "DAGI",
+"sira": 165
+},
+{
+"s": "MERCN",
+"sira": 166
+},
+{
+"s": "ULUSE",
+"sira": 167
+},
+{
+"s": "ARENA",
+"sira": 168
+},
+{
+"s": "A1YEN",
+"sira": 169
+},
+{
+"s": "FLAP",
+"sira": 170
+},
+{
+"s": "ELITE",
+"sira": 171
+},
+{
+"s": "RTALB",
+"sira": 172
+},
+{
+"s": "LXGYO",
+"sira": 173
+},
+{
+"s": "SANFM",
+"sira": 174
+},
+{
+"s": "KZGYO",
+"sira": 175
+},
+{
+"s": "KAPLM",
+"sira": 176
+},
+{
+"s": "GOODY",
+"sira": 177
+},
+{
+"s": "ZGYO",
+"sira": 178
+},
+{
+"s": "PRKAB",
+"sira": 179
+},
+{
+"s": "DURDO",
+"sira": 180
+},
+{
+"s": "MTRKS",
+"sira": 181
+},
+{
+"s": "GZNMI",
+"sira": 182
+},
+{
+"s": "KRGYO",
+"sira": 183
+},
+{
+"s": "FMIZP",
+"sira": 184
+},
+{
+"s": "HDFGS",
+"sira": 185
+},
+{
+"s": "AYCES",
+"sira": 186
+},
+{
+"s": "ALKA",
+"sira": 187
+},
+{
+"s": "PINSU",
+"sira": 188
+},
+{
+"s": "ATAKP",
+"sira": 189
+},
+{
+"s": "GLRYH",
+"sira": 190
+},
+{
+"s": "RUZYE",
+"sira": 191
+},
+{
+"s": "SKYMD",
+"sira": 192
+},
+{
+"s": "DARDL",
+"sira": 193
+},
+{
+"s": "ONRYT",
+"sira": 194
+},
+{
+"s": "KFEIN",
+"sira": 195
+},
+{
+"s": "EMKEL",
+"sira": 196
+},
+{
+"s": "IHLGM",
+"sira": 197
+},
+{
+"s": "A1CAP",
+"sira": 198
+},
+{
+"s": "TEZOL",
+"sira": 199
+},
+{
+"s": "GENKM",
+"sira": 200
+}
+]
+}

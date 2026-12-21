@@ -178,6 +178,34 @@ def main():
                 az.append({"N": N, "L": L, "stop": sk, "agirlik": ag, "filtre": fl, "ilk": {k: r1[k] for k in r1 if k != "egri"},
                            "ikinci": {k: r2[k] for k in r2 if k != "egri"}, "tum": {k: rt[k] for k in rt if k != "egri"}})
                 print("azlot", N, L, sk, fl, r1["toplam_%"], r2["toplam_%"], rt["max_dusus_%"])
+    # 📋 benim listem (docs/benim_liste.json)
+    try:
+        LS = {x["s"] for x in json.load(open(os.path.join("docs", "benim_liste.json"), encoding="utf-8")).get("liste", [])}
+    except Exception:
+        LS = set()
+    ls = []
+    if LS:
+        for N, L, sk, ag, fl in itertools.product([3, 5, 10], [20, 60, 120], [2.0, 3.0], ["esit"], [False, True]):
+            r1 = simule(D, idx, N, L, sk, ag, bas, orta, fl, LS)
+            r2 = simule(D, idx, N, L, sk, ag, orta, son, fl, LS)
+            rt = simule(D, idx, N, L, sk, ag, bas, son, fl, LS)
+            if r1 and r2 and rt:
+                ls.append({"N": N, "L": L, "stop": sk, "agirlik": ag, "filtre": fl, "ilk": {k: r1[k] for k in r1 if k != "egri"},
+                           "ikinci": {k: r2[k] for k in r2 if k != "egri"}, "tum": {k: rt[k] for k in rt if k != "egri"}})
+                print("liste", N, L, sk, fl, r1["toplam_%"], r2["toplam_%"], rt["max_dusus_%"])
+    canli_ls = max(ls, key=lambda r: min(r["ilk"]["toplam_%"], r["ikinci"]["toplam_%"]) + 0.5 * min(r["ilk"]["max_dusus_%"], r["ikinci"]["max_dusus_%"])) if ls else None
+    # listedeki hisseleri al-tut vs diğerleri (eşit ağırlık, tüm dönem)
+    ls_kiyas = None
+    try:
+        C = D[3]
+        r = (C.loc[son] / C.loc[bas] - 1) * 100
+        r = r.replace([np.inf, -np.inf], np.nan).dropna()
+        ic, dis = r[[c for c in r.index if c in LS]], r[[c for c in r.index if c not in LS]]
+        ls_kiyas = {"liste_ort_%": round(float(ic.mean()), 1), "liste_ortanca_%": round(float(ic.median()), 1), "liste_n": int(len(ic)),
+                    "diger_ort_%": round(float(dis.mean()), 1), "diger_ortanca_%": round(float(dis.median()), 1), "diger_n": int(len(dis))}
+        print("LİSTE KIYAS", ls_kiyas)
+    except Exception as e:
+        print("liste kıyas:", repr(e)[:100])
     canli_az = max(az, key=lambda r: min(r["ilk"]["toplam_%"], r["ikinci"]["toplam_%"]) + 0.5 * min(r["ilk"]["max_dusus_%"], r["ikinci"]["max_dusus_%"])) if az else None
     # dürüst seçim: İLK yarıda en iyi (getiri / düşüş dengesi) → İKİNCİ yarıda ne yaptı?
     puan = lambda r: r["toplam_%"] + 0.5 * r["max_dusus_%"]
@@ -195,6 +223,8 @@ def main():
            "tum_ayarlar": [{k: r[k] for k in r if k != "egri"} for r in sonuc],
            "azlot": {"evren": len(AZ), "ayarlar": az, "veride_olan": len([t for t in AZ if t in D[3].columns])},
            "canli_ayar_azlot": canli_az,
+           "liste": {"evren": len(LS), "ayarlar": ls, "kiyas": ls_kiyas, "veride_olan": len([t for t in LS if t in D[3].columns])},
+           "canli_ayar_liste": canli_ls,
            "veri_temizlik": {"atilan_hisse": len(ATILAN), "kullanilan": int(D[3].shape[1])},
            "kurgu": "günlük ±%11'i aşan (hatalı/bölünmüş veri) hisseler çıkarıldı; her cuma sıralama, pazartesi açılıştan al, masraf %0,4; ayar ilk yarıda seçildi, ikinci yarıda sınandı"}
     json.dump(out, open(OUT, "w"), ensure_ascii=False, indent=1)
