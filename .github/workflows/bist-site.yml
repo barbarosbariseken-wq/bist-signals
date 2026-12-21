@@ -3,6 +3,8 @@ on:
   schedule:
     - cron: "50 15 * * 1-5"   # 18:50 TRT, kapanıştan sonra
     - cron: "30 18 * * 1-5"   # 21:30 TRT, veri sağlayıcı geç düzeltmelerini almak için ikinci tur
+    - cron: "40 16 * * 1-5"   # 19:40 TRT yedek (GitHub zamanlanmış işleri bazen atlıyor: 21.12'de 18:50 hiç çalışmadı)
+    - cron: "10 20 * * 1-5"   # 23:10 TRT yedek
   workflow_dispatch:
 permissions:
   contents: write

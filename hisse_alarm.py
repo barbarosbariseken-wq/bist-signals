@@ -1172,7 +1172,7 @@ def site_yaz(hold, data, state):
 
 
 # ---------- 🔴 Canlı sekmesi: seans içinde 5 dakikalık mumlar + anlık TUT / ÇIK / KÂR AL ----------
-CANLI_V = 7      # hesaplama değişince seans dışında da kartlar yeniden yazılsın
+CANLI_V = 8      # hesaplama değişince seans dışında da kartlar yeniden yazılsın
 
 
 _YF = None
@@ -1846,19 +1846,20 @@ def hafta_neden():
         return []
 
 
-def gun_hedef_tl(hold, out):
-    """Günlük hedef (TL): yüzde girildiyse portföy değerinin o yüzdesi (her gün güncel değerle), yoksa sabit TL (varsayılan 5.000 / 100 binden sonra 7.500)."""
+def gun_hedef_tl(hold, out, gun_kz=None):
+    """Günlük hedef (TL). Zorluk sabit kalsın diye yüzde: günün başındaki paranın %'si (para büyüdükçe TL hedef de büyür).
+    21.12: 2.500 TL / 54.452 TL (günün başı) ≈ %4,6. /gunhedef 3000 yazılırsa sabit TL'ye döner."""
+    if not hold.get("hedef_yuzde_v2"):                 # tek seferlik geçiş: 2.500 TL'nin bugünkü yüzdesi
+        hold["hedef_yuzde_v2"] = True
+        hold["gun_hedef_yuzde"] = 4.6
+        KIRLI[0] = True
     y = hold.get("gun_hedef_yuzde")
     if y:
         deger = sum((h.get("lot") or 0) * next((z["p"] for z in out if z["sym"] == h["sym"]), h["cost"]) for h in hold.get("hisseler", []))
-        deger = deger or hold.get("sermaye") or 0
-        if deger:
-            return round(deger * y / 100)
-    if not hold.get("hedef_2500"):                     # 21.12: kullanıcı günlük hedefi 2.500 TL yaptı (tek seferlik geçiş)
-        hold["hedef_2500"] = True
-        hold["gun_hedef"] = 2500
-        hold.pop("gun_hedef_yuzde", None)
-        KIRLI[0] = True
+        bas = deger - (gun_kz or 0) if deger else 0
+        bas = bas or hold.get("sermaye") or 0
+        if bas > 0:
+            return round(bas * y / 100)
     return hold.get("gun_hedef") or 2500
 
 
@@ -1933,6 +1934,12 @@ def canli_yaz(hold, data):
         print("canlı mum alınamadı:", repr(e))
         return False
     out = []
+    TVK = {}
+    if not seans:      # seans dışı: Yahoo 5 dk mumları kapanış seansını kaçırabiliyor (SANFM 6,29 yerine 6,21): resmi kapanışı TradingView'dan al
+        try:
+            TVK = {k_: v_["c"] for k_, v_ in (quotes_tv(syms, timeout=15, mod_guncelle=False) or {}).items() if v_.get("c")}
+        except Exception as e:
+            print("kapanış (TV) alınamadı:", repr(e)[:120])
     for sym in syms:
         try:
             d = df[sym + ".IS"] if isinstance(df.columns, pd.MultiIndex) else df
@@ -1969,9 +1976,11 @@ def canli_yaz(hold, data):
         bar_day = str(idx[-1].tz_convert(TZ).date())
         # seans kapandıysa resmi kapanışı kullan (5 dk mumlar bazen son dakikaları eksik veriyor: SANFM 6,22 yerine 6,11 gibi)
         last = base["p"] if bar_day <= data.get("referans_gun", "") else bars[-1][4]
+        if TVK.get(sym) and bar_day == today:      # bugünün resmi kapanışı (Yahoo eksik bıraktıysa)
+            last = float(TVK[sym])
         # seans kapandıysa ve 5 dk mumlar kapanışa varmadan bittiyse: kapanış seansını (18:00-18:10) resmi kapanışla ekle,
         # yoksa grafik 6,11'de biter ama kapanış 6,22'dir
-        if bars and bar_day <= data.get("referans_gun", "") and abs(bars[-1][4] - last) > 1e-9:
+        if bars and (bar_day <= data.get("referans_gun", "") or (TVK.get(sym) and bar_day == today)) and abs(bars[-1][4] - last) > 1e-9:
             t_kap = int(datetime.fromisoformat(f"{bar_day}T18:05:00").replace(tzinfo=TZ).timestamp())
             if t_kap > bars[-1][0]:
                 bars.append([t_kap, bars[-1][4], max(bars[-1][4], last), min(bars[-1][4], last), last, 0])
@@ -2176,7 +2185,7 @@ def canli_yaz(hold, data):
     gun_kz = None
     try:
         gun_kz = gunluk_kz(hold, data, out, today)
-        hedef_g = gun_hedef_tl(hold, out)
+        hedef_g = gun_hedef_tl(hold, out, gun_kz)
         if seans and gun_kz is not None and gun_kz >= hedef_g and hold.get("gun_hedef_haber") != today:
             hold["gun_hedef_haber"] = today
             KIRLI[0] = True
@@ -2268,7 +2277,7 @@ def canli_yaz(hold, data):
         ok = sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "canli",
                                         "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gun_kz": gun_kz, "gun_detay": GUN_DETAY, "gorus_analiz": hold.get("gorus_analiz"), "hafta": hafta_, "hafta_kayit": (hold.get("hafta_kayit") or [])[-12:], "gece": (hold.get("gece_son") if (hold.get("gece_son") or {}).get("gun") == today else None),
                                                   "hedef_gece": (hold.get("hedef_gece") if (hold.get("hedef_gece") or {}).get("gun") == today else None),
-                                                  "gun_hedef": gun_hedef_tl(hold, out), "gun_hedef_yuzde": hold.get("gun_hedef_yuzde"), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
+                                                  "gun_hedef": gun_hedef_tl(hold, out, gun_kz), "gun_hedef_yuzde": hold.get("gun_hedef_yuzde"), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
                                                   "fiyatlar": {k_: v_ for k_, v_ in SON_FIYAT.items() if k_ in robot_semboller() and seans}}})
     except Exception as e:
         print("canlı yazılamadı:", repr(e)[:200])
