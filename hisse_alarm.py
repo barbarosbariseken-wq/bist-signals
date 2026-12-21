@@ -1076,7 +1076,7 @@ def canli_yaz(hold, data):
         if not syms:
             _YF = (time.time(), syms, None)
         elif not _YF or time.time() - _YF[0] > 300 or _YF[1] != syms:
-            _YF = (time.time(), syms, yf.download([x + ".IS" for x in syms], period="1d", interval="5m", group_by="ticker", auto_adjust=True, progress=False, threads=True))
+            _YF = (time.time(), syms, yf.download([x + ".IS" for x in syms], period="5d", interval="5m", group_by="ticker", auto_adjust=True, progress=False, threads=True))
         df = _YF[2]
     except Exception as e:
         print("canlı mum alınamadı:", repr(e))
@@ -1086,6 +1086,9 @@ def canli_yaz(hold, data):
         try:
             d = df[sym + ".IS"] if isinstance(df.columns, pd.MultiIndex) else df
             d = d.dropna(subset=["Close"])
+            if not d.empty:     # sadece en son günün mumları (bugün henüz mum yoksa, ör. 09:40 açılış emir toplamasında: dünkü grafik)
+                gun_ = (d.index if d.index.tz is not None else d.index.tz_localize("UTC")).tz_convert(TZ).date
+                d = d[gun_ == max(gun_)]
         except Exception:
             continue
         base = by.get(sym)
