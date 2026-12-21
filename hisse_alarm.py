@@ -2876,7 +2876,7 @@ def hizli_dongu(hold, data, dur):
                         SON_FIYAT[k_] = [v_.get("c"), v_.get("chg")]
                     if secret:
                         sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "anlik",
-                                                   "p_veri": {"t": time.time(), "b": _HIZLI.get("b"), "g": _HIZLI.get("g"), "dip": _HIZLI.get("dip"), "devre": _HIZLI.get("devre"), "kuyruk": kuyruk_ozet(),
+                                                   "p_veri": {"t": time.time(), "b": _HIZLI.get("b"), "g": _HIZLI.get("g"), "dip": _HIZLI.get("dip"), "devre": _HIZLI.get("devre"), "kuyruk": kuyruk_ozet(), "tt": _HIZLI.get("tt") or {}, "seri": _HIZLI.get("seri") or [],
                                                               "f": {k_: [v_.get("c"), v_.get("chg"), v_.get("v")] for k_, v_ in q.items()}}}, timeout=4)
                 else:
                     hata_n += 1

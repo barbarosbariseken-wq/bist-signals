@@ -278,6 +278,7 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
 @keyframes popPulse{0%,100%{box-shadow:0 0 0 4px rgba(0,0,0,.4),0 0 14px var(--pc)}50%{box-shadow:0 0 0 4px rgba(0,0,0,.4),0 0 44px var(--pc)}}
 .sira{display:inline-block;min-width:20px;color:#8594a8;font-weight:700}
 @keyframes htNabiz{0%,100%{box-shadow:0 0 10px #19e68c55}50%{box-shadow:0 0 26px #19e68caa}}.hedefTamam{animation:htNabiz 2s ease-in-out infinite}
+.ttRoz{display:inline-block;font-size:11px;font-weight:900;padding:2px 7px;border-radius:6px;margin-left:4px;letter-spacing:.3px;vertical-align:middle}.ttRoz.tav{background:#19e68c;color:#04160d;box-shadow:0 0 8px #19e68c88}.ttRoz.tab{background:#ff4d6a;color:#fff;box-shadow:0 0 8px #ff4d6a88}
 </style>
 </head>
 <body>
@@ -1249,6 +1250,15 @@ function gecePanel(){
     <div class="sub" style="font-size:11px;margin-top:6px">Ortalamalar; tek tek günlerde ters gidebilir. Sabah açılışta "açılış tepkisinde sat mı?" Telegram'a gelir. Yatırım tavsiyesi değil.</div></div>`;
 }
 // 🔒 tavanda / tabanda bekleyen lotlar (canlı bağlantıdan; en iyi kademe)
+// 🔒 TAVANDA / TABANDA etiketi (canlı): sunucunun tüm-hisse taramasından (tt) + saniyelik fiyatlardan; bekleyen lot kuyruktan
+window.TTM = window.TTM || {};
+function ttRozet(sym){
+  const f = window.ANLIK_F && window.ANLIK_F[sym], chg = f && f[1] != null ? f[1] : window.TTM[sym];
+  if (chg == null || Math.abs(chg) < 9.3) return "";
+  const q = (window.KUYRUK||{})[sym], tav = chg > 0, tl = v => v>=1e6 ? fmt(v/1e6,1)+" mn" : fmt(v,0);
+  return `<span class="ttRoz ${tav?"tav":"tab"}" title="${tav?"Tavanda":"Tabanda"}${q&&q[2]!=null?`: ${tl(q[2])} lot ${tav?"alıcı":"satıcı"} bekliyor`:""}">${tav?"🔒 TAVANDA":"🔒 TABANDA"}${q&&q[2]!=null?` · ${tl(q[2])} lot`:""}</span>`;
+}
+function ttGuncelle(){ document.querySelectorAll("[data-tt]").forEach(e=>{ const h = ttRozet(e.dataset.tt); if (e.innerHTML !== h) e.innerHTML = h; }); }
 function kuyrukPanel(Q){
   window.KUYRUK = Q;
   const K = $("karne"); if (!K) return;
@@ -1304,6 +1314,8 @@ async function anlikCek(){
     if (v.dip) try { dipPanel(v.dip); } catch(_){}
     try { devrePanel(v.devre || []); } catch(_){}
     try { kuyrukPanel(v.kuyruk || {}); } catch(_){}
+    window.ANLIK_F = v.f || {}; if (v.tt) window.TTM = v.tt;
+    try { ttGuncelle(); } catch(_){}
     if (tab !== "canli"){ Object.entries(v.f||{}).forEach(([sym,a])=>{ const pk = document.querySelector(`#pops .pop[data-et="durum:${sym}"] .pb > b`); if (pk && a[0]) pk.textContent = `${fmt(a[0])} TL`; }); return; }
     const tNow = Math.floor(v.t) + 3*3600;
     Object.entries(v.f).forEach(([sym, a])=>{
@@ -1377,7 +1389,7 @@ function showCanli(){
     const kz = x.cost ? (x.p/x.cost-1)*100 : null;
     h += `<div class="wk" id="clk_${esc(x.sym)}" style="padding:12px;border-color:${x.tutulan?L[1]:"var(--line)"}">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
-        <div><div><b style="font-size:17px">${symLink(x.sym)}</b> ${x.tutulan?`<span class="sub">· elinde${x.lot?` ${fmt(x.lot,0)} lot`:""}</span>`:`<span class="sub">· aday${x.guven==="yuksek"?" · 🟢 testli seçim":""}</span> ${x.canli_etiket?`<b style="font-size:12.5px;color:${/🟢/.test(x.canli_etiket)?"#19e68c":/🔴/.test(x.canli_etiket)?"#ff4d6a":"#ffb547"}">${esc(x.canli_etiket)}</b>`:""}`}</div>
+        <div><div><b style="font-size:17px">${symLink(x.sym)}</b> <span data-tt="${esc(x.sym)}">${ttRozet(x.sym)}</span> ${x.tutulan?`<span class="sub">· elinde${x.lot?` ${fmt(x.lot,0)} lot`:""}</span>`:`<span class="sub">· aday${x.guven==="yuksek"?" · 🟢 testli seçim":""}</span> ${x.canli_etiket?`<b style="font-size:12.5px;color:${/🟢/.test(x.canli_etiket)?"#19e68c":/🔴/.test(x.canli_etiket)?"#ff4d6a":"#ffb547"}">${esc(x.canli_etiket)}</b>`:""}`}</div>
         <b style="color:${L[1]}">${L[0]}${x.seviye!=="cik"&&x.yakin&&x.yakin.length?` <span style="color:#ff9f43">· 🟠 ÇIK'a yakın</span>`:""}</b></div>
         ${(()=>{ const yon = (x.d1||0) > 0 ? "#19e68c" : (x.d1||0) < 0 ? "#ff4d6a" : "#e6edf6";
           window.CL_SONF = window.CL_SONF || {}; const once = window.CL_SONF[x.sym]; window.CL_SONF[x.sym] = x.p;
@@ -2129,7 +2141,7 @@ function renderPortfoy(){
     const deg = x.lot ? x.lot*p : 0, k = x.lot ? x.lot*(p-x.cost) : 0; top += deg; kz += k;
     return `<div class="pfKart" style="padding:10px;margin:8px 0;border-radius:12px;background:#0d1622;border:1px solid #1f2d3d">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-        <div><b style="font-size:16px">${symLink(x.sym)}</b> ${L?`<span style="color:${L[1]};font-size:12px;font-weight:700">${L[0]}</span>`:""}
+        <div><b style="font-size:16px">${symLink(x.sym)}</b> <span data-tt="${esc(x.sym)}">${ttRozet(x.sym)}</span> ${L?`<span style="color:${L[1]};font-size:12px;font-weight:700">${L[0]}</span>`:""}
           <div class="sub" style="font-size:12px">${x.lot?fmt(x.lot,0)+" lot · ":""}maliyet ${fmt(x.cost)}</div></div>
         <div style="text-align:right"><div style="font-size:18px;font-weight:800" data-pf="${esc(x.sym)}">${fmt(p)}</div>
           <div style="font-size:12px" class="${k>=0?"up":"down"}">${pct((p/x.cost-1)*100,1)}${x.lot?` · ${k>=0?"+":"−"}${fmt(Math.abs(k),0)} TL`:""}</div></div></div>
@@ -2555,7 +2567,7 @@ function canliSatir(sym, sabah){
   const lis = BLM[sym] ? `<span title="Benim listem: ${BLM[sym]}. sıra" style="font-size:11px;margin-right:4px">📋</span>` : "";
   const r = c.canli_etiket||"", renk = /🟢/.test(r) ? "#19e68c" : /🔴/.test(r) ? "#ff4d6a" : "#ffb547";
   return `<div class="m" style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:2px">
-    <span>${lis}<b style="color:${renk}">${esc(r)}</b> · <b style="color:${(c.d1||0)>=0?"#19e68c":"#ff4d6a"}">${fmt(c.p)} ${pct(c.d1,2)}</b>${c.alici!=null?` · alıcı %${c.alici}`:""}${c.onceki?` · <span style="font-size:11px">${ttMetin(c.onceki)}</span>`:""}${(()=>{ const I = ttIhtimal(c); return I?` · <span style="font-size:11px" title="günü tavanda / tabanda kapatma ihtimali (son 60 gün ölçümü)">📈%${fmt(I.tavan,0)} 📉%${fmt(I.taban,0)}</span>`:""; })()}${c.seviye==="cik"?" · 🚨 canlı karar ÇIK":c.seviye==="dikkat"?" · ⚠️ dikkat":""}</span>
+    <span>${lis}<span data-tt="${esc(sym)}">${ttRozet(sym)}</span> <b style="color:${renk}">${esc(r)}</b> · <b style="color:${(c.d1||0)>=0?"#19e68c":"#ff4d6a"}">${fmt(c.p)} ${pct(c.d1,2)}</b>${c.alici!=null?` · alıcı %${c.alici}`:""}${c.onceki?` · <span style="font-size:11px">${ttMetin(c.onceki)}</span>`:""}${(()=>{ const I = ttIhtimal(c); return I?` · <span style="font-size:11px" title="günü tavanda / tabanda kapatma ihtimali (son 60 gün ölçümü)">📈%${fmt(I.tavan,0)} 📉%${fmt(I.taban,0)}</span>`:""; })()}${c.seviye==="cik"?" · 🚨 canlı karar ÇIK":c.seviye==="dikkat"?" · ⚠️ dikkat":""}</span>
     ${c.alim_yeri&&(!c.alim||c.alim.karar!=="alma")?`<span style="font-size:11px;color:${c.alim_yeri.durum==="bolgede"?"#19e68c":c.alim_yeri.durum==="gecersiz"?"#ff4d6a":"#8594a8"};margin-right:6px" title="yükselişte yukarı taşınır, düşüşte sabit kalır">🎯 ${c.alim_yeri.durum==="gecersiz"?"bekle (destek kırıldı)":c.alim_yeri.durum==="bolgede"?"alım bölgesinde "+fmt(c.alim_yeri.ideal):"ideal "+fmt(c.alim_yeri.ideal)+" · hemen "+fmt(c.alim_yeri.agresif)}</span>`:""}<button class="canliBtn" onclick="canliEkle('${esc(sym)}', event)"><i class="cbNokta"></i>CANLI<svg viewBox="0 0 24 12" width="22" height="11"><polyline points="0,8 5,8 7,3 10,11 13,1 16,8 24,8"/></svg></button></div>`;
 }
 // 🔁 alternatifler: menünün altında, hep açık, sade
@@ -2929,7 +2941,7 @@ function showRegister(msg){
 
 // ⚡ kayan bant: seansta sunucudan canlı fiyat (2 sn); yerinde güncellenir, kayma animasyonu sıfırlanmaz
 let BANT_CANLI = 0, BANT_SET = "", BANT_KUR = 0;
-function bantHtml(rows){ return rows.map(x=>`<span data-b="${esc(x.s)}"><b>${esc(x.s)}</b><i class="bp">${fmt(x.p)}</i> <span class="bd ${x.d>0?"up":x.d<0?"down":""}">${x.d>0?"▲":x.d<0?"▼":""}${fmt(Math.abs(x.d),2)}%</span></span>`).join(""); }
+function bantHtml(rows){ return rows.map(x=>`<span data-b="${esc(x.s)}"><b>${esc(x.s)}</b>${Math.abs(x.d)>=9.3?`<i style="font-style:normal;font-size:10px;margin:0 3px;padding:0 4px;border-radius:4px;background:${x.d>0?"#19e68c":"#ff4d6a"};color:#05140c">${x.d>0?"TAVAN":"TABAN"}</i>`:""}<i class="bp">${fmt(x.p)}</i> <span class="bd ${x.d>0?"up":x.d<0?"down":""}">${x.d>0?"▲":x.d<0?"▼":""}${fmt(Math.abs(x.d),2)}%</span></span>`).join(""); }
 function bantCanli(b){
   BANT_CANLI = Date.now();
   const rows = b.map(a=>({s:a[0], p:a[1], d:a[2]})), set = rows.map(r=>r.s).join(",");
