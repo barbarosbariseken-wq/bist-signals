@@ -31,12 +31,16 @@ def main():
     sess = os.environ.get("TV_SESSION", "").strip()
     tok = "unauthorized_user_token"
     if sess:
-        try:
-            h = requests.get("https://www.tradingview.com/", headers={"Cookie": f"sessionid={sess}", "User-Agent": "Mozilla/5.0"}, timeout=20).text
-            m = re.search(r'"auth_token":"([^"]+)"', h)
-            tok = m.group(1) if m else tok
-        except Exception as e:
-            print("token alınamadı:", type(e).__name__)
+        for url in ("https://www.tradingview.com/chart/", "https://www.tradingview.com/", "https://tr.tradingview.com/chart/"):
+            try:
+                h = requests.get(url, headers={"Cookie": f"sessionid={sess}", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"}, timeout=20).text
+                m = re.search(r'"auth_token"\s*:\s*"([^"]+)"', h) or re.search(r'auth_token\\?"\s*:\s*\\?"([^"\\]+)', h)
+                print("sayfa", url.split("/")[2] + "/" + url.split("/")[3], "| boyut", len(h), "| 'auth_token' geçiyor:", "auth_token" in h, "| giriş yapılmış:", '"is_pro"' in h or '"username"' in h)
+                if m:
+                    tok = m.group(1)
+                    break
+            except Exception as e:
+                print("token alınamadı:", type(e).__name__)
     print("oturum çerezi var:", bool(sess), "| yetki jetonu alındı:", tok != "unauthorized_user_token")
     ws = websocket.create_connection("wss://data.tradingview.com/socket.io/websocket", header=["Origin: https://www.tradingview.com"], timeout=10)
     qs = "qs_" + rs()
