@@ -1562,6 +1562,30 @@ def gorus_ozet_metin(A):
     return "\n".join(sat)
 
 
+def gun_satis_bolgesi(h, x, base):
+    """🎯 Bugün için satış bölgesi (elindeki hisse): açılıştan tipik gün içi yükseliş (0,6 × ATR) ile üstteki en yakın kısa vade
+    direncin KÜÇÜĞÜ; maliyetin en az %1 üstü. Gün içi tavana yakın/aşılmışsa bir üst direnç. SINANMADI: her gün kaydedilir, karnesi ölçülür."""
+    p = x.get("p")
+    atr = base.get("atrp") or 0
+    if not p or not atr:
+        return None
+    ac = x.get("acilis") or next((b[1] for b in (x.get("bars") or []) if b[0] >= int(datetime.fromisoformat(f"{now().date()}T10:00:00").replace(tzinfo=TZ).timestamp())), None) or x.get("onceki") or p
+    tipik = ac * (1 + 0.6 * atr / 100)
+    direncler = sorted(z["f"] for z in ((base.get("sr") or {}).get("kisa") or []) if isinstance(z, dict) and z.get("f") and z["f"] > p * 1.003)
+    aday, neden = tipik, f"açılıştan tipik gün içi yükseliş (0,6×ATR %{atr:.1f})"
+    if direncler and direncler[0] < tipik:
+        aday, neden = direncler[0] * 0.997, f"üstteki ilk direncin ({direncler[0]:.2f}) hemen altı: satıcılar orada birikir"
+    if aday <= p * 1.002:                                   # tipik yükseliş zaten aşıldı: bir üst direnç ya da şimdiki fiyatın biraz üstü
+        ust = [d for d in direncler if d > p * 1.005]
+        aday, neden = (ust[0] * 0.997, f"tipik yükseliş aşıldı; sıradaki direnç {ust[0]:.2f}") if ust else (p * 1.01, "tipik yükseliş aşıldı, direnç yok: %1 üstü")
+    taban = h["cost"] * 1.01 if h.get("cost") else 0
+    if aday < taban:
+        aday, neden = taban, "maliyetin %1 üstü (masraf + küçük kâr)"
+    tavan_ = (x.get("onceki") or p) * 1.0995
+    aday = min(aday, tavan_)
+    return {"fiyat": round(aday, 2), "neden": neden, "kar_tl": round((aday - h["cost"]) * h["lot"]) if h.get("lot") and h.get("cost") else None}
+
+
 def gunluk_kz(hold, data, out, today):
     """Bugünkü TL kazanç: elindekiler (bugün aldıysan maliyetinden, değilse dünkü kapanıştan) + bugün KAPATTIĞIN işlemlerin
     tamamının kârı (alış maliyetine göre; satış günü kazanılmış sayılır)."""
@@ -1712,6 +1736,27 @@ def canli_yaz(hold, data):
                                for z in hold.get("isaret", []) if z["sym"] == sym and z["gun"] == bar_day],
                     "alim": None if h else _guvenli(alim_gorus, sym, last, (cand or {}).get("stop"), (cand or {}).get("hedef"), base,
                                                        [b_ for b_ in bars if b_[0] >= bugun_ts], prev, k, cs_, data.get("piyasa"), hold)})
+    # 🎯 günlük satış bölgesi (elindekiler): kartta ve grafikte; fiyat gelince Telegram'da "şimdi sat" (günde bir kez)
+    held_by = {h["sym"]: h for h in hold.get("hisseler", [])}
+    by_ = {z["s"]: z for z in data.get("stocks", [])}
+    for x in out:
+        h = held_by.get(x["sym"])
+        if not h or not x["tutulan"]:
+            continue
+        try:
+            gs = gun_satis_bolgesi(h, x, by_.get(x["sym"]) or {})
+        except Exception as e:
+            print("satış bölgesi:", repr(e)[:120]); gs = None
+        x["gun_sat"] = gs
+        if gs and seans and 10 * 60 + 5 <= mins <= 17 * 60 + 55 and x["p"] >= gs["fiyat"] and hold.get("gun_sat_haber", {}).get(x["sym"]) != today:
+            hold.setdefault("gun_sat_haber", {})[x["sym"]] = today
+            KIRLI[0] = True
+            lot_ = h.get("lot") or 0
+            say(f"🎯🔔 {x['sym']} GÜNLÜK SATIŞ BÖLGESİNDE: {x['p']:.2f} TL (bölge {gs['fiyat']:.2f})\n"
+                f"Neden: {gs['neden']}\nŞimdi satarsan maliyete göre %{(x['p'] / h['cost'] - 1) * 100:+.1f}"
+                + (f" · ≈ {lot_ * (x['p'] - h['cost']):+,.0f} TL".replace(",", ".") if lot_ else "")
+                + f"\nSattıysan dokun: https://t.me/{BOT_ADI}?start=isl_s_{x['sym']}_{round(x['p'] * 100)}_{lot_}_{now().strftime('%H%M')}"
+                + "\nKural sınanmadı; trend güçlüyse (TUT) kalmak geçmişte ort. daha iyiydi. Karar senin.")
     # 🧪 ajan görüşü kaydı: her hissede görüş DEĞİŞTİĞİNDE (ve günün ilk görüşü) fiyatıyla birlikte; sonuçlar gün sonu ölçülür
     if seans and 10 * 60 + 5 <= mins <= 17 * 60 + 55:
         try:

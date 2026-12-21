@@ -1254,6 +1254,10 @@ function showCanli(){
           <div class="sub" style="font-size:11px;margin-top:4px">Anlık duruma bakan görüş; işaretler tek tek test edilmedi. Karar senin, stop her durumda geçerli.</div></div>`; })():""}
       ${x.satilan?`<div style="margin-top:8px;padding:6px 10px;border-radius:10px;border:1px dashed #7c5cff;font-size:12.5px">🔁 <b>Sattığın hisse</b>: ${fmt(x.satilan.fiyat)}'den sattın (${esc(x.satilan.tarih.split("-").reverse().join("."))}) · şimdi ${fmt(x.p)} <b class="${(x.satilan.fark||0)<0?"down":"up"}">${pct(x.satilan.fark,1)}</b>. Yeniden alım koşulu oluşursa (🛒 Bugün alırdım) Telegram'a da yazarım.
         <a href="#" class="sub" style="margin-left:6px" onclick="const v=prompt('Satış fiyatını düzelt (ör. 6,15):','${String(x.satilan.fiyat).replace(".",",")}');if(v){const f=parseFloat(v.replace(',','.'));if(f>0)location.href='https://t.me/BistIstanbulSinyal_bot?start=satfix_${esc(x.sym)}_'+Math.round(f*100);}return false;">satış fiyatını düzelt</a></div>`:""}
+      ${x.gun_sat?`<div style="margin-top:8px;padding:8px 10px;border-radius:10px;border:1px solid #ffd54a;background:#ffd54a14;font-size:12.5px">
+          🎯 <b style="color:#ffd54a">Bugünkü satış bölgesi: ${fmt(x.gun_sat.fiyat)} TL</b> <span class="sub">(şu an ${fmt(x.p)}, %${fmt((x.gun_sat.fiyat/x.p-1)*100,1)} yukarıda${x.gun_sat.kar_tl!=null?` · orada satarsan ≈ ${x.gun_sat.kar_tl>=0?"+":"−"}${fmt(Math.abs(x.gun_sat.kar_tl),0)} TL`:""})</span>
+          <div class="sub" style="font-size:11.5px;margin-top:2px">${esc(x.gun_sat.neden)}. Fiyat buraya gelince Telegram'a "şimdi sat" yazar. İstersen aracı kurumda bu fiyata <b>satış emri</b> girip arkana bakma.</div>
+          <div class="sub" style="font-size:11px;margin-top:2px">Kural sınanmadı; trend güçlüyse (TUT) kalmak geçmişte ortalamada daha iyiydi. Karar senin.</div></div>`:""}
       ${x.alim?(()=>{ const G = x.alim, rk = G.karar==="alma"?"#ff4d6a":G.karar==="al"?"#19e68c":"#ffb547", ik = G.karar==="alma"?"🚫":G.karar==="al"?"🛒":"🤔";
         return `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;border:1px solid ${rk};background:${rk}12;font-size:12.5px">
           <b style="color:${rk}">${ik} Bugün alır mıydım? ${esc(G.metin)}</b>
@@ -1365,6 +1369,7 @@ function showCanli(){
       vs.setData(x.bars.filter(r=>r[5]>0).map(r=>({time:r[0]+3*3600, value:r[5], color:r[4]>=r[1]?"rgba(25,230,140,.35)":"rgba(255,77,106,.35)"})));
       if (x.stop) cs.createPriceLine({price:x.stop, color:"#ff4d6a", lineWidth:1, lineStyle:2, axisLabelVisible:true, title:"stop"});
       if (x.cost) cs.createPriceLine({price:x.cost, color:"#22c7ff", lineWidth:1, lineStyle:2, axisLabelVisible:true, title:"maliyet"});
+      if (x.gun_sat && x.gun_sat.fiyat) cs.createPriceLine({price:x.gun_sat.fiyat, color:"#ffd54a", lineWidth:2, lineStyle:0, axisLabelVisible:true, title:"🎯 bugün sat"});
       if (x.onceki) cs.createPriceLine({price:x.onceki, color:"#8594a8", lineWidth:1, lineStyle:1, axisLabelVisible:false, title:"dünkü kapanış"});
       // ⚡ devre kesici devredeyse: durma anından sağa gölge + teorik eşleşme çizgisi
       // 🌅🌇 açılış / kapanış seansı: grafik kararır, teorik eşleşme fiyatı nabız gibi atan çizgi + ortada canlı kart + geri sayım
