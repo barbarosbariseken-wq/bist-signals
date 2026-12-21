@@ -1144,11 +1144,11 @@ function canliSaglik(v){
   if (!el){ el = document.createElement("div"); el.id = "canliSaglik"; el.style.cssText = "position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99;padding:8px 14px;border-radius:10px;background:#2a1418;border:1px solid #ff4d6a;color:#ffd0d8;font-size:13px;display:none;box-shadow:0 6px 20px #0008"; document.body.appendChild(el); }
   const m = new Date().toLocaleString("sv-SE",{timeZone:"Europe/Istanbul"}).slice(11,16), seans = m >= "10:01" && m <= "18:00" && new Date().getDay()%6 !== 0;
   if (!seans || !v){ el.style.display = "none"; return; }
-  const sonOk = v.f ? v.t : (v.son_ok || 0), yas = Date.now()/1000 - sonOk;
+  const sonOk = v.f ? v.t : (v.son_ok || null), yas = sonOk ? Date.now()/1000 - sonOk : 999;
   if (yas < 10){ el.style.display = "none"; return; }
   const kalp = Date.now()/1000 - v.t;
   el.innerHTML = kalp > 30 ? `⚠️ Sunucu ${Math.round(kalp)} sn'dir yanıt vermiyor; bekçi kendini yeniden başlatıyor. Fiyatlar donmuş olabilir.`
-                           : `⚠️ Canlı fiyat ${Math.round(yas)} sn'dir gelmiyor: ${esc(v.hata||"kaynak yavaş")}. Sunucu otomatik yeniden deniyor.`;
+                           : `⚠️ Canlı fiyat ${yas >= 999 ? "bir süredir" : Math.round(yas) + " sn'dir"} gelmiyor: ${esc(v.hata||"kaynak yavaş")}. Sunucu otomatik yeniden deniyor.`;
   el.style.display = "block";
 }
 async function anlikCek(){

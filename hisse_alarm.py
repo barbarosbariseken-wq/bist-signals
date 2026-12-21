@@ -1726,9 +1726,9 @@ HIZLI_SN = 1.0            # ⚡ anlık fiyat: saniyede bir
 
 
 def bant_dongu(data, dur):
-    """Ayrı iş parçacığı: kayan bant + yükselen/düşen için TÜM hisseler, 6 sn'de bir AYRI istekle.
+    """Ayrı iş parçacığı: kayan bant + yükselen/düşen için TÜM hisseler, 30 sn'de bir AYRI istekle (sık büyük istek kaynağı yavaşlatıyor).
     Büyük istek yavaşlar ya da reddedilirse elindeki hissenin hızlı fiyatını asla bekletmez; hata olursa seyrekleşir."""
-    bekle = 6
+    bekle = 30
     while not dur.is_set():
         try:
             open_now = now().weekday() < 5 and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
@@ -1742,12 +1742,12 @@ def bant_dongu(data, dur):
                     ch_ = [v_["chg"] for v_ in q_all.values()]
                     tv_ = (data.get("ayar") or {}).get("tavan_yuzde", 9.5)
                     _HIZLI["g"] = [sum(c > 0 for c in ch_), sum(c < 0 for c in ch_), sum(c >= tv_ for c in ch_), sum(c <= -tv_ for c in ch_), len(ch_)]
-                    bekle = 6
+                    bekle = 30
                 else:
-                    bekle = min(60, bekle * 2)
+                    bekle = min(120, bekle * 2)
         except Exception as e:
             print("bant döngüsü:", repr(e)[:120])
-            bekle = min(60, bekle * 2)
+            bekle = min(120, bekle * 2)
         dur.wait(bekle)
 
 
@@ -1765,7 +1765,7 @@ def hizli_dongu(hold, data, dur):
             if open_now and not muzayede_evre()[0]:      # gecikme durumu da olsa yaz: kaynak düzelince kendiliğinden toparlanır
                 held_ = [h["sym"] for h in hold["hisseler"]]
                 syms = list(dict.fromkeys(held_ + alt_semboller(data) + robot_semboller() + ["XU100"]))
-                q = quotes_tv(syms, timeout=4)
+                q = quotes_tv(syms, timeout=8)
                 if q:
                     hata_n = 0
                     _HIZLI["t"], _HIZLI["q"] = time.time(), q
@@ -1782,7 +1782,7 @@ def hizli_dongu(hold, data, dur):
                         son_kalp = time.time()
                         sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "anlik",
                                                    "p_veri": {"t": time.time(), "hata": f"fiyat kaynağı yanıt vermiyor ({hata_n}. deneme)", "son_ok": _HIZLI.get("t")}}, timeout=4)
-                    dur.wait(min(5, 0.5 * hata_n))
+                    dur.wait(min(10, 1.0 * hata_n))      # kaynak zorlanıyorsa üstüne gitme: giderek seyrekleş
         except Exception as e:
             print("hızlı döngü:", repr(e)[:150])
             dur.wait(2)
