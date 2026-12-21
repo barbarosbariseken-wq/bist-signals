@@ -17,7 +17,7 @@
     },
     "momentum": {
      "ad": "🚀 Momentum",
-     "getiri_tl_%": 173.8,
+     "getiri_tl_%": 173.7,
      "getiri_usd_%": 87.0,
      "en_kotu_dusus_%": -46.5,
      "islem": 74,
@@ -25,15 +25,15 @@
     },
     "trend": {
      "ad": "📈 Trend takip",
-     "getiri_tl_%": 150.7,
-     "getiri_usd_%": 71.2,
+     "getiri_tl_%": 151.0,
+     "getiri_usd_%": 71.4,
      "en_kotu_dusus_%": -23.2,
      "islem": 179,
      "kazanan_%": 36.9
     },
     "rsi2": {
      "ad": "🎣 RSI-2 dip",
-     "getiri_tl_%": 4.3,
+     "getiri_tl_%": 4.4,
      "getiri_usd_%": -28.7,
      "en_kotu_dusus_%": -35.4,
      "islem": 1200,
@@ -49,8 +49,8 @@
     },
     "spy": {
      "ad": "📊 S&P 500 al-tut",
-     "getiri_tl_%": 83.6,
-     "getiri_usd_%": 25.4,
+     "getiri_tl_%": 83.8,
+     "getiri_usd_%": 25.5,
      "en_kotu_dusus_%": -18.7,
      "islem": 0,
      "kazanan_%": null
@@ -63,43 +63,43 @@
    "ajanlar": {
     "bizim": {
      "ad": "🇹🇷 Bizim kurallar",
-     "getiri_tl_%": 0.0,
-     "getiri_usd_%": -31.5,
-     "en_kotu_dusus_%": 0,
-     "islem": 0,
-     "kazanan_%": null
+     "getiri_tl_%": 295.6,
+     "getiri_usd_%": 171.0,
+     "en_kotu_dusus_%": -60.8,
+     "islem": 198,
+     "kazanan_%": 37.9
     },
     "momentum": {
      "ad": "🚀 Momentum",
-     "getiri_tl_%": 0.0,
-     "getiri_usd_%": -31.5,
-     "en_kotu_dusus_%": 0,
-     "islem": 0,
-     "kazanan_%": null
+     "getiri_tl_%": 17.2,
+     "getiri_usd_%": -19.7,
+     "en_kotu_dusus_%": -71.9,
+     "islem": 105,
+     "kazanan_%": 32.4
     },
     "trend": {
      "ad": "📈 Trend takip",
-     "getiri_tl_%": 0.0,
-     "getiri_usd_%": -31.5,
-     "en_kotu_dusus_%": 0,
-     "islem": 0,
-     "kazanan_%": null
+     "getiri_tl_%": 181.2,
+     "getiri_usd_%": 92.6,
+     "en_kotu_dusus_%": -45.0,
+     "islem": 208,
+     "kazanan_%": 39.4
     },
     "rsi2": {
      "ad": "🎣 RSI-2 dip",
-     "getiri_tl_%": 0.0,
-     "getiri_usd_%": -31.5,
-     "en_kotu_dusus_%": 0,
-     "islem": 0,
-     "kazanan_%": null
+     "getiri_tl_%": -49.8,
+     "getiri_usd_%": -65.6,
+     "en_kotu_dusus_%": -57.9,
+     "islem": 1235,
+     "kazanan_%": 55.1
     },
     "gece": {
      "ad": "🌙 Gece",
-     "getiri_tl_%": 0.0,
-     "getiri_usd_%": -31.5,
-     "en_kotu_dusus_%": 0,
-     "islem": 0,
-     "kazanan_%": null
+     "getiri_tl_%": -47.6,
+     "getiri_usd_%": -64.1,
+     "en_kotu_dusus_%": -47.6,
+     "islem": 973,
+     "kazanan_%": 25.8
     },
     "spy": {
      "ad": "📊 BIST 100 al-tut",
