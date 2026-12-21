@@ -38,6 +38,7 @@ CONFIRM_MIN = 10        # gün içi ÇIK: koşul 10 dk sürerse (dökme/iğneye 
 IZLE_SN = 2             # sürekli izlemede kontrol aralığı (saniye): fiyat 2 sn'de bir
 IZ = {}                 # hızlı düşüş takibi için son fiyatlar (sadece bellekte): {sym: [(t, fiyat), ...]}
 MZ = {}                 # 🌅🌇 açılış/kapanış seansı teorik eşleşme takibi: {sym: {"evre", "tef", "ref", "stop", "taraf", "t0"}}
+ALT_N = 6               # Alternatifler'den canlı izlenecek hisse sayısı
 XU_SON = None           # son BIST 100 fiyatı (ajan görüşü için)
 LIVE_TIK = {}           # çizgi grafik için gerçek zamanlı fiyat izi: {sym: [[t, fiyat], ...]} (fiyat değişince ya da 30 sn'de bir)
 LIVE_VOL = {}           # gerçek zamanlı 5 dk mum hacmi için: {sym: {mum_baş: o andaki günlük toplam hacim, "son": ...}}
@@ -513,7 +514,8 @@ def check_alerts(hold, data, state):
     if not hold["hisseler"] or not data:
         return False
     by = {s["s"]: s for s in data["stocks"]}
-    q = quotes([h["sym"] for h in hold["hisseler"]] + ["XU100"])
+    held_ = [h["sym"] for h in hold["hisseler"]]
+    q = quotes(held_ + [a for a in alt_semboller(data) if a not in held_] + ["XU100"])   # Alternatifler de canlı izlenir (sadece mum/sıralama için)
     XU = q.pop("XU100", None)            # BIST 100: hisse tek başına mı düşüyor, piyasayla mı?
     global XU_SON
     XU_SON = XU
@@ -1083,6 +1085,40 @@ def canli_mum(q):
                 del tk[:len(tk) - 4000]
 
 
+_ALT = {"gun": None, "liste": []}
+
+
+def alt_liste(data):
+    """Sitedeki Alternatifler sırası (oneriler.sirali_adaylar), ilk ALT_N hisse; güne bir kez hesaplanır."""
+    if _ALT["gun"] != data.get("referans_gun"):
+        try:
+            from oneriler import sirali_adaylar
+            _ALT["liste"] = sirali_adaylar(data)[:ALT_N]
+        except Exception as e:
+            print("alternatifler okunamadı:", repr(e))
+            _ALT["liste"] = []
+        _ALT["gun"] = data.get("referans_gun")
+    return _ALT["liste"]
+
+
+def alt_semboller(data):
+    return [a["s"] for a in alt_liste(data)]
+
+
+def canli_skor(p, d1, bars, seviye):
+    """Alternatiflerin GÜN İÇİ sırası (test edilmedi, gösterim): endekse göre bugünkü performans, açılışa göre konum,
+    alıcı baskısı; canlı karar ÇIK/DİKKAT ise geri düşer. Döner: (skor, etiket)."""
+    xc = (XU_SON or {}).get("chg") or 0
+    bug = [b for b in bars if b[0] >= int(datetime.fromisoformat(f"{now().date()}T00:00:00").replace(tzinfo=TZ).timestamp())]
+    ao = (p / bug[0][1] - 1) * 100 if bug and bug[0][1] else 0
+    gb = [b for b in bug if len(b) > 5 and b[5] > 0]
+    al = sum(b[5] for b in gb if b[4] > b[1]); sa = sum(b[5] for b in gb if b[4] < b[1])
+    ab = al / (al + sa) * 100 if al + sa else 50
+    sk = ((d1 or 0) - xc) + 0.5 * ao + (ab - 50) / 25 + {"cik": -10, "dikkat": -3}.get(seviye, 0)
+    et = "🔴 bugün zayıf" if (sk <= -1.5 or seviye == "cik") else "🟢 bugün güçlü" if sk >= 1 else "🟡 nötr"
+    return round(sk, 2), et, round(ab)
+
+
 def ajan_gorus(sym, p, stop, bars, base, onceki):
     """🤖 ÇIK'a yakınken "ben olsam ne yapardım": anlık duruma bakan kural tabanlı görüş.
     Test dayanağı: hisse endeks yükselirken stopa iniyorsa tek başına zayıf (iğne testi: ertesi gün ort. -%1,7);
@@ -1143,7 +1179,7 @@ def canli_yaz(hold, data):
         return False
     by = {x["s"]: x for x in data["stocks"]}
     held = {h["sym"]: h for h in hold["hisseler"]}
-    syms = list(held)
+    syms = list(held) + [a for a in alt_semboller(data) if a not in held]
     import pandas as pd
     import yfinance as yf
     global _YF
@@ -1207,7 +1243,7 @@ def canli_yaz(hold, data):
         if bars and bar_day > data.get("referans_gun", ""):
             s_["dh"] = max(b_[2] for b_ in bars if b_[0] >= bars[0][0])     # bugünün en yükseği (canlı mumlardan)
         h = held.get(sym)
-        cand = next((a for a in data.get("adaylar", []) if a["s"] == sym), None)
+        cand = next((a for a in alt_liste(data) if a["s"] == sym), None) or next((a for a in data.get("adaylar", []) if a["s"] == sym), None)
         try:
             if h:
                 k = karar(s_, h["cost"], stop0(h), data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"),
@@ -1220,8 +1256,10 @@ def canli_yaz(hold, data):
         if h and sym in SINIR and k["seviye"] == "cik":       # Telegram'la aynı: mum kapanışı beklenirken ÇIK değil
             k["seviye"] = "dikkat"
             k["dikkat"] = ["⏳ ÇIK sınırında: 5 dk mum stopun altında kapanırsa ÇIK"] + k.get("dikkat", [])
-        out.append({"sym": sym, "tutulan": bool(h), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev, "sr": sr_canli(base.get("sr"), last, bars), "devre": ({k_: DK[sym][k_] for k_ in ("yon", "ref", "tef", "t0")} if DK.get(sym, {}).get("aktif") else None), "muzayede": ({k_: MZ[sym].get(k_) for k_ in ("evre", "asama", "ref", "tef", "stop", "t0")} if MZ.get(sym) and MZ[sym].get("evre") == muzayede_evre()[0] and MZ[sym].get("gun") == str(now().date()) else None),
-                    "hacim_normal": prof, "tik": [z for z in LIVE_TIK.get(sym, []) if z[0] >= bugun_ts] if bar_day == today else [], "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
+        cs_ = None if h else canli_skor(last, s_["d1"], bars, k["seviye"])
+        out.append({"sym": sym, "tutulan": bool(h), "canli_skor": cs_ and cs_[0], "canli_etiket": cs_ and cs_[1], "alici": cs_ and cs_[2],
+                    "guven": (cand or {}).get("guven"), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev, "sr": sr_canli(base.get("sr"), last, bars), "devre": ({k_: DK[sym][k_] for k_ in ("yon", "ref", "tef", "t0")} if DK.get(sym, {}).get("aktif") else None), "muzayede": ({k_: MZ[sym].get(k_) for k_ in ("evre", "asama", "ref", "tef", "stop", "t0")} if MZ.get(sym) and MZ[sym].get("evre") == muzayede_evre()[0] and MZ[sym].get("gun") == str(now().date()) else None),
+                    "hacim_normal": prof, "tik": [z for z in LIVE_TIK.get(sym, []) if z[0] >= bugun_ts][-1500:] if (bar_day == today and h) else [], "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
                     "stop_neden": ("bugünkü seviye: açılış - günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k["stop_neden"]), "cik": k["cik"][:3], "kar": k["kar"][:3],
                     "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "yakin": k.get("yakin", [])[:4], "gorus": (ajan_gorus(sym, last, k.get("bugun_stop") or k["stop"], [b_ for b_ in bars if b_[0] >= bugun_ts], base, prev) if h and k.get("yakin") and k["seviye"] != "cik" else None), "cost": h.get("cost") if h else None,
                     "lot": h.get("lot") if h else None, "target": h.get("target") if h else None})

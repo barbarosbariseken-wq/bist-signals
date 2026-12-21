@@ -1136,21 +1136,23 @@ function showCanli(){
   if (!SB_TOK) { eskiTemizle(); $("karne").innerHTML = `<div class="wk" style="padding:14px">Canlı sekmesi için hesabınla giriş yapmış olman gerekiyor.</div>`; return; }
   if (!v) { eskiTemizle(); $("karne").innerHTML = `<div class="wk" style="padding:14px">Henüz canlı veri yok. Seans açıldıktan sonra (10:00) alarm sistemi 5 dakikada bir buraya mum gönderecek. ${SV===null?"Yükleniyor…":""}</div>`; if (SV===null) pullServer().then(()=>{ if (tab==="canli" && SV && SV.canli) showCanli(); }); return; }
   CL_SIG = SV.canli.guncel;
-  const HS = (v.hisseler||[]).filter(x=>x.tutulan);   // sadece elindeki hisseler (adaylar sol menüdeki Alternatifler'de)
+  // elindeki hisseler önce; altında Alternatifler (gün içi canlı sıraya göre: güçlü olan önde)
+  const HS = [...(v.hisseler||[]).filter(x=>x.tutulan), ...(v.hisseler||[]).filter(x=>!x.tutulan).sort((a,b)=>(b.canli_skor||0)-(a.canli_skor||0))];
   let CLM = "mum"; try { CLM = localStorage.getItem("bist_clmode") || "mum"; } catch(_){}
   const lv = {cik:["🚨 ÇIK","var(--down)"], kar:["💰 KÂR AL","var(--warn)"], dikkat:["⚠️ DİKKAT","var(--warn)"], tut:["✅ TUT","var(--up)"]};
   const when = new Date(v.zaman).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
   let h = `<div class="row2" style="margin-bottom:8px"><div>${v.seans?`<span class="live-dot"></span> <b>Seans açık</b>`:`<b>Seans kapalı</b> · son seans`} · son güncelleme ${esc(when)}${v.gecikme_dk?` · veri ~${v.gecikme_dk} dk gecikmeli`:""}</div><button class="ghost" id="cl_r">Yenile</button></div>
     <div style="display:flex;gap:6px;margin:0 0 10px"><button id="cl_mum" class="${CLM==="mum"?"":"ghost"}">🕯 Mum</button><button id="cl_cz" class="${CLM==="cizgi"?"":"ghost"}">📈 Çizgi</button></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(620px,100%),1fr));gap:12px">`;
-  if (!HS.length) h += `<div class="wk" style="padding:14px">Elinde izlenen hisse yok. Telegram'da /gec ya da "Buna geçtim" ile bir hisse seçince grafiği burada çizilir.</div>`;
+  if (!HS.some(x=>x.tutulan)) h += `<div class="wk" style="padding:14px">Elinde izlenen hisse yok. Telegram'da /gec ya da "Buna geçtim" ile bir hisse seçince grafiği burada çizilir.</div>`;
   HS.forEach((x,i)=>{
+    if (!x.tutulan && (i===0 || HS[i-1].tutulan)) h += `<div style="grid-column:1/-1;margin-top:6px"><b>🔁 Alternatifler · canlı</b> <span class="sub" style="font-size:12px">gün içinde güçlü olan öne, zayıflayan geriye (endekse göre bugünkü performans, açılışa göre konum, alıcı baskısı, canlı karar). Gün içi sıralama test edilmedi; sabahki sıra testli.</span></div>`;
     const L = lv[x.seviye] || ["–","var(--mute)"];
     const why = x.seviye==="cik"?x.cik : x.seviye==="kar"?x.kar : x.seviye==="dikkat"?x.dikkat : x.iyi;
     const kz = x.cost ? (x.p/x.cost-1)*100 : null;
-    h += `<div class="wk" style="padding:12px;border-color:${x.tutulan?L[1]:"var(--line)"}">
+    h += `<div class="wk" id="clk_${esc(x.sym)}" style="padding:12px;border-color:${x.tutulan?L[1]:"var(--line)"}">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
-        <div><div><b style="font-size:17px">${symLink(x.sym)}</b> ${x.tutulan?`<span class="sub">· elinde${x.lot?` ${fmt(x.lot,0)} lot`:""}</span>`:`<span class="sub">· aday</span>`}</div>
+        <div><div><b style="font-size:17px">${symLink(x.sym)}</b> ${x.tutulan?`<span class="sub">· elinde${x.lot?` ${fmt(x.lot,0)} lot`:""}</span>`:`<span class="sub">· aday${x.guven==="yuksek"?" · 🟢 testli seçim":""}</span> ${x.canli_etiket?`<b style="font-size:12.5px;color:${/🟢/.test(x.canli_etiket)?"#19e68c":/🔴/.test(x.canli_etiket)?"#ff4d6a":"#ffb547"}">${esc(x.canli_etiket)}</b>`:""}`}</div>
         <b style="color:${L[1]}">${L[0]}${x.seviye!=="cik"&&x.yakin&&x.yakin.length?` <span style="color:#ff9f43">· 🟠 ÇIK'a yakın</span>`:""}</b></div>
         ${(()=>{ const yon = (x.d1||0) > 0 ? "#19e68c" : (x.d1||0) < 0 ? "#ff4d6a" : "#e6edf6";
           window.CL_SONF = window.CL_SONF || {}; const once = window.CL_SONF[x.sym]; window.CL_SONF[x.sym] = x.p;
@@ -1159,7 +1161,7 @@ function showCanli(){
             <div style="font-size:14px;font-weight:700;color:${yon}">${(x.d1||0)>0?"▲":(x.d1||0)<0?"▼":"■"} ${pct(x.d1,2)}</div></div>`; })()}
       </div>
       <div class="sub">🛑 stop ${fmt(x.stop)}${x.stop_neden?` (${esc(x.stop_neden)})`:""}${x.cost?` · maliyet ${fmt(x.cost)} ${pct(kz,1)}${x.lot?` · ${fmt(x.lot*(x.p-x.cost),0)} TL`:""}`:""}${x.target?` · 🎯 ${fmt(x.target)}`:""}</div>
-      <div id="cl_${i}" style="height:${HS.length===1?360:240}px;margin-top:6px"></div>
+      <div id="cl_${i}" style="height:${x.tutulan?360:240}px;margin-top:6px"></div>
       ${x.seviye!=="cik"&&x.yakin&&x.yakin.length?`<ul style="margin:6px 0 0 16px;color:#ff9f43;font-size:12.5px">${x.yakin.map(w=>`<li>🟠 ${esc(w)}</li>`).join("")}</ul>`:""}
       ${x.gorus?(()=>{ const G = x.gorus, rk = G.karar==="cik"?"#ff4d6a":G.karar==="bekle"?"#19e68c":"#ffb547";
         return `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;border:1px solid ${rk};background:${rk}12;font-size:12.5px">
@@ -1175,7 +1177,8 @@ function showCanli(){
   if (eskiKap && ESKI_CH.length){ K.style.position = "relative"; kap.style.cssText = "position:absolute;left:0;right:0;top:0;visibility:hidden;pointer-events:none"; K.appendChild(kap); }
   else { eskiTemizle(); K.innerHTML = ""; K.appendChild(kap); }
   const Q = id => kap.querySelector("#"+id);
-  const degistir = () => { if (kap.style.visibility !== "hidden") return; eskiTemizle(); if (eskiKap) eskiKap.remove(); kap.style.cssText = ""; };
+  const degistir = () => { if (kap.style.visibility === "hidden"){ eskiTemizle(); if (eskiKap) eskiKap.remove(); kap.style.cssText = ""; }
+    if (window.CL_ODAK){ const k_ = kap.querySelector("#clk_"+window.CL_ODAK); window.CL_ODAK = null; if (k_){ k_.scrollIntoView({behavior:"smooth", block:"start"}); k_.style.boxShadow = "0 0 0 2px #2ec5ff"; setTimeout(()=>k_.style.boxShadow="", 2500); } } };
   const setM = m => { try { localStorage.setItem("bist_clmode", m); } catch(_){} showCanli(); };
   Q("cl_mum").onclick = ()=>setM("mum"); Q("cl_cz").onclick = ()=>setM("cizgi");
   Q("cl_r").onclick = async ()=>{ Q("cl_r").textContent="…"; await pullServer(); showCanli(); };
@@ -1919,8 +1922,23 @@ function renderKarneW(){
   if (ben.length) h += `<details><summary class="sub">İşlemlerin</summary><ul style="margin:4px 0 0 16px;font-size:12.5px">${ben.slice().reverse().map(t=>`<li>${esc(t.sym)}${t.nasil==="yarısı"?" (yarısı)":""} ${fmt(t.alis)} → ${fmt(t.satis)} ${pct(t.net,1)}</li>`).join("")}</ul></details>`;
   el.innerHTML = h;
 }
+// ⚡ Alternatiflerin canlı durumu (sunucu her 2 sn'de bir yazar; sadece senin hesabına)
+function CA(sym){ const v = SV && SV.canli && SV.canli.veri; return v && (v.hisseler||[]).find(x=>!x.tutulan && x.sym===sym) || null; }
+function canliSirala(arr, sk){
+  // gün içi: güçlü olan öne, zayıf olan geriye (canlı veri yoksa sabah sırası korunur)
+  if (!arr.some(z=>CA(sk(z)))) return arr;
+  return arr.map((z,i)=>({z, i, k: (CA(sk(z))||{}).canli_skor ?? 0})).sort((a,b)=>(b.k - a.k) || (a.i - b.i)).map(o=>o.z);
+}
+function canliSatir(sym, sabah){
+  const c = CA(sym); if (!c) return "";
+  const r = c.canli_etiket||"", renk = /🟢/.test(r) ? "#19e68c" : /🔴/.test(r) ? "#ff4d6a" : "#ffb547";
+  return `<div class="m" style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:2px">
+    <span><b style="color:${renk}">${esc(r)}</b> · <b style="color:${(c.d1||0)>=0?"#19e68c":"#ff4d6a"}">${fmt(c.p)} ${pct(c.d1,2)}</b>${c.alici!=null?` · alıcı %${c.alici}`:""}${c.seviye==="cik"?" · 🚨 canlı karar ÇIK":c.seviye==="dikkat"?" · ⚠️ dikkat":""}</span>
+    <button class="ghost" style="padding:2px 8px;font-size:11.5px" onclick="window.CL_ODAK='${esc(sym)}';goTab('canli')">📈 Canlı</button></div>`;
+}
 // 🔁 alternatifler: menünün altında, hep açık, sade
 function renderAlt(v){
+  window.ALT_V = v;
   const el = $("altbox"); if (!el || !DATA) return;
   const must = v && (v.level==="degistir" || v.level==="kar");
   let cands = (DATA.adaylar||[]).filter(a=>a.s!==HOLD.sym).slice(0,8);
@@ -1941,14 +1959,15 @@ function renderAlt(v){
         (OT && OT.oncelik === "puan"
           ? rozet("#ffb547", "🟠 Dikkat: canlıda geride kaldı", `Testte iyiydi ama gerçek önerilerde (${OT.canli_fazla.n_ajan} sonuç) yedek liste piyasaya göre daha iyi gitti (${pct(OT.canli_fazla.puan,1)} vs ${pct(OT.canli_fazla.ajan,1)}). Sistem bunu fark etti; strateji testi cumartesi yeniden karar verecek.`)
           : rozet("#19e68c", "🟢 Güvenilirlik: yüksek", `Bu seçim kuralı geçmiş 250 günde denendi: her işlemde rastgele seçime göre ort. <b>${pct(L.fark,1)}</b> daha iyi sonuç verdi, iki ayrı dönemde de tuttu.${OT&&OT.canli_fazla&&OT.canli_fazla.n_ajan?` Canlı önerilerde şimdiye kadar piyasaya göre ${pct(OT.canli_fazla.ajan,1)} (${OT.canli_fazla.n_ajan} sonuç).`:" Canlı sonuçları da sitede izleniyor."}`));
-      h += sec.slice(0,5).map(z=>{ const st = DATA.stocks.find(x=>x.s===z.s)||{}; SIRA++;
+      h += canliSirala(sec.slice(0,5), z=>z.s).map(z=>{ const st = DATA.stocks.find(x=>x.s===z.s)||{}; SIRA++;
         const stop = st.p ? st.p*(1 - Math.min(10, Math.max(3, 2*(st.atrp||3)))/100) : null;
-        return `<div class="ai"><div class="t"><b><span class="sira">${SIRA}.</span> ${symLink(z.s)}</b><span>${fmt(st.p)} TL</span></div><div class="m">${esc(z.ad)}${(st.buy&&st.buy.sc!=null)?` · ⭐ ${st.buy.sc}`:""}${stop?` · stop ${fmt(stop)} · hedef ${fmt(st.p + 2*(st.p-stop))}`:""}</div>${(st.buy&&st.buy.sc!=null&&st.buy.sc<60)?`<div class="m" style="color:#ffb547">⭐ düşük çünkü ${esc((st.buy.why||[]).filter(w=>/-\d/.test(w)).map(w=>w.replace(/ -\d+$/,"")).slice(0,3).join(", "))}; bu sıralama ise tam da bu güçlü hareketi arıyor. Testte güvenilir olan bu sıralama.</div>`:""}${stop?lotSat(st.p, stop):""}${HOLD.sym?`<button data-to="${esc(z.s)}" data-p="${st.p}" class="h_go ghost">Buna geçtim</button>`:""}</div>`; }).join("");
+        return `<div class="ai"><div class="t"><b><span class="sira">${SIRA}.</span> ${symLink(z.s)}</b><span>${fmt(st.p)} TL</span></div>${canliSatir(z.s)}<div class="m">${esc(z.ad)}${(st.buy&&st.buy.sc!=null)?` · ⭐ ${st.buy.sc}`:""}${stop?` · stop ${fmt(stop)} · hedef ${fmt(st.p + 2*(st.p-stop))}`:""}</div>${(st.buy&&st.buy.sc!=null&&st.buy.sc<60)?`<div class="m" style="color:#ffb547">⭐ düşük çünkü ${esc((st.buy.why||[]).filter(w=>/-\d/.test(w)).map(w=>w.replace(/ -\d+$/,"")).slice(0,3).join(", "))}; bu sıralama ise tam da bu güçlü hareketi arıyor. Testte güvenilir olan bu sıralama.</div>`:""}${stop?lotSat(st.p, stop):""}${HOLD.sym?`<button data-to="${esc(z.s)}" data-p="${st.p}" class="h_go ghost">Buna geçtim</button>`:""}</div>`; }).join("");
       h += `<div style="font-size:12.5px;font-weight:700;margin:10px 0 2px">2️⃣ Yedek liste</div>` +
         rozet("#8594a8", "⚪ Güvenilirlik: henüz kanıtlanmadı", "⭐ puanı hissenin bugünkü görünüşünü (trend, hacim, risk) özetliyor. Geçmiş 52 haftada en yüksek puanlılar ortalamadan iyi gitmedi. Öneri karnesi bunları takip ediyor; işe yarayan özellikler bulunursa sıralama kendini düzeltecek.");
     } }
   if (!cands.length) h += `<div class="sub" style="font-size:12px">Şu an uygun aday yok; nakitte beklemek de bir seçenek.</div>`;
-  h += cands.map(a=>`<div class="ai"><div class="t"><b><span class="sira">${++SIRA}.</span> ${symLink(a.s)}</b><span>${fmt(a.p)} TL</span></div>
+  h += canliSirala(cands, a=>a.s).map(a=>`<div class="ai"><div class="t"><b><span class="sira">${++SIRA}.</span> ${symLink(a.s)}</b><span>${fmt(a.p)} TL</span></div>
+    ${canliSatir(a.s)}
     <div class="m">⭐ ${a.alinabilirlik??"–"} · stop ${fmt(a.stop)} · hedef ${fmt(a.hedef)}</div>
     ${(()=>{ const r = riskLot(a.p, a.stop); return r ? `<div class="m">📐 en fazla <b style="color:var(--ink)">${fmt(r.lot,0)} lot</b> (≈${fmt(r.lot*a.p,0)} TL; stopta kayıp ≤ ${fmt(r.kayip,0)} TL = %${fmt(r.rp,1)})</div>` : ""; })()}
     ${HOLD.sym?`<button data-to="${esc(a.s)}" data-p="${a.p}" class="h_go ghost">Buna geçtim</button>`:""}</div>`).join("");
@@ -2070,6 +2089,8 @@ async function pullServer(){
     const hs = (r.alarm && r.alarm.veri && r.alarm.veri.hisseler) || [];
     if (!HOLD.sym && hs[0]) { Object.assign(HOLD, {sym:hs[0].sym, cost:hs[0].cost, date:hs[0].date, lot:hs[0].lot||null, plan:null}); saveHold(); }   // Telegram'daki hisseyi panele al
     const sig = JSON.stringify([r.alarm && r.alarm.guncel, r.ajan && r.ajan.guncel, r.canli && r.canli.veri && (r.canli.veri.hisseler||[]).map(x=>[x.sym,x.seviye,x.stop])]);
+    try { const altsig = JSON.stringify(((r.canli && r.canli.veri && r.canli.veri.hisseler)||[]).filter(x=>!x.tutulan).map(x=>[x.sym, x.canli_etiket, x.p, x.seviye]));
+      if (altsig !== window.ALT_SIG){ window.ALT_SIG = altsig; renderAlt(window.ALT_V || null); } } catch(_){}
     const asig = r.ajan_canli && r.ajan_canli.guncel;
     if (asig !== PS_ASIG){ PS_ASIG = asig; if (tab==="ajanlar") try{ showAjanlar(); }catch(_){} }
     if (sig !== PS_SIG){ PS_SIG = sig; renderAlarm(); try{ renderAjan(); }catch(_){} if (DATA) renderHold(); }
