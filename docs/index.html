@@ -1189,6 +1189,17 @@ function gecePanel(){
       : `<div class="sub">Bu akşam masrafı (%${fmt(G.masraf||0.4,1)}) güvenle geçen aday yok: geçiş önermiyorum. Test: normal günlerde ertesi açılış ort. sadece %+0,1–0,3; güçlü boşluk yalnız tavanda kapananlarda (ort. %+3, %83'ü artı).</div>`}
     <div class="sub" style="font-size:11px;margin-top:6px">Ortalamalar; tek tek günlerde ters gidebilir. Sabah açılışta "açılış tepkisinde sat mı?" Telegram'a gelir. Yatırım tavsiyesi değil.</div></div>`;
 }
+// ⚡🔻 şu an aşağı devre kesicide olan hisseler (tüm BIST): durma fiyatı, düşüş ve teorik eşleşme yönü
+function devrePanel(L){
+  const K = $("karne"); if (!K) return;
+  let el = document.getElementById("devrePanel");
+  if (!el){ el = document.createElement("div"); el.id = "devrePanel"; K.parentNode.insertBefore(el, K); }
+  el.style.display = (tab === "canli" && L.length) ? "block" : "none";
+  if (!L.length){ el.innerHTML = ""; return; }
+  el.innerHTML = `<div style="margin:6px 0 10px;padding:8px 12px;border-radius:12px;border:1px solid #ff4d6a66;background:#ff4d6a0d;font-size:12.5px">
+    <b>⚡🔻 Şu an aşağı devre kesicide</b> <span class="sub" style="font-size:11px">(eşleşme durma fiyatının üstünde gelirse Telegram'a "YUKARI EŞLEŞTİ" yazar)</span>
+    ${L.map(z=>{ const p = (window.CL_SONF||{})[z.sym]; return `<div style="margin-top:3px"><a href="#" onclick="openChart('${esc(z.sym)}');return false"><b>${esc(z.sym)}</b></a> durma ${fmt(z.p0)} · ${fmt(z.tepe)}'den %${fmt(z.dus,1)} · ${Math.round((Date.now()/1000-z.t0)/60)} dk</div>`; }).join("")}</div>`;
+}
 function dipPanel(L){
   const K = $("karne"); if (!K) return;
   let el = document.getElementById("dipPanel");
@@ -1213,6 +1224,7 @@ async function anlikCek(){
     if (v.b && v.b.length && Date.now()/1000 - v.t < 30) bantCanli(v.b);
     if (Date.now()/1000 - v.t < 30) xuCanli(v);
     if (v.dip) try { dipPanel(v.dip); } catch(_){}
+    try { devrePanel(v.devre || []); } catch(_){}
     if (tab !== "canli"){ Object.entries(v.f||{}).forEach(([sym,a])=>{ const pk = document.querySelector(`#pops .pop[data-et="durum:${sym}"] .pb > b`); if (pk && a[0]) pk.textContent = `${fmt(a[0])} TL`; }); return; }
     const tNow = Math.floor(v.t) + 3*3600;
     Object.entries(v.f).forEach(([sym, a])=>{

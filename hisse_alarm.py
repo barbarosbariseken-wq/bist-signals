@@ -1586,10 +1586,11 @@ def gorus_ozet_metin(A):
     ad = {("tut", "bekle"): "🟢 'Tutardım / beklemeye değer'", ("tut", "cik"): "🔴 'Ben olsam çıkardım'", ("tut", "kararsiz"): "🟡 'Kararsız/dikkatli'",
           ("alim", "al"): "🛒 'Bugün alırdım'", ("alim", "alma"): "🚫 'Bugün almazdım'", ("alim", "kararsiz"): "🤔 'Az lotla/beklerdim'",
           ("dip", "al"): "🎣 'Dipten dönüyor' (sattıkların)", ("dip_genel", "al"): "🎣 'Sert düşüşten dönüyor' (tüm hisseler)",
-          ("zirve", "sat"): "🔺 'Zirveden dönüyor' (elindeki)", ("kalkis", "al"): "🚀 'Tabandan güçlü kalkış'"}
+          ("zirve", "sat"): "🔺 'Zirveden dönüyor' (elindeki)", ("kalkis", "al"): "🚀 'Tabandan güçlü kalkış'",
+          ("devre", "al"): "🟢⚡ 'Devre sonrası yukarı eşleşti'"}
     by = {(g["tur"], g["karar"]): g for g in A["gruplar"]}
     sat = [f"🧪 AJAN GÖRÜŞLERİ KARNESİ ({A['kayit']} görüş kaydı)"]
-    for tur in ("tut", "alim", "dip", "dip_genel", "zirve", "kalkis"):
+    for tur in ("tut", "alim", "dip", "dip_genel", "zirve", "kalkis", "devre"):
         kon = by.get((tur, "_tum"))
         for k_, isim in ad.items():
             if k_[0] != tur or k_ not in by:
@@ -2568,6 +2569,67 @@ def zirve_kontrol(hold, q):
             KIRLI[0] = True
 
 
+_DV = {}          # tüm hisseler: sembol → [(t, fiyat, hacim)] son 25 dk (bant döngüsü, ~20 sn)
+_DVA = {}         # aktif aşağı devre: sembol → {t0, p0 (durma fiyatı), tepe, dus, yuk_haber}
+DV_SAAT = (10 * 60, 11 * 60)       # "devre kesti" ön uyarısı bu saatlerde (kullanıcı isteği); eşleşme uyarısı her saatte
+
+
+def genel_devre(hold, q_all):
+    """⚡🔻 Tüm hisselerde AŞAĞI devre kesici: 20 dk içinde ≥ %4,6 düşüş, son fiyat dipte ve hacim ≥ 60 sn donmuş (önce işlem canlıydı).
+    1) 10:00–11:00'de "devre kesti, izliyorum" ön uyarısı.  2) Durma sırasında fiyat durma fiyatının üstüne çıkarsa (teorik eşleşme yükseliyor)
+    "toparlanmaya çalışıyor".  3) Durma bitip ilk eşleşme durma fiyatının ≥ %0,5 üstünde gelirse "YUKARI EŞLEŞTİ: toparlanma işareti".
+    Not: TradingView durma sırasında teorik fiyatı çoğu zaman göndermiyor; en güvenilir an eşleşmenin kendisi. SINANMADI: karneye 'devre' yazılır."""
+    t_ = time.time()
+    dk_ = now().hour * 60 + now().minute
+    for sym, g in q_all.items():
+        if not g.get("c") or g.get("v") is None:
+            continue
+        iz = _DV.setdefault(sym, [])
+        iz.append((t_, g["c"], g["v"]))
+        while iz and t_ - iz[0][0] > 1500:
+            iz.pop(0)
+        if len(iz) < 6:
+            continue
+        son_deg = max((x[0] for x, y in zip(iz[1:], iz[:-1]) if x[2] != y[2]), default=iz[0][0])
+        durdu = t_ - son_deg >= 60
+        A = _DVA.get(sym)
+        if A:
+            if not durdu:                                   # hacim yeniden akıyor: eşleşme oldu
+                _DVA.pop(sym, None)
+                fark = (g["c"] / A["p0"] - 1) * 100
+                if fark >= 0.5:
+                    stop_ = round(min(A["p0"], g.get("l") or A["p0"]) * 0.99, 2)
+                    say(f"🟢⚡ {sym} DEVRE SONRASI YUKARI EŞLEŞTİ: {g['c']:.2f} (durma fiyatı {A['p0']:.2f}, %+{fark:.1f})\n"
+                        f"Önce {A['tepe']:.2f}'den %{A['dus']:.1f} sert düşüp devre kesmişti; eşleşmede alıcı ağır bastı → toparlanma işareti\n"
+                        f"Plan: stop {stop_:.2f} (durma fiyatının altı) · hedef {A['tepe']:.2f} (düşüş öncesi, %{(A['tepe'] / g['c'] - 1) * 100:+.1f})\n"
+                        "Kural sınanmadı (karnesi tutuluyor). Haber kaynaklı düşüşlerde toparlanma gelmeyebilir. Karar senin.")
+                    hold.setdefault("gorus_log", []).append({"t": int(t_), "gun": str(now().date()), "sym": sym, "tur": "devre", "karar": "al", "p": round(g["c"], 4)})
+                    KIRLI[0] = True
+                continue
+            if g["c"] > A["p0"] * 1.003 and not A.get("yuk_haber"):     # durma sırasında fiyat yukarı (teorik eşleşme yükseliyor)
+                A["yuk_haber"] = True
+                say(f"📈⚡ {sym} devre kesicide TEORİK EŞLEŞME YÜKSELİYOR: {g['c']:.2f} (durma fiyatı {A['p0']:.2f}, %+{(g['c'] / A['p0'] - 1) * 100:.1f})\n"
+                    "Toplama devam ediyor; eşleşme yukarıda gelirse ayrıca yazacağım.")
+            if t_ - A["t0"] > 1500:
+                _DVA.pop(sym, None)
+            continue
+        if not durdu:
+            continue
+        fiy = [x[1] for x in iz if t_ - x[0] <= 1200]
+        tepe = max(fiy)
+        dus = (g["c"] / tepe - 1) * 100
+        if dus > -4.6 or g["c"] > min(fiy) * 1.002:
+            continue
+        once = [x for x in iz if son_deg - 300 <= x[0] <= son_deg]
+        if sum(1 for x, y in zip(once[1:], once[:-1]) if x[2] != y[2]) < 2:
+            continue
+        _DVA[sym] = {"t0": t_, "p0": g["c"], "tepe": tepe, "dus": round(dus, 1)}
+        if DV_SAAT[0] <= dk_ <= DV_SAAT[1]:
+            say(f"⚡🔻 {sym} AŞAĞI DEVRE KESTİ ({now().strftime('%H:%M')}): son işlem {g['c']:.2f} · 20 dk'da {tepe:.2f}'den %{dus:.1f}\n"
+                f"İzliyorum: teorik eşleşme durma fiyatının üstüne tırmanırsa ve eşleşme yukarıda gelirse ANINDA yazacağım.")
+    _HIZLI["devre"] = [{"sym": k, **{kk: v for kk, v in A.items() if kk != "yuk_haber"}} for k, A in _DVA.items()]
+
+
 def bant_dongu(data, dur, hold=None):
     """Ayrı iş parçacığı: kayan bant + yükselen/düşen için TÜM hisseler, 30 sn'de bir AYRI istekle (sık büyük istek kaynağı yavaşlatıyor).
     Büyük istek yavaşlar ya da reddedilirse elindeki hissenin hızlı fiyatını asla bekletmez; hata olursa seyrekleşir."""
@@ -2588,6 +2650,10 @@ def bant_dongu(data, dur, hold=None):
                     _HIZLI["g"] = [sum(c > 0 for c in ch_), sum(c < 0 for c in ch_), sum(c >= tv_ for c in ch_), sum(c <= -tv_ for c in ch_), len(ch_)]
                     bekle = 20
                     if hold is not None:
+                        try:
+                            genel_devre(hold, q_all)
+                        except Exception as e:
+                            print("genel devre:", repr(e)[:120])
                         try:
                             genel_dip_kontrol(hold, data, q_all)
                         except Exception as e:
@@ -2633,7 +2699,7 @@ def hizli_dongu(hold, data, dur):
                         SON_FIYAT[k_] = [v_.get("c"), v_.get("chg")]
                     if secret:
                         sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "anlik",
-                                                   "p_veri": {"t": time.time(), "b": _HIZLI.get("b"), "g": _HIZLI.get("g"), "dip": _HIZLI.get("dip"),
+                                                   "p_veri": {"t": time.time(), "b": _HIZLI.get("b"), "g": _HIZLI.get("g"), "dip": _HIZLI.get("dip"), "devre": _HIZLI.get("devre"),
                                                               "f": {k_: [v_.get("c"), v_.get("chg"), v_.get("v")] for k_, v_ in q.items()}}}, timeout=4)
                 else:
                     hata_n += 1
