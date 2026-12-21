@@ -47,6 +47,12 @@ jobs:
       - name: Hisse grafikleri (günlük 6 ay + 30 dk 5 gün)
         run: python grafik_uret.py
         continue-on-error: true
+      - name: Tavan ajanı (bugün tavan olanların dünkü değişkenleri + gün içi tetik, 1 ay defter)
+        run: python tavan_ajan.py gunluk
+        continue-on-error: true
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
       - name: Site robotu (trader gibi, sitenin söylediklerini uygular)
         run: python site_robot.py
         continue-on-error: true
@@ -64,6 +70,7 @@ jobs:
             [ -f docs/sanal.json ] && git add docs/sanal.json
             [ -f docs/site_robot.json ] && git add docs/site_robot.json
             [ -d docs/grafik ] && git add docs/grafik
+            [ -d docs/tavan_ajan ] && git add docs/tavan_ajan docs/tavan_ajan.json || true
             if ! git diff --staged --quiet; then
               git commit -m "site verisi"
               git pull --rebase
