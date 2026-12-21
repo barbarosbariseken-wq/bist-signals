@@ -1776,17 +1776,27 @@ def gece_karar(hold, data, out, mins, today):
         if not f or not f["likit"]:
             continue
         hi_ = ((g.get("h") or 0) / (f["p"] / (1 + f["chg"] / 100)) - 1) * 100 if f["chg"] > -99 else 0
-        if f["chg"] >= 9.3:                                  # tavanda kilitli: satıcı yok, listeye girmez (tavan bozarsa girer)
-            continue
+        tav_al = False
+        if f["chg"] >= 9.3:      # tavanda kilitli (satıcı yok) → listeye girmez; tavanda SATICI varsa tavandan alınabilir: en güçlü gece kovası
+            W_ = _WS.get(sym) or {}
+            if not (W_.get("ask") and W_.get("bid") and W_.get("ask_size") and W_["ask"] <= W_["bid"] * 1.001 and time.time() - W_.get("t", 0) < 300):
+                continue
+            tav_al = True
         bozan = hi_ >= 9.4
         t = gece_tahmin(G, True, f["chg"], f["kc"], f["hc"])
         if bozan and tb.get((True, -1)) and tb[(True, -1)]["gece"]["n"] >= 50:
             t = dict(tb[(True, -1)], tutarli=bool(tb[(True, -1)].get("gece_y1") and tb[(True, -1)].get("gece_y2") and tb[(True, -1)]["gece_y1"]["ort"] * tb[(True, -1)]["gece_y2"]["ort"] > 0))
         if not t or not t["tutarli"] or t["gece"]["t"] < 2 or t["gece"]["ort"] < 0.15:
             continue
-        aday.append({"sym": sym, "p": f["p"], "chg": f["chg"], "kc": f["kc"], "hc": f["hc"], "gece": t["gece"], "gun2": t["gun2"], "bozan": bozan,
-                     "masraf_gecer": t["gece"]["ort"] > G.get("masraf", 0.4)})
-    aday.sort(key=lambda z: (-z["gece"]["ort"], -z["hc"]))
+        x_ = by.get(sym) or {}
+        # ✅ GÜVENDİĞİM: masrafı net geçen (ort > %0,4), çoğu artı açılan (≥%60), istatistik güçlü (t≥3), iki yılda da aynı yön,
+        #    ve sitenin kendi görüşü ters değil (düşüş listesinde değil, 20 günde çökmemiş)
+        guven = (t["gece"]["ort"] > G.get("masraf", 0.4) and t["gece"].get("yuk", 0) >= 60 and t["gece"]["t"] >= 3 and t["tutarli"]
+                 and not x_.get("dus") and (x_.get("d20") or 0) > -15)
+        aday.append({"sym": sym, "p": f["p"], "chg": f["chg"], "kc": f["kc"], "hc": f["hc"], "gece": t["gece"], "gun2": t["gun2"], "bozan": bozan, "tavan_al": tav_al,
+                     "satici": (_WS.get(sym) or {}).get("ask_size") if tav_al else None,
+                     "masraf_gecer": t["gece"]["ort"] > G.get("masraf", 0.4), "guven": guven})
+    aday.sort(key=lambda z: (not z.get("guven"), -z["gece"]["ort"], -z["hc"]))
     return {"zaman": now().strftime("%H:%M"), "elde": elde, "aday": aday[:6], "masraf": G.get("masraf", 0.4)}
 
 
@@ -1796,18 +1806,14 @@ def gece_mesaj(R):
     for e in R["elde"]:
         ik = {"kal": "🟢 KAL", "cik": "🔴 ÇIK", "notr": "🟡 NÖTR"}[e["karar"]]
         tl.append(f"\n{ik} — {e['sym']} {e['oz']['p']:.2f} (bugün %{e['oz']['chg']:+.1f}): {e['metin']}")
-    if R["aday"]:
-        tl.append("\n🚀 Yarın yükselişle açılması beklenenler (kapanışta al → açılış tepkisinde sat):")
-        for a in R["aday"][:5]:
-            tl.append(f"• {a['sym']} {a['p']:.2f} (bugün %{a['chg']:+.1f}, kapanış günün {'tepesinde' if a['kc'] >= 0.9 else 'üst kısmında' if a['kc'] >= 0.67 else 'ortasında'}, hacim {a['hc']:.1f}×): "
-                      f"geçmişte ertesi açılış ort. %{a['gece']['ort']:+.2f} (n={a['gece']['n']}, %{a['gece']['yuk']:.0f} artı)"
-                      + (f"; açılıştan sonra ort. %{a['gun2']['ort']:+.2f} → açılışta sat" if a['gun2']['ort'] < 0 else "")
-                      + (" · tavanı bozdu" if a.get("bozan") else "")
-                      + ("" if a.get("masraf_gecer") else " · ⚠️ beklenen boşluk masrafın (%0,4) altında"))
-        tl.append(f"Al-sat masrafı ~%{R['masraf']:.1f}: beklenen boşluk bunu ancak geçiyor; bu ORTALAMA, tek tek günlerde ters gidebilir.")
+    gv = [a for a in R["aday"] if a.get("guven")][:2]
+    if gv:
+        tl.append("\n✅ GÜVENDİĞİM ADAY" + ("LAR" if len(gv) > 1 else "") + " (kapanışa 2-3 dk kala al → yarın açılış tepkisinde sat):")
+        for a in gv:
+            tl.append(f"⭐ {a['sym']} {a['p']:.2f}: benzer {a['gece']['n']} günün %{a['gece']['yuk']:.0f}'inde ertesi gün artı açıldı, ort. %{a['gece']['ort']:+.2f} "
+                      f"(masrafı geçiyor, iki yılda da aynı yön)" + (f" · TAVANDA, tavanda {a['satici']:,.0f} lot satıcı var: tavandan emir gir".replace(",", ".") if a.get("tavan_al") and a.get("satici") else "") + (f"; açılıştan sonra ort. %{a['gun2']['ort']:+.2f} → açılışta sat" if a['gun2']['ort'] < 0 else ""))
     else:
-        tl.append("\n🚀 Bu akşam masrafı (%0,4) güvenle geçen aday yok: geçiş önermiyorum. (Test: normal günlerde ertesi açılış ort. sadece %+0,1–0,3; "
-                  "güçlü boşluk yalnız TAVANDA kapananlarda: ort. %+3, %83'ü artı açılıyor.)")
+        tl.append("\n✋ Bu akşam GÜVENDİĞİM aday yok: girme, nakitte kal; yarın sabah açılışta bakarız.")
     tl.append("Dayanak: 2 yıllık gece testi (bugünkü değişim + kapanışın gün içindeki yeri + hacim). Yatırım tavsiyesi değil, karar senin.")
     return "\n".join(tl)
 
