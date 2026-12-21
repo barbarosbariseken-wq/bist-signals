@@ -542,7 +542,7 @@ function chartLevels(sym){
   return L.filter(l=>l.p>0);
 }
 function solEtiket(cs, el){
-  // yatay çizgilerin (stop, maliyet, destek, direnç…) adını ve fiyatını sağ eksen yerine grafiğin EN SOLUNA yaz
+  // yatay çizgilerin (stop, maliyet, destek, direnç…) adı ve fiyatı: fare çizginin üstüne gelince farenin yanında
   el.style.position = "relative";
   const kutu = document.createElement("div"); kutu.style.cssText = "position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:4;overflow:hidden";
   el.appendChild(kutu);
@@ -552,24 +552,30 @@ function solEtiket(cs, el){
     if (o.title || o.axisLabelVisible){
       const d = document.createElement("div");
       const renk = /^#/.test(o.color||"") ? o.color.slice(0,7) : (o.color||"#8594a8").replace(/rgba\(([^,]+),([^,]+),([^,]+),[^)]+\)/, "rgb($1,$2,$3)");
-      d.style.cssText = `position:absolute;left:4px;background:${renk};color:#0b1220;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;white-space:nowrap;line-height:16px`;
+      d.style.cssText = `position:absolute;left:4px;display:none;background:${renk};color:#0b1220;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;white-space:nowrap;line-height:16px;box-shadow:0 2px 8px rgba(0,0,0,.4)`;
       d.innerHTML = `${o.title ? o.title + " " : ""}<b>${fmt(o.price)}</b>`;
       kutu.appendChild(d); liste.push({d, f:o.price});
     }
     return pl;
   };
-  const yerlestir = () => {
+  // etiketler grafiği kapatmasın: sadece fare bir çizginin üstüne (±7 px) gelince, farenin hemen yanında görünür
+  const anah = "CLF_" + (el.id || ""); let [fx, fy] = (el.id && window[anah]) || [null, null];   // 2 sn'lik yenilemede fare konumu korunur
+  const goster = () => {
     if (!el.isConnected) return;
     const dolu = [];
     liste.sort((a,b)=>b.f-a.f).forEach(z => {
       const y = cs.priceToCoordinate(z.f);
-      if (y == null || y < 0 || y > el.clientHeight - 30){ z.d.style.display = "none"; return; }
-      let t = y - 8; while (dolu.some(u => Math.abs(u - t) < 17)) t += 17;   // üst üste binmesin
+      if (fy == null || y == null || Math.abs(y - fy) > 7){ z.d.style.display = "none"; return; }
+      let t = y - 22; while (dolu.some(u => Math.abs(u - t) < 17)) t -= 17;   // üst üste binmesin
       dolu.push(t); z.d.style.display = "block"; z.d.style.top = t + "px";
+      const w = z.d.offsetWidth; let l = fx + 12; if (l + w > el.clientWidth - 60) l = fx - w - 12;
+      z.d.style.left = Math.max(0, l) + "px";
     });
-    requestAnimationFrame(() => setTimeout(yerlestir, 250));
   };
-  setTimeout(yerlestir, 60);
+  el.addEventListener("mousemove", e => { const r = el.getBoundingClientRect(); fx = e.clientX - r.left; fy = e.clientY - r.top; if (el.id) window[anah] = [fx, fy]; goster(); });
+  el.addEventListener("mouseleave", () => { fx = fy = null; if (el.id) window[anah] = null; goster(); });
+  el.addEventListener("touchmove", e => { const r = el.getBoundingClientRect(), t = e.touches[0]; fx = t.clientX - r.left; fy = t.clientY - r.top; goster(); }, {passive:true});
+  setTimeout(goster, 60);
 }
 function ipucu(ch, cs, el, gunici){
   ch.applyOptions({crosshair:{horzLine:{labelVisible:false}}});   // sağ eksende tekrar fiyat yazmasın
