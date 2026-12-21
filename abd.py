@@ -644,17 +644,25 @@ def dilim_metin(m, i, k):
     return f"{OZELLIK[k][0]} {alt}…{ust}"
 
 
+FARK_KURAL = {   # "artık kazandırmıyor" adayları: elde tutarken ilk tetiklendiği an kaydedilir, ay sonuna kadar ne olduğu ölçülür
+    "ema21": ("21 EMA altında kapanış", lambda r, p: r["c"] < r["ema21"]),
+    "ema21_hacim": ("21 EMA altında hacimli kapanış", lambda r, p: r["c"] < r["ema21"] and r["hac50"] >= 1.5),
+    "sma50": ("50g ortalama altında kapanış", lambda r, p: r["c"] < r["sma50"]),
+    "tepe8": ("alıştan sonraki tepeden −%8", lambda r, p: r["c"] < p["tepe"] * 0.92),
+    "zarar5": ("alış fiyatının %5 altı", lambda r, p: r["c"] < p["giris"] * 0.95),
+    "rs_dus": ("son 20 günde SPY'ın %5+ gerisinde", lambda r, p: r["rs20"] < -5),
+    "rsi_dus": ("RSI 40 altı", lambda r, p: r["rsi14"] < 40),
+}
+
+
 class Kazanan(Ajan):
     """🏅 Kazanan seçici: ayın ilk günü, o güne kadarki aylardan öğrendiği tabloyla (hangi özellikteki hisse sonraki ay SPY'ı geçti)
     tüm likit hisseleri puanlar, en iyi 10'u alır ve ay boyunca TUTAR; ay sonunda listeden düşeni satar. Sadece %15 felaket stopu."""
     P = None
     sabit = None
 
-    def adaylar(self, X, gun):
-        ilk = getattr(self, "son_ay", None) != gun.month
+    def _aylik(self, X, gun):
         self.son_ay = gun.month
-        if not ilk:
-            return []
         M = self.sabit if self.sabit is not None else kazanan_ogren(self.P[self.P["tarih"] <= gun - pd.Timedelta(days=31)])
         if not M:
             return []
@@ -671,6 +679,7 @@ class Kazanan(Ajan):
             L.append((p, s))
         L.sort(reverse=True)
         hedef = {s for p, s in L[:10] if p > 0}
+        self.yedek = [s for p, s in L[10:25] if p > 0]
         for s, p in self.poz.items():
             if s not in hedef:
                 p["sat"] = "ay sonu: artık ilk 10'da değil"
@@ -678,6 +687,54 @@ class Kazanan(Ajan):
 
     def stop_guncelle(self, r, p):
         p["stop"] = p["giris"] * 0.85
+
+    # 👁 fark etme: elde tutulan hissede kural ilk tetiklenince gözlem açılır; ay sonunda "tetikten sonra tutmak SPY'a göre ne getirdi" ölçülür.
+    #   Bir kural 20+ gözlemde ortalama −%1'den kötüyse (tutmak zarar ettiriyorsa) ETKİN olur: tetiklenince sat, yerine yedek listeden yenisini dene.
+    def kural_durum(self):
+        D = {}
+        for k in FARK_KURAL:
+            v = self.kural_sonuc.get(k, [])
+            ort = float(np.mean(v)) if v else None
+            D[k] = {"ad": FARK_KURAL[k][0], "n": len(v), "ort": round(ort, 2) if ort is not None else None,
+                    "etkin": bool(len(v) >= 20 and ort is not None and ort < -1.0)}
+        return D
+
+    def adim(self, X, gun, onceki):
+        if not hasattr(self, "kural_sonuc"):
+            self.kural_sonuc, self.gozlem, self.yedek, self.ay_satilan = {}, [], [], set()
+        sp = X["SPY"]
+        # ay değişince açık gözlemleri kapat (tetikten bu yana hisse − SPY)
+        if getattr(self, "son_ay", None) is not None and self.son_ay != gun.month and gun in sp.index:
+            for g in self.gozlem:
+                x = X.get(g["sym"])
+                if x is not None and gun in x.index:
+                    self.kural_sonuc.setdefault(g["k"], []).append(round((x.at[gun, "o"] / g["p"] - sp.at[gun, "o"] / g["sp"]) * 100, 2))
+            self.gozlem, self.ay_satilan = [], set()
+        super().adim(X, gun, onceki)
+        # kapanışta: elde tutulanlarda kural tetikleri
+        etkin = {k for k, d in self.kural_durum().items() if d["etkin"]}
+        for s_, p in self.poz.items():
+            if gun not in X[s_].index or p.get("sat"):
+                continue
+            r = X[s_].loc[gun]
+            acik = p.setdefault("tetik", [])
+            for k, (ad, f) in FARK_KURAL.items():
+                try:
+                    t = bool(f(r, p))
+                except Exception:
+                    t = False
+                if t and k not in acik:
+                    acik.append(k)
+                    self.gozlem.append({"k": k, "sym": s_, "p": float(r["c"]), "sp": float(sp.at[gun, "c"])})
+                    if k in etkin and not p.get("sat"):
+                        p["sat"] = f"👁 fark etti: {ad} (geçmişte bundan sonra tutmak SPY'a göre %{np.mean(self.kural_sonuc[k]):+.1f})"
+                        self.ay_satilan.add(s_)
+
+    def adaylar(self, X, gun):
+        ilk = getattr(self, "son_ay", None) != gun.month
+        if not ilk:                                   # ay içinde: fark edilip satılanın yerine yedek listeden sıradaki
+            return [(s_, None) for s_ in self.yedek if s_ not in self.poz and s_ not in self.ay_satilan]
+        return self._aylik(X, gun)
 
 
 AJANLAR = {
@@ -707,13 +764,16 @@ def calistir(A, X, gunler):
 
 def serilestir(a):
     return {"nakit": a.nakit, "poz": a.poz, "bekleyen": a.bekleyen, "islem": a.islem[-300:], "egri": a.egri[-800:],
-            "son_ay": getattr(a, "son_ay", None)}
+            "son_ay": getattr(a, "son_ay", None), "kural_sonuc": getattr(a, "kural_sonuc", None), "gozlem": getattr(a, "gozlem", None),
+            "yedek": getattr(a, "yedek", None), "ay_satilan": sorted(getattr(a, "ay_satilan", []) or [])}
 
 
 def yukle(a, j):
     a.nakit, a.poz, a.bekleyen, a.islem, a.egri = j["nakit"], j["poz"], [tuple(b) for b in j["bekleyen"]], j["islem"], j["egri"]
     if j.get("son_ay") is not None:
         a.son_ay = j["son_ay"]
+    if j.get("kural_sonuc") is not None:
+        a.kural_sonuc, a.gozlem, a.yedek, a.ay_satilan = j["kural_sonuc"], j.get("gozlem") or [], j.get("yedek") or [], set(j.get("ay_satilan") or [])
 
 
 def main():
@@ -806,6 +866,13 @@ def main():
     json.dump({"guncel": str(son.date()), "bas": str(gunler[252].date()), "ajanlar": bt}, open(os.path.join(KLASOR, "backtest.json"), "w"), ensure_ascii=False)
     for k, a in B.items():
         print("SINAMA", k, a.ozet())
+    kyol = os.path.join(KLASOR, "kazanan.json")
+    if os.path.exists(kyol):
+        KJ = json.load(open(kyol))
+        KJ["fark"] = B["kazanan"].kural_durum()
+        KJ["fark_cikis"] = sum(1 for t in B["kazanan"].islem if "fark etti" in t["neden"])
+        json.dump(KJ, open(kyol, "w"), ensure_ascii=False)
+        print("FARK", KJ["fark"])
 
     # 2) canlı sanal hesaplar: ilk çalışmada bugünden başlar, sonra her gün yeni günleri işler
     #    (sadece ABD kapanışından sonraki zamanlanmış çalışmada: seans içinde yarım günlük veriyle karar verilmesin)
@@ -819,6 +886,7 @@ def main():
         eski = json.load(open(yol)) if os.path.exists(yol) else None
         A = yeni_ajanlar()
         A["ogrenen"].sabit = (stats, UP, DN)
+        A["kazanan"].kural_sonuc, A["kazanan"].gozlem, A["kazanan"].yedek, A["kazanan"].ay_satilan = dict(getattr(B["kazanan"], "kural_sonuc", {})), [], [], set()
         if eski:
             for k, a in A.items():
                 if k in eski["ajanlar"]:
