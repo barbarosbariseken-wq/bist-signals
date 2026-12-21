@@ -188,6 +188,38 @@ def gun_ici(sym, gun):
     return out
 
 
+def adaylar(data):
+    """Bu akşam: 2 yıllık testin en tutarlı kurallarına (genel + yatay) uyan hisseler → yarın tavan adayı. Ertesi akşam isabet ölçülür."""
+    try:
+        T = json.load(open("docs/tavan_ajan_test.json", encoding="utf-8"))
+    except Exception:
+        return []
+    kur = [("genel", r) for r in T.get("kurallar", [])[:5]] + [("yatay", r) for r in T.get("yatay_kurallar", [])[:5]]
+    out = []
+    for x in data["stocks"]:
+        try:
+            g = json.load(open(f"docs/grafik/{x['s']}.json", encoding="utf-8")).get("g") or []
+        except Exception:
+            continue
+        if len(g) < 70:
+            continue
+        o, h, l, c, v = [np.array([float(r[k] or 0) for r in g]) for k in (1, 2, 3, 4, 5)]
+        t = len(g) - 1
+        if (c[t] / c[t - 1] - 1) * 100 >= TV:          # bugün zaten tavan: seri tavan ayrı izleniyor
+            continue
+        f = ozellikler(o, h, l, c, v, t)
+        yatay = bool((f.get("bant20") or 99) <= 12)
+        for tur, r in kur:
+            if tur == "yatay" and not yatay:
+                continue
+            if all(f.get(k) is not None and a < f[k] <= b for k, a, b in r["kosul"]):
+                out.append({"s": x["s"], "p": round(float(c[t]), 2), "tur": tur, "kural": r["kosul"], "test_tavan_%": min(r.get("y1_%") or 0, r.get("y2_%") or 0),
+                            "tavan60": int(f["tavan60"]), "d1": round(float(f["d1"]), 2), "yatay": yatay})
+                break
+    out.sort(key=lambda z: -z["test_tavan_%"])
+    return out[:15]
+
+
 def gunluk():
     os.makedirs(KL, exist_ok=True)
     data = json.load(open("docs/data.json", encoding="utf-8"))
@@ -203,8 +235,28 @@ def gunluk():
                             "tavan": [{"s": x["s"], "d1": x["d1"], "dun": D0.get(x["s"]), "gunici": gun_ici(x["s"], gun)} for x in tav]}
     else:
         K["gunler"][gun] = {"dun": None, "tavan": [{"s": x["s"], "d1": x["d1"], "gunici": gun_ici(x["s"], gun)} for x in tav]}
+    # dünkü adayların isabeti + bu akşamın adayları
+    A = K.setdefault("adaylar", {})
+    onceki = sorted(g_ for g_ in A if g_ < gun)
+    if onceki:
+        tset = {x["s"] for x in tav}; by = {x["s"]: x for x in data["stocks"]}
+        for z in A[onceki[-1]]:
+            z["sonuc_tavan"] = z["s"] in tset
+            z["sonuc_d1"] = (by.get(z["s"]) or {}).get("d1")
+    A[gun] = adaylar(data)
     json.dump(K, open(yol, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    print("tavan ajanı kayıt:", gun, len(tav), "tavan")
+    print("tavan ajanı kayıt:", gun, len(tav), "tavan ·", len(A[gun]), "aday")
+    if A[gun] and os.environ.get("TELEGRAM_TOKEN"):
+        try:
+            from sinyal import send
+            ad = {"d1": "dün %", "d5": "5 gün %", "d20": "20 gün %", "bant20": "20 gün bant %", "bant10": "10 gün bant %", "hacim_oran": "hacim/ort", "hacim_5_20": "5 gün hacim artışı",
+                  "rsi": "RSI", "zirve20_uzak": "20 gün zirveye uzaklık %", "yil_konum": "yıllık konum %", "kapanis_konum": "kapanış gün içinde %", "tavan60": "60 günde tavan", "hacim_tl": "işlem mn TL"}
+            send("🔭 TAVAN AJANI · yarın tavan adayları (" + gun + " kapanışına göre)\n"
+                 + "\n".join(f"• {z['s']} {z['p']:.2f}{' (yatayda)' if z['yatay'] else ''}: benzerlerinin %{z['test_tavan_%']:.0f}'i ertesi gün tavan oldu · "
+                              + ", ".join(f"{ad.get(k, k)} {a:g}–{b:g}" if b < 500 else f"{ad.get(k, k)} >{a:g}" for k, a, b in z["kural"]) for z in A[gun][:6])
+                 + "\n(genel oran %2,9; yatayda %0,7) · Sabah açılışa bak; tavanı kovalama. İsabeti her akşam ölçüyorum. Yatırım tavsiyesi değil.")
+        except Exception as e:
+            print("telegram:", repr(e)[:100])
     analiz(K)
 
 
@@ -268,6 +320,10 @@ def analiz(K):
                          "tavan_oncesi_hacim_x_ort": round(float(np.mean([x for x in gi["hacim_x"] if x])), 2) if gi["hacim_x"] else None,
                          "tavan_oncesi_30dk_yukselis_ort_%": round(float(np.mean([x for x in gi["yuk"] if x is not None])), 2) if gi["yuk"] else None,
                          "tavani_bozup_donen_%": round(gi["bozuldu"] / len(sa) * 100) if sa else None}
+    AD = [z for g_ in (K.get("adaylar") or {}).values() for z in g_ if "sonuc_tavan" in z]
+    out["aday_isabet"] = {"n": len(AD), "tavan_%": round(sum(z["sonuc_tavan"] for z in AD) / len(AD) * 100, 1) if AD else None,
+                          "ort_d1_%": round(float(np.mean([z["sonuc_d1"] for z in AD if z.get("sonuc_d1") is not None])), 2) if AD else None}
+    out["adaylar"] = (K.get("adaylar") or {}).get(sorted(K["adaylar"])[-1]) if K.get("adaylar") else []
     son = sorted(K["gunler"])[-1] if K["gunler"] else None
     out["son_gun"] = {"gun": son, "tavan": [{"s": t["s"], **(t.get("gunici") or {}), "dun_liste": [k[2:] for k in LIS if (t.get("dun") or {}).get(k)],
                                               "dun_yatay": bool((t.get("dun") or {}).get("L_yatay"))} for t in K["gunler"][son]["tavan"]]} if son else None

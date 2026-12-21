@@ -1312,6 +1312,24 @@ function kuyrukPanel(Q){
     let e = k.querySelector(".kuyrukSatir"); if (!e){ e = document.createElement("div"); e.className = "kuyrukSatir"; e.style.cssText = "font-size:11.5px;margin-top:2px;font-weight:700"; k.appendChild(e); }
     e.style.color = q[0]==="tavan" ? "#19e68c" : "#ff4d6a"; const h_ = `🔒 ${q[0]}da ${q[2]!=null?tl(q[2]):"–"} lot ${FK[s_]||""} bekliyor`; if (e.innerHTML !== h_){ e.innerHTML = h_; e.classList.remove("kqFlas"); void e.offsetWidth; e.classList.add("kqFlas"); } });
 }
+// 🔭 Tavan ajanı: yarın tavan adayları (2 yıllık testin tutarlı kuralları) + 1 aylık defterden bulgular
+let TAJ = null; fetch("tavan_ajan.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ TAJ = j; try{ tavanAjanPanel(); }catch(_){} }).catch(()=>{});
+function tavanAjanPanel(){
+  const K = $("karne"); if (!K || !TAJ) return;
+  let el = document.getElementById("tajPanel");
+  if (!el){ el = document.createElement("details"); el.id = "tajPanel"; K.parentNode.insertBefore(el, K); }
+  el.style.display = tab === "canli" ? "block" : "none";
+  const A = TAJ.adaylar || [], I = TAJ.aday_isabet || {}, G = TAJ.gunici || {}, T = TAJ.test || {};
+  const ad = {d1:"dün %", d5:"5 gün %", d20:"20 gün %", bant20:"20 gün bant %", bant10:"10 gün bant %", hacim_oran:"hacim/ort", hacim_5_20:"5 gün hacim artışı", rsi:"RSI", zirve20_uzak:"zirveye uzaklık %", yil_konum:"yıllık konum %", kapanis_konum:"kapanış gün içinde %", tavan60:"60 günde tavan", hacim_tl:"işlem mn TL"};
+  const acik = el.open;
+  el.innerHTML = `<summary style="cursor:pointer;margin:4px 0 8px;font-size:13px"><b>🔭 Tavan ajanı</b> <span class="sub" style="font-size:11px">yarın tavan adayı ${A.length} · ${TAJ.gun} gün defter${I.n?` · adayların %${fmt(I["tavan_%"],0)}'i tavan oldu (n=${I.n})`:" · isabet yarın akşamdan itibaren"}</span></summary>
+    <div style="font-size:12.5px;margin-bottom:10px;padding:10px;border-radius:12px;background:#0d1622;border:1px solid #2a3f5a">
+      ${A.length ? A.slice(0,10).map(z=>`<div style="margin-top:3px">• <a href="#" onclick="openChart('${esc(z.s)}');return false"><b>${esc(z.s)}</b></a> ${fmt(z.p)}${z.yatay?" <span class='sub'>(yatayda)</span>":""} → benzerlerinin <b style="color:#19e68c">%${fmt(z["test_tavan_%"],0)}</b>'i ertesi gün tavan <span class="sub" style="font-size:11px">(${z.kural.map(([k,a,b])=>b<500?`${ad[k]||k} ${fmt(a,a%1?1:0)}–${fmt(b,b%1?1:0)}`:`${ad[k]||k} >${fmt(a,a%1?1:0)}`).join(" · ")})</span> <button class="canliBtn" onclick="canliEkle('${esc(z.s)}', event)"><i class="cbNokta"></i>CANLI</button></div>`).join("") : `<div class="sub">Bu akşam kurala uyan aday yok.</div>`}
+      <div class="sub" style="font-size:11px;margin-top:8px">2 yıllık test (${fmt(T.ornek||0,0)} hisse-gün): herhangi bir hissenin ertesi gün tavan olma oranı %${fmt(T["tavan_orani_%"]||2.9,1)}; yatayda takılı olanlarda sadece %${fmt(T["yatay_tavan_orani_%"]||0.7,1)}. En güçlü tetik: son 60 günde 3+ tavan + kapanış günün tepesine yakın + hacim artıyor → ~%23.</div>
+      ${G.n?`<div class="sub" style="font-size:11px;margin-top:4px">Gün içi (defterden, ${G.n} tavan): tavana ilk değme ortanca <b>${esc(G.ilk_tavan_saat_ortanca||"–")}</b> · %${G["sabah_10_11_%"]} 11:00'den önce · tavandan önceki 30 dk hacim ortalamanın <b>${fmt(G.tavan_oncesi_hacim_x_ort,1)}×</b>, fiyat %${fmt(G["tavan_oncesi_30dk_yukselis_ort_%"],1)} yükseliyor · açılış boşluğu ort. %${fmt(G["bosluk_ort_%"],1)} · tavana değenlerin %${G["tavani_bozup_donen_%"]}'i gün içinde tavanı bozdu.</div>`:""}
+      <div class="sub" style="font-size:10.5px;margin-top:4px">Ajan 1 ay boyunca her tavanı kaydediyor (dünkü değişkenler + gün içi tetik); cuma akşamı Telegram özeti. Yatırım tavsiyesi değil.</div></div>`;
+  el.open = acik;
+}
 // 🔁 seri tavan adayları (bugün tavandakiler, ertesi gün tavan ihtimali: tavan_seri_test)
 function seriPanel(L){
   const K = $("karne"); if (!K) return;
@@ -1391,6 +1409,7 @@ async function anlikCek(){
 }
 function showCanli(){
   $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
+  try { tavanAjanPanel(); } catch(_){}
   if (!CL_TIMER) CL_TIMER = setInterval(async ()=>{ if (tab!=="canli") return; await pullServer(); const v = SV && SV.canli; const sig = v && v.guncel; try { gecePanel(); tutarlilikPanel(); } catch(_){} if (sig !== CL_SIG && !document.querySelector(".islKutu")) showCanli(); }, 3000);   // büyük kayıt (karar, grafik) 3 sn
   if (!ANLIK_TIMER) ANLIK_TIMER = setInterval(anlikCek, 1000);                                                                    // ⚡ anlık fiyat 1 sn
   const v = SV && SV.canli && SV.canli.veri;
