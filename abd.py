@@ -30,14 +30,26 @@ BASLANGIC = 100000.0
 def evren():
     yol = os.path.join(KLASOR, "evren.json")
     try:
-        t = pd.read_html("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies")[0]
+        import io, requests
+        r = requests.get("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies", timeout=30,
+                         headers={"User-Agent": "Mozilla/5.0 (bist-signals; github actions)"})
+        r.raise_for_status()
+        t = pd.read_html(io.StringIO(r.text))[0]
         L = sorted({str(s).replace(".", "-") for s in t["Symbol"]})
         if len(L) > 400:
             json.dump(L, open(yol, "w"))
             return L
     except Exception as e:
         print("evren alınamadı:", repr(e)[:120])
-    return json.load(open(yol)) if os.path.exists(yol) else []
+    if os.path.exists(yol):
+        return json.load(open(yol))
+    try:                                             # yedek: açık veri deposu
+        import io, requests
+        r = requests.get("https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv", timeout=30)
+        return sorted({s.replace(".", "-") for s in pd.read_csv(io.StringIO(r.text))["Symbol"]})
+    except Exception as e:
+        print("yedek evren alınamadı:", repr(e)[:120])
+        return []
 
 
 def indir(syms, period="3y"):
@@ -301,6 +313,8 @@ def main():
     os.makedirs(KLASOR, exist_ok=True)
     syms = evren()
     print("evren:", len(syms))
+    if len(syms) < 300:
+        raise SystemExit("evren alınamadı: çalışma durduruldu (canlı hesaplar bozulmasın)")
     D = indir(syms + ["SPY"])
     spy = D["SPY"]["Close"]
     X = {s: gostergeler(d, spy) for s, d in D.items()}
