@@ -635,7 +635,8 @@ def check_alerts(hold, data, state):
             if not m_ or m_.get("evre") != EVRE or m_.get("gun") != today:
                 m_ = MZ[sym] = {"evre": EVRE, "gun": today, "t0": time.time(), "ref": ref, "taraf": None}
             m_.update({"tef": g["c"], "stop": st_, "asama": ASAMA})
-            print(f"[{now().strftime('%H:%M:%S')}] {EVRE}/{ASAMA} {sym} TEF {g['c']} (ref {ref}, stop {st_:.2f}, değişim %{g.get('chg')})", flush=True)
+            # günlük herkese açık: fiyat yazılmaz (lisanslı gerçek zamanlı veri), sadece TEF'in referanstan farklı gelip gelmediği
+            print(f"[{now().strftime('%H:%M:%S')}] {EVRE}/{ASAMA} {sym}: TEF {'referanstan FARKLI (canlı geliyor)' if abs(g['c'] - ref) > 1e-9 else 'referansla AYNI (gelmiyor olabilir)'}", flush=True)
             yeni = "alti" if g["c"] <= st_ else "ustu"
             ad, ad_k = ("AÇILIŞ", "açılış") if EVRE == "acilis" else ("KAPANIŞ", "kapanış")
             if ASAMA == "toplama" and yeni != m_["taraf"]:
