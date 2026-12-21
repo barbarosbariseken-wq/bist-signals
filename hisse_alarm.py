@@ -16,7 +16,7 @@ import subprocess
 import sys
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import requests
@@ -204,7 +204,32 @@ def log_trade(hold, h, exit_price, nasil, lot=None):
          "lot": lot if lot is not None else h.get("lot")}
     hold.setdefault("islemler", []).append(t)
     hold["islemler"] = hold["islemler"][-200:]
+    satilan_ekle(hold, t["sym"], t["satis"], t["satis_tarih"])
     return t
+
+
+SATILAN_GUN = 10          # sattığın hisse kaç gün izlensin (yeniden alım fırsatı için)
+_SATILAN = []             # alt_semboller'e eklenir: canlı fiyat + "bugün alır mıydım" görüşü hesaplanır
+
+
+def satilan_ekle(hold, sym, fiyat, tarih):
+    L = [z for z in hold.get("satilan", []) if z["sym"] != sym]
+    L.append({"sym": sym, "fiyat": round(fiyat, 4), "tarih": tarih})
+    hold["satilan"] = L[-8:]
+
+
+def satilan_guncelle(hold):
+    """Elde olmayan, son SATILAN_GUN içinde satılan hisseler (eski işlemlerden de doldurur)."""
+    global _SATILAN
+    if "satilan" not in hold:
+        hold["satilan"] = []
+        for t in hold.get("islemler", [])[-20:]:
+            if t.get("satis_tarih"):
+                satilan_ekle(hold, t["sym"], t["satis"], t["satis_tarih"])
+    sinir = str((now() - timedelta(days=SATILAN_GUN * 7 // 5 + 1)).date())
+    eldeki = {h["sym"] for h in hold.get("hisseler", [])}
+    hold["satilan"] = [z for z in hold["satilan"] if z["tarih"] >= sinir and z["sym"] not in eldeki]
+    _SATILAN = [z["sym"] for z in hold["satilan"]]
 
 
 def handle_commands(hold, data, state):
@@ -282,6 +307,9 @@ def run_command(text, hold, data, state, by):
         parts = text.split("_")
         cmd0 = "/yari" if text.startswith("/start yari_") else "/sat"
         text = f"{cmd0} {parts[1]} {int(parts[2]) / 100 if len(parts) > 2 and parts[2].isdigit() else ''}".strip()
+    elif text.startswith("/start satfix_"):                                     # siteden: satfix_SYM_kurus
+        parts_ = text.split("_")
+        text = f"/satduzelt {parts_[1]} {int(parts_[2]) / 100}" if len(parts_) > 2 and parts_[2].isdigit() else text
     elif text.startswith("/start hedef_") or text.startswith("/start stop_"):  # siteden: hedef_SYM_kurus / stop_SYM_kurus
         parts = text.split("_")
         cmd0 = "/hedef" if text.startswith("/start hedef_") else "/stop"
@@ -423,6 +451,18 @@ def run_command(text, hold, data, state, by):
             h["lot"] = l
             p = cur_price(h["sym"], by) or h["cost"]
             say(f"✅ {h['sym']} {l} lot · değer ≈ {l * p:,.0f} TL · kâr/zarar ≈ {l * (p - h['cost']):+,.0f} TL".replace(",", "."))
+    elif cmd == "/satduzelt" and len(parts) >= 3:          # son satışın fiyatını düzelt: /satduzelt SANFM 6,15
+        sym_, v = parts[1].upper(), num(parts[2])
+        t = next((t for t in reversed(hold.get("islemler", [])) if t["sym"] == sym_), None)
+        if t and v:
+            eski = t["satis"]
+            t["satis"] = round(v, 4)
+            t["net"] = round((v / t["alis"] - 1) * 100 - 0.4, 2)
+            satilan_ekle(hold, sym_, v, t.get("satis_tarih") or str(now().date()))
+            say(f"✅ {sym_} satışı düzeltildi: {eski:.2f} → {v:.2f} (net %{t['net']:+.1f}). Karnen güncellendi.\n"
+                f"🔁 {sym_}'i {SATILAN_GUN} işlem günü izliyorum: yeniden alım için koşullar oluşursa sitede ve burada haber veririm.")
+        else:
+            say(f"❓ {sym_} için kayıtlı satış bulamadım.")
     elif cmd == "/hedef" and hold["hisseler"]:
         h = hold["hisseler"][0]
         v = num(parts[1]) if len(parts) >= 2 else None
@@ -558,6 +598,10 @@ def bd_held(h):
 
 
 def check_alerts(hold, data, state):
+    try:
+        satilan_guncelle(hold)
+    except Exception as e:
+        print("satılan listesi:", repr(e)[:120])
     if not hold["hisseler"] or not data:
         return False
     by = {s["s"]: s for s in data["stocks"]}
@@ -1223,7 +1267,7 @@ SON_FIYAT = {}          # son canlı fiyatlar {sym: [fiyat, gün %]} (site robot
 
 def alt_semboller(data):
     by = {x["s"] for x in data.get("stocks", [])}
-    return list(dict.fromkeys([a["s"] for a in alt_liste(data)] + [s_ for s_ in izle_listesi() if s_ in by]))
+    return list(dict.fromkeys([s_ for s_ in _SATILAN if s_ in by] + [a["s"] for a in alt_liste(data)] + [s_ for s_ in izle_listesi() if s_ in by]))
 
 
 def canli_skor(p, d1, bars, seviye):
@@ -1467,6 +1511,31 @@ def canli_yaz(hold, data):
                     "lot": h.get("lot") if h else None, "target": h.get("target") if h else None,
                     "alim": None if h else _guvenli(alim_gorus, sym, last, (cand or {}).get("stop"), (cand or {}).get("hedef"), base,
                                                        [b_ for b_ in bars if b_[0] >= bugun_ts], prev, k, cs_, data.get("piyasa"), hold)})
+    # 🔁 sattığın hisseler: kart işareti + yeniden alım koşulu oluşunca bildirim (gün içinde en fazla 2 kez, 30 dk arayla)
+    sat_by = {z["sym"]: z for z in hold.get("satilan", [])}
+    for x in out:
+        z = sat_by.get(x["sym"])
+        if not z or x["tutulan"]:
+            continue
+        x["satilan"] = {"fiyat": z["fiyat"], "tarih": z["tarih"], "fark": round((x["p"] / z["fiyat"] - 1) * 100, 2) if z["fiyat"] else None}
+        a_ = x.get("alim") or {}
+        dur = hold.setdefault("satilan_durum", {})
+        onceki = dur.get(x["sym"]) or {}
+        if seans and 10 * 60 + 15 <= mins <= 17 * 60 + 50 and a_.get("karar") == "al":
+            gun_say = onceki.get("say", 0) if onceki.get("gun") == today else 0
+            if onceki.get("karar") != "al" and gun_say < 2 and time.time() - onceki.get("t", 0) > 1800:
+                fark = x["satilan"]["fark"]
+                say(f"🔁 {x['sym']} — sattığın hisse için YENİDEN ALIM koşulları oluştu\n"
+                    f"Şimdi {x['p']:.2f} TL · sen {z['fiyat']:.2f}'den sattın ({'%' + format(fark, '+.1f') + ' ' + ('altında' if fark < 0 else 'üstünde') if fark is not None else ''})\n"
+                    + "\n".join("➕ " + w for w in a_.get("arti", [])) + ("\n" if a_.get("eksi") else "")
+                    + "\n".join("➖ " + w for w in a_.get("eksi", []))
+                    + (f"\n{a_['plan']}" if a_.get("plan") else "") + "\nSitede Canlı sekmesinde kartı var. Karar senin, yatırım tavsiyesi değil.")
+                onceki = {"karar": "al", "gun": today, "say": gun_say + 1, "t": time.time()}
+            else:
+                onceki = dict(onceki, karar="al")
+        elif a_.get("karar"):
+            onceki = dict(onceki, karar=a_["karar"])
+        dur[x["sym"]] = onceki
     firsat = []
     if seans and 10 * 60 + 15 <= mins <= 17 * 60 + 45:      # açılışın ilk 15 dk gürültüsünde ve kapanışa yakın öneri yok
         try:

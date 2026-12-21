@@ -1183,10 +1183,14 @@ function showCanli(){
   if (!v) { eskiTemizle(); $("karne").innerHTML = `<div class="wk" style="padding:14px">Henüz canlı veri yok. Seans açıldıktan sonra (10:00) alarm sistemi 5 dakikada bir buraya mum gönderecek. ${SV===null?"Yükleniyor…":""}</div>`; if (SV===null) pullServer().then(()=>{ if (tab==="canli" && SV && SV.canli) showCanli(); }); return; }
   CL_SIG = SV.canli.guncel;
   // elindeki hisseler önce; altında Alternatifler (gün içi canlı sıraya göre: güçlü olan önde)
-  const TUM = [...(v.hisseler||[]).filter(x=>x.tutulan), ...(v.hisseler||[]).filter(x=>!x.tutulan).sort((a,b)=>(b.canli_skor||0)-(a.canli_skor||0))];
+  const TUM = [...(v.hisseler||[]).filter(x=>x.tutulan), ...(v.hisseler||[]).filter(x=>!x.tutulan&&x.satilan), ...(v.hisseler||[]).filter(x=>!x.tutulan&&!x.satilan).sort((a,b)=>(b.canli_skor||0)-(a.canli_skor||0))];
   // ✔ seçim: tiklenen hisseler aşağıda bu sırayla gösterilir (elindeki hisse varsayılan olarak tikli); seçim tarayıcıda saklanır
   let SEC = null; try { SEC = JSON.parse(localStorage.getItem("bist_cl_sec") || "null"); } catch(_){}
   if (!Array.isArray(SEC)) SEC = TUM.filter(x=>x.tutulan).map(x=>x.sym);
+  // 🔁 yeni sattığın hisse bir kez otomatik tiklenir (tiki kaldırırsan geri gelmez)
+  { let SE = {}; try { SE = JSON.parse(localStorage.getItem("bist_cl_sat_ek")||"{}"); } catch(_){}
+    let d = false; TUM.filter(x=>x.satilan).forEach(x=>{ const k = x.sym+"@"+x.satilan.tarih; if (!SE[k]){ SE[k] = 1; d = true; if (!SEC.includes(x.sym)) SEC.push(x.sym); } });
+    if (d) try { localStorage.setItem("bist_cl_sat_ek", JSON.stringify(SE)); localStorage.setItem("bist_cl_sec", JSON.stringify(SEC)); } catch(_){} }
   // ✕ ile kaldırılan hisseler listeden gizlenir (📌 izleme listesindeyse oradan da çıkar); gizleme günlük: yarın yeniden önerilirse görünür
   let GIZ = {}; try { GIZ = JSON.parse(localStorage.getItem("bist_cl_gizli")||"{}"); } catch(_){}
   const bugun = todayTR();
@@ -1229,6 +1233,8 @@ function showCanli(){
           ${G.eksi.length?`<div style="margin-top:3px">${G.eksi.map(w=>`<div>➖ ${esc(w)}</div>`).join("")}</div>`:""}
           ${G.arti.length?`<div style="margin-top:3px">${G.arti.map(w=>`<div>➕ ${esc(w)}</div>`).join("")}</div>`:""}
           <div class="sub" style="font-size:11px;margin-top:4px">Anlık duruma bakan görüş; işaretler tek tek test edilmedi. Karar senin, stop her durumda geçerli.</div></div>`; })():""}
+      ${x.satilan?`<div style="margin-top:8px;padding:6px 10px;border-radius:10px;border:1px dashed #7c5cff;font-size:12.5px">🔁 <b>Sattığın hisse</b>: ${fmt(x.satilan.fiyat)}'den sattın (${esc(x.satilan.tarih.split("-").reverse().join("."))}) · şimdi ${fmt(x.p)} <b class="${(x.satilan.fark||0)<0?"down":"up"}">${pct(x.satilan.fark,1)}</b>. Yeniden alım koşulu oluşursa (🛒 Bugün alırdım) Telegram'a da yazarım.
+        <a href="#" class="sub" style="margin-left:6px" onclick="const v=prompt('Satış fiyatını düzelt (ör. 6,15):','${String(x.satilan.fiyat).replace(".",",")}');if(v){const f=parseFloat(v.replace(',','.'));if(f>0)location.href='https://t.me/BistIstanbulSinyal_bot?start=satfix_${esc(x.sym)}_'+Math.round(f*100);}return false;">satış fiyatını düzelt</a></div>`:""}
       ${x.alim?(()=>{ const G = x.alim, rk = G.karar==="alma"?"#ff4d6a":G.karar==="al"?"#19e68c":"#ffb547", ik = G.karar==="alma"?"🚫":G.karar==="al"?"🛒":"🤔";
         return `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;border:1px solid ${rk};background:${rk}12;font-size:12.5px">
           <b style="color:${rk}">${ik} Bugün alır mıydım? ${esc(G.metin)}</b>
