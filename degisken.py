@@ -14,7 +14,7 @@ import numpy as np
 KLASOR = "docs/degisken/gun"
 SAYISAL = ["d1", "d5", "d20", "rsi", "rsi5", "atrp", "hacim", "hr", "pos", "cik_risk", "mom", "momv", "dd", "tavanN", "tavanPct"]
 LISTE = {"buy": "⭐ Al (puan)", "al": "Al listesi", "trader": "Trader", "tut": "Tut listesi", "tir": "Yükselişe geçenler", "kalkis": "Dipten kalkış",
-         "yatay": "Dipte yatay", "dus": "Düşüşte", "dip": "Dip", "hf_pick": "Haftalık yükselebilecekler", "trade": "Gün içi trade", "liste": "📋 Benim listem"}
+         "yatay": "Dipte yatay", "dus": "Düşüşte", "dip": "Dip", "hf_pick": "Haftalık yükselebilecekler", "trade": "Gün içi trade", "liste": "📋 Benim listem", "netnet": "💎 Net-net (Graham)", "deger_iyi": "💎 Değer puanı ≥40"}
 
 
 def kayit():
@@ -25,9 +25,14 @@ def kayit():
         BL = {z["s"] for z in json.load(open("docs/benim_liste.json", encoding="utf-8"))["liste"]}
     except Exception:
         BL = set()
+    try:
+        TM = {z["s"]: z for z in json.load(open("docs/temel.json", encoding="utf-8"))["hisseler"]}
+    except Exception:
+        TM = {}
     rows = []
     for x in d["stocks"]:
-        x = dict(x, liste=x["s"] in BL)
+        t_ = TM.get(x["s"]) or {}
+        x = dict(x, liste=x["s"] in BL, netnet=bool(t_.get("netnet") is not None and t_["netnet"] <= 0.67), deger_iyi=(t_.get("deger_puan") or 0) >= 40)
         r = {"s": x["s"], "p": x.get("p")}
         for k in SAYISAL:
             v = x.get(k)
