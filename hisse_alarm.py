@@ -118,10 +118,25 @@ HIZLI_ACIK = False
 _HIZLI = {"t": 0, "q": {}}        # hızlı fiyat döngüsünün son verisi (aynı fiyatı TradingView'e iki kez sormamak için)
 
 
+_ISTENEN = {}     # sembol → son istenme zamanı: hızlı döngü bunları da çeker (TradingView'e TEK kapıdan, saniyede ~1 istek)
+
+
 def quotes(syms):
-    """Önce hızlı döngünün 1,5 sn'den taze verisi; kapsamıyorsa TradingView'e sorar."""
-    if syms and time.time() - _HIZLI["t"] <= 1.5 and all(s_ in _HIZLI["q"] for s_ in syms):
-        return {s_: dict(_HIZLI["q"][s_]) for s_ in syms}
+    """Hızlı döngü çalışıyorsa TradingView'e ayrıca SORMAZ: onun 5 sn'den taze verisini kullanır, eksik sembolleri
+    bir sonraki tura ekletir (çok sık istek kaynağın bizi yavaşlatmasına yol açıyordu). Hızlı döngü yoksa/durduysa doğrudan sorar."""
+    if not syms:
+        return {}
+    t_ = time.time()
+    for s_ in syms:
+        _ISTENEN[s_] = t_
+    if HIZLI_ACIK and t_ - (_HIZLI.get("nabiz") or 0) < 15:
+        if t_ - _HIZLI["t"] > 15:            # hızlı döngü ayakta ama veri alamıyor: üstüne bir istek daha bindirme
+            return {s_: dict(_HIZLI["q"][s_]) for s_ in syms if s_ in _HIZLI["q"]} if t_ - _HIZLI["t"] < 120 else {}
+        for _ in range(6):                   # eksik varsa bir sonraki turu bekle (≤3 sn)
+            if all(s_ in _HIZLI["q"] for s_ in syms):
+                break
+            time.sleep(0.5)
+        return {s_: dict(_HIZLI["q"][s_]) for s_ in syms if s_ in _HIZLI["q"]}
     return quotes_tv(syms)
 
 
@@ -139,6 +154,9 @@ def quotes_tv(syms, timeout=20, mod_guncelle=True):
             hdr["Cookie"] = f"sessionid={sess}"
         r = requests.post("https://scanner.tradingview.com/turkey/scan", timeout=timeout, headers=hdr, json={
             "symbols": {"tickers": ["BIST:" + s for s in syms]}, "columns": ["name", "close", "change", "high", "low", "open", "update_mode", "volume"]})
+        if r.status_code != 200:
+            _HIZLI["son_hata"] = f"HTTP {r.status_code}"
+            return {}
         out, modlar = {}, []
         for it in r.json().get("data", []):
             d = it["d"]
@@ -156,7 +174,8 @@ def quotes_tv(syms, timeout=20, mod_guncelle=True):
                              "o": float(d[5]) if len(d) > 5 and d[5] else None, "v": float(d[7]) if len(d) > 7 and d[7] else None}
         return out
     except Exception as e:
-        print("fiyat alınamadı:", repr(e))
+        _HIZLI["son_hata"] = type(e).__name__
+        print("fiyat alınamadı:", repr(e)[:200])
         return {}
 
 
@@ -1764,7 +1783,9 @@ def hizli_dongu(hold, data, dur):
             open_now = now().weekday() < 5 and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
             if open_now and not muzayede_evre()[0]:      # gecikme durumu da olsa yaz: kaynak düzelince kendiliğinden toparlanır
                 held_ = [h["sym"] for h in hold["hisseler"]]
-                syms = list(dict.fromkeys(held_ + alt_semboller(data) + robot_semboller() + ["XU100"]))
+                t_ = time.time()
+                ist_ = [k_ for k_, z_ in list(_ISTENEN.items()) if t_ - z_ < 90]
+                syms = list(dict.fromkeys(held_ + alt_semboller(data) + robot_semboller() + ["XU100"] + ist_))[:150]
                 q = quotes_tv(syms, timeout=8)
                 if q:
                     hata_n = 0
@@ -1781,7 +1802,7 @@ def hizli_dongu(hold, data, dur):
                     if secret and time.time() - son_kalp > 5:        # veri yok ama sistem ayakta: site nedenini göstersin
                         son_kalp = time.time()
                         sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "anlik",
-                                                   "p_veri": {"t": time.time(), "hata": f"fiyat kaynağı yanıt vermiyor ({hata_n}. deneme)", "son_ok": _HIZLI.get("t")}}, timeout=4)
+                                                   "p_veri": {"t": time.time(), "hata": f"fiyat kaynağı yanıt vermiyor ({hata_n}. deneme; {_HIZLI.get('son_hata') or 'boş yanıt'})", "son_ok": _HIZLI.get("t")}}, timeout=4)
                     dur.wait(min(10, 1.0 * hata_n))      # kaynak zorlanıyorsa üstüne gitme: giderek seyrekleş
         except Exception as e:
             print("hızlı döngü:", repr(e)[:150])
