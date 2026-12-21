@@ -1678,7 +1678,7 @@ def gece_karar(hold, data, out, mins, today):
 
 def gece_mesaj(R):
     tl = []
-    tl.append("🌙 KAPANIŞA 15 DK: YARIN İÇİN KARAR")
+    tl.append("🌙 KAPANIŞA 5 DK: YARIN İÇİN KARAR")
     for e in R["elde"]:
         ik = {"kal": "🟢 KAL", "cik": "🔴 ÇIK", "notr": "🟡 NÖTR"}[e["karar"]]
         tl.append(f"\n{ik} — {e['sym']} {e['oz']['p']:.2f} (bugün %{e['oz']['chg']:+.1f}): {e['metin']}")
@@ -1920,7 +1920,7 @@ def canli_yaz(hold, data):
     if seans and 17 * 60 + 40 <= mins <= 18 * 60 + 10 and time.time() - (_HIZLI.get("tum_t") or 0) < 120:
         try:
             gece_ = gece_karar(hold, data, out, mins, today)
-            if gece_ and mins >= 17 * 60 + 45 and hold.get("gece_haber") != today:
+            if gece_ and mins >= 17 * 60 + 55 and hold.get("gece_haber") != today:
                 hold["gece_haber"] = today
                 KIRLI[0] = True
                 say(gece_mesaj(gece_))
@@ -2005,7 +2005,7 @@ def canli_yaz(hold, data):
                     ik = {"kal": "🟢 YARINA KAL", "cik": "🔴 BUGÜN ÇIK", "notr": "🟡 NÖTR"}
                     ek = "\n\n🌙 Şu anki duruma göre yarın için:\n" + "\n".join(
                         f"{ik[e['karar']]} — {e['sym']}: {e['metin']}" + (" → kârı alıp bugünü kapatmak mantıklı" if e["karar"] != "kal" else " → kârı stopla koru, yarına taşı")
-                        for e in R["elde"]) + "\n(Kapanışa 15 dk kala son karar tekrar gelecek: gün içinde durum değişebilir.)"
+                        for e in R["elde"]) + "\n(17:55'te son karar tekrar gelecek: gün içinde durum değişebilir.)"
                     hold["hedef_gece"] = {"gun": today, "elde": [{k_: e[k_] for k_ in ("sym", "karar", "metin")} for e in R["elde"]]}
             except Exception as e:
                 print("hedef gece:", repr(e)[:120])
