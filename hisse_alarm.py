@@ -552,6 +552,7 @@ def run_command(text, hold, data, state, by):
             isaret_ekle(hold, sym, "al", fiyat, lot, saat)
             say(f"🟢 {sym} {saat}'te {fiyat:.2f}'den {lot} lot ALIŞ kaydedildi: {msg}. Grafikte işaretlendi.")
     elif cmd == "/gorus":
+        hold_ref[0] = hold
         A = hold.get("gorus_analiz")
         say(gorus_ozet_metin(A) if A else f"🧪 Henüz sonuç yok: {len(hold.get('gorus_log', []))} görüş kaydedildi; ilk sonuçlar ertesi gün akşamı (18:00 sonrası) hesaplanır.")
     elif cmd == "/gunhedef" and len(parts) >= 2:
@@ -1534,6 +1535,7 @@ KIRLI = [False]      # canli_yaz içinde hold değiştiyse (görüş kaydı, hed
 
 
 def gorus_analiz(hold):
+    hold_ref[0] = hold
     """🧪 Ajan görüşlerinin sonucu: görüş anındaki fiyattan o günün kapanışına, 1 ve 5 işlem günü sonrasına getiri.
     "Ben olsam çıkardım" doğruysa sonrasında fiyat DÜŞMELİ; "beklemeye değer"/"alırdım" doğruysa YÜKSELMELİ.
     Karşılaştırma: aynı türdeki TÜM görüşlerin ortalaması (kontrol)."""
@@ -1575,6 +1577,9 @@ def gorus_analiz(hold):
     return {"guncel": now().isoformat(timespec="minutes"), "kayit": len(L), "gruplar": out}
 
 
+hold_ref = [None]
+
+
 def gorus_ozet_metin(A):
     if not A:
         return ""
@@ -1603,6 +1608,9 @@ def gorus_ozet_metin(A):
         n_i = by.get(("alimyeri", "ideal"), {}).get("gun", {}).get("n") or 0
         if n_h:
             sat.append(f"  İdeal seviye gösterilen hisselerin %{n_i / n_h * 100:.0f}'inde geldi (gelmeyenlerde alım kaçtı).")
+    GT = [z for z in (hold_ref[0] or {}).get("gece_takip", []) if "acilis" in z and z["tip"] == "aday"] if hold_ref[0] else []
+    if GT:
+        sat.append(f"🌙 Gece adayları: {len(GT)} tahmin · artı açılan %{sum(z['acilis'] > 0 for z in GT) / len(GT) * 100:.0f} · ort. açılış %{sum(z['acilis'] for z in GT) / len(GT):+.2f} (beklenen %{sum(z['tahmin'] for z in GT) / len(GT):+.2f})")
     sat.append("Çıkardım dediklerinde sonrası EKSİ ise zarardan kaçırıyor; beklemeye değer/alırdım dediklerinde ARTI ise haklı. "
                "30+ kayıt olmadan sonuç şans olabilir.")
     return "\n".join(sat)
@@ -1972,6 +1980,37 @@ def canli_yaz(hold, data):
                     "alim_yeri": None if h else _guvenli(alim_yeri, last, [b_ for b_ in bars if b_[0] >= bugun_ts], base, (cand or {}).get("stop"), (cand or {}).get("hedef"), prev),
                     "alim": None if h else _guvenli(alim_gorus, sym, last, (cand or {}).get("stop"), (cand or {}).get("hedef"), base,
                                                        [b_ for b_ in bars if b_[0] >= bugun_ts], prev, k, cs_, data.get("piyasa"), hold)})
+    # 🌙✔ dünkü gece tahminleri tuttu mu? (10:02 sonrası, bir kez): açılış / dünkü kapanış
+    if seans and 10 * 60 + 2 <= mins <= 10 * 60 + 30 and hold.get("gece_kontrol") != today:
+        try:
+            q_ = _HIZLI.get("tum") or {}
+            gs_ = hold.get("gece_son") or {}
+            if gs_.get("gun") and gs_["gun"] < today and not any(z["gun"] == gs_["gun"] for z in hold.get("gece_takip", [])):
+                for a_ in gs_.get("aday", []):          # bildirim kaydı yoksa (ilk gün) son paneldeki adaylar
+                    hold.setdefault("gece_takip", []).append({"gun": gs_["gun"], "sym": a_["sym"], "tip": "aday", "p": round(a_["p"], 4), "tahmin": a_["gece"]["ort"], "yuk": a_["gece"]["yuk"]})
+            bek = [z for z in hold.get("gece_takip", []) if z["gun"] < today and "acilis" not in z]
+            if bek and q_:
+                for z in bek:
+                    g_ = q_.get(z["sym"]) or {}
+                    if g_.get("o") and g_.get("c") and g_.get("chg") is not None:
+                        onc = g_["c"] / (1 + g_["chg"] / 100)
+                        z["acilis"] = round((g_["o"] / onc - 1) * 100, 2)
+                        z["kap_fark"] = round((onc / z["p"] - 1) * 100, 2)      # 17:55 fiyatı ile gerçek kapanış farkı
+                dun = [z for z in bek if "acilis" in z]
+                if dun:
+                    hold["gece_kontrol"] = today
+                    KIRLI[0] = True
+                    ad_ = [z for z in dun if z["tip"] == "aday"]
+                    tut_ = sum(z["acilis"] > 0 for z in ad_)
+                    tum_ = [z for z in hold["gece_takip"] if z["tip"] == "aday" and "acilis" in z]
+                    oran = sum(z["acilis"] > 0 for z in tum_) / len(tum_) * 100 if tum_ else 0
+                    say("🌙✔ DÜNKÜ GECE TAHMİNLERİ — AÇILIŞ\n"
+                        + "\n".join(f"{'✅' if z['acilis'] > 0 else '❌'} {z['sym']}: açılış %{z['acilis']:+.2f} (beklenen %{z['tahmin']:+.2f})"
+                                     + ("" if z["tip"] == "aday" else f" · elindeki, karar {z['tip'].upper()}") for z in dun)
+                        + (f"\nBugün: {tut_}/{len(ad_)} aday artı açıldı · şimdiye kadar {len(tum_)} adayda %{oran:.0f}" if ad_ else "")
+                        + "\n(Test beklentisi: bu adaylarda ~%53–59 artı açılış; tek gün şans, haftalar sonra anlamlı.)")
+        except Exception as e:
+            print("gece kontrol:", repr(e)[:150])
     # 🌅 sabah açılış tepkisi: dün akşam gece kararı verilen elindeki hisseler için "açılışta sat mı, tut mu?" (10:01–10:15, bir kez)
     if seans and 10 * 60 + 1 <= mins <= 10 * 60 + 15 and hold.get("sabah_haber") != today:
         try:
@@ -2004,6 +2043,12 @@ def canli_yaz(hold, data):
             if gece_ and mins >= 17 * 60 + 55 and hold.get("gece_haber") != today:
                 hold["gece_haber"] = today
                 KIRLI[0] = True
+                GT = hold.setdefault("gece_takip", [])
+                for a_ in gece_["aday"]:
+                    GT.append({"gun": today, "sym": a_["sym"], "tip": "aday", "p": round(a_["p"], 4), "tahmin": a_["gece"]["ort"], "yuk": a_["gece"]["yuk"]})
+                for e_ in gece_["elde"]:
+                    GT.append({"gun": today, "sym": e_["sym"], "tip": e_["karar"], "p": round(e_["oz"]["p"], 4), "tahmin": e_["gece"]["ort"], "yuk": e_["gece"]["yuk"]})
+                hold["gece_takip"] = GT[-600:]
                 say(gece_mesaj(gece_))
             if gece_:
                 hold["gece_son"] = dict(gece_, gun=today)
