@@ -1597,10 +1597,10 @@ def gorus_ozet_metin(A):
           ("alim", "al"): "🛒 'Bugün alırdım'", ("alim", "alma"): "🚫 'Bugün almazdım'", ("alim", "kararsiz"): "🤔 'Az lotla/beklerdim'",
           ("dip", "al"): "🎣 'Dipten dönüyor' (sattıkların)", ("dip_genel", "al"): "🎣 'Sert düşüşten dönüyor' (tüm hisseler)",
           ("zirve", "sat"): "🔺 'Zirveden dönüyor' (elindeki)", ("kalkis", "al"): "🚀 'Tabandan güçlü kalkış'",
-          ("devre", "al"): "🟢⚡ 'Devre sonrası yukarı eşleşti'"}
+          ("devre", "al"): "🟢⚡ 'Devre sonrası yukarı eşleşti'", ("sr", "kirilim"): "🧱🚀 'Direnci kırıyor'", ("sr", "destek"): "🧱🎯 'Desteğe çekildi'"}
     by = {(g["tur"], g["karar"]): g for g in A["gruplar"]}
     sat = [f"🧪 AJAN GÖRÜŞLERİ KARNESİ ({A['kayit']} görüş kaydı)"]
-    for tur in ("tut", "alim", "dip", "dip_genel", "zirve", "kalkis", "devre"):
+    for tur in ("tut", "alim", "dip", "dip_genel", "zirve", "kalkis", "devre", "sr"):
         kon = by.get((tur, "_tum"))
         for k_, isim in ad.items():
             if k_[0] != tur or k_ not in by:
@@ -2680,6 +2680,56 @@ def genel_devre(hold, q_all):
     _HIZLI["devre"] = [{"sym": k, **{kk: v for kk, v in A.items() if kk != "yuk_haber"}} for k, A in _DVA.items()]
 
 
+_SR_HABER = {"gun": "", "k": set(), "saat": []}
+
+
+def sr_kontrol(hold, data, q_all):
+    """🧱 Tüm likit hisselerde çok kez test edilmiş DİRENCİN kırılması (fiyat direncin ≥ %0,5 üstünde, en fazla %4) ve çok kez test
+    edilmiş DESTEĞE yukarıdan çekilme. Hisse başına günde bir kez, toplam saatte en fazla 8 bildirim. sr_test (177 hisse, 3 yıl):
+    direnç kapanışla kırılınca sonraki 3 gün piyasadan ort. %0,6 iyi (t 7,6) ama kırılımların ~%43'ü sahte; destekte tutunma zayıf etki."""
+    t_, gun_ = time.time(), str(now().date())
+    H = _SR_HABER
+    if H["gun"] != gun_:
+        H.update({"gun": gun_, "k": set(), "saat": []})
+    dk_ = now().hour * 60 + now().minute
+    if not (10 * 60 + 15 <= dk_ <= 17 * 60 + 50):
+        return
+    elde = {h_["sym"] for h_ in hold.get("hisseler", [])}
+    for x in data.get("stocks", []):
+        sym = x["s"]
+        g = q_all.get(sym)
+        sr = x.get("sr") or {}
+        if not g or not g.get("c") or (x.get("hacim") or 0) < 10 or not isinstance(sr, dict):
+            continue
+        p, c0 = g["c"], x.get("p")
+        H["saat"] = [z for z in H["saat"] if t_ - z < 3600]
+        R, S = sr.get("R"), sr.get("S")
+        tip = None
+        if R and R.get("g", 0) >= 2 and c0 and c0 < R["f"] and R["f"] * 1.005 <= p <= R["f"] * 1.04 and (sym, "R") not in H["k"]:
+            tip, lev = "R", R
+        elif S and S.get("g", 0) >= 2 and c0 and c0 > S["f"] * 1.02 and S["f"] <= p <= S["f"] * 1.01 and (sym, "S") not in H["k"] and (g.get("chg") or 0) > -6:
+            tip, lev = "S", S
+        if not tip or (len(H["saat"]) >= 8 and sym not in elde):
+            continue
+        H["k"].add((sym, tip)); H["saat"].append(t_)
+        ust = [z["f"] for z in (sr.get("kisa") or []) if isinstance(z, dict) and z.get("f", 0) > p * 1.01] + ([sr["R2"]["f"]] if sr.get("R2") and sr["R2"]["f"] > p else [])
+        alt = [z["f"] for z in (sr.get("kisa") or []) if isinstance(z, dict) and 0 < z.get("f", 0) < p * 0.99] + ([sr["S2"]["f"]] if sr.get("S2") and sr["S2"]["f"] < p else [])
+        if tip == "R":
+            hedef = min(ust) if ust else None
+            say(f"🧱🚀 {sym} DİRENCİ KIRIYOR: {p:.2f} TL (gün %{(g.get('chg') or 0):+.1f}) · direnç {R['f']:.2f} ({R['g']} kez test edildi)\n"
+                f"Teyit: KAPANIŞ {R['f']:.2f} üstünde olmalı (kırılımların ~%43'ü sahte çıkıyor)\n"
+                f"Plan: stop {R['f'] * 0.98:.2f} (direncin %2 altı)" + (f" · ilk hedef {hedef:.2f} (%{(hedef / p - 1) * 100:+.1f})" if hedef else "")
+                + "\nTest (3 yıl): kapanışla kırılınca sonraki 3 gün piyasadan ort. %0,6 iyi. Karar senin.")
+        else:
+            hedef = R["f"] if R and R["f"] > p else (min(ust) if ust else None)
+            say(f"🧱🎯 {sym} DESTEĞE ÇEKİLDİ: {p:.2f} TL · destek {S['f']:.2f} ({S['g']} kez test edildi)\n"
+                f"Plan: alım bölgesi {S['f']:.2f}–{S['f'] * 1.01:.2f} · stop {S['f'] * 0.97:.2f} (desteğin %3 altı; altında kapanış ÇIK sinyali)"
+                + (f" · hedef {hedef:.2f} (%{(hedef / p - 1) * 100:+.1f})" if hedef else "")
+                + "\nTest (3 yıl): destekte tutunma etkisi zayıf (+%0,2); kırılırsa sonraki 3 gün ort. −%0,6. Karar senin.")
+        hold.setdefault("gorus_log", []).append({"t": int(t_), "gun": gun_, "sym": sym, "tur": "sr", "karar": "kirilim" if tip == "R" else "destek", "p": round(p, 4)})
+        KIRLI[0] = True
+
+
 def bant_dongu(data, dur, hold=None):
     """Ayrı iş parçacığı: kayan bant + yükselen/düşen için TÜM hisseler, 30 sn'de bir AYRI istekle (sık büyük istek kaynağı yavaşlatıyor).
     Büyük istek yavaşlar ya da reddedilirse elindeki hissenin hızlı fiyatını asla bekletmez; hata olursa seyrekleşir."""
@@ -2700,6 +2750,10 @@ def bant_dongu(data, dur, hold=None):
                     _HIZLI["g"] = [sum(c > 0 for c in ch_), sum(c < 0 for c in ch_), sum(c >= tv_ for c in ch_), sum(c <= -tv_ for c in ch_), len(ch_)]
                     bekle = 20
                     if hold is not None:
+                        try:
+                            sr_kontrol(hold, data, q_all)
+                        except Exception as e:
+                            print("sr kontrol:", repr(e)[:120])
                         try:
                             genel_devre(hold, q_all)
                         except Exception as e:

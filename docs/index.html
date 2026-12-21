@@ -1211,7 +1211,7 @@ function tutarlilikPanel(){
   el.style.display = tab === "canli" ? "block" : "none";
   const ad = {"tut:bekle":"🟢 Tutardım/beklemeye değer","tut:cik":"🔴 Ben olsam çıkardım","tut:kararsiz":"🟡 Dikkatli tut","alim:al":"🛒 Bugün alırdım","alim:alma":"🚫 Bugün almazdım",
     "alim:kararsiz":"🤔 Az lotla","dip:al":"🎣 Dipten dönüyor (sattıkların)","dip_genel:al":"🎣 Sert düşüşten dönüyor","zirve:sat":"🔺 Zirveden dönüyor","kalkis:al":"🚀 Tabandan kalkış",
-    "alimyeri:hemen":"⚡ Alım yeri: hemen","alimyeri:ideal":"✅ Alım yeri: ideal","alimyeri:derin":"🔽 Alım yeri: derin"};
+    "alimyeri:hemen":"⚡ Alım yeri: hemen","sr:kirilim":"🧱🚀 Direnci kırıyor","sr:destek":"🧱🎯 Desteğe çekildi","devre:al":"🟢⚡ Devre sonrası yukarı eşleşti","alimyeri:alarm":"🎯 İdeal alım yeri alarmı","alimyeri:ideal":"✅ Alım yeri: ideal","alimyeri:derin":"🔽 Alım yeri: derin"};
   const satis = k => /:(cik|sat|alma)$/.test(k);
   const satirlar = A ? (A.gruplar||[]).filter(g=>g.karar!=="_tum" && ad[g.tur+":"+g.karar] && g.g1 && g.g1.n).map(g=>{ const k = g.tur+":"+g.karar;
     const isabet = satis(k) ? 100 - g.g1.yukari : g.g1.yukari, renk = isabet>=75?"#19e68c":isabet>=55?"#ffb547":"#ff4d6a";
