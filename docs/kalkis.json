@@ -1,0 +1,101 @@
+{
+ "aciklama": "Olay: gün içinde dünkü kapanışa göre ≤ −DERIN% görülmüş, sonra fiyat o dipten ≥ +KALK% (≤ 30 dk içinde) toparlamış ve bu sırada",
+ "sonuc": {
+  "d4_k1.5_h0": {
+   "n": 6243,
+   "notr_%": 53.1,
+   "stop_%": 45.4,
+   "kapanis_ort": -0.03,
+   "kapanis_artı_%": 42.9,
+   "t": -0.64
+  },
+  "d4_k1.5_h2": {
+   "n": 4552,
+   "notr_%": 54.6,
+   "stop_%": 40.4,
+   "kapanis_ort": -0.05,
+   "kapanis_artı_%": 42.4,
+   "t": -0.72
+  },
+  "d4_k2.5_h0": {
+   "n": 4042,
+   "notr_%": 63.1,
+   "stop_%": 36.6,
+   "kapanis_ort": -0.17,
+   "kapanis_artı_%": 43.0,
+   "t": -2.32
+  },
+  "d4_k2.5_h2": {
+   "n": 3037,
+   "notr_%": 64.6,
+   "stop_%": 33.4,
+   "kapanis_ort": -0.21,
+   "kapanis_artı_%": 41.8,
+   "t": -2.42
+  },
+  "d6_k1.5_h0": {
+   "n": 3123,
+   "notr_%": 41.1,
+   "stop_%": 43.1,
+   "kapanis_ort": 0.43,
+   "kapanis_artı_%": 47.4,
+   "t": 5.02
+  },
+  "d6_k1.5_h2": {
+   "n": 2236,
+   "notr_%": 43.6,
+   "stop_%": 38.2,
+   "kapanis_ort": 0.35,
+   "kapanis_artı_%": 45.8,
+   "t": 3.34
+  },
+  "d6_k2.5_h0": {
+   "n": 2236,
+   "notr_%": 48.8,
+   "stop_%": 34.5,
+   "kapanis_ort": 0.27,
+   "kapanis_artı_%": 46.9,
+   "t": 2.47
+  },
+  "d6_k2.5_h2": {
+   "n": 1634,
+   "notr_%": 50.9,
+   "stop_%": 32.7,
+   "kapanis_ort": 0.12,
+   "kapanis_artı_%": 44.2,
+   "t": 0.93
+  },
+  "d8_k1.5_h0": {
+   "n": 1682,
+   "notr_%": 35.1,
+   "stop_%": 40.1,
+   "kapanis_ort": 0.54,
+   "kapanis_artı_%": 45.1,
+   "t": 4.23
+  },
+  "d8_k1.5_h2": {
+   "n": 1247,
+   "notr_%": 38.0,
+   "stop_%": 34.3,
+   "kapanis_ort": 0.44,
+   "kapanis_artı_%": 44.3,
+   "t": 2.84
+  },
+  "d8_k2.5_h0": {
+   "n": 1286,
+   "notr_%": 41.8,
+   "stop_%": 33.6,
+   "kapanis_ort": 0.34,
+   "kapanis_artı_%": 45.3,
+   "t": 2.18
+  },
+  "d8_k2.5_h2": {
+   "n": 963,
+   "notr_%": 44.4,
+   "stop_%": 30.1,
+   "kapanis_ort": 0.2,
+   "kapanis_artı_%": 43.5,
+   "t": 1.09
+  }
+ }
+}
