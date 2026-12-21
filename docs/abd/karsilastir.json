@@ -1,0 +1,115 @@
+{
+ "aciklama": "Sonuçlar hem TL hem dolar cinsinden (USD/TRY ile çevrilir): Türk yatırımcı için asıl soru \"TL olarak hangisi daha çok kazandırdı\".",
+ "kur_bas": 35.23,
+ "kur_son": 51.44,
+ "piyasalar": {
+  "abd": {
+   "bas": "2024-12-23",
+   "son": "2026-12-21",
+   "ajanlar": {
+    "bizim": {
+     "ad": "🇹🇷 Bizim kurallar",
+     "getiri_tl_%": 98.4,
+     "getiri_usd_%": 35.5,
+     "en_kotu_dusus_%": -40.1,
+     "islem": 187,
+     "kazanan_%": 35.3
+    },
+    "momentum": {
+     "ad": "🚀 Momentum",
+     "getiri_tl_%": 173.8,
+     "getiri_usd_%": 87.0,
+     "en_kotu_dusus_%": -46.5,
+     "islem": 74,
+     "kazanan_%": 35.1
+    },
+    "trend": {
+     "ad": "📈 Trend takip",
+     "getiri_tl_%": 150.7,
+     "getiri_usd_%": 71.2,
+     "en_kotu_dusus_%": -23.2,
+     "islem": 179,
+     "kazanan_%": 36.9
+    },
+    "rsi2": {
+     "ad": "🎣 RSI-2 dip",
+     "getiri_tl_%": 4.3,
+     "getiri_usd_%": -28.7,
+     "en_kotu_dusus_%": -35.4,
+     "islem": 1200,
+     "kazanan_%": 57.2
+    },
+    "gece": {
+     "ad": "🌙 Gece",
+     "getiri_tl_%": 14.0,
+     "getiri_usd_%": -22.2,
+     "en_kotu_dusus_%": -28.0,
+     "islem": 1051,
+     "kazanan_%": 38.2
+    },
+    "spy": {
+     "ad": "📊 S&P 500 al-tut",
+     "getiri_tl_%": 83.6,
+     "getiri_usd_%": 25.4,
+     "en_kotu_dusus_%": -18.7,
+     "islem": 0,
+     "kazanan_%": null
+    }
+   }
+  },
+  "bist": {
+   "bas": "2024-12-27",
+   "son": "2026-12-21",
+   "ajanlar": {
+    "bizim": {
+     "ad": "🇹🇷 Bizim kurallar",
+     "getiri_tl_%": 0.0,
+     "getiri_usd_%": -31.5,
+     "en_kotu_dusus_%": 0,
+     "islem": 0,
+     "kazanan_%": null
+    },
+    "momentum": {
+     "ad": "🚀 Momentum",
+     "getiri_tl_%": 0.0,
+     "getiri_usd_%": -31.5,
+     "en_kotu_dusus_%": 0,
+     "islem": 0,
+     "kazanan_%": null
+    },
+    "trend": {
+     "ad": "📈 Trend takip",
+     "getiri_tl_%": 0.0,
+     "getiri_usd_%": -31.5,
+     "en_kotu_dusus_%": 0,
+     "islem": 0,
+     "kazanan_%": null
+    },
+    "rsi2": {
+     "ad": "🎣 RSI-2 dip",
+     "getiri_tl_%": 0.0,
+     "getiri_usd_%": -31.5,
+     "en_kotu_dusus_%": 0,
+     "islem": 0,
+     "kazanan_%": null
+    },
+    "gece": {
+     "ad": "🌙 Gece",
+     "getiri_tl_%": 0.0,
+     "getiri_usd_%": -31.5,
+     "en_kotu_dusus_%": 0,
+     "islem": 0,
+     "kazanan_%": null
+    },
+    "spy": {
+     "ad": "📊 BIST 100 al-tut",
+     "getiri_tl_%": 9.5,
+     "getiri_usd_%": -25.0,
+     "en_kotu_dusus_%": -27.6,
+     "islem": 0,
+     "kazanan_%": null
+    }
+   }
+  }
+ }
+}
