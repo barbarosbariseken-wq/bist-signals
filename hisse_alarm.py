@@ -14,6 +14,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -113,7 +114,18 @@ def say(text, buttons=None):
     tg("sendMessage", **p)
 
 
+HIZLI_ACIK = False
+_HIZLI = {"t": 0, "q": {}}        # hızlı fiyat döngüsünün son verisi (aynı fiyatı TradingView'e iki kez sormamak için)
+
+
 def quotes(syms):
+    """Önce hızlı döngünün 1,5 sn'den taze verisi; kapsamıyorsa TradingView'e sorar."""
+    if syms and time.time() - _HIZLI["t"] <= 1.5 and all(s_ in _HIZLI["q"] for s_ in syms):
+        return {s_: dict(_HIZLI["q"][s_]) for s_ in syms}
+    return quotes_tv(syms)
+
+
+def quotes_tv(syms):
     """TradingView'dan son fiyatlar (BIST için ~15 dk gecikmeli): {sym: {c, chg, h, l}}"""
     global DELAY_MIN, VERI_MODU
     if not syms:
@@ -539,8 +551,8 @@ def check_alerts(hold, data, state):
     today = str(now().date())
     open_now = now().weekday() < 5 and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
     EVRE, ASAMA = muzayede_evre()
-    if open_now and DELAY_MIN == 0 and not EVRE:
-        canli_mum(q)              # tek fiyat seanslarında teorik eşleşme fiyatı mum sayılmaz
+    if open_now and DELAY_MIN == 0 and not EVRE and not HIZLI_ACIK:
+        canli_mum(q)              # tek fiyat seanslarında teorik eşleşme fiyatı mum sayılmaz (hızlı döngü açıksa mumları o kurar)
     changed = False
     # ⚠️ gerçek zamanlı veri koptuysa (oturum çerezi süresi doldu ya da abonelik bitti) günde bir kez haber ver:
     # aksi halde sistem sessizce 15 dk gecikmeli çalışır ve hızlı stop/devre kesici uyarıları geç kalır
@@ -1524,6 +1536,35 @@ def hafiza_oku():
     return None
 
 
+HIZLI_SN = 1.0            # ⚡ anlık fiyat: saniyede bir
+
+
+def hizli_dongu(hold, data, dur):
+    """Ayrı iş parçacığı: saniyede bir TradingView'den fiyat alır, 5 dk mumları/fiyat izini besler ve Supabase'e küçük
+    'anlik' kaydını yazar (site saniyede bir okur). Ağır hesaplar (karar, grafik verisi) ana döngüde kalır, fiyatı geciktirmez."""
+    secret = hmac.new(KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest() if KEY else None
+    while not dur.is_set():
+        t0 = time.time()
+        try:
+            open_now = now().weekday() < 5 and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
+            if open_now and DELAY_MIN == 0 and not muzayede_evre()[0]:
+                held_ = [h["sym"] for h in hold["hisseler"]]
+                syms = list(dict.fromkeys(held_ + alt_semboller(data) + robot_semboller() + ["XU100"]))
+                q = quotes_tv(syms)
+                if q:
+                    _HIZLI["t"], _HIZLI["q"] = time.time(), q
+                    canli_mum({k_: v_ for k_, v_ in q.items() if k_ != "XU100"})
+                    for k_, v_ in q.items():
+                        SON_FIYAT[k_] = [v_.get("c"), v_.get("chg")]
+                    if secret:
+                        sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "anlik",
+                                                   "p_veri": {"t": time.time(), "f": {k_: [v_.get("c"), v_.get("chg"), v_.get("v")] for k_, v_ in q.items()}}})
+        except Exception as e:
+            print("hızlı döngü:", repr(e)[:150])
+            dur.wait(5)
+        dur.wait(max(0.1, HIZLI_SN - (time.time() - t0)))
+
+
 def kod_guncel_mi():
     """main dalında .py dosyaları değiştiyse True (izleme kendini yeni kodla yeniden başlatır, hafıza korunur)."""
     try:
@@ -1547,6 +1588,10 @@ def izle(hold, data, state):
     while not seans_mi() and seans_mi(pay=90):        # erken başladıysa 09:38'i bekle: GitHub zamanlanmış işleri bazen hiç başlatmıyor,
                                                        # bu yüzden 08:17 / 09:17 saatlik işler de bekleyip seansa girer
         time.sleep(15)
+    dur = threading.Event()
+    threading.Thread(target=hizli_dongu, args=(hold, data, dur), daemon=True).start()
+    global HIZLI_ACIK
+    HIZLI_ACIK = True
     tur_bas, son_komut = time.time(), 0
     while seans_mi() and time.time() - bas < 5.5 * 3600:
         time.sleep(max(0.2, IZLE_SN - (time.time() - tur_bas)))     # tur 2 sn'de bir başlar (işin süresi düşülür)
@@ -1563,7 +1608,7 @@ def izle(hold, data, state):
             continue
         kirli = kirli or c1 or c2
         try:
-            if time.time() - son_canli >= IZLE_SN - 1:      # site 5 sn'de bir okuyor; sunucu her turda yazar
+            if time.time() - son_canli >= 3:                # büyük canlı kayıt (grafik, karar) 3 sn'de bir; anlık fiyat hızlı döngüde
                 canli_yaz(hold, data)
                 son_canli = time.time()
             if c1 or time.time() - son_site >= 300:
