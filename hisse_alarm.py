@@ -2606,6 +2606,13 @@ def genel_devre(hold, q_all):
                     hold.setdefault("gorus_log", []).append({"t": int(t_), "gun": str(now().date()), "sym": sym, "tur": "devre", "karar": "al", "p": round(g["c"], 4)})
                     KIRLI[0] = True
                 continue
+            W = _WS.get(sym) or {}
+            bid, ask = W.get("bid"), W.get("ask")
+            if bid and time.time() - W.get("t", 0) < 120 and bid > A["p0"] * 1.003 and not A.get("yuk_haber"):
+                A["yuk_haber"] = True                      # canlı bağlantı: en iyi alış teklifi durma fiyatının üstünde
+                say(f"📈⚡ {sym} devre kesicide ALICILAR YUKARIDA: en iyi alış teklifi {bid:.2f}" + (f" / satış {ask:.2f}" if ask else "")
+                    + f" (durma fiyatı {A['p0']:.2f}, %+{(bid / A['p0'] - 1) * 100:.1f})\n"
+                    "Emir toplamada alıcılar durma fiyatının üstünden teklif veriyor → eşleşme yukarıda gelebilir. Eşleşince ayrıca yazacağım.")
             if g["c"] > A["p0"] * 1.003 and not A.get("yuk_haber"):     # durma sırasında fiyat yukarı (teorik eşleşme yükseliyor)
                 A["yuk_haber"] = True
                 say(f"📈⚡ {sym} devre kesicide TEORİK EŞLEŞME YÜKSELİYOR: {g['c']:.2f} (durma fiyatı {A['p0']:.2f}, %+{(g['c'] / A['p0'] - 1) * 100:.1f})\n"
@@ -2714,10 +2721,73 @@ def hizli_dongu(hold, data, dur):
         dur.wait(max(0.1, HIZLI_SN - (time.time() - t0)))
 
 
+_WS = {}          # TradingView canlı bağlantıdan: sembol → {lp, bid, ask, bid_size, ask_size, t}
+
+
+def ws_dongu(hold, data, dur):
+    """📡 TradingView canlı bağlantı (websocket): en iyi alış/satış (bid/ask) ve son fiyat. Tarayıcı (scanner) bid/ask vermiyor;
+    durma/emir toplama sırasında alıcıların durma fiyatının üstünde teklif verip vermediği buradan anlaşılır.
+    İzlenen: elindekiler + alternatifler + şu an devre kesicide olanlar. Kopunca kendiliğinden yeniden bağlanır. Veri sadece sahibe."""
+    import random, string
+    try:
+        import websocket
+    except Exception:
+        print("websocket-client yok: canlı bağlantı kapalı"); return
+    bekle = 5
+    while not dur.is_set():
+        try:
+            sess = os.environ.get("TV_SESSION", "").strip()
+            tok = "unauthorized_user_token"
+            if sess:
+                h = requests.get("https://www.tradingview.com/chart/", timeout=20,
+                                 headers={"Cookie": f"sessionid={sess}", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"}).text
+                m = re.search(r'"auth_token"\s*:\s*"([^"]+)"', h)
+                tok = m.group(1) if m else tok
+            ws = websocket.create_connection("wss://data.tradingview.com/socket.io/websocket", header=["Origin: https://www.tradingview.com"], timeout=5)
+            pk = lambda m_, p_: (lambda j: f"~m~{len(j)}~m~{j}")(json.dumps({"m": m_, "p": p_}, separators=(",", ":")))
+            qs = "qs_" + "".join(random.choice(string.ascii_lowercase) for _ in range(12))
+            ws.send(pk("set_auth_token", [tok])); ws.send(pk("quote_create_session", [qs]))
+            ws.send(pk("quote_set_fields", [qs, "lp", "bid", "ask", "bid_size", "ask_size", "volume", "current_session"]))
+            abone, son_kontrol = set(), 0
+            bekle = 5
+            while not dur.is_set():
+                if time.time() - son_kontrol > 5:
+                    son_kontrol = time.time()
+                    ist = {h_["sym"] for h_ in hold.get("hisseler", [])} | set(_DVA) | set(alt_semboller(data)[:10]) | set(_SATILAN)
+                    yeni = [s_ for s_ in ist if s_ not in abone]
+                    if yeni:
+                        ws.send(pk("quote_add_symbols", [qs] + ["BIST:" + s_ for s_ in yeni]))
+                        abone |= set(yeni)
+                try:
+                    ham = ws.recv()
+                except websocket.WebSocketTimeoutException:
+                    continue
+                for par in re.split(r"~m~\d+~m~", ham):
+                    if not par:
+                        continue
+                    if par.startswith("~h~"):
+                        ws.send(f"~m~{len(par)}~m~{par}"); continue
+                    try:
+                        j = json.loads(par)
+                    except Exception:
+                        continue
+                    if j.get("m") == "qsd":
+                        d = j["p"][1]
+                        s_ = (d.get("n") or "").replace("BIST:", "")
+                        z = _WS.setdefault(s_, {})
+                        z.update({k: v for k, v in d.get("v", {}).items() if k in ("lp", "bid", "ask", "bid_size", "ask_size", "volume", "current_session")})
+                        z["t"] = time.time()
+        except Exception as e:
+            print("canlı bağlantı:", type(e).__name__, str(e)[:80])
+            dur.wait(bekle)
+            bekle = min(120, bekle * 2)
+
+
 def hizli_baslat(hold, data):
     dur = threading.Event()
     threading.Thread(target=hizli_dongu, args=(hold, data, dur), daemon=True).start()
     threading.Thread(target=bant_dongu, args=(data, dur, hold), daemon=True).start()
+    threading.Thread(target=ws_dongu, args=(hold, data, dur), daemon=True).start()
     _HIZLI["nabiz"] = time.time()
     return dur
 
