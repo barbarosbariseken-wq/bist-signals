@@ -1220,8 +1220,11 @@ function showCanli(){
         cs = ch.addBaselineSeries({baseValue:{type:"price", price:ref}, lineWidth:2,
           topLineColor:"#19e68c", topFillColor1:"rgba(25,230,140,.28)", topFillColor2:"rgba(25,230,140,.02)",
           bottomLineColor:"#ff4d6a", bottomFillColor1:"rgba(255,77,106,.02)", bottomFillColor2:"rgba(255,77,106,.28)", priceLineVisible:true});
-        let veri = x.bars.map(r=>({time:T(r), value:r[4]}));
-        if (tik.length >= 2){ const t0 = tik[0].time; veri = veri.filter(v=>v.time < t0 - 300).concat(tik); }
+        // çizgi: her 5 dk mumun kapanışı mumun bittiği ana konur; 10:00 noktası = açılış fiyatı (09:55'teki teorik eşleşme ile belirlenen fiyat)
+        let veri = x.bars.map(r=>({time:T(r)+300, value:r[4]}));
+        if (tik.length >= 2){ const t0 = tik[0].time; veri = veri.filter(v=>v.time < t0).concat(tik.filter(z=>z.time > seansBas)); }
+        const acilisF = x.acilis || (x.bars[0] && T(x.bars[0]) === seansBas ? x.bars[0][1] : null);
+        if (acilisF) veri = [{time:seansBas, value:acilisF}, ...veri.filter(v=>v.time > seansBas)];
         veri = sirala(veri);
         cs.setData(sirala(veri.concat(bosluk(veri[0].time, veri[veri.length-1].time))));
       } else {

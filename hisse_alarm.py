@@ -38,6 +38,7 @@ CONFIRM_MIN = 10        # gün içi ÇIK: koşul 10 dk sürerse (dökme/iğneye 
 IZLE_SN = 2             # sürekli izlemede kontrol aralığı (saniye): fiyat 2 sn'de bir
 IZ = {}                 # hızlı düşüş takibi için son fiyatlar (sadece bellekte): {sym: [(t, fiyat), ...]}
 MZ = {}                 # 🌅🌇 açılış/kapanış seansı teorik eşleşme takibi: {sym: {"evre", "tef", "ref", "stop", "taraf", "t0"}}
+ACILIS = {}             # bugünün resmi açılış fiyatı (09:55 eşleşmesi): {sym: (gün, fiyat)}
 ALT_N = 6               # Alternatifler'den canlı izlenecek hisse sayısı
 XU_SON = None           # son BIST 100 fiyatı (ajan görüşü için)
 LIVE_TIK = {}           # çizgi grafik için gerçek zamanlı fiyat izi: {sym: [[t, fiyat], ...]} (fiyat değişince ya da 30 sn'de bir)
@@ -1066,6 +1067,8 @@ def canli_mum(q):
     b = int(time.time() // 300 * 300)
     for sym, g in q.items():
         d = LIVE_BARS.setdefault(sym, {})
+        if g.get("o"):
+            ACILIS[sym] = (str(now().date()), g["o"])     # 09:55 teorik eşleşmeyle belirlenen açılış fiyatı
         cum = g.get("v") or 0                       # günün toplam hacmi (TradingView): mum hacmi = farkı
         vb = LIVE_VOL.setdefault(sym, {})
         if b not in vb:
@@ -1259,7 +1262,7 @@ def canli_yaz(hold, data):
         cs_ = None if h else canli_skor(last, s_["d1"], bars, k["seviye"])
         out.append({"sym": sym, "tutulan": bool(h), "canli_skor": cs_ and cs_[0], "canli_etiket": cs_ and cs_[1], "alici": cs_ and cs_[2],
                     "guven": (cand or {}).get("guven"), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev, "sr": sr_canli(base.get("sr"), last, bars), "devre": ({k_: DK[sym][k_] for k_ in ("yon", "ref", "tef", "t0")} if DK.get(sym, {}).get("aktif") else None), "muzayede": ({k_: MZ[sym].get(k_) for k_ in ("evre", "asama", "ref", "tef", "stop", "t0")} if MZ.get(sym) and MZ[sym].get("evre") == muzayede_evre()[0] and MZ[sym].get("gun") == str(now().date()) else None),
-                    "hacim_normal": prof, "tik": [z for z in LIVE_TIK.get(sym, []) if z[0] >= bugun_ts][-1500:] if (bar_day == today and h) else [], "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
+                    "hacim_normal": prof, "acilis": (ACILIS.get(sym) or (None, None))[1] if (ACILIS.get(sym) or (None,))[0] == bar_day else None, "tik": [z for z in LIVE_TIK.get(sym, []) if z[0] >= bugun_ts][-1500:] if (bar_day == today and h) else [], "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
                     "stop_neden": ("bugünkü seviye: açılış - günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k["stop_neden"]), "cik": k["cik"][:3], "kar": k["kar"][:3],
                     "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "yakin": k.get("yakin", [])[:4], "gorus": (ajan_gorus(sym, last, k.get("bugun_stop") or k["stop"], [b_ for b_ in bars if b_[0] >= bugun_ts], base, prev) if h and k.get("yakin") and k["seviye"] != "cik" else None), "cost": h.get("cost") if h else None,
                     "lot": h.get("lot") if h else None, "target": h.get("target") if h else None})
