@@ -2253,6 +2253,11 @@ function renderPortfoy(){
         : `<div style="font-size:14px;font-weight:800">Hepsi satıldı · bugün bitti 🎉</div>`}
         <div class="sub" style="font-size:11.5px;margin-top:8px">Alım uyarıları 17:50'ye kadar susturuldu. Kapanışa 2-3 dk kala (≈17:55) yarına girmeye değer adaylar gelecek.</div></div>`; })()}
     ${hedefKarti(top, cv)}
+    ${(()=>{ // 🧺 yoğunlaşma (Buffett/Graham: tek hisseye ≤%10; kısa vadeli stratejin için esnek sınır %50) — sadece bilgi
+      const el_ = hs.filter(x=>x.lot); if (!el_.length || !top) return "";
+      const pay = el_.map(x=>({s:x.sym, y:(livePrice(x.sym)||x.cost)*x.lot/top*100})).sort((a,b)=>b.y-a.y);
+      const m = pay[0];
+      return `<div class="sub" style="font-size:11.5px;margin:2px 0 8px">🧺 Dağılım: ${pay.map(z=>`${esc(z.s)} %${fmt(z.y,0)}`).join(" · ")}${m.y>50?` · <span style="color:#ffb547">tek hissede %${fmt(m.y,0)}: bu hisse %10 düşerse portföy %${fmt(m.y/10,1)} düşer</span>`:""}</div>`; })()}
     ${kartlar}
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><button class="ghost" id="pfYeni" style="font-size:12px">➕ Yeni hisse aldım</button>
 </div>${islemlerim(A)}`;

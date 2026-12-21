@@ -37,11 +37,16 @@ def tek(sym, fiyat):
                 adet = t.fast_info.get("shares") or None
             except Exception:
                 adet = None
+            try:
+                sektor = (t.info or {}).get("sector") or ""
+            except Exception:
+                sektor = ""
             break
         except Exception:
             time.sleep(2)
     else:
         return None
+    sektor = locals().get("sektor", "")
     da = al(bs, "Current Assets")
     yk = al(bs, "Total Liabilities Net Minority Interest", "Total Liabilities")
     oz = al(bs, "Stockholders Equity", "Common Stock Equity", "Total Equity Gross Minority Interest")
@@ -53,7 +58,11 @@ def tek(sym, fiyat):
         return None
     ncav = da[0] - yk[0]
     r = {"s": sym, "p": fiyat, "ncav_hb": round(ncav / adet, 3), "ozsermaye_mn": round(oz[0] / 1e6, 1), "pd_mn": round(fiyat * adet / 1e6, 1)}
-    r["netnet"] = round(fiyat / r["ncav_hb"], 2) if r["ncav_hb"] > 0 else None          # ≤0,67: Graham'ın %33 güvenlik marjı
+    # finans/gayrimenkul (banka, aracı kurum, yatırım ortaklığı, GYO, holding): bilanço yapısı farklı, net-net anlamsız
+    fin = sektor in ("Financial Services", "Real Estate") or sym.endswith(("GYO", "YO")) or sym in ("GLRYH", "DERHL", "A1CAP", "INFO", "OSMEN", "OYYAT", "GEDIK")
+    r["sektor"] = sektor or None
+    r["finans"] = fin
+    r["netnet"] = round(fiyat / r["ncav_hb"], 2) if r["ncav_hb"] > 0 and not fin else None     # ≤0,67: Graham'ın %33 güvenlik marjı
     r["pddd"] = round(fiyat * adet / oz[0], 2) if oz[0] > 0 else None
     r["borc_oz"] = round(borc[0] / oz[0], 2) if borc and oz[0] > 0 else None
     nk = al(inc, "Net Income", "Net Income Common Stockholders")
