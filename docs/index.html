@@ -2134,14 +2134,47 @@ function renderPortfoy(){
         <button class="ghost pfHedef" data-s="${esc(x.sym)}">🎯</button>
         <button class="ghost" onclick="openChart('${esc(x.sym)}')">📈</button></div></div>`; }).join("");
   el.innerHTML = `<div class="row2"><h3>💼 Portföyüm</h3><span class="sub" style="font-size:12px">${fmt(top,0)} TL · <b class="${kz>=0?"up":"down"}">${kz>=0?"+":"−"}${fmt(Math.abs(kz),0)} TL</b></span></div>
+    ${hedefKarti(top, cv)}
     ${kartlar}
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><button class="ghost" id="pfYeni" style="font-size:12px">➕ Yeni hisse aldım</button>
 </div>${islemlerim(A)}`;
   el.querySelectorAll(".pfSat").forEach(b=>b.onclick=()=>gecisAc(b.dataset.s, +b.dataset.l || 0, +b.dataset.p));
   el.querySelectorAll(".pfHedef").forEach(b=>b.onclick=()=>{ const v = prompt(`${b.dataset.s} için stop (sadece yukarı) — boş bırak: değiştirme`, ""); if (v){ const f = parseFloat(v.replace(",", ".")); if (f>0) location.href = `https://t.me/BistIstanbulSinyal_bot?start=stop_${b.dataset.s}_${Math.round(f*100)}`; } });
   const yb = $("pfYeni"); if (yb) yb.onclick = ()=>gecisAc(null, 0, 0);
+  el.querySelectorAll(".hkSure").forEach(b=>b.onclick=()=>{ try{ localStorage.setItem("bist_hk_ay", b.dataset.a); }catch(_){} renderPortfoy(); });
   $("alarm").style.display = "none";
   return true;
+}
+// 🏁 100 bin hedef kartı: 21.12.2026'da ~56 bin; 1 ya da 2 ayda 100 bin. Her gün kalan süreye göre "bugün gereken %" yeniden hesaplanır.
+const HK = {bas:56000, basT:"2026-12-21", hedef:100000, tatil:["2027-01-01"]};
+function isGun(a, b){ let n=0; const d=new Date(a+"T12:00:00"), e=new Date(b+"T12:00:00"); while (d < e){ d.setDate(d.getDate()+1); const g=d.getDay(), k=d.toISOString().slice(0,10); if (g && g<6 && !HK.tatil.includes(k)) n++; } return n; }
+function hedefKarti(top, cv){
+  let ay = 2; try{ ay = +(localStorage.getItem("bist_hk_ay")||2) || 2; }catch(_){}
+  let deger = top; try{ if (deger > 1000) localStorage.setItem("bist_hk_son", String(Math.round(deger))); else deger = +(localStorage.getItem("bist_hk_son")||0) || HK.bas; }catch(_){ if (!deger) deger = HK.bas; }
+  const bit = new Date(HK.basT+"T12:00:00"); bit.setMonth(bit.getMonth()+ay); const bitT = bit.toISOString().slice(0,10);
+  const bugun = new Date(Date.now()+3*36e5).toISOString().slice(0,10);
+  const top_g = isGun(HK.basT, bitT), gecen = Math.min(isGun(HK.basT, bugun), top_g), kalan = Math.max(1, top_g - gecen);
+  const plan_r = Math.pow(HK.hedef/HK.bas, 1/top_g) - 1, olmali = HK.bas*Math.pow(1+plan_r, gecen);
+  const gerek = deger >= HK.hedef ? 0 : Math.pow(HK.hedef/deger, 1/kalan) - 1;
+  const ilerleme = Math.max(0, Math.min(100, (deger-HK.bas)/(HK.hedef-HK.bas)*100)), plan_il = Math.max(0, Math.min(100, (olmali-HK.bas)/(HK.hedef-HK.bas)*100));
+  const fark = deger - olmali, gk = cv && typeof cv.gun_kz === "number" ? cv.gun_kz : null, gun_tl = deger*gerek;
+  const bitti = deger >= HK.hedef;
+  return `<div style="margin:10px 0;padding:12px;border-radius:14px;background:linear-gradient(135deg,#101c2e,#0b1420);border:1px solid #2a3f5a">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:15px">🏁 100 bin hedefi</b>
+      <span>${[1,2].map(a=>`<button class="${a===ay?"":"ghost"} hkSure" data-a="${a}" style="font-size:11px;padding:3px 9px">${a} ay</button>`).join(" ")}</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px"><span style="font-size:22px;font-weight:800">${fmt(deger,0)} <span style="font-size:13px;color:#8aa">/ 100.000 TL</span></span>
+      <span class="sub" style="font-size:12px">son gün ${bitT.split("-").reverse().join(".")} · ${kalan} işlem günü kaldı</span></div>
+    <div style="position:relative;height:12px;border-radius:6px;background:#1a2636;margin:8px 0;overflow:hidden">
+      <div style="position:absolute;left:0;top:0;bottom:0;width:${ilerleme}%;background:linear-gradient(90deg,#19e68c,#4ad9ff);border-radius:6px"></div>
+      <div title="Plana göre bugün olman gereken yer" style="position:absolute;left:${plan_il}%;top:-2px;bottom:-2px;width:2px;background:#ffb547"></div></div>
+    ${bitti ? `<div style="color:#19e68c;font-weight:800">🎉 Hedefe ulaştın! Kârını koru, yeni hedefi birlikte belirleyelim.</div>` : `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12.5px">
+      <div>📅 Bugün plana göre olman gereken: <b>${fmt(olmali,0)}</b></div>
+      <div>${fark>=0?"✅ Planın":"⏳ Planın"} <b class="${fark>=0?"up":"down"}">${fark>=0?"+":"−"}${fmt(Math.abs(fark),0)} TL</b> ${fark>=0?"önündesin":"gerisindesin"}</div>
+      <div>🎯 Bundan sonra her gün: <b style="color:#ffb547">%${fmt(gerek*100,2)}</b> (≈${fmt(gun_tl,0)} TL)</div>
+      <div>💵 Bugünkü kazancın: ${gk==null?"–":`<b class="${gk>=0?"up":"down"}">${gk>=0?"+":"−"}${fmt(Math.abs(gk),0)} TL</b>${gun_tl?` · hedefin %${fmt(Math.max(0,gk)/gun_tl*100,0)}'i`:""}`}</div></div>
+    <div class="sub" style="font-size:11px;margin-top:6px">Turuncu çizgi plandaki yerin. Geride kaldığın gün hedef % yükselir. Kaybı telafi etmek için stopları gevşetme ve büyük risk alma; ${gerek>0.03?"bu tempo çok yüksek, bazı günler tutmayacak ve bu normal.":"tempoyu koru."}</div>`}
+  </div>`;
 }
 // 📒 İşlemlerim: yaptığın her al-sat + ne doğru gidiyor / neye dikkat (1 ay sonunda alışkanlıkların netleşir)
 function islemlerim(A){
