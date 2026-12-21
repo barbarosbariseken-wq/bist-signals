@@ -1588,6 +1588,106 @@ def gun_satis_bolgesi(h, x, base):
     return {"fiyat": round(aday, 2), "neden": neden, "kar_tl": round((aday - h["cost"]) * h["lot"]) if h.get("lot") and h.get("cost") else None}
 
 
+_GECE = {"t": 0, "j": None}
+
+
+def gece_tablo():
+    if time.time() - _GECE["t"] > 3600:
+        _GECE["t"] = time.time()
+        _GECE["j"] = load_json(os.path.join("docs", "gece.json"), None)
+    return _GECE["j"]
+
+
+def gece_tahmin(G, likit, chg, kc, hc):
+    """Gece tablosundan en özel güvenilir kova (n≥100, iki yılda da aynı yön); yoksa daha kaba kova."""
+    def kv(v, S):
+        for i in range(len(S) - 1):
+            if S[i] <= v < S[i + 1]:
+                return i
+        return 0 if v < S[0] else len(S) - 2
+    by = {(r["likit"], r["c"], r["k"], r["h"]): r for r in G["tablo"]}
+    c_, k_, h_ = kv(chg, G["chg"]), kv(kc, G["kc"]), kv(hc, G["hc"])
+    for key in ((likit, c_, k_, h_), (likit, c_, k_, -1), (likit, c_, -1, -1)):
+        r = by.get(key)
+        if r and r["gece"]["n"] >= 100:
+            y1, y2 = r.get("gece_y1"), r.get("gece_y2")
+            tutarli = bool(y1 and y2 and y1["ort"] * y2["ort"] > 0)
+            return dict(r, tutarli=tutarli, anahtar=list(key))
+    return None
+
+
+def gece_karar(hold, data, out, mins, today):
+    """🌙 17:40–18:00: elindekiler için "yarın iyi açılır mı?" (kal/çık) ve yarın yükselişle açılması beklenen adaylar.
+    Dayanak: gece_test (2 yıl, tüm BIST): bugünkü değişim + kapanışın gün aralığındaki yeri + hacim → ertesi gün açılış boşluğu."""
+    G = gece_tabla = gece_tablo()
+    if not G or not G.get("tablo"):
+        return None
+    q = _HIZLI.get("tum") or {}
+    by = {x["s"]: x for x in data.get("stocks", [])}
+    def ozellik(sym, x=None):
+        g = q.get(sym) or {}
+        p = (x or {}).get("p") or g.get("c")
+        chg = (x or {}).get("d1") if x else g.get("chg")
+        h_, l_ = g.get("h"), g.get("l")
+        if not p or chg is None or not h_ or not l_:
+            return None
+        kc = (p - l_) / (h_ - l_) if h_ > l_ else 0.5
+        hac = (by.get(sym) or {}).get("hacim") or 0
+        hc = (g.get("v") or 0) * p / (hac * 1e6) if hac else 1
+        return {"p": p, "chg": chg, "kc": round(kc, 2), "hc": round(hc, 2), "likit": hac >= 20}
+    elde = []
+    for h in hold.get("hisseler", []):
+        x = next((z for z in out if z["sym"] == h["sym"]), None)
+        f = ozellik(h["sym"], x)
+        if not f:
+            continue
+        t = gece_tahmin(G, f["likit"], f["chg"], f["kc"], f["hc"])
+        if not t:
+            continue
+        gm, gt = t["gece"]["ort"], t["gece"]["t"]
+        seviye = (x or {}).get("seviye")
+        if gm >= 0.3 and gt >= 2 and t["tutarli"] and seviye != "cik":
+            k_ = "kal"; m_ = f"Yarın iyi açılması bekleniyor: geçmişte benzer {t['gece']['n']} günde ertesi açılış ort. %{gm:+.2f} (%{t['gece']['yuk']:.0f}'i artıda)"
+        elif (gm <= -0.2 and gt <= -2) or seviye == "cik":
+            k_ = "cik"; m_ = (f"Yarın zayıf açılış bekleniyor: benzer {t['gece']['n']} günde ertesi açılış ort. %{gm:+.2f}" if gm <= -0.2 else "Sistem ÇIK diyor")
+        else:
+            k_ = "notr"; m_ = f"Belirgin bir beklenti yok: benzer {t['gece']['n']} günde ertesi açılış ort. %{gm:+.2f}" + (" (iki yılda tutarsız)" if not t["tutarli"] else "")
+        elde.append({"sym": h["sym"], "karar": k_, "metin": m_, "gece": t["gece"], "gun2": t["gun2"], "oz": f})
+        hold.setdefault("gece_oz", {})[h["sym"]] = dict(f, gun=today, gun2=t["gun2"]["ort"])
+    aday = []
+    for sym, g in q.items():
+        f = ozellik(sym)
+        if not f or not f["likit"]:
+            continue
+        t = gece_tahmin(G, True, f["chg"], f["kc"], f["hc"])
+        if not t or not t["tutarli"] or t["gece"]["t"] < 3 or t["gece"]["ort"] < 0.6:
+            continue
+        aday.append({"sym": sym, "p": f["p"], "chg": f["chg"], "kc": f["kc"], "hc": f["hc"], "gece": t["gece"], "gun2": t["gun2"], "tavan": f["chg"] >= 9.4})
+    aday.sort(key=lambda z: (-z["gece"]["ort"], -z["hc"]))
+    return {"zaman": now().strftime("%H:%M"), "elde": elde, "aday": aday[:6], "masraf": G.get("masraf", 0.4)}
+
+
+def gece_mesaj(R):
+    tl = []
+    tl.append("🌙 KAPANIŞA 15 DK: YARIN İÇİN KARAR")
+    for e in R["elde"]:
+        ik = {"kal": "🟢 KAL", "cik": "🔴 ÇIK", "notr": "🟡 NÖTR"}[e["karar"]]
+        tl.append(f"\n{ik} — {e['sym']} {e['oz']['p']:.2f} (bugün %{e['oz']['chg']:+.1f}): {e['metin']}")
+    if R["aday"]:
+        tl.append("\n🚀 Yarın yükselişle açılması beklenenler (kapanışta al → açılış tepkisinde sat):")
+        for a in R["aday"][:5]:
+            tl.append(f"• {a['sym']} {a['p']:.2f} (bugün %{a['chg']:+.1f}, kapanış günün {'tepesinde' if a['kc'] >= 0.9 else 'üst kısmında' if a['kc'] >= 0.67 else 'ortasında'}, hacim {a['hc']:.1f}×): "
+                      f"geçmişte ertesi açılış ort. %{a['gece']['ort']:+.2f} (n={a['gece']['n']}, %{a['gece']['yuk']:.0f} artı)"
+                      + (f"; açılıştan sonra ort. %{a['gun2']['ort']:+.2f} → açılışta sat" if a['gun2']['ort'] < 0 else "")
+                      + (" ⚠️ tavanda: satıcı yoksa alamazsın" if a.get("tavan") else ""))
+        tl.append(f"Al-sat masrafı ~%{R['masraf']:.1f}: beklenen boşluk bunu ancak geçiyor; bu ORTALAMA, tek tek günlerde ters gidebilir.")
+    else:
+        tl.append("\n🚀 Bu akşam masrafı (%0,4) güvenle geçen aday yok: geçiş önermiyorum. (Test: normal günlerde ertesi açılış ort. sadece %+0,1–0,3; "
+                  "güçlü boşluk yalnız TAVANDA kapananlarda: ort. %+3, %83'ü artı açılıyor.)")
+    tl.append("Dayanak: 2 yıllık gece testi (bugünkü değişim + kapanışın gün içindeki yeri + hacim). Yatırım tavsiyesi değil, karar senin.")
+    return "\n".join(tl)
+
+
 def gunluk_kz(hold, data, out, today):
     """Bugünkü TL kazanç: elindekiler (bugün aldıysan maliyetinden, değilse dünkü kapanıştan) + bugün KAPATTIĞIN işlemlerin
     tamamının kârı (alış maliyetine göre; satış günü kazanılmış sayılır)."""
@@ -1738,6 +1838,43 @@ def canli_yaz(hold, data):
                                for z in hold.get("isaret", []) if z["sym"] == sym and z["gun"] == bar_day],
                     "alim": None if h else _guvenli(alim_gorus, sym, last, (cand or {}).get("stop"), (cand or {}).get("hedef"), base,
                                                        [b_ for b_ in bars if b_[0] >= bugun_ts], prev, k, cs_, data.get("piyasa"), hold)})
+    # 🌅 sabah açılış tepkisi: dün akşam gece kararı verilen elindeki hisseler için "açılışta sat mı, tut mu?" (10:01–10:15, bir kez)
+    if seans and 10 * 60 + 1 <= mins <= 10 * 60 + 15 and hold.get("sabah_haber") != today:
+        try:
+            msj = []
+            for h in hold.get("hisseler", []):
+                oz = (hold.get("gece_oz") or {}).get(h["sym"])
+                x = next((z for z in out if z["sym"] == h["sym"]), None)
+                if not oz or oz.get("gun") == today or not x or not x.get("onceki") or not x.get("acilis"):
+                    continue
+                gap = (x["acilis"] / x["onceki"] - 1) * 100
+                g2 = oz.get("gun2")
+                kz = (x["p"] / h["cost"] - 1) * 100
+                if g2 is not None and g2 < -0.2 and gap > 0:
+                    msj.append(f"🌅 {h['sym']} açılış %{gap:+.1f}, şimdi {x['p']:.2f} (maliyete %{kz:+.1f}). Geçmişte bu tip geceden sonra açılıştan kapanışa ort. %{g2:+.2f}: "
+                               f"AÇILIŞ TEPKİSİNDE SATMAK daha iyiydi.\nSattıysan dokun: https://t.me/{BOT_ADI}?start=isl_s_{h['sym']}_{round(x['p'] * 100)}_{h.get('lot') or 0}_{now().strftime('%H%M')}")
+                elif g2 is not None:
+                    msj.append(f"🌅 {h['sym']} açılış %{gap:+.1f}, şimdi {x['p']:.2f} (maliyete %{kz:+.1f}). Geçmişte bu tip geceden sonra açılıştan kapanışa ort. %{g2:+.2f}: "
+                               + ("tutmak satmaktan kötü değildi." if g2 >= -0.2 else "açılış eksi geldi; stop seni korur."))
+            if msj:
+                hold["sabah_haber"] = today
+                KIRLI[0] = True
+                say("\n\n".join(msj) + "\nOrtalamaya dayalı; karar senin.")
+        except Exception as e:
+            print("sabah tepkisi:", repr(e)[:150])
+    # 🌙 kapanışa 20 dk: yarın için kal/çık + gece adayları (sitede 17:40'tan itibaren; Telegram 17:45'te bir kez)
+    gece_ = None
+    if seans and 17 * 60 + 40 <= mins <= 18 * 60 + 10 and time.time() - (_HIZLI.get("tum_t") or 0) < 120:
+        try:
+            gece_ = gece_karar(hold, data, out, mins, today)
+            if gece_ and mins >= 17 * 60 + 45 and hold.get("gece_haber") != today:
+                hold["gece_haber"] = today
+                KIRLI[0] = True
+                say(gece_mesaj(gece_))
+            if gece_:
+                hold["gece_son"] = dict(gece_, gun=today)
+        except Exception as e:
+            print("gece kararı:", repr(e)[:150])
     # 🎯 günlük satış bölgesi (elindekiler): kartta ve grafikte; fiyat gelince Telegram'da "şimdi sat" (günde bir kez)
     held_by = {h["sym"]: h for h in hold.get("hisseler", [])}
     by_ = {z["s"]: z for z in data.get("stocks", [])}
@@ -1824,7 +1961,7 @@ def canli_yaz(hold, data):
     secret = hmac.new(KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest()
     try:
         ok = sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "canli",
-                                        "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gun_kz": gun_kz, "gun_detay": GUN_DETAY, "gorus_analiz": hold.get("gorus_analiz"),
+                                        "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gun_kz": gun_kz, "gun_detay": GUN_DETAY, "gorus_analiz": hold.get("gorus_analiz"), "gece": (hold.get("gece_son") if (hold.get("gece_son") or {}).get("gun") == today else None),
                                                   "gun_hedef": hold.get("gun_hedef") or (5000 if (hold.get("sermaye") or 0) < 100000 else 7500), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
                                                   "fiyatlar": {k_: v_ for k_, v_ in SON_FIYAT.items() if k_ in robot_semboller() and seans}}})
     except Exception as e:
@@ -2140,6 +2277,7 @@ def bant_dongu(data, dur, hold=None):
                 likit_ = {x["s"] for x in data.get("stocks", []) if (x.get("hacim") or 0) >= 20}
                 q_all = quotes_tv(bant_, timeout=8, mod_guncelle=False)
                 if q_all:
+                    _HIZLI["tum"], _HIZLI["tum_t"] = q_all, time.time()
                     _HIZLI["b"] = [[k_, round(q_all[k_]["c"], 2), round(q_all[k_]["chg"], 2)] for k_ in
                                    sorted((k_ for k_ in q_all if k_ in likit_), key=lambda k_: -abs(q_all[k_]["chg"]))[:30]]
                     ch_ = [v_["chg"] for v_ in q_all.values()]
