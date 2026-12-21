@@ -1539,6 +1539,7 @@ def alim_gorus(sym, p, stop, hedef, base, bars, onceki, k, cs_, piyasa, hold):
 
 
 GUN_DETAY = []
+_AY_CAPA = {}     # alım yeri çapası (gün içi): yükselişte yukarı taşınır, düşüşte sabit kalır
 _SON_DURUM = {}   # sembol → sistemin o anki görüşü (seviye, alım görüşü): işlem anında karneye yazılır
 KIRLI = [False]      # canli_yaz içinde hold değiştiyse (görüş kaydı, hedef bildirimi) izleme döngüsü kaydetsin
 
@@ -2171,6 +2172,25 @@ def canli_yaz(hold, data):
             say(gun_hedef_mesaj(hold, out, gun_kz, hedef_g) + ek)
     except Exception as e:
         print("günlük hedef:", repr(e)[:150])
+    # 🎯 alım yeri çapası: fiyat YÜKSELİRKEN seviyeler yukarı taşınır (VWAP/destekler yükselir); DÜŞERKEN aşağı kovalanmaz:
+    #   ideal'e gelirse "alım bölgesinde", derinin %1 altına inerse "geçersiz: düşüş sürüyor, bekle"; fiyat tekrar derinin üstüne çıkınca yeniden kurulur.
+    for x in out:
+        Y = x.get("alim_yeri")
+        if x["tutulan"] or not Y:
+            continue
+        A_ = _AY_CAPA.get(x["sym"])
+        if not A_ or A_["gun"] != today or (A_["durum"] == "gecersiz" and x["p"] > A_["derin"]):
+            A_ = _AY_CAPA[x["sym"]] = {"gun": today, "ideal": Y["ideal"], "derin": Y["derin"], "durum": "bekle"}
+        if Y["ideal"] > A_["ideal"] and A_["durum"] != "gecersiz":
+            A_["ideal"], A_["derin"] = Y["ideal"], max(A_["derin"], Y["derin"])
+        if x["p"] < A_["derin"] * 0.99:
+            A_["durum"] = "gecersiz"
+        elif x["p"] <= A_["ideal"] * 1.002:
+            A_["durum"] = "bolgede"
+        elif A_["durum"] != "gecersiz":
+            A_["durum"] = "bekle"
+        Y["ideal"], Y["derin"], Y["durum"] = A_["ideal"], A_["derin"], A_["durum"]
+        Y["uzak"] = round((A_["ideal"] / x["p"] - 1) * 100, 1)
     for x in out:
         _SON_DURUM[x["sym"]] = {"seviye": x.get("seviye"), "alim": (x.get("alim") or {}).get("karar"), "gorus": (x.get("gorus") or {}).get("karar")}
     # 🔁 sattığın hisseler: kart işareti + yeniden alım koşulu oluşunca bildirim (gün içinde en fazla 2 kez, 30 dk arayla)

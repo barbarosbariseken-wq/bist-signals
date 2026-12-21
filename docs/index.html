@@ -1399,6 +1399,7 @@ function showCanli(){
           ${x.alim_yeri&&G.karar!=="alma"?(()=>{ const Y = x.alim_yeri; return `<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#0d1622;border:1px solid #2a3a4a">
             🎯 <b>Alım yeri</b> <span class="sub" style="font-size:11px">(kovalama: emri bu seviyelere gir)</span>
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:3px">
+              ${Y.durum==="bolgede"?`<span style="flex-basis:100%;color:#19e68c;font-weight:700">🟢 Fiyat alım bölgesinde (ideal seviyeye geldi)</span>`:Y.durum==="gecersiz"?`<span style="flex-basis:100%;color:#ff4d6a;font-weight:700">❌ Derin seviye kırıldı: düşüş sürüyor, alım yeri aşağı kovalanmaz — fiyat ${fmt(Y.derin)} üstüne dönene kadar bekle</span>`:""}
               <span>✅ <b>İdeal ${fmt(Y.ideal)}</b> <span class="sub">(%${fmt(Y.uzak,1)} · ${esc(Y.neden)})</span></span>
               <span>🔽 Derin ${fmt(Y.derin)}</span>
               <span>⚡ Hemen ${fmt(Y.agresif)}</span></div>
@@ -2470,7 +2471,7 @@ function canliSatir(sym, sabah){
   const r = c.canli_etiket||"", renk = /🟢/.test(r) ? "#19e68c" : /🔴/.test(r) ? "#ff4d6a" : "#ffb547";
   return `<div class="m" style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:2px">
     <span><b style="color:${renk}">${esc(r)}</b> · <b style="color:${(c.d1||0)>=0?"#19e68c":"#ff4d6a"}">${fmt(c.p)} ${pct(c.d1,2)}</b>${c.alici!=null?` · alıcı %${c.alici}`:""}${c.onceki?` · <span style="font-size:11px">${ttMetin(c.onceki)}</span>`:""}${(()=>{ const I = ttIhtimal(c); return I?` · <span style="font-size:11px" title="günü tavanda / tabanda kapatma ihtimali (son 60 gün ölçümü)">📈%${fmt(I.tavan,0)} 📉%${fmt(I.taban,0)}</span>`:""; })()}${c.seviye==="cik"?" · 🚨 canlı karar ÇIK":c.seviye==="dikkat"?" · ⚠️ dikkat":""}</span>
-    ${c.alim_yeri&&(!c.alim||c.alim.karar!=="alma")?`<span style="font-size:11px;color:#8594a8;margin-right:6px" title="canlı: fiyat değiştikçe 3 sn'de bir yeniden hesaplanır">🎯 ideal ${fmt(c.alim_yeri.ideal)} · hemen ${fmt(c.alim_yeri.agresif)}</span>`:""}<button class="canliBtn" onclick="canliEkle('${esc(sym)}', event)"><i class="cbNokta"></i>CANLI<svg viewBox="0 0 24 12" width="22" height="11"><polyline points="0,8 5,8 7,3 10,11 13,1 16,8 24,8"/></svg></button></div>`;
+    ${c.alim_yeri&&(!c.alim||c.alim.karar!=="alma")?`<span style="font-size:11px;color:${c.alim_yeri.durum==="bolgede"?"#19e68c":c.alim_yeri.durum==="gecersiz"?"#ff4d6a":"#8594a8"};margin-right:6px" title="yükselişte yukarı taşınır, düşüşte sabit kalır">🎯 ${c.alim_yeri.durum==="gecersiz"?"bekle (destek kırıldı)":c.alim_yeri.durum==="bolgede"?"alım bölgesinde "+fmt(c.alim_yeri.ideal):"ideal "+fmt(c.alim_yeri.ideal)+" · hemen "+fmt(c.alim_yeri.agresif)}</span>`:""}<button class="canliBtn" onclick="canliEkle('${esc(sym)}', event)"><i class="cbNokta"></i>CANLI<svg viewBox="0 0 24 12" width="22" height="11"><polyline points="0,8 5,8 7,3 10,11 13,1 16,8 24,8"/></svg></button></div>`;
 }
 // 🔁 alternatifler: menünün altında, hep açık, sade
 function renderAlt(v){
