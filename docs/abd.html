@@ -39,6 +39,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:12px;margin-top:6px}
     <div class="chart" id="egriBt"></div><table id="tabBt"></table>
     <div class="sub" style="font-size:11.5px;margin-top:6px">Sınama bugünkü S&amp;P 500 listesiyle yapıldı (endeksten düşenler yok: sonuçlar biraz iyimser). Robotların asıl karnesi yukarıdaki canlı hesaplar.</div></div>
 
+  <div class="card" id="kaz" style="display:none"></div>
   <div class="card" id="olay" style="display:none"></div>
   <div class="card"><b>🏆 ABD uzman taraması</b> <span class="sub" style="font-size:12px">Minervini trend şablonu · IBD tarzı RS sırası · 52 hafta zirvesine uzaklık · sıkışma · hacimli kırılım</span>
     <div id="rejim" style="margin:6px 0;font-size:13px"></div><table id="tabH"></table>
@@ -54,7 +55,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:12px;margin-top:6px}
 const fmt=(v,d=2)=>v==null||isNaN(v)?"–":Number(v).toLocaleString("tr-TR",{minimumFractionDigits:d,maximumFractionDigits:d});
 const pct=(v,d=1)=>v==null?"–":`<span class="${v>=0?"up":"down"}">${v>=0?"+":""}${fmt(v,d)}%</span>`;
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const RENK={bizim:"#19e68c",momentum:"#7c5cff",trend:"#22c7ff",minervini:"#ffd54a",canslim:"#ff7ad9",ema21:"#4dd0e1",ogrenen:"#ffffff",rsi2:"#ffb547",gece:"#ff7ad9",spy:"#8594a8"};
+const RENK={bizim:"#19e68c",momentum:"#7c5cff",trend:"#22c7ff",minervini:"#ffd54a",canslim:"#ff7ad9",ema21:"#4dd0e1",ogrenen:"#ffffff",kazanan:"#ff9f43",rsi2:"#ffb547",gece:"#ff7ad9",spy:"#8594a8"};
 function egriCiz(el, A){
   const ch = LightweightCharts.createChart(el,{layout:{background:{color:"transparent"},textColor:"#8594a8"},grid:{vertLines:{color:"#1c2738"},horzLines:{color:"#1c2738"}},
     rightPriceScale:{borderColor:"#1c2738"},timeScale:{borderColor:"#1c2738"},localization:{locale:"tr-TR",priceFormatter:p=>"$"+fmt(p,0)}});
@@ -69,6 +70,19 @@ function tablo(A, canli){
   return `<tr><th>Robot</th><th>Değer</th><th>Getiri</th><th>SPY'a göre</th><th>En kötü düşüş</th><th>İşlem</th><th>Kazanan</th><th>Ort. işlem</th></tr>`+
     L.map(([k,a,o])=>`<tr><td><span style="color:${RENK[k]}">●</span> ${esc(a.ad)}</td><td>$${fmt(o.deger,0)}</td><td>${pct(o["getiri_%"])}</td><td>${k==="spy"?"–":pct(o["getiri_%"]-(spy["getiri_%"]||0))}</td><td class="down">${fmt(o["en_kotu_dusus_%"],1)}%</td><td>${o.islem}</td><td>${o["kazanan_%"]==null?"–":"%"+fmt(o["kazanan_%"],0)}</td><td>${pct(o["ort_islem_%"],2)}</td></tr>`).join("");
 }
+fetch("abd/kazanan.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(K=>{ if(!K) return;
+  const el=document.getElementById("kaz"); el.style.display="block";
+  const T=Object.entries(K.tablo).slice(0,8);
+  el.innerHTML=`<b>🏅 Kazanan seçici: 1 ay tutulacak hisseyi neye göre seçiyor?</b> <span class="sub" style="font-size:12px">${fmt(K.ogrenilen_ay,0)} hisse-ay örneğinden öğrendi · her ay başı yeniden öğrenir</span>
+    <div style="margin-top:8px;font-weight:700">📚 Öğrendikleri <span class="sub" style="font-weight:400;font-size:11px">(her özelliğin 5 diliminde sonraki ay SPY'a göre ortalama getiri; en ayırt edici olanlar üstte)</span></div>
+    <table><tr><th>Özellik</th><th>en düşük %20</th><th>2.</th><th>3.</th><th>4.</th><th>en yüksek %20</th></tr>
+    ${T.map(([k,m])=>`<tr><td>${esc(m.ad)}</td>${m.dilim.map((d,i)=>`<td title="${i>0?fmt(m.sinir[i-1],1):"−∞"} … ${i<m.sinir.length?fmt(m.sinir[i],1):"+∞"}">${d.ort==null?"–":pct(d.ort,1)}</td>`).join("")}</tr>`).join("")}</table>
+    <div style="margin-top:10px;font-weight:700;color:#19e68c">✅ Bu ay seçtikleri</div>
+    ${K.secilen.map(z=>`<div style="margin:4px 0;font-size:12.5px"><b>${esc(z.sym)}</b> $${fmt(z.p)} <span class="sub">puan ${fmt(z.puan,2)}${z.rsr!=null?` · RS ${fmt(z.rsr,0)}`:""}</span><br><span class="up">➕ ${esc(z.arti.join(" · "))}</span>${z.eksi.length?`<br><span class="sub">➖ ${esc(z.eksi.join(" · "))}</span>`:""}</div>`).join("")}
+    ${K.secilmeyen_guclu.length?`<div style="margin-top:10px;font-weight:700;color:#ffb547">🚫 Güçlü görünüp seçmedikleri (RS ≥ 85) ve neden</div>
+      ${K.secilmeyen_guclu.map(z=>`<div style="margin:4px 0;font-size:12.5px"><b>${esc(z.sym)}</b> $${fmt(z.p)} <span class="sub">RS ${fmt(z.rsr,0)} · puan ${fmt(z.puan,2)}</span><br><span class="down">➖ ${esc(z.eksi.join(" · ")||"diğerleri daha yüksek puanlı")}</span></div>`).join("")}`:""}
+    <div class="sub" style="font-size:11.5px;margin-top:6px">Sınamada her ay yalnızca o güne kadarki verilerle öğrendi (geleceği görmedi). Az örnekli dilimler sıfıra çekilir. Robot seçtiğini 1 ay tutar, %15 felaket stopu.</div>`;
+}).catch(()=>{});
 fetch("abd/olaylar.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(O=>{ if(!O) return;
   const el=document.getElementById("olay"); el.style.display="block";
   const rj={tam:"🟢 yükselişte",yarim:"🟡 kararsız",kapali:"🔴 düşüşte"}[O.rejim]||"";

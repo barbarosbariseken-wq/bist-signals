@@ -562,6 +562,124 @@ class Ogrenen(Ajan):
         return None
 
 
+# ---------------------------------------------------------------- 🏅 kazanan seçici: 1 ay tutulacak hisseyi neye göre seçeceğini öğrenir
+OZELLIK = {   # kod: (ad, hesap)
+    "rsr": ("RS sırası (12 ay, IBD)", lambda r: r["rsr"]),
+    "r63": ("son 3 ay getirisi %", lambda r: r["r63"]),
+    "mom": ("12-1 ay momentum %", lambda r: r["mom"]),
+    "zirve": ("52 hafta zirvesine uzaklık %", lambda r: (r["c"] / r["hi52"] - 1) * 100),
+    "dip": ("52 hafta dibinden uzaklık %", lambda r: (r["c"] / r["lo52"] - 1) * 100),
+    "sikisma": ("son 10 gün aralığı % (sıkışma)", lambda r: r["rng10"]),
+    "rsi": ("RSI 14", lambda r: r["rsi14"]),
+    "atrp": ("günlük oynaklık % (ATR)", lambda r: r["atr"] / r["c"] * 100),
+    "egim": ("200g ortalama eğimi % (1 ay)", lambda r: (r["sma200"] / r["sma200_1ay"] - 1) * 100),
+    "uzak50": ("50g ortalamaya uzaklık %", lambda r: (r["c"] / r["sma50"] - 1) * 100),
+    "hacim": ("hacim / 50g ortalama", lambda r: r["hac50"]),
+    "rs20": ("son 20 gün SPY'a göre %", lambda r: r["rs20"]),
+}
+
+
+def kazanan_panel(X, likit_min=5e7):
+    """Her ayın ilk işlem gününde her likit hisse için özellikler + sonraki 20 işlem günü SPY'a göre getiri (x20)."""
+    gunler = X["SPY"].index
+    ay_bas = [g for i, g in enumerate(gunler) if i == 0 or g.month != gunler[i - 1].month]
+    satir = []
+    for s, x in X.items():
+        if s in ("SPY", "^VIX") or "x20" not in x:
+            continue
+        d = x.loc[x.index.intersection(ay_bas)]
+        d = d[d["dolar"] >= likit_min]
+        for g, r in d.iterrows():
+            try:
+                o = {k: float(f(r)) for k, (_, f) in OZELLIK.items()}
+            except Exception:
+                continue
+            if any(v != v for v in o.values()):
+                continue
+            o.update({"tarih": g, "sym": s, "x20": r["x20"]})
+            satir.append(o)
+    return pd.DataFrame(satir)
+
+
+def kazanan_ogren(P):
+    """Her özelliği 5 dilime böl; her dilimde sonraki ay SPY'a göre ortalama getiri. Az örnekli dilimler sıfıra çekilir (aşırı öğrenmeyi önler)."""
+    P = P[P["x20"].notna()]
+    if len(P) < 500:
+        return None
+    ort = float(P["x20"].mean())
+    M = {}
+    for k in OZELLIK:
+        try:
+            sinir = list(np.unique(np.quantile(P[k], [0.2, 0.4, 0.6, 0.8])))
+        except Exception:
+            continue
+        b = np.searchsorted(sinir, P[k].values, side="right")
+        dil = []
+        for i in range(len(sinir) + 1):
+            v = P["x20"].values[b == i]
+            n = len(v)
+            etki = (float(v.mean()) - ort) * n / (n + 300) if n else 0.0
+            dil.append({"n": n, "ort": round(float(v.mean()), 2) if n else None, "etki": round(etki, 3)})
+        ayr = max(d["etki"] for d in dil) - min(d["etki"] for d in dil)
+        M[k] = {"sinir": [round(float(z), 3) for z in sinir], "dilim": dil, "ayrim": round(ayr, 3)}
+    return {"ort": round(ort, 3), "n": int(len(P)), "ozellik": M}
+
+
+def kazanan_puan(M, o):
+    """Puan = özelliklerin dilim etkilerinin toplamı; gerekçe = en çok katkı veren / en çok düşüren özellikler."""
+    tot, kat = 0.0, []
+    for k, m in M["ozellik"].items():
+        i = int(np.searchsorted(m["sinir"], o[k], side="right"))
+        e = m["dilim"][i]["etki"]
+        tot += e
+        kat.append((e, k, i))
+    kat.sort()
+    return tot, kat
+
+
+def dilim_metin(m, i, k):
+    s = m["sinir"]
+    alt = f"{s[i - 1]:g}" if i > 0 else "−∞"
+    ust = f"{s[i]:g}" if i < len(s) else "+∞"
+    return f"{OZELLIK[k][0]} {alt}…{ust}"
+
+
+class Kazanan(Ajan):
+    """🏅 Kazanan seçici: ayın ilk günü, o güne kadarki aylardan öğrendiği tabloyla (hangi özellikteki hisse sonraki ay SPY'ı geçti)
+    tüm likit hisseleri puanlar, en iyi 10'u alır ve ay boyunca TUTAR; ay sonunda listeden düşeni satar. Sadece %15 felaket stopu."""
+    P = None
+    sabit = None
+
+    def adaylar(self, X, gun):
+        ilk = getattr(self, "son_ay", None) != gun.month
+        self.son_ay = gun.month
+        if not ilk:
+            return []
+        M = self.sabit if self.sabit is not None else kazanan_ogren(self.P[self.P["tarih"] <= gun - pd.Timedelta(days=31)])
+        if not M:
+            return []
+        L = []
+        for s in likit(X, gun):
+            r = X[s].loc[gun]
+            try:
+                o = {k: float(f(r)) for k, (_, f) in OZELLIK.items()}
+            except Exception:
+                continue
+            if any(v != v for v in o.values()):
+                continue
+            p, _ = kazanan_puan(M, o)
+            L.append((p, s))
+        L.sort(reverse=True)
+        hedef = {s for p, s in L[:10] if p > 0}
+        for s, p in self.poz.items():
+            if s not in hedef:
+                p["sat"] = "ay sonu: artık ilk 10'da değil"
+        return [(s, None) for p, s in L[:10] if p > 0]
+
+    def stop_guncelle(self, r, p):
+        p["stop"] = p["giris"] * 0.85
+
+
 AJANLAR = {
     "bizim": (Bizim, 5, 0.2, "🇹🇷 Bizim kurallar", "Piyasadan güçlü gidenler + 2×ATR stop + izleyen stop + grafik bozulunca/10 günde kazandırmayınca çık"),
     "momentum": (Momentum, 10, 0.1, "🚀 Momentum", "12-1 ay en güçlü 10 hisse, ayda bir yenile; hisselerde kalır (%15 felaket stopu)"),
@@ -569,6 +687,7 @@ AJANLAR = {
     "minervini": (Minervini, 8, 0.25, "🏆 Minervini (SEPA)", "Trend şablonu + sıkışma + hacimli pivot kırılımı; %8 stop, 50g ortalama altında sat, +%25 kâr al; piyasa filtresi"),
     "canslim": (Canslim, 8, 0.25, "📰 O'Neil CAN SLIM", "RS≥80, 52h zirveye yakın, hacimli kırılım; %7,5 stop, %20 kâr al (3 haftada %20 koşanı 8 hafta tut); piyasa filtresi"),
     "ema21": (Ema21, 8, 0.25, "🌊 Lider geri çekilme (21 EMA)", "Son 3 ayın liderleri 10-21 EMA'ya çekilip dönünce al; 10 EMA altında kapanışta sat; piyasa filtresi"),
+    "kazanan": (Kazanan, 10, 0.1, "🏅 Kazanan seçici (1 ay tutar)", "Her ay başı öğrendiği tabloyla en iyi 10 hisseyi seçer, ay boyunca tutar; neden seçtiğini/seçmediğini yazar"),
     "ogrenen": (Ogrenen, 8, 0.25, "🧠 Öğrenen (olay ajanı)", "Sadece geçmişte ve canlıda tutarlı çıkan yükseliş sinyalleriyle al; tutarlı aşağı uyarısında sat; 10 gün; her ay ders çıkarır"),
     "spy": (Spy, 1, 1.0, "📊 S&P 500 (kontrol)", "Endeksi al-tut: robotlar bunu geçmeli"),
 }
@@ -612,6 +731,9 @@ def main():
     son = gunler[-1]
     E = olaylar(X)
     Ogrenen.E = E
+    P = kazanan_panel(X)
+    Kazanan.P = P
+    print("kazanan paneli:", len(P))
     print("olay sayısı:", len(E))
 
     # 🔬 olay ajanı karnesi (tüm geçmiş) + canlı kayıt
@@ -653,6 +775,29 @@ def main():
                "kullanilan_up": UP, "kullanilan_dn": DN, "bugun": sorted(bugunku, key=lambda z: (not z["kullan"], -(z["x10"] or -99)))[:80]},
               open(os.path.join(KLASOR, "olaylar.json"), "w"), ensure_ascii=False)
     print("öğrenen kullanıyor ↑", UP, "↓", DN)
+
+    # 🏅 kazanan seçici: bugünkü öğrenilmiş tablo, seçilenler ve seçilmeyenlerin gerekçesi
+    MK = kazanan_ogren(P[P["tarih"] <= son - pd.Timedelta(days=31)])
+    if MK:
+        L = []
+        for s_ in likit(X, son):
+            r = X[s_].iloc[-1]
+            try:
+                o = {k: float(f(r)) for k, (_, f) in OZELLIK.items()}
+            except Exception:
+                continue
+            if any(v != v for v in o.values()):
+                continue
+            p_, kat = kazanan_puan(MK, o)
+            L.append({"sym": s_, "puan": round(p_, 2), "p": round(float(r["c"]), 2), "rsr": round(float(r["rsr"]), 0) if r["rsr"] == r["rsr"] else None,
+                      "arti": [f"{dilim_metin(MK['ozellik'][k], i, k)} (geçmişte %{MK['ozellik'][k]['dilim'][i]['ort']:+.1f}/ay)" for e, k, i in reversed(kat[-3:]) if e > 0],
+                      "eksi": [f"{dilim_metin(MK['ozellik'][k], i, k)} (geçmişte %{MK['ozellik'][k]['dilim'][i]['ort']:+.1f}/ay)" for e, k, i in kat[:3] if e < 0]})
+        L.sort(key=lambda z: -z["puan"])
+        sec = L[:10]
+        populer = sorted([z for z in L[10:] if (z["rsr"] or 0) >= 85], key=lambda z: -(z["rsr"] or 0))[:12]
+        json.dump({"guncel": str(son.date()), "ogrenilen_ay": int(MK["n"]), "ort_x20": MK["ort"],
+                   "tablo": {k: dict(m, ad=OZELLIK[k][0]) for k, m in sorted(MK["ozellik"].items(), key=lambda z: -z[1]["ayrim"])},
+                   "secilen": sec, "secilmeyen_guclu": populer}, open(os.path.join(KLASOR, "kazanan.json"), "w"), ensure_ascii=False)
 
     # 1) sınama: son ~2 yıl (ilk 252 gün göstergeler için)
     B = yeni_ajanlar()
