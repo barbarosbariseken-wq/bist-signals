@@ -563,8 +563,14 @@ def run_command(text, hold, data, state, by):
         hold_ref[0] = hold
         A = hold.get("gorus_analiz")
         say(gorus_ozet_metin(A) if A else f"🧪 Henüz sonuç yok: {len(hold.get('gorus_log', []))} görüş kaydedildi; ilk sonuçlar ertesi gün akşamı (18:00 sonrası) hesaplanır.")
+    elif cmd == "/gunhedef" and len(parts) >= 2 and ("%" in parts[1] or (num(parts[1].replace("%", "")) or 0) <= 20):
+        y = num(parts[1].replace("%", ""))
+        if y and 0 < y <= 20:
+            hold["gun_hedef_yuzde"] = y
+            say(f"💵 Günlük hedef portföyünün %{y:g}'i (her gün güncel değerle hesaplanır). Gelince yazarım. Sabit TL'ye dönmek için: /gunhedef 5000")
     elif cmd == "/gunhedef" and len(parts) >= 2:
         v = num(parts[1].replace(".", ""))
+        hold.pop("gun_hedef_yuzde", None)
         if v and v > 0:
             hold["gun_hedef"] = v
             say(f"💵 Günlük kazanç hedefi {v:,.0f} TL.".replace(",", ".") + " Bugünkü kâr buraya gelince yazarım (günde bir kez).")
@@ -1840,6 +1846,17 @@ def hafta_neden():
         return []
 
 
+def gun_hedef_tl(hold, out):
+    """Günlük hedef (TL): yüzde girildiyse portföy değerinin o yüzdesi (her gün güncel değerle), yoksa sabit TL (varsayılan 5.000 / 100 binden sonra 7.500)."""
+    y = hold.get("gun_hedef_yuzde")
+    if y:
+        deger = sum((h.get("lot") or 0) * next((z["p"] for z in out if z["sym"] == h["sym"]), h["cost"]) for h in hold.get("hisseler", []))
+        deger = deger or hold.get("sermaye") or 0
+        if deger:
+            return round(deger * y / 100)
+    return hold.get("gun_hedef") or (5000 if (hold.get("sermaye") or 0) < 100000 else 7500)
+
+
 def gunluk_kz(hold, data, out, today):
     """Bugünkü TL kazanç: elindekiler (bugün aldıysan maliyetinden, değilse dünkü kapanıştan) + bugün KAPATTIĞIN işlemlerin
     tamamının kârı (alış maliyetine göre; satış günü kazanılmış sayılır)."""
@@ -2154,7 +2171,7 @@ def canli_yaz(hold, data):
     gun_kz = None
     try:
         gun_kz = gunluk_kz(hold, data, out, today)
-        hedef_g = hold.get("gun_hedef") or (5000 if (hold.get("sermaye") or 0) < 100000 else 7500)
+        hedef_g = gun_hedef_tl(hold, out)
         if seans and gun_kz is not None and gun_kz >= hedef_g and hold.get("gun_hedef_haber") != today:
             hold["gun_hedef_haber"] = today
             KIRLI[0] = True
@@ -2246,7 +2263,7 @@ def canli_yaz(hold, data):
         ok = sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "canli",
                                         "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gun_kz": gun_kz, "gun_detay": GUN_DETAY, "gorus_analiz": hold.get("gorus_analiz"), "hafta": hafta_, "hafta_kayit": (hold.get("hafta_kayit") or [])[-12:], "gece": (hold.get("gece_son") if (hold.get("gece_son") or {}).get("gun") == today else None),
                                                   "hedef_gece": (hold.get("hedef_gece") if (hold.get("hedef_gece") or {}).get("gun") == today else None),
-                                                  "gun_hedef": hold.get("gun_hedef") or (5000 if (hold.get("sermaye") or 0) < 100000 else 7500), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
+                                                  "gun_hedef": gun_hedef_tl(hold, out), "gun_hedef_yuzde": hold.get("gun_hedef_yuzde"), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
                                                   "fiyatlar": {k_: v_ for k_, v_ in SON_FIYAT.items() if k_ in robot_semboller() and seans}}})
     except Exception as e:
         print("canlı yazılamadı:", repr(e)[:200])
