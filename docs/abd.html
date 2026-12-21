@@ -11,7 +11,7 @@
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 600px at 10% -10%,#12305044,transparent),var(--bg);color:var(--txt);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 .wrap{max-width:1200px;margin:0 auto;padding:16px}
 h1{margin:0;font-size:24px;background:linear-gradient(90deg,#22c7ff,#19e68c,#7c5cff);-webkit-background-clip:text;background-clip:text;color:transparent}
-.sub{color:var(--sub)}.up{color:var(--up)}.down{color:var(--down)}
+.sub{color:var(--sub)}.up{color:var(--up)}.down{color:var(--down)}.warn{color:var(--warn)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
 table{width:100%;border-collapse:collapse}td,th{padding:7px 8px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}th{color:var(--sub);font-weight:600;font-size:12px}
 td:first-child,th:first-child{text-align:left}
@@ -25,7 +25,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:12px;margin-top:6px}
 </head>
 <body><div class="wrap">
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-    <div><h1>🇺🇸 ABD Robotları</h1><div class="sub" style="font-size:12px">S&amp;P 500 · sanal para · robotlar kendi kendine al-sat yapar</div></div>
+    <div><h1>🇺🇸 ABD Robotları</h1><div class="sub" style="font-size:12px">S&amp;P 500 · sanal para · ABD'li uzman trader yöntemleriyle robotlar kendi kendine al-sat yapar</div></div>
     <div><span id="spy"></span> · <a href="index.html">← BIST Tarama</a></div></div>
   <div class="card uyari"><b>Sanal hesaplar:</b> gerçek emir yok. Her robot 100.000 $ ile başladı; kararlar ABD kapanışından sonra verilir, emirler ertesi gün açılışta gerçekleşmiş sayılır (stoplar gün içinde). Masraf %0,05/işlem. Yatırım tavsiyesi değildir.</div>
 
@@ -39,13 +39,21 @@ details summary{cursor:pointer;color:var(--sub);font-size:12px;margin-top:6px}
     <div class="chart" id="egriBt"></div><table id="tabBt"></table>
     <div class="sub" style="font-size:11.5px;margin-top:6px">Sınama bugünkü S&amp;P 500 listesiyle yapıldı (endeksten düşenler yok: sonuçlar biraz iyimser). Robotların asıl karnesi yukarıdaki canlı hesaplar.</div></div>
 
-  <div class="card"><b>💪 Piyasadan (SPY) güçlü gidenler</b> <span class="sub" style="font-size:12px">son 20 gün, likit hisseler</span><table id="tabH"></table></div>
+  <div class="card"><b>🏆 ABD uzman taraması</b> <span class="sub" style="font-size:12px">Minervini trend şablonu · IBD tarzı RS sırası · 52 hafta zirvesine uzaklık · sıkışma · hacimli kırılım</span>
+    <div id="rejim" style="margin:6px 0;font-size:13px"></div><table id="tabH"></table>
+    <details><summary>Bu sütunlar ne demek?</summary><div class="sub" style="font-size:12px;line-height:1.6">
+      <b>Trend şablonu</b> (Mark Minervini): fiyat 50 > 150 > 200 günlük ortalamaların üstünde, 200 günlük ortalama yükseliyor, 52 hafta dibinden ≥%30 yukarıda, zirvesine %25'ten yakın, RS ≥ 70. ABD'de lider hisseler bu şablonda olur.<br>
+      <b>RS sırası</b> (IBD/O'Neil): son 12 ayın getirisinin (son çeyrek 2 kat ağırlıklı) tüm S&amp;P 500 içindeki yüzdelik sırası; 80+ lider sayılır.<br>
+      <b>Sıkışma</b>: son 10 günün en yüksek/en düşük aralığı; küçükse (VCP) kırılım öncesi enerji birikiyor demektir.<br>
+      <b>Kırılım</b>: 20 günlük zirvenin üstünde kapanış + hacim 50 günlük ortalamanın ≥ 1,4 katı (kurumsal alım).<br>
+      <b>Piyasa rejimi</b> (O'Neil "M"): SPY 200 günlük ortalamanın altında ya da VIX > 30 ise yeni alım yok; 50 günlük altı ya da VIX > 22 ise yarım pozisyon. ABD'de hisselerin ~3/4'ü piyasayla aynı yöne gider.<br>
+      <b>Pozisyon büyüklüğü</b>: stoplu robotlarda her işlemde sermayenin en fazla %1'i stopta kaybedilir (ABD'de yaygın kural).</div></details></div>
 </div>
 <script>
 const fmt=(v,d=2)=>v==null||isNaN(v)?"–":Number(v).toLocaleString("tr-TR",{minimumFractionDigits:d,maximumFractionDigits:d});
 const pct=(v,d=1)=>v==null?"–":`<span class="${v>=0?"up":"down"}">${v>=0?"+":""}${fmt(v,d)}%</span>`;
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const RENK={bizim:"#19e68c",momentum:"#7c5cff",trend:"#22c7ff",rsi2:"#ffb547",gece:"#ff7ad9",spy:"#8594a8"};
+const RENK={bizim:"#19e68c",momentum:"#7c5cff",trend:"#22c7ff",minervini:"#ffd54a",canslim:"#ff7ad9",ema21:"#4dd0e1",rsi2:"#ffb547",gece:"#ff7ad9",spy:"#8594a8"};
 function egriCiz(el, A){
   const ch = LightweightCharts.createChart(el,{layout:{background:{color:"transparent"},textColor:"#8594a8"},grid:{vertLines:{color:"#1c2738"},horzLines:{color:"#1c2738"}},
     rightPriceScale:{borderColor:"#1c2738"},timeScale:{borderColor:"#1c2738"},localization:{locale:"tr-TR",priceFormatter:p=>"$"+fmt(p,0)}});
@@ -72,8 +80,10 @@ fetch("abd/karsilastir.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(K=>
 }).catch(()=>{});
 Promise.all(["abd/ajanlar.json","abd/backtest.json","abd/data.json"].map(u=>fetch(u+"?t="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null))).then(([C,B,D])=>{
   if (D){ document.getElementById("spy").innerHTML=`S&amp;P 500 (SPY) <b>$${fmt(D.spy.p)}</b> ${pct(D.spy.d1,2)} ${D.spy.ust200?'<span class="pill up">200g ort. üstü</span>':'<span class="pill down">200g ort. altı</span>'}`;
-    document.getElementById("tabH").innerHTML=`<tr><th>Hisse</th><th>Fiyat</th><th>Gün</th><th>SPY'dan güç (20g)</th><th>RSI</th><th>12-1 ay mom.</th><th>Trend</th></tr>`+
-      D.hisseler.slice(0,25).map(h=>`<tr><td><b>${esc(h.s)}</b></td><td>$${fmt(h.p)}</td><td>${pct(h.d1,2)}</td><td>${pct(h.rs20)}</td><td>${fmt(h.rsi,0)}</td><td>${pct(h.mom)}</td><td>${h.trend?"📈":"–"}</td></tr>`).join(""); }
+    const RJ={tam:["🟢 Piyasa yükselişte: tam pozisyon","up"],yarim:["🟡 Piyasa kararsız: yarım pozisyon","warn"],kapali:["🔴 Piyasa düşüşte: yeni alım yok","down"]}[D.rejim||"tam"];
+    document.getElementById("rejim").innerHTML=`<b class="${RJ[1]}">${RJ[0]}</b>${D.vix!=null?` · VIX ${fmt(D.vix,1)}`:""} · trend şablonuna uyan: <b>${D.hisseler.filter(h=>h.sablon).length}</b> hisse`;
+    document.getElementById("tabH").innerHTML=`<tr><th>Hisse</th><th>Fiyat</th><th>Gün</th><th>Trend şablonu</th><th>RS sırası</th><th>Zirveye</th><th>Sıkışma (10g)</th><th>Kırılım</th><th>SPY'dan güç (20g)</th></tr>`+
+      D.hisseler.slice(0,30).map(h=>`<tr><td><b>${esc(h.s)}</b></td><td>$${fmt(h.p)}</td><td>${pct(h.d1,2)}</td><td>${h.sablon?"✅":"–"}</td><td><b style="color:${(h.rsr||0)>=80?"#19e68c":(h.rsr||0)>=70?"#ffb547":"#8594a8"}">${h.rsr==null?"–":fmt(h.rsr,0)}</b></td><td>${pct(h.zirve_uzak)}</td><td>%${fmt(h.sikisma,1)}</td><td>${h.kirilim?"🚀":"–"}</td><td>${pct(h.rs20)}</td></tr>`).join(""); }
   if (C){ document.getElementById("canliT").textContent=`başlangıç ${C.baslangic} · son ABD seansı ${C.son_gun}`;
     egriCiz(document.getElementById("egriCanli"), C.ajanlar); document.getElementById("tabCanli").innerHTML=tablo(C.ajanlar,true);
     document.getElementById("ajanlar").innerHTML=Object.entries(C.ajanlar).map(([k,a])=>`<div class="card ajan" style="border-top:3px solid ${RENK[k]}">

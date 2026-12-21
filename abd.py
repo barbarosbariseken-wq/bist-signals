@@ -94,7 +94,40 @@ def gostergeler(d, spy_c):
     x["kc"] = (c - l) / (h - l).replace(0, np.nan)
     x["hac"] = v / v.rolling(20).mean().shift(1)
     x["dolar"] = (c * v).rolling(20).mean()
+    # ABD swing trader göstergeleri (Minervini / O'Neil / Qullamaggie)
+    x["ema10"], x["ema21"] = c.ewm(span=10).mean(), c.ewm(span=21).mean()
+    x["sma150"] = c.rolling(150).mean()
+    x["sma200_1ay"] = x["sma200"].shift(21)
+    x["hi52"], x["lo52"] = h.rolling(252).max(), l.rolling(252).min()
+    x["r252"], x["r63"] = (c / c.shift(252) - 1) * 100, (c / c.shift(63) - 1) * 100
+    x["v50"] = v.rolling(50).mean().shift(1)
+    x["hac50"] = v / x["v50"]
+    x["hi20"] = h.rolling(20).max().shift(1)
+    x["rng10"] = (h.rolling(10).max() / l.rolling(10).min() - 1) * 100      # sıkışma (VCP): son 10 günün aralığı
+    x["rsr"] = np.nan                                                    # RS sıralaması (0-100), evren genelinde sonra doldurulur
     return x
+
+
+def rs_sirasi(X):
+    """IBD tarzı göreli güç: 12 aylık getirinin (son çeyrek 2 kat ağırlıklı) tüm evren içindeki yüzdelik sırası."""
+    skor = pd.DataFrame({s: 2 * x["r63"] + x["r252"] for s, x in X.items() if s not in ("SPY", "^VIX")})
+    rk = skor.rank(axis=1, pct=True) * 100
+    for s in rk.columns:
+        X[s]["rsr"] = rk[s].reindex(X[s].index)
+
+
+def piyasa(X, gun):
+    """Piyasa rejimi (O'Neil 'M'): SPY 50 ve 200 günlük ortalamanın üstünde mi? VIX yüksek mi? → 'tam' / 'yarim' / 'kapali'."""
+    r = X["SPY"].loc[gun] if gun in X["SPY"].index else None
+    if r is None or r["sma200"] != r["sma200"]:
+        return "tam"
+    vix = X.get("^VIX")
+    vx = vix.at[gun, "c"] if vix is not None and gun in vix.index else 20
+    if r["c"] < r["sma200"] or vx > 30:
+        return "kapali"
+    if r["c"] < r["sma50"] or vx > 22:
+        return "yarim"
+    return "tam"
 
 
 # ---------------------------------------------------------------- ajan motoru
@@ -112,8 +145,14 @@ class Ajan:
         self.islem.append({"sym": s, "giris": round(p["giris"], 2), "giris_t": p["t"], "cikis": round(fiyat, 2), "cikis_t": str(gun.date()),
                            "net": round((fiyat * (1 - MASRAF) / (p["giris"] * (1 + MASRAF)) - 1) * 100, 2), "neden": neden})
 
+    RISK = 0.01            # ABD standardı: işlem başına sermayenin %1'i stopta kaybedilir (stoplu ajanlarda)
+
     def al(self, s, fiyat, gun, toplam, stop):
         para = min(self.nakit, toplam * self.agirlik)
+        if stop and stop < fiyat and getattr(self, "risk_bazli", False):
+            para = min(para, toplam * self.RISK / ((fiyat - stop) / fiyat))
+        if getattr(self, "rejim", "tam") == "yarim":
+            para *= 0.5
         lot = math.floor(para / (fiyat * (1 + MASRAF)))
         if lot <= 0:
             return
@@ -132,6 +171,7 @@ class Ajan:
 
     def adim(self, X, gun, onceki):
         toplam = self.deger(X, onceki) if onceki is not None else BASLANGIC
+        self.rejim = piyasa(X, onceki) if (onceki is not None and getattr(self, "piyasa_filtresi", False)) else "tam"
         # 1) açılışta: bekleyen satışlar ve alışlar
         for s in [s for s, p in self.poz.items() if p.get("sat")]:
             if gun in X[s].index:
@@ -161,6 +201,8 @@ class Ajan:
                 p["sat"] = n
         # 4) yeni adaylar (ertesi açılışta al)
         ad = self.adaylar(X, gun)                   # her gün çağrılır (aylık yenileme gibi kurallar satış işaretleyebilir)
+        if getattr(self, "piyasa_filtresi", False) and piyasa(X, gun) == "kapali":
+            ad = []                                 # piyasa düşüş trendinde: yeni alım yok (O'Neil: 4 hisseden 3'ü piyasayla gider)
         bos = self.max_poz - len([p for p in self.poz.values() if not p.get("sat")])
         self.bekleyen = [(s, st) for s, st in ad if s not in self.poz][:max(0, bos)]
         self.egri.append([str(gun.date()), round(self.deger(X, gun), 2)])
@@ -181,7 +223,7 @@ LIKIT_MIN = 5e7          # 20 günlük ortalama işlem hacmi alt sınırı (yere
 
 def likit(X, gun, min_dolar=None):
     min_dolar = LIKIT_MIN if min_dolar is None else min_dolar
-    return [s for s in X if s != "SPY" and gun in X[s].index and (X[s].at[gun, "dolar"] or 0) >= min_dolar]
+    return [s for s in X if s not in ("SPY", "^VIX") and gun in X[s].index and (X[s].at[gun, "dolar"] or 0) >= min_dolar]
 
 
 class Bizim(Ajan):
@@ -280,12 +322,94 @@ class Spy(Ajan):
         self.egri.append([str(gun.date()), round(self.deger(X, gun), 2)])
 
 
+def trend_sablonu(r):
+    """Minervini Trend Şablonu (8 kural)."""
+    return (r["c"] > r["sma150"] > r["sma200"] and r["sma200"] > r["sma200_1ay"] and r["sma50"] > r["sma150"] and r["c"] > r["sma50"]
+            and r["c"] >= r["lo52"] * 1.30 and r["c"] >= r["hi52"] * 0.75 and (r["rsr"] or 0) >= 70)
+
+
+class Minervini(Ajan):
+    """SEPA: trend şablonundaki, sıkışmış (VCP) hissede 20 günlük pivot kırılımı + hacim ≥ %40 fazla. Stop: girişin en fazla %8 altı
+    (pivot altı). Satış: 50 günlük ortalamanın altında kapanış, ya da +%25'te kârın alınması (stop başa başa)."""
+    risk_bazli, piyasa_filtresi = True, True
+
+    def adaylar(self, X, gun):
+        L = []
+        for s in likit(X, gun):
+            r = X[s].loc[gun]
+            if trend_sablonu(r) and r["c"] > r["hi20"] and r["hac50"] >= 1.4 and r["rng10"] <= 15:
+                L.append((r["rsr"], s, max(r["c"] * 0.92, r["ema21"] * 0.99)))
+        return [(s, st) for _, s, st in sorted(L, reverse=True)]
+
+    def stop_guncelle(self, r, p):
+        if p["tepe"] >= p["giris"] * 1.10:
+            p["stop"] = max(p.get("stop") or 0, p["giris"] * 1.001)          # +%10 sonrası stop başa baş
+        if p["tepe"] >= p["giris"] * 1.20:
+            p["stop"] = max(p["stop"], r["ema21"] * 0.99)                    # +%20 sonrası 21 EMA'yı izle
+
+    def cikis_kurali(self, s, r, p):
+        if r["c"] < r["sma50"]:
+            return "50 günlük ortalamanın altında kapanış"
+        if r["c"] >= p["giris"] * 1.25:
+            return "+%25 hedef: kârı al"
+        return None
+
+
+class Canslim(Ajan):
+    """O'Neil CAN SLIM: RS ≥ 80, 52 haftalık zirveye %15'ten yakın, zirve kırılımında hacim ≥ %50 fazla, piyasa yükselişte.
+    Kurallar: %7-8 zarar stopu (asla daha fazlası), %20-25 kârda sat; 3 haftada %20+ koşanı 8 hafta tut."""
+    risk_bazli, piyasa_filtresi = True, True
+
+    def adaylar(self, X, gun):
+        L = []
+        for s in likit(X, gun):
+            r = X[s].loc[gun]
+            if (r["rsr"] or 0) >= 80 and r["c"] >= r["hi52"] * 0.85 and r["c"] > r["hi20"] and r["hac50"] >= 1.5 and r["c"] > r["sma50"]:
+                L.append((r["rsr"], s, r["c"] * 0.925))
+        return [(s, st) for _, s, st in sorted(L, reverse=True)]
+
+    def cikis_kurali(self, s, r, p):
+        kz = r["c"] / p["giris"] - 1
+        if p["gun"] <= 15 and kz >= 0.20:
+            p["tut8"] = True                                                 # 3 haftada %20: 8 hafta tut kuralı
+        if p.get("tut8"):
+            return "8 hafta doldu" if p["gun"] >= 40 else None
+        if kz >= 0.20:
+            return "+%20 kâr: sat (O'Neil)"
+        return None
+
+
+class Ema21(Ajan):
+    """Lider hisse geri çekilmesi (Qullamaggie/swing): son 3 ayda ≥ %30 yükselmiş, trend şablonunda, fiyat 10-21 EMA'ya geri çekilip
+    tekrar yukarı dönmüş (dünkü en düşük 21 EMA'nın %2 yakını, bugün yeşil ve 10 EMA üstü). Stop: 21 EMA'nın %3 altı; çıkış: 10 EMA altında kapanış."""
+    risk_bazli, piyasa_filtresi = True, True
+
+    def adaylar(self, X, gun):
+        L = []
+        for s in likit(X, gun):
+            x = X[s]
+            i = x.index.get_loc(gun)
+            if i < 2:
+                continue
+            r, d = x.iloc[i], x.iloc[i - 1]
+            if (r["r63"] >= 30 and trend_sablonu(r) and d["l"] <= d["ema21"] * 1.02 and r["c"] > r["o"] and r["c"] > r["ema10"]
+                    and r["c"] > d["h"]):
+                L.append((r["rsr"], s, r["ema21"] * 0.97))
+        return [(s, st) for _, s, st in sorted(L, reverse=True)]
+
+    def cikis_kurali(self, s, r, p):
+        if p["gun"] >= 2 and r["c"] < r["ema10"]:
+            return "10 EMA altında kapanış (trend kırıldı)"
+        return None
+
+
 AJANLAR = {
     "bizim": (Bizim, 5, 0.2, "🇹🇷 Bizim kurallar", "Piyasadan güçlü gidenler + 2×ATR stop + izleyen stop + grafik bozulunca/10 günde kazandırmayınca çık"),
     "momentum": (Momentum, 10, 0.1, "🚀 Momentum", "12-1 ay en güçlü 10 hisse, ayda bir yenile; hisselerde kalır (%15 felaket stopu)"),
     "trend": (Trend, 8, 0.125, "📈 Trend takip", "55 günlük zirve kırılımı; 3×ATR izleyen stopu bekler, kârı koşturur"),
-    "rsi2": (Rsi2, 10, 0.1, "🎣 RSI-2 dip", "Yükseliş trendinde (SMA200 üstü) aşırı satılmışı al, 5 günlük ortalamanın üstüne çıkınca sat"),
-    "gece": (Gece, 5, 0.2, "🌙 Gece", "Günü tepede ve hacimle kapatanı kapanışta al, ertesi açılışta sat"),
+    "minervini": (Minervini, 8, 0.25, "🏆 Minervini (SEPA)", "Trend şablonu + sıkışma + hacimli pivot kırılımı; %8 stop, 50g ortalama altında sat, +%25 kâr al; piyasa filtresi"),
+    "canslim": (Canslim, 8, 0.25, "📰 O'Neil CAN SLIM", "RS≥80, 52h zirveye yakın, hacimli kırılım; %7,5 stop, %20 kâr al (3 haftada %20 koşanı 8 hafta tut); piyasa filtresi"),
+    "ema21": (Ema21, 8, 0.25, "🌊 Lider geri çekilme (21 EMA)", "Son 3 ayın liderleri 10-21 EMA'ya çekilip dönünce al; 10 EMA altında kapanışta sat; piyasa filtresi"),
     "spy": (Spy, 1, 1.0, "📊 S&P 500 (kontrol)", "Endeksi al-tut: robotlar bunu geçmeli"),
 }
 
@@ -319,9 +443,10 @@ def main():
     print("evren:", len(syms))
     if len(syms) < 300:
         raise SystemExit("evren alınamadı: çalışma durduruldu (canlı hesaplar bozulmasın)")
-    D = indir(syms + ["SPY"])
+    D = indir(syms + ["SPY", "^VIX"])
     spy = D["SPY"]["Close"]
     X = {s: gostergeler(d, spy) for s, d in D.items()}
+    rs_sirasi(X)
     gunler = list(X["SPY"].index)
     son = gunler[-1]
 
@@ -334,46 +459,56 @@ def main():
         print("SINAMA", k, a.ozet())
 
     # 2) canlı sanal hesaplar: ilk çalışmada bugünden başlar, sonra her gün yeni günleri işler
+    #    (sadece ABD kapanışından sonraki zamanlanmış çalışmada: seans içinde yarım günlük veriyle karar verilmesin)
     yol = os.path.join(KLASOR, "ajanlar.json")
-    eski = json.load(open(yol)) if os.path.exists(yol) else None
-    A = yeni_ajanlar()
-    if eski:
-        for k, a in A.items():
-            if k in eski["ajanlar"]:
-                yukle(a, eski["ajanlar"][k]["durum"])
-        yeni = [g for g in gunler if str(g.date()) > eski["son_gun"]]
+    if os.environ.get("CANLI") != "1":
+        print("canlı hesaplar atlandı (zamanlanmış gece çalışması değil)")
+        A = {}
     else:
-        yeni = [son]
-        for a in A.values():                     # başlangıç: bugünkü kapanış kararlarıyla bekleyen emirler (yarın açılışta)
-            a.egri = []
-    once_islem = {k: len(a.islem) for k, a in A.items()}
-    once_poz = {k: set(a.poz) for k, a in A.items()}
-    onceki = gunler[gunler.index(yeni[0]) - 1] if yeni else None
-    for g in yeni:
-        for a in A.values():
-            a.adim(X, g, onceki)
-        onceki = g
-    fiyat = {s: round(float(X[s]["c"].iloc[-1]), 2) for a in A.values() for s in a.poz}
-    out = {"guncel": datetime.now(timezone.utc).isoformat(timespec="minutes"), "son_gun": str(son.date()), "baslangic": (eski or {}).get("baslangic", str(son.date())),
-           "ajanlar": {k: {"ad": AJANLAR[k][3], "aciklama": AJANLAR[k][4], "ozet": a.ozet(),
-                           "pozlar": [{"sym": s, "lot": p["lot"], "giris": round(p["giris"], 2), "t": p["t"], "stop": round(p["stop"], 2) if p.get("stop") else None,
-                                       "fiyat": fiyat.get(s), "kz_%": round((fiyat.get(s, p["giris"]) / p["giris"] - 1) * 100, 2), "sat": p.get("sat")} for s, p in a.poz.items()],
-                           "bekleyen": [s for s, _ in a.bekleyen], "islemler": a.islem[-40:], "egri": a.egri[-400:], "durum": serilestir(a)} for k, a in A.items()}}
-    json.dump(out, open(yol, "w"), ensure_ascii=False)
+        A = None
+    if A is None:
+        eski = json.load(open(yol)) if os.path.exists(yol) else None
+        A = yeni_ajanlar()
+        if eski:
+            for k, a in A.items():
+                if k in eski["ajanlar"]:
+                    yukle(a, eski["ajanlar"][k]["durum"])
+            yeni = [g for g in gunler if str(g.date()) > eski["son_gun"]]
+        else:
+            yeni = [son]
+            for a in A.values():                     # başlangıç: bugünkü kapanış kararlarıyla bekleyen emirler (yarın açılışta)
+                a.egri = []
+        once_islem = {k: len(a.islem) for k, a in A.items()}
+        once_poz = {k: set(a.poz) for k, a in A.items()}
+        onceki = gunler[gunler.index(yeni[0]) - 1] if yeni else None
+        for g in yeni:
+            for a in A.values():
+                a.adim(X, g, onceki)
+            onceki = g
+        fiyat = {s: round(float(X[s]["c"].iloc[-1]), 2) for a in A.values() for s in a.poz}
+        out = {"guncel": datetime.now(timezone.utc).isoformat(timespec="minutes"), "son_gun": str(son.date()), "baslangic": (eski or {}).get("baslangic", str(son.date())),
+               "ajanlar": {k: {"ad": AJANLAR[k][3], "aciklama": AJANLAR[k][4], "ozet": a.ozet(),
+                               "pozlar": [{"sym": s, "lot": p["lot"], "giris": round(p["giris"], 2), "t": p["t"], "stop": round(p["stop"], 2) if p.get("stop") else None,
+                                           "fiyat": fiyat.get(s), "kz_%": round((fiyat.get(s, p["giris"]) / p["giris"] - 1) * 100, 2), "sat": p.get("sat")} for s, p in a.poz.items()],
+                               "bekleyen": [s for s, _ in a.bekleyen], "islemler": a.islem[-40:], "egri": a.egri[-400:], "durum": serilestir(a)} for k, a in A.items()}}
+        json.dump(out, open(yol, "w"), ensure_ascii=False)
 
     # 3) hisse tablosu (site)
     tab = []
     for s in likit(X, son, 2e7):
         r = X[s].iloc[-1]
         tab.append({"s": s, "p": round(float(r["c"]), 2), "d1": round(float(r["d1"]), 2), "rs20": round(float(r["rs20"]), 1), "rsi": round(float(r["rsi14"]), 0),
+                    "rsr": round(float(r["rsr"]), 0) if r["rsr"] == r["rsr"] else None, "sablon": bool(trend_sablonu(r)), "zirve_uzak": round(float((r["c"] / r["hi52"] - 1) * 100), 1),
+                    "sikisma": round(float(r["rng10"]), 1), "kirilim": bool(r["c"] > r["hi20"] and r["hac50"] >= 1.4),
                     "mom": round(float(r["mom"]), 1) if r["mom"] == r["mom"] else None, "trend": bool(r["sma50"] > r["sma200"]), "ust200": bool(r["c"] > r["sma200"])})
     sp = X["SPY"].iloc[-1]
     json.dump({"guncel": str(son.date()), "spy": {"p": round(float(sp["c"]), 2), "d1": round(float(sp["d1"]), 2), "ust200": bool(sp["c"] > sp["sma200"])},
-               "hisseler": sorted(tab, key=lambda z: -z["rs20"])}, open(os.path.join(KLASOR, "data.json"), "w"), ensure_ascii=False)
+               "rejim": piyasa(X, son), "vix": round(float(X["^VIX"]["c"].iloc[-1]), 1) if "^VIX" in X else None,
+               "hisseler": sorted(tab, key=lambda z: (-(z["sablon"]), -(z["rsr"] or 0)))}, open(os.path.join(KLASOR, "data.json"), "w"), ensure_ascii=False)
 
     # 4) Telegram: bugünkü robot işlemleri (kısa)
     sat = []
-    for k, a in A.items():
+    for k, a in (A or {}).items():
         yeni_is = a.islem[once_islem[k]:]
         yeni_al = set(a.poz) - once_poz[k]
         if yeni_is or yeni_al or a.bekleyen:

@@ -30,8 +30,9 @@ def main():
     # 🇺🇸 ABD
     abd.MASRAF, abd.LIKIT_MIN = 0.001, 5e7
     syms = abd.evren()
-    D = abd.indir(syms + ["SPY"])
+    D = abd.indir(syms + ["SPY", "^VIX"])
     X = {s: abd.gostergeler(d, D["SPY"]["Close"]) for s, d in D.items()}
+    abd.rs_sirasi(X)
     g = list(X["SPY"].index)[252:]
     sonuc["abd"] = {"bas": str(g[0].date()), "son": str(g[-1].date()), "A": calis(X, g)}
     # 🇹🇷 BIST (aynı motor; "SPY" yerine BIST 100)
@@ -41,6 +42,7 @@ def main():
     Db = {k.replace(".IS", "") if k != "XU100.IS" else "SPY": v for k, v in Db.items()}
     Db = {k: v for k, v in Db.items() if (v["Close"].pct_change().abs().fillna(0) < 0.25).all() or k == "SPY"}   # bölünme/bedelsiz bozuk seriler
     Xb = {s: abd.gostergeler(d, Db["SPY"]["Close"]) for s, d in Db.items()}
+    abd.rs_sirasi(Xb)
     gb = list(Xb["SPY"].index)[252:]
     sonuc["bist"] = {"bas": str(gb[0].date()), "son": str(gb[-1].date()), "A": calis(Xb, gb)}
 
