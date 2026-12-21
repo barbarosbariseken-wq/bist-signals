@@ -1,0 +1,69 @@
+{
+ "aciklama": "⚡ Erken kalkış testi (Yahoo 5 dk, son ~60 gün, tüm BIST): ENDAE (21.12) gibi ani kalkışlar en erken nasıl yakalanır?",
+ "sonuc": {
+  "K5_B0.0_D0": {
+   "n": 15682,
+   "1s_en_yuksek_ort": 0.89,
+   "1s_+3_gören_%": 6.9,
+   "once_-2_%": 11.4,
+   "kapanisa_ort": -0.28,
+   "t": -15.6
+  },
+  "K5_B1.0_D0": {
+   "n": 3638,
+   "1s_en_yuksek_ort": 1.58,
+   "1s_+3_gören_%": 17.7,
+   "once_-2_%": 32.3,
+   "kapanisa_ort": -0.41,
+   "t": -8.03
+  },
+  "K5_B0.0_D3": {
+   "n": 4307,
+   "1s_en_yuksek_ort": 1.27,
+   "1s_+3_gören_%": 12.3,
+   "once_-2_%": 19.6,
+   "kapanisa_ort": -0.22,
+   "t": -5.01
+  },
+  "K5_B1.0_D3": {
+   "n": 1417,
+   "1s_en_yuksek_ort": 2.0,
+   "1s_+3_gören_%": 23.6,
+   "once_-2_%": 38.6,
+   "kapanisa_ort": -0.38,
+   "t": -3.81
+  },
+  "K10_B0.0_D0": {
+   "n": 8653,
+   "1s_en_yuksek_ort": 0.95,
+   "1s_+3_gören_%": 8.1,
+   "once_-2_%": 14.1,
+   "kapanisa_ort": -0.29,
+   "t": -11.79
+  },
+  "K10_B0.0_D3": {
+   "n": 2284,
+   "1s_en_yuksek_ort": 1.41,
+   "1s_+3_gören_%": 14.8,
+   "once_-2_%": 23.1,
+   "kapanisa_ort": -0.19,
+   "t": -3.14
+  },
+  "K10_B1.0_D0": {
+   "n": 2453,
+   "1s_en_yuksek_ort": 1.61,
+   "1s_+3_gören_%": 18.4,
+   "once_-2_%": 32.2,
+   "kapanisa_ort": -0.37,
+   "t": -6.17
+  },
+  "K10_B1.0_D3": {
+   "n": 872,
+   "1s_en_yuksek_ort": 2.11,
+   "1s_+3_gören_%": 25.8,
+   "once_-2_%": 39.0,
+   "kapanisa_ort": -0.28,
+   "t": -2.21
+  }
+ }
+}
