@@ -2428,8 +2428,8 @@ def genel_dip_kontrol(hold, data, q_all):
         if (not tip and dus <= -2.5 and td - tt <= 720 and don >= 0.6 and p - dip >= 2 * adim - 1e-9 and t_ - td <= 600
                 and p <= tepe * 0.99 and chg > -4):     # gün genelinde sert düşen (MAGEN −%7, haberli) hissede küçük dönüşler sayılmaz
             tip = "dip"
-        # elindeki hissede: sert yükseliş → tepeden dönüş
-        elif sym in elde:
+        # elindeki hissede: sert yükseliş → tepeden dönüş (artık saniyelik zirve_kontrol yapıyor; burada kapalı)
+        elif False and sym in elde:
             idb = min(range(len(son)), key=lambda i: son[i][1]); taban_, tb = son[idb][1], son[idb][0]
             sonra2 = son[idb:]; itp = max(range(len(sonra2)), key=lambda i: sonra2[i][1]); zirve, tz = sonra2[itp][1], sonra2[itp][0]
             yuk, geri = (zirve / taban_ - 1) * 100, (p / zirve - 1) * 100
@@ -2470,6 +2470,48 @@ def genel_dip_kontrol(hold, data, q_all):
                                                  "karar": "sat" if tip == "zirve" else "al", "p": round(p, 4)})
         KIRLI[0] = True
     _HIZLI["dip"] = sorted(liste, key=lambda z: z["dus"])[:8]
+
+
+_ZRV = {}
+ZIRVE_YUK, ZIRVE_HAC, ZIRVE_GERI = 3.0, 3.0, 0.7     # zirve_test (60 gün, n≈7 bin): yüklü hacimle ≥%3 fırlayıp tepeden geri gelince o an satmak kapanışa tutmaktan ort. %0,45–0,5 iyi (t≈−10); hacimsiz fırlamada fark yok
+
+
+def zirve_kontrol(hold, q):
+    """🔺 Elindeki hissede: yüklü alımla fırlama (≤ 15 dk'da ≥ %3, hacim temposu ≥ 3×) → tepede satış gelip ≥ %0,7 geri çekilme.
+    "Yeterli seviye, satışı düşünebilirsin" bildirimi (saniyelik). Saatte en fazla bir kez; zirve_test sonuçlarıyla."""
+    t_ = time.time()
+    dk_ = max(30, now().hour * 60 + now().minute - 600)
+    for h in hold.get("hisseler", []):
+        g = q.get(h["sym"])
+        if not g or not g.get("c"):
+            continue
+        Z = _ZRV.setdefault(h["sym"], {"iz": [], "son": 0})
+        Z["iz"].append((t_, g["c"], g.get("v") or 0))
+        Z["iz"] = [x for x in Z["iz"] if t_ - x[0] <= 1800]
+        iz = [x for x in Z["iz"] if t_ - x[0] <= 1500]
+        if len(iz) < 60:
+            continue
+        it = max(range(len(iz)), key=lambda i: iz[i][1]); tepe, tt = iz[it][1], iz[it][0]
+        once = [x for x in iz[:it + 1] if tt - x[0] <= 900]
+        ib = min(range(len(once)), key=lambda i: once[i][1]); dip, td = once[ib][1], once[ib][0]
+        yuk = (tepe / dip - 1) * 100
+        geri = (g["c"] / tepe - 1) * 100
+        sure = max(60, tt - td)
+        tempo = ((once[-1][2] - once[ib][2]) / (sure / 60)) / max(1, (g.get("v") or 0) / dk_)
+        if yuk >= ZIRVE_YUK and tempo >= ZIRVE_HAC and geri <= -ZIRVE_GERI and t_ - tt <= 900 and t_ - Z["son"] > 3600 and (g.get("chg") or 0) < 9.3:
+            Z["son"] = t_
+            T = (load_json(os.path.join("docs", "zirve.json"), {}) or {}).get("sonuc", {}).get("y3_h3_g1.0") or {}
+            kz = (g["c"] / h["cost"] - 1) * 100
+            say(f"🔺💰 {h['sym']} YÜKLÜ ALIMLA FIRLADI, TEPEDE SATIŞ GELDİ: şimdi {g['c']:.2f}\n"
+                f"{dip:.2f} → {tepe:.2f} (%+{yuk:.1f}, {int(sure // 60)} dk, hacim temposu {tempo:.1f}×) → tepeden %{geri:.1f} geri\n"
+                f"Maliyete göre %{kz:+.1f}" + (f" · ≈ {h['lot'] * (g['c'] - h['cost']):+,.0f} TL".replace(",", ".") if h.get("lot") else "")
+                + "\nYeterli seviye olabilir: satışı (ya da yarısını) düşünebilirsin."
+                + (f"\nTest (son 60 gün, n={T.get('n')}): sonra tepe tekrar aşılan %{T.get('tepe_asildi_%')}, kapanışa ort. %{T.get('kapanisa_ort'):+.2f} (eksi kapanan %{T.get('kapanis_eksi_%')})" if T.get("n") else "")
+                + (f"\nSattıysan dokun: https://t.me/{BOT_ADI}?start=isl_s_{h['sym']}_{round(g['c'] * 100)}_{h.get('lot') or 0}_{now().strftime('%H%M')}" if h.get("lot") else "")
+                + "\nKarar senin.")
+            hold.setdefault("gorus_log", []).append({"t": int(t_), "gun": str(now().date()), "sym": h["sym"], "tur": "zirve", "karar": "sat", "p": round(g["c"], 4)})
+            _HIZLI["zirve"] = {"sym": h["sym"], "p": g["c"], "dip": dip, "tepe": tepe, "yuk": round(yuk, 1), "geri": round(geri, 1), "t": int(t_)}
+            KIRLI[0] = True
 
 
 def bant_dongu(data, dur, hold=None):
@@ -2525,6 +2567,10 @@ def hizli_dongu(hold, data, dur):
                     hata_n = 0
                     _HIZLI["t"], _HIZLI["q"] = time.time(), q
                     canli_mum({k_: v_ for k_, v_ in q.items() if k_ != "XU100"})
+                    try:
+                        zirve_kontrol(hold, q)
+                    except Exception as e:
+                        print("zirve kontrol:", repr(e)[:120])
                     try:
                         dip_kontrol(hold, q)
                     except Exception as e:
