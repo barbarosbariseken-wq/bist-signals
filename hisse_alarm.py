@@ -38,6 +38,7 @@ CONFIRM_MIN = 10        # gün içi ÇIK: koşul 10 dk sürerse (dökme/iğneye 
 IZLE_SN = 10            # sürekli izlemede kontrol aralığı (saniye)
 IZ = {}                 # hızlı düşüş takibi için son fiyatlar (sadece bellekte): {sym: [(t, fiyat), ...]}
 MZ = {}                 # 🌅🌇 açılış/kapanış seansı teorik eşleşme takibi: {sym: {"evre", "tef", "ref", "stop", "taraf", "t0"}}
+LIVE_TIK = {}           # çizgi grafik için gerçek zamanlı fiyat izi: {sym: [[t, fiyat], ...]} (fiyat değişince ya da 30 sn'de bir)
 LIVE_VOL = {}           # gerçek zamanlı 5 dk mum hacmi için: {sym: {mum_baş: o andaki günlük toplam hacim, "son": ...}}
 MZ_REF = {}             # kapanış seansı referansı: 18:00'den önceki son sürekli işlem fiyatı
 DK = {}                 # ⚡ devre kesici takibi (bellekte): {sym: {"yon", "t0", "ref", "tef", "msg"}}
@@ -1071,6 +1072,12 @@ def canli_mum(q):
         else:
             d[b] = [g["c"]] * 4
         d[b] = d[b][:4] + [max(0, cum - vb[b])]
+        tk = LIVE_TIK.setdefault(sym, [])
+        t_ = int(time.time())
+        if not tk or tk[-1][1] != g["c"] or t_ - tk[-1][0] >= 30:
+            tk.append([t_, round(g["c"], 4)])
+            if len(tk) > 4000:
+                del tk[:len(tk) - 4000]
 
 
 def canli_yaz(hold, data):
@@ -1163,7 +1170,7 @@ def canli_yaz(hold, data):
             k["seviye"] = "dikkat"
             k["dikkat"] = ["⏳ ÇIK sınırında: 5 dk mum stopun altında kapanırsa ÇIK"] + k.get("dikkat", [])
         out.append({"sym": sym, "tutulan": bool(h), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev, "sr": sr_canli(base.get("sr"), last, bars), "devre": ({k_: DK[sym][k_] for k_ in ("yon", "ref", "tef", "t0")} if DK.get(sym, {}).get("aktif") else None), "muzayede": ({k_: MZ[sym].get(k_) for k_ in ("evre", "asama", "ref", "tef", "stop", "t0")} if MZ.get(sym) and MZ[sym].get("evre") == muzayede_evre()[0] and MZ[sym].get("gun") == str(now().date()) else None),
-                    "hacim_normal": prof, "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
+                    "hacim_normal": prof, "tik": [z for z in LIVE_TIK.get(sym, []) if z[0] >= bugun_ts] if bar_day == today else [], "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
                     "stop_neden": ("bugünkü seviye: açılış - günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k["stop_neden"]), "cik": k["cik"][:3], "kar": k["kar"][:3],
                     "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "yakin": k.get("yakin", [])[:4], "cost": h.get("cost") if h else None,
                     "lot": h.get("lot") if h else None, "target": h.get("target") if h else None})

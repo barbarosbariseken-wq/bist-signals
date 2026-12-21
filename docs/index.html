@@ -1156,19 +1156,31 @@ function showCanli(){
         timeScale:{borderColor:"#1c2738", timeVisible:true, secondsVisible:false}, localization:{locale:"tr-TR", priceFormatter:p=>fmt(p)}});
       CL_CHARTS.push(ch);
       let cs;
+      // Midas gibi: zaman ekseni günün tamamı (10:00 → 18:10), grafik soldan sağa dolar; boş kalan kısım "boşluk" verisiyle ayrılır
+      const T = r => r[0] + 3*3600;
+      const gun0 = Math.floor(T(x.bars[x.bars.length-1]) / 86400) * 86400;
+      const bosluk = (ilk, son) => { const o = []; for (let t = gun0 + 10*3600; t <= gun0 + 18*3600 + 600; t += 300) if (t < ilk || t > son) o.push({time:t}); return o; };
+      const sirala = a => a.sort((p,q)=>p.time-q.time).filter((v,i,a)=>!i || v.time !== a[i-1].time);
+      const tik = (x.tik||[]).map(z=>({time:z[0]+3*3600, value:z[1]}));
       if (CLM === "cizgi"){
-        const up = x.bars[x.bars.length-1][4] >= (x.onceki || x.bars[0][1]);
-        const c = up ? "25,230,140" : "255,77,106";
-        cs = ch.addAreaSeries({lineColor:`rgb(${c})`, topColor:`rgba(${c},.28)`, bottomColor:`rgba(${c},0)`, lineWidth:2, priceLineVisible:true});
-        cs.setData(x.bars.map(r=>({time:r[0]+3*3600, value:r[4]})));
+        // fiyat dünkü kapanışın üstünde yeşil, altında kırmızı (baseline); seans içinde 10 sn'lik gerçek zamanlı fiyat izi
+        const ref = x.onceki || x.bars[0][1];
+        cs = ch.addBaselineSeries({baseValue:{type:"price", price:ref}, lineWidth:2,
+          topLineColor:"#19e68c", topFillColor1:"rgba(25,230,140,.28)", topFillColor2:"rgba(25,230,140,.02)",
+          bottomLineColor:"#ff4d6a", bottomFillColor1:"rgba(255,77,106,.02)", bottomFillColor2:"rgba(255,77,106,.28)", priceLineVisible:true});
+        let veri = x.bars.map(r=>({time:T(r), value:r[4]}));
+        if (tik.length >= 2){ const t0 = tik[0].time; veri = veri.filter(v=>v.time < t0 - 300).concat(tik); }
+        veri = sirala(veri);
+        cs.setData(sirala(veri.concat(bosluk(veri[0].time, veri[veri.length-1].time))));
       } else {
         cs = ch.addCandlestickSeries({upColor:"#19e68c", downColor:"#ff4d6a", borderVisible:false, wickUpColor:"#19e68c", wickDownColor:"#ff4d6a"});
-        cs.setData(x.bars.map(r=>({time:r[0]+3*3600, open:r[1], high:r[2], low:r[3], close:r[4]})));
+        const mum = x.bars.map(r=>({time:T(r), open:r[1], high:r[2], low:r[3], close:r[4]}));
+        cs.setData(sirala(mum.concat(bosluk(mum[0].time, mum[mum.length-1].time))));
       }
       ipucu(ch, cs, el, true); solEtiket(cs, el);
       const vs = ch.addHistogramSeries({priceFormat:{type:"volume"}, priceScaleId:"v", lastValueVisible:false, priceLineVisible:false});
-      ch.priceScale("v").applyOptions({scaleMargins:{top:0.8, bottom:0}});
-      vs.setData(x.bars.map(r=>({time:r[0]+3*3600, value:r[5], color:r[4]>=r[1]?"rgba(25,230,140,.35)":"rgba(255,77,106,.35)"})));
+      ch.priceScale("v").applyOptions({scaleMargins:{top:0.86, bottom:0}});
+      vs.setData(x.bars.filter(r=>r[5]>0).map(r=>({time:r[0]+3*3600, value:r[5], color:r[4]>=r[1]?"rgba(25,230,140,.35)":"rgba(255,77,106,.35)"})));
       if (x.stop) cs.createPriceLine({price:x.stop, color:"#ff4d6a", lineWidth:1, lineStyle:2, axisLabelVisible:true, title:"stop"});
       if (x.cost) cs.createPriceLine({price:x.cost, color:"#22c7ff", lineWidth:1, lineStyle:2, axisLabelVisible:true, title:"maliyet"});
       if (x.onceki) cs.createPriceLine({price:x.onceki, color:"#8594a8", lineWidth:1, lineStyle:1, axisLabelVisible:false, title:"dünkü kapanış"});
