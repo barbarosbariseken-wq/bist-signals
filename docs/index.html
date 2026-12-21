@@ -277,6 +277,7 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
 @keyframes popIn{from{opacity:0;transform:translateY(-16px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes popPulse{0%,100%{box-shadow:0 0 0 4px rgba(0,0,0,.4),0 0 14px var(--pc)}50%{box-shadow:0 0 0 4px rgba(0,0,0,.4),0 0 44px var(--pc)}}
 .sira{display:inline-block;min-width:20px;color:#8594a8;font-weight:700}
+@keyframes htNabiz{0%,100%{box-shadow:0 0 10px #19e68c55}50%{box-shadow:0 0 26px #19e68caa}}.hedefTamam{animation:htNabiz 2s ease-in-out infinite}
 </style>
 </head>
 <body>
@@ -2138,6 +2139,19 @@ function renderPortfoy(){
         <button class="ghost pfHedef" data-s="${esc(x.sym)}">🎯</button>
         <button class="ghost" onclick="openChart('${esc(x.sym)}')">📈</button></div></div>`; }).join("");
   el.innerHTML = `<div class="row2"><h3>💼 Portföyüm</h3><span class="sub" style="font-size:12px">${fmt(top,0)} TL · <b class="${kz>=0?"up":"down"}">${kz>=0?"+":"−"}${fmt(Math.abs(kz),0)} TL</b></span></div>
+    ${(()=>{ const gk = typeof cv.gun_kz === "number" ? cv.gun_kz : null, gh = cv.gun_hedef || 2500;
+      if (gk == null || gk < gh) return "";
+      const el_ = hs.filter(x=>x.lot), t = new Date(Date.now()+3*36e5).toISOString().slice(11,16).replace(":","");
+      const link = "https://t.me/BistIstanbulSinyal_bot?start=hs_" + el_.map(x=>x.sym+Math.round((livePrice(x.sym)||x.son_fiyat||x.cost)*100)).join("_") + "_" + t;
+      return `<div class="hedefTamam" style="margin:8px 0 12px;padding:14px;border-radius:16px;text-align:center;background:radial-gradient(circle at 50% 0%,#19e68c55,#0b2a1c);border:2px solid #19e68c;box-shadow:0 0 18px #19e68c66">
+        <div style="font-size:46px;line-height:1;font-weight:900;color:#19e68c;text-shadow:0 0 14px #19e68c">✓</div>
+        <div style="font-size:18px;font-weight:900;margin-top:4px">GÜNLÜK HEDEF TAMAM</div>
+        <div style="font-size:15px;margin:2px 0 8px"><b class="up">+${fmt(gk,0)} TL</b> / ${fmt(gh,0)} TL</div>
+        ${el_.length ? `<div style="font-size:14px;font-weight:800;color:#ffd166">👉 HEPSİNİ SAT · bugün başka işlem yok</div>
+          <div class="sub" style="font-size:12px;margin:4px 0 8px">${el_.map(x=>`${esc(x.sym)} ${fmt(x.lot,0)} lot ≈ ${fmt(livePrice(x.sym)||x.son_fiyat||x.cost)}`).join(" · ")}</div>
+          <a href="${link}" target="_blank" style="display:inline-block;padding:9px 18px;border-radius:12px;background:#19e68c;color:#062014;font-weight:900;text-decoration:none">✅ Hepsini sattım</a>`
+        : `<div style="font-size:14px;font-weight:800">Hepsi satıldı · bugün bitti 🎉</div>`}
+        <div class="sub" style="font-size:11.5px;margin-top:8px">Alım uyarıları 17:50'ye kadar susturuldu. Kapanışa 2-3 dk kala (≈17:55) yarına girmeye değer adaylar gelecek.</div></div>`; })()}
     ${hedefKarti(top, cv)}
     ${kartlar}
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><button class="ghost" id="pfYeni" style="font-size:12px">➕ Yeni hisse aldım</button>

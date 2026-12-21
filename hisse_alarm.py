@@ -352,6 +352,16 @@ def run_command(text, hold, data, state, by):
         except Exception as e:
             say(f"❓ Geçiş okunamadı: {repr(e)[:80]}")
         return
+    if text.startswith("/start hs_"):        # 🎯 hedef tamam → hepsini sattım: hs_SANFM629_NETGL1985_HHMM
+        p_ = text.split()[1].split("_")[1:]
+        saat = p_[-1][:2] + ":" + p_[-1][2:4] if p_ and p_[-1].isdigit() and len(p_[-1]) == 4 else now().strftime("%H:%M")
+        for z in p_:
+            h_ = next((h for h in list(hold["hisseler"]) if z.startswith(h["sym"]) and z[len(h["sym"]):].isdigit()), None)
+            if h_:
+                run_command(f"/islem s {h_['sym']} {int(z[len(h_['sym']):]) / 100} {h_.get('lot') or ''} {saat}".replace("  ", " "), hold, data, state, by)
+        say("✅🏁 Bugün tamam: hepsi satıldı olarak işlendi. Bugün yeni alım uyarısı göndermiyorum; 17:50'den sonra kapanışa 2-3 dk kala yarına girilebilecek adayları yazarım.")
+        hold["gun_kapali"] = str(now().date())
+        return
     if text.startswith("/start gec_"):
         parts = text.split("_")
         text = f"/gec {parts[1]} {int(parts[2]) / 100 if len(parts) > 2 and parts[2].isdigit() else ''}"
@@ -2206,7 +2216,13 @@ def canli_yaz(hold, data):
                     hold["hedef_gece"] = {"gun": today, "elde": [{k_: e[k_] for k_ in ("sym", "karar", "metin")} for e in R["elde"]]}
             except Exception as e:
                 print("hedef gece:", repr(e)[:120])
-            say(gun_hedef_mesaj(hold, out, gun_kz, hedef_g) + ek)
+            el_ = [x for x in out if x["tutulan"]]
+            link_ = "https://t.me/BistIstanbulSinyal_bot?start=hs_" + "_".join(f"{x['sym']}{round(x['p'] * 100)}" for x in el_) + "_" + now().strftime("%H%M") if el_ else ""
+            say(f"🏁✅✅ GÜNLÜK HEDEF TAMAM: +{gun_kz:,.0f} TL (hedef {hedef_g:,.0f})\n".replace(",", ".")
+                + ("👉 HEPSİNİ SAT, bugün başka işlem yok:\n" + "\n".join(f"   • {x['sym']} {x.get('lot') or ''} lot ≈ {x['p']:.2f}" for x in el_)
+                   + f"\nSattıysan tek dokunuş: {link_}" if el_ else "Elinde hisse yok: bugün bitti, başka işlem yok.")
+                + "\n\nBugün yeni alım uyarısı susturuldu. 17:50'den sonra, kapanışa 2-3 dk kala, yarına girmeye değer adaylar gelecek."
+                + "\n\n" + gun_hedef_mesaj(hold, out, gun_kz, hedef_g) + ek)
     except Exception as e:
         print("günlük hedef:", repr(e)[:150])
     # 🎯 alım yeri çapası: fiyat YÜKSELİRKEN seviyeler yukarı taşınır (VWAP/destekler yükselir); DÜŞERKEN aşağı kovalanmaz:
@@ -2228,7 +2244,7 @@ def canli_yaz(hold, data):
                 A_["haber"] = True                         # 🎯 alternatif ideal alım yerine geldi: günde bir kez
                 G_ = x.get("alim") or {}
                 stop_ = next((c_.get("stop") for c_ in alt_liste(data) if c_.get("s") == x["sym"]), None)
-                say(f"🎯🟢 {x['sym']} İDEAL ALIM YERİNE GELDİ: {x['p']:.2f} TL (ideal {A_['ideal']:.2f} · {Y.get('neden', '')})\n"
+                if not hedef_sessiz(hold): say(f"🎯🟢 {x['sym']} İDEAL ALIM YERİNE GELDİ: {x['p']:.2f} TL (ideal {A_['ideal']:.2f} · {Y.get('neden', '')})\n"
                     f"Görüş: {G_.get('metin', '')}" + (f" · {(G_.get('arti') or [''])[0]}" if G_.get("arti") else "")
                     + f"\nDerin seviye {A_['derin']:.2f}: bunun %1 altı kırılırsa alım geçersiz" + (f" · plan stopu {stop_:.2f}" if stop_ else "")
                     + (f" · risk/ödül 1:{Y['rr']}" if Y.get("rr") else "")
@@ -2468,11 +2484,19 @@ HIZLI_SN = 1.0            # ⚡ anlık fiyat: saniyede bir
 _DIP = {}        # sembol → {"iz": [(t, p)], "son": t, "say": n, "gun": d, "dusus": t}
 
 
+def hedef_sessiz(hold):
+    """Günlük hedefe gelindiyse 17:50'ye kadar yeni alım uyarıları susar (o gün başka işlem yok)."""
+    t_ = now()
+    return hold.get("gun_hedef_haber") == str(t_.date()) and t_.hour * 60 + t_.minute < 17 * 60 + 50
+
+
 def dip_kontrol(hold, q):
     """🎣 Sattığın hisselerde ani düşüş + ilk dönüş: saniyelik fiyatla. Dibi önceden bilmek mümkün değil; en erken güvenli an
     "sert düştü, dipten dönmeye başladı" anıdır. 1) son 15 dk tepesinden ≥ %1,5 düşüş olunca "sert düşüyor, hazır ol";
     2) dipten ≥ %0,5 ve ≥ 2 fiyat adımı dönünce, fiyat hâlâ satış fiyatının altındaysa "DİPTEN DÖNÜYOR: geri alım" (45 dk arayla,
     günde en fazla 3). SINANMADI: her bildirim görüş karnesine 'dip' olarak yazılır, sonucu ölçülür."""
+    if hedef_sessiz(hold):
+        return
     t_ = time.time()
     gun_ = str(now().date())
     sat_by = {z["sym"]: z for z in hold.get("satilan", [])}
@@ -2524,6 +2548,8 @@ def genel_dip_kontrol(hold, data, q_all):
     """🎣 TÜM likit hisselerde SANFM tipi hareket: ≤12 dk içinde 20 dk tepesinden ≥ %2,5 sert düşüş, sonra dipten ≥ %0,6 dönüş
     (fiyat hâlâ tepenin %1+ altında, tabana yapışık değil). Elindeki hissede tersi: ≤12 dk'da ≥ %2,5 sert yükseliş ve tepeden
     ≥ %0,6 geri dönüş → "zirveden dönüyor". Telegram: hisse başına günde 1, toplam saatte en fazla 4; sitede liste. SINANMADI: karneye yazılır."""
+    if hedef_sessiz(hold):
+        return
     t_, gun_ = time.time(), str(now().date())
     H = _GENEL_HABER
     if H["gun"] != gun_:
@@ -2659,6 +2685,8 @@ def genel_devre(hold, q_all):
     1) 10:00–11:00'de "devre kesti, izliyorum" ön uyarısı.  2) Durma sırasında fiyat durma fiyatının üstüne çıkarsa (teorik eşleşme yükseliyor)
     "toparlanmaya çalışıyor".  3) Durma bitip ilk eşleşme durma fiyatının ≥ %0,5 üstünde gelirse "YUKARI EŞLEŞTİ: toparlanma işareti".
     Not: TradingView durma sırasında teorik fiyatı çoğu zaman göndermiyor; en güvenilir an eşleşmenin kendisi. SINANMADI: karneye 'devre' yazılır."""
+    if hedef_sessiz(hold):
+        return
     t_ = time.time()
     dk_ = now().hour * 60 + now().minute
     for sym, g in q_all.items():
@@ -2724,6 +2752,8 @@ def sr_kontrol(hold, data, q_all):
     """🧱 Tüm likit hisselerde çok kez test edilmiş DİRENCİN kırılması (fiyat direncin ≥ %0,5 üstünde, en fazla %4) ve çok kez test
     edilmiş DESTEĞE yukarıdan çekilme. Hisse başına günde bir kez, toplam saatte en fazla 8 bildirim. sr_test (177 hisse, 3 yıl):
     direnç kapanışla kırılınca sonraki 3 gün piyasadan ort. %0,6 iyi (t 7,6) ama kırılımların ~%43'ü sahte; destekte tutunma zayıf etki."""
+    if hedef_sessiz(hold):
+        return
     t_, gun_ = time.time(), str(now().date())
     H = _SR_HABER
     if H["gun"] != gun_:
