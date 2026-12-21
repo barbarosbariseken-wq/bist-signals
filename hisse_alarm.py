@@ -635,6 +635,7 @@ def check_alerts(hold, data, state):
             if not m_ or m_.get("evre") != EVRE or m_.get("gun") != today:
                 m_ = MZ[sym] = {"evre": EVRE, "gun": today, "t0": time.time(), "ref": ref, "taraf": None}
             m_.update({"tef": g["c"], "stop": st_, "asama": ASAMA})
+            print(f"[{now().strftime('%H:%M:%S')}] {EVRE}/{ASAMA} {sym} TEF {g['c']} (ref {ref}, stop {st_:.2f}, değişim %{g.get('chg')})", flush=True)
             yeni = "alti" if g["c"] <= st_ else "ustu"
             ad, ad_k = ("AÇILIŞ", "açılış") if EVRE == "acilis" else ("KAPANIŞ", "kapanış")
             if ASAMA == "toplama" and yeni != m_["taraf"]:
@@ -1272,7 +1273,8 @@ def izle(hold, data, state):
     bas, son_kayit, son_canli, son_site, kirli = time.time(), time.time(), time.time(), time.time(), False
     son_ajan = 0
     print("sürekli izleme başladı, veri:", VERI_MODU or "?", "gecikme:", DELAY_MIN)
-    while not seans_mi() and seans_mi(pay=30):        # erken başladıysa 09:38'i bekle (açılış emir toplaması 09:40)
+    while not seans_mi() and seans_mi(pay=90):        # erken başladıysa 09:38'i bekle: GitHub zamanlanmış işleri bazen hiç başlatmıyor,
+                                                       # bu yüzden 08:17 / 09:17 saatlik işler de bekleyip seansa girer
         time.sleep(15)
     while seans_mi() and time.time() - bas < 5.5 * 3600:
         time.sleep(IZLE_SN)
