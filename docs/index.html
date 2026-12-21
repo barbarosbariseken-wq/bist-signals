@@ -1162,10 +1162,13 @@ async function anlikCek(){
     ANLIK_T = v.t;
     if (v.b && v.b.length && Date.now()/1000 - v.t < 30) bantCanli(v.b);
     if (Date.now()/1000 - v.t < 30) xuCanli(v);
-    if (tab !== "canli") return;
+    if (tab !== "canli"){ Object.entries(v.f||{}).forEach(([sym,a])=>{ const pk = document.querySelector(`#pops .pop[data-et="durum:${sym}"] .pb > b`); if (pk && a[0]) pk.textContent = `${fmt(a[0])} TL`; }); return; }
     const tNow = Math.floor(v.t) + 3*3600;
     Object.entries(v.f).forEach(([sym, a])=>{
       const p = a[0], d1 = a[1]; if (!p) return;
+      (window.CL_SONF = window.CL_SONF || {});
+      const pk = document.querySelector(`#pops .pop[data-et="durum:${sym}"] .pb > b`);      // açık uyarı kartındaki fiyat da canlı
+      if (pk) pk.textContent = `${fmt(p)} TL`;
       const kutu = document.querySelector(`#karne [data-anlik="${sym}"]`);
       if (kutu){ const yon = (d1||0) > 0 ? "#19e68c" : (d1||0) < 0 ? "#ff4d6a" : "#e6edf6";
         const fb = kutu.querySelector(".fiyatBuyuk"), once = window.CL_SONF && window.CL_SONF[sym];
@@ -1929,8 +1932,8 @@ function renderHold(){
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;font-size:12.5px">
         ${HOLD.sym?`<label>${esc(HOLD.sym)} satış fiyatı<input id="gc_sp" inputmode="decimal" value="${eskiP?fmt(eskiP):""}"></label>`:`<span class="sub">Elinde hisse yok</span>`}
         <label>Yeni hisse (boş = nakit)<input id="gc_ys" placeholder="NETGL" style="text-transform:uppercase"></label>
-        <label>Alış fiyatı<input id="gc_yp" inputmode="decimal" placeholder="19,38"></label>
-        <label>Lot<input id="gc_lot" inputmode="numeric" placeholder="2870"></label>
+        <label>Alış fiyatı<input id="gc_yp" inputmode="decimal" placeholder="yeni hissenin alış fiyatı"></label>
+        <label>Lot<input id="gc_lot" inputmode="numeric" placeholder="${HOLD.lot?esc(String(HOLD.lot)):"lot"}"></label>
       </div>
       <button id="gc_ok" style="margin-top:8px;width:100%">✅ Telegram'a gönder (açılınca BAŞLAT'a bas)</button></div>`;
   }
@@ -2574,8 +2577,9 @@ function popBaslik(t){
 }
 function popBitir(){ if (POP_FLASH){ clearInterval(POP_FLASH); POP_FLASH=null; } if (POP_TITLE) document.title = POP_TITLE; }
 addEventListener("focus", ()=>{ if (!document.querySelector("#pops .pop")) popBitir(); });
-function popGoster(renk, baslik, govde, sym){
-  const el = document.createElement("div"); el.className = "pop"; el.style.setProperty("--pc", renk);
+function popGoster(renk, baslik, govde, sym, etiket){
+  if (etiket) document.querySelectorAll(`#pops .pop[data-et="${etiket}"]`).forEach(e=>e.remove());   // aynı hissenin eski durum kartı yerine yenisi
+  const el = document.createElement("div"); el.className = "pop"; el.style.setProperty("--pc", renk); if (etiket) el.dataset.et = etiket;
   el.innerHTML = `<h4>${baslik}</h4><div class="pb">${govde}</div><div class="pr">${sym?`<button class="ghost" data-a="g">📈 Grafik</button>`:""}<button data-a="k">Tamam</button></div>`;
   el.querySelector('[data-a="k"]').onclick = ()=>{ el.remove(); if (!document.querySelector("#pops .pop")) popBitir(); };
   const g = el.querySelector('[data-a="g"]'); if (g) g.onclick = ()=>{ openChart(sym); };
@@ -2597,14 +2601,20 @@ function popKontrol(){
     const now = (x.seviye||"") + (yk?"+yakin":"");
     const once = P.d[x.sym];
     P.d[x.sym] = now;
-    if (once === undefined || once === now) return;
     const L = LV[x.seviye] || ["🔔", x.seviye||"?", "#22c7ff"];
     const neden = x.seviye==="cik"?x.cik : x.seviye==="kar"?x.kar : x.seviye==="dikkat"?x.dikkat : yk?x.yakin : x.iyi;
-    const baslik = yk && x.seviye!=="cik" ? `🟠 ${esc(x.sym)} ÇIK'a yaklaşıyor` : `${L[0]} ${esc(x.sym)} artık ${L[1]}`;
-    popGoster(yk && x.seviye!=="cik" ? "#ff9f43" : L[2], baslik,
-      `<b>${fmt(x.p)} TL</b> ${pct(x.d1,2)} · stop ${fmt(x.stop)}${x.target?` · 🎯 ${fmt(x.target)}`:""}
+    const lp = (window.CL_SONF||{})[x.sym] || x.p;
+    const govde = (ilk)=>`<b>${fmt(lp)} TL</b> ${pct(x.d1,2)} · stop ${fmt(x.stop)}${x.target?` · 🎯 ${fmt(x.target)}`:""}
        ${neden&&neden.length?`<ul style="margin:6px 0 0 16px">${neden.slice(0,3).map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}
-       <div class="sub" style="margin-top:4px">Önceki durum: ${esc(((LV[(once||"").split("+")[0]]||[,"–"])[1]) + ((once||"").includes("+yakin")?" (ÇIK'a yakın)":""))}</div>`, x.sym);
+       <div class="sub" style="margin-top:4px">${ilk!=null?`Önceki durum: ${esc(((LV[(ilk||"").split("+")[0]]||[,"–"])[1]) + ((ilk||"").includes("+yakin")?" (ÇIK'a yakın)":""))} · `:""}canlı güncelleniyor · ${new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit",second:"2-digit"})}</div>`;
+    if (once === undefined || once === now){            // durum aynı: açık kart varsa içeriği canlı yenilensin
+      const ac = document.querySelector(`#pops .pop[data-et="durum:${x.sym}"]`);
+      if (ac){ const ilk = ac.dataset.once; ac.querySelector(".pb").innerHTML = govde(ilk === "" ? null : ilk); }
+      return;
+    }
+    const baslik = yk && x.seviye!=="cik" ? `🟠 ${esc(x.sym)} ÇIK'a yaklaşıyor` : `${L[0]} ${esc(x.sym)} artık ${L[1]}`;
+    popGoster(yk && x.seviye!=="cik" ? "#ff9f43" : L[2], baslik, govde(once), x.sym, "durum:"+x.sym);
+    const yeni = document.querySelector(`#pops .pop[data-et="durum:${x.sym}"]`); if (yeni) yeni.dataset.once = once || "";
   });
   // ⚡ devre kesici
   (v.hisseler||[]).filter(x=>x.tutulan && x.devre).forEach(x=>{ const asagi = x.devre.yon === "asagi", sat = asagi && x.devre.tef <= x.stop;

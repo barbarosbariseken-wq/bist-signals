@@ -135,7 +135,8 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
         else:
             dik += boz
             if hot and cost:
-                dik += [h + ": kârda değilsin, stopa sadık kal" for h in hot]
+                kp = (p / cost - 1) * 100
+                dik += [h + (f": maliyete göre %{kp:+.1f}, kâr bölgesi (%+3) değil: stopa sadık kal" if kp > 0 else ": kârda değilsin, stopa sadık kal") for h in hot]
     # 🧱 destek / direnç (sr_test: 177 hisse · 3 yıl · 40 bin gün; yükseliş trendindeki hisselerde, tabana göre):
     #   • desteğin altında kapanış → sonraki 5 gün ort. -%1,1 (t -6,7)  → ÇIK
     #   • dirence değip altında kalma → sonraki 5 gün ort. -%0,5 (t -4,8) → DİKKAT (ivme kesiliyor; kâr alma düşünülebilir)
