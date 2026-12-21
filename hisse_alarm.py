@@ -1124,8 +1124,12 @@ def canli_yaz(hold, data):
                 for t, o, hh, lo, c, v in zip(idx, d["Open"], d["High"], d["Low"], d["Close"], d["Volume"].fillna(0))]
         # Yahoo mumları ~15 dk geride: sonrasını sürekli izlemenin kurduğu gerçek zamanlı mumlarla tamamla
         lb = LIVE_BARS.get(sym) or {}
-        if bars and lb:
-            son = bars[-1][0]
+        bugun_ts = int(datetime.fromisoformat(f"{today}T00:00:00").replace(tzinfo=TZ).timestamp())
+        if lb and any(t >= bugun_ts for t in lb) and (not bars or bars[-1][0] < bugun_ts):
+            # seans başladı ama Yahoo'da bugünün mumu henüz yok (~15 dk gecikme): grafik bugünün gerçek zamanlı mumlarından kurulur
+            bars, idx = [], pd.DatetimeIndex([pd.Timestamp(max(lb), unit="s", tz="UTC")])
+        if lb:
+            son = bars[-1][0] if bars else bugun_ts - 1
             bars += [[t, *[round(v, 4) for v in lb[t][:4]], int(lb[t][4]) if len(lb[t]) > 4 else 0] for t in sorted(lb) if t > son]
         s_ = copy.deepcopy(base)
         bar_day = str(idx[-1].tz_convert(TZ).date())
