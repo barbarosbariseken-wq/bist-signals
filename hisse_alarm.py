@@ -13,6 +13,7 @@ import hmac
 import json
 import os
 import subprocess
+import sys
 import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -1108,9 +1109,9 @@ _IZLE = {"t": 0, "liste": []}
 
 
 def izle_listesi():
-    """Sitede "📌 Canlı'ya ekle" ile eklenen hisseler (Supabase, sadece hisse kodları); 30 sn'de bir okunur.
+    """Sitede "📌 Canlı'ya ekle" ile eklenen hisseler (Supabase, sadece hisse kodları); 3 sn'de bir okunur.
     supabase_izle.sql bir kez çalıştırılmadıysa boş döner."""
-    if time.time() - _IZLE["t"] >= 30 and KEY and SB_URL:
+    if time.time() - _IZLE["t"] >= 3 and KEY and SB_URL:      # 3 sn'de bir: seçtiğin hisse birkaç saniyede canlıya gelir
         _IZLE["t"] = time.time()
         try:
             secret = hmac.new(KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest()
@@ -1423,11 +1424,72 @@ def sakla(hold, state):
         print("saklanamadı:", repr(e))
 
 
+HAFIZA = "/tmp/izle_hafiza.pkl"
+
+
+def hafiza_yaz(bas):
+    import pickle
+    with open(HAFIZA, "wb") as f:
+        pickle.dump({"gun": str(now().date()), "bas": bas, "LIVE_BARS": LIVE_BARS, "LIVE_TIK": LIVE_TIK, "LIVE_VOL": LIVE_VOL,
+                     "ACILIS": ACILIS, "MZ": MZ, "MZ_REF": MZ_REF, "DK": DK, "PX": PX}, f)
+
+
+def hafiza_oku():
+    """Yeniden başlamada bugünkü canlı hafızayı geri yükler: önce aynı makinedeki dosyadan (kod güncellemesi),
+    yoksa sunucunun Supabase'e yazdığı son canlı kayıttan (yeni iş). Döner: önceki başlangıç zamanı ya da None."""
+    import pickle
+    try:
+        with open(HAFIZA, "rb") as f:
+            h = pickle.load(f)
+        if h.get("gun") == str(now().date()):
+            for ad in ("LIVE_BARS", "LIVE_TIK", "LIVE_VOL", "ACILIS", "MZ", "MZ_REF", "DK", "PX"):
+                globals()[ad].update(h.get(ad) or {})
+            print("canlı hafıza dosyadan geri yüklendi:", {k: len(v) for k, v in LIVE_TIK.items()})
+            return h.get("bas")
+    except FileNotFoundError:
+        pass
+    except Exception as e:
+        print("hafıza dosyası okunamadı:", repr(e)[:150])
+    try:
+        secret = hmac.new(KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest()
+        v = sb_rpc("bist_sunucu_kendi", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "canli"}) or {}
+        bugun_ts = int(datetime.fromisoformat(f"{now().date()}T00:00:00").replace(tzinfo=TZ).timestamp())
+        for x in v.get("hisseler") or []:
+            sym = x.get("sym")
+            tk = [z for z in (x.get("tik") or []) if z[0] >= bugun_ts]
+            if tk and not LIVE_TIK.get(sym):
+                LIVE_TIK[sym] = tk
+            if x.get("acilis") and x.get("gun") == str(now().date()):
+                ACILIS[sym] = (str(now().date()), x["acilis"])
+            for b_ in x.get("bars") or []:
+                if b_[0] >= bugun_ts and len(b_) >= 6:
+                    LIVE_BARS.setdefault(sym, {}).setdefault(b_[0], [b_[1], b_[2], b_[3], b_[4], b_[5]])
+        if LIVE_TIK:
+            print("canlı hafıza Supabase'ten geri yüklendi:", {k: len(v_) for k, v_ in LIVE_TIK.items()})
+    except Exception as e:
+        print("canlı hafıza Supabase'ten okunamadı (supabase_izle.sql çalıştırıldı mı?):", repr(e)[:150])
+    return None
+
+
+def kod_guncel_mi():
+    """main dalında .py dosyaları değiştiyse True (izleme kendini yeni kodla yeniden başlatır, hafıza korunur)."""
+    try:
+        if subprocess.run(["git", "fetch", "-q", "origin", "main"], timeout=30).returncode != 0:
+            return False
+        d = subprocess.run(["git", "diff", "--name-only", "HEAD", "origin/main", "--", "*.py"], capture_output=True, text=True, timeout=30).stdout.strip()
+        return bool(d)
+    except Exception:
+        return False
+
+
 def izle(hold, data, state):
     """Seans boyunca sürekli izleme: ~15 sn'de bir fiyat + Telegram komutları; anında uyarı.
     Bir GitHub işi en çok 6 saat sürebildiği için ~5,5 saatte çıkar; sıradaki zamanlanmış iş devralır."""
     bas, son_kayit, son_canli, son_site, kirli = time.time(), time.time(), time.time(), time.time(), False
-    son_ajan = 0
+    onceki_bas = hafiza_oku()
+    if onceki_bas:
+        bas = onceki_bas                 # GitHub işinin 6 saat sınırı: süre ilk başlangıçtan sayılır
+    son_ajan, son_kod = 0, time.time()
     print("sürekli izleme başladı, veri:", VERI_MODU or "?", "gecikme:", DELAY_MIN)
     while not seans_mi() and seans_mi(pay=90):        # erken başladıysa 09:38'i bekle: GitHub zamanlanmış işleri bazen hiç başlatmıyor,
                                                        # bu yüzden 08:17 / 09:17 saatlik işler de bekleyip seansa girer
@@ -1462,6 +1524,18 @@ def izle(hold, data, state):
         if kirli and (c1 or time.time() - son_kayit >= 600):
             sakla(hold, state)
             son_kayit, kirli = time.time(), False
+        # 🔄 kod güncellendiyse: kaydet, yeni kodu çek, hafızayı koruyarak kendini yeniden başlat (grafik izi silinmez)
+        if time.time() - son_kod >= 60:
+            son_kod = time.time()
+            if kod_guncel_mi():
+                print("kod güncellendi: izleme yeni kodla yeniden başlıyor (hafıza korunuyor)", flush=True)
+                try:
+                    sakla(hold, state)
+                    subprocess.run(["git", "pull", "-q", "--rebase", "origin", "main"], timeout=60)
+                    hafiza_yaz(bas)
+                    os.execv(sys.executable, [sys.executable] + sys.argv)
+                except Exception as e:
+                    print("yeniden başlatılamadı:", repr(e)[:200])
     if kirli:
         sakla(hold, state)
     print("sürekli izleme bitti")
