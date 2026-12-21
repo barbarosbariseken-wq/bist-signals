@@ -1154,6 +1154,25 @@ function canliSaglik(v){
 // 🎣 sert düşüşten dönenler / 🔺 elindekinde zirveden dönüş: Canlı'nın üstünde liste + bir kez açılır uyarı
 const DIP_GOR = {};
 // 🌙 kapanışa 20 dk: yarın için kal/çık + gece adayları (sunucudan)
+// 📊 Sistem tutarlılığı: her özelliğin tahmini ne sıklıkla tuttu (görüş karnesi; ertesi gün yönü)
+function tutarlilikPanel(){
+  const K = $("karne"); if (!K) return;
+  const A = SV && SV.canli && SV.canli.veri && SV.canli.veri.gorus_analiz;
+  let el = document.getElementById("tutPanel");
+  if (!el){ el = document.createElement("details"); el.id = "tutPanel"; K.parentNode.insertBefore(el, K); }
+  el.style.display = tab === "canli" ? "block" : "none";
+  const ad = {"tut:bekle":"🟢 Tutardım/beklemeye değer","tut:cik":"🔴 Ben olsam çıkardım","tut:kararsiz":"🟡 Dikkatli tut","alim:al":"🛒 Bugün alırdım","alim:alma":"🚫 Bugün almazdım",
+    "alim:kararsiz":"🤔 Az lotla","dip:al":"🎣 Dipten dönüyor (sattıkların)","dip_genel:al":"🎣 Sert düşüşten dönüyor","zirve:sat":"🔺 Zirveden dönüyor","kalkis:al":"🚀 Tabandan kalkış",
+    "alimyeri:hemen":"⚡ Alım yeri: hemen","alimyeri:ideal":"✅ Alım yeri: ideal","alimyeri:derin":"🔽 Alım yeri: derin"};
+  const satis = k => /:(cik|sat|alma)$/.test(k);
+  const satirlar = A ? (A.gruplar||[]).filter(g=>g.karar!=="_tum" && ad[g.tur+":"+g.karar] && g.g1 && g.g1.n).map(g=>{ const k = g.tur+":"+g.karar;
+    const isabet = satis(k) ? 100 - g.g1.yukari : g.g1.yukari, renk = isabet>=75?"#19e68c":isabet>=55?"#ffb547":"#ff4d6a";
+    return `<tr><td>${ad[k]}</td><td style="text-align:right">${g.g1.n}</td><td style="text-align:right;color:${renk};font-weight:700">%${fmt(isabet,0)}</td><td style="text-align:right">${pct(g.g1.ort,2)}</td></tr>`; }).join("") : "";
+  el.innerHTML = `<summary style="cursor:pointer;margin:4px 0 8px;font-size:13px"><b>📊 Sistem tutarlılığı</b> <span class="sub" style="font-size:11px">(her uyarının ertesi gün yönü tuttu mu · hedef %75 · her akşam güncellenir)</span></summary>
+    ${satirlar ? `<table style="width:100%;font-size:12.5px;margin-bottom:8px"><tr class="sub"><td>Özellik</td><td style="text-align:right">kayıt</td><td style="text-align:right">isabet</td><td style="text-align:right">1 gün sonra ort.</td></tr>${satirlar}</table>
+      <div class="sub" style="font-size:11px;margin-bottom:8px">İsabet: "al/tut" uyarılarında ertesi gün yükselen, "sat/çık" uyarılarında düşen oranı. 🟢 ≥%75 · 🟡 %55–75 · 🔴 <%55 (iyileştirilecek ya da kapatılacak). 30 kayıttan azı şans olabilir.</div>`
+      : `<div class="sub" style="font-size:12px;margin-bottom:8px">Henüz ölçüm yok: uyarılar bugünden kaydediliyor, ilk sonuçlar yarın akşam.</div>`}`;
+}
 function gecePanel(){
   const K = $("karne"); if (!K) return;
   const G = SV && SV.canli && SV.canli.veri && SV.canli.veri.gece;
@@ -1222,7 +1241,7 @@ async function anlikCek(){
 }
 function showCanli(){
   $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
-  if (!CL_TIMER) CL_TIMER = setInterval(async ()=>{ if (tab!=="canli") return; await pullServer(); const v = SV && SV.canli; const sig = v && v.guncel; try { gecePanel(); } catch(_){} if (sig !== CL_SIG && !document.querySelector(".islKutu")) showCanli(); }, 3000);   // büyük kayıt (karar, grafik) 3 sn
+  if (!CL_TIMER) CL_TIMER = setInterval(async ()=>{ if (tab!=="canli") return; await pullServer(); const v = SV && SV.canli; const sig = v && v.guncel; try { gecePanel(); tutarlilikPanel(); } catch(_){} if (sig !== CL_SIG && !document.querySelector(".islKutu")) showCanli(); }, 3000);   // büyük kayıt (karar, grafik) 3 sn
   if (!ANLIK_TIMER) ANLIK_TIMER = setInterval(anlikCek, 1000);                                                                    // ⚡ anlık fiyat 1 sn
   const v = SV && SV.canli && SV.canli.veri;
   // pırpırlanmasın: yeni görünüm arkada çizilir, hazır olunca eskisiyle yer değiştirir (çift tampon)
