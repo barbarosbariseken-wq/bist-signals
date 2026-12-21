@@ -510,7 +510,7 @@ function closeChart(){ $("chm").classList.remove("on"); if (CH){ CH.remove(); CH
 document.addEventListener("keydown", e=>{ if (e.key==="Escape" && CHS.sym) closeChart(); });
 async function openChart(sym, ev){
   if (ev){ ev.stopPropagation(); ev.preventDefault(); }
-  CHS = {sym, rng: CHS.rng||"1h", data:null};
+  CHS = {sym, rng: CHS.rng||"1h", data:null, fib:null};
   const x = DATA && DATA.stocks.find(z=>z.s===sym);
   const p = livePrice(sym) || (x&&x.p);
   const tags = x ? [["tut","Tut"],["trader","Trader"],["al","Al"],["tir","Yükselişte"],["kalkis","Dipten kalkış"],["dus","Düşüşte"]].filter(([k])=>k==="tavan"?x.tavan>=2:x[k]).map(([,l])=>l) : [];
@@ -526,7 +526,10 @@ async function openChart(sym, ev){
     $("chr").insertAdjacentHTML("beforeend", `<span style="flex:1"></span><button data-m="mum" class="${m==="mum"?"on":""}">🕯 Mum</button><button data-m="cizgi" class="${m==="cizgi"?"on":""}">📈 Çizgi</button>`);
     $("chr").querySelectorAll("button[data-m]").forEach(b=>b.onclick=()=>{ try { localStorage.setItem("bist_clmode", b.dataset.m); } catch(_){}
       $("chr").querySelectorAll("button[data-m]").forEach(z=>z.classList.toggle("on", z===b)); drawChart(); }); }
-  $("chr").querySelectorAll("button[data-r]").forEach(b=>b.onclick=()=>{ CHS.rng=b.dataset.r; $("chr").querySelectorAll("button[data-r]").forEach(z=>z.classList.toggle("on", z===b)); drawChart(); });
+  $("chr").querySelectorAll("button[data-r]").forEach(b=>b.onclick=()=>{ CHS.rng=b.dataset.r; CHS.fib=null; $("chr").querySelectorAll("button[data-r]").forEach(z=>z.classList.toggle("on", z===b)); $("chr").querySelectorAll("button[data-f]").forEach(z=>z.classList.remove("on")); drawChart(); });
+  $("chr").insertAdjacentHTML("beforeend", `<button data-f="gunluk">📐 Fib günlük</button><button data-f="haftalik">📐 Fib haftalık</button>`);
+  $("chr").querySelectorAll("button[data-f]").forEach(b=>b.onclick=()=>{ CHS.fib = CHS.fib===b.dataset.f ? null : b.dataset.f;
+    $("chr").querySelectorAll("button[data-f]").forEach(z=>z.classList.toggle("on", z.dataset.f===CHS.fib)); drawChart(); });
   $("chc").innerHTML = `<div class="sub" style="padding:20px">Grafik yükleniyor…</div>`; $("chl").innerHTML=""; $("chn").innerHTML="";
   $("chm").classList.add("on"); document.body.style.overflow="hidden";
   try {
@@ -611,7 +614,51 @@ function ipucu(ch, cs, el, gunici){
     t.style.left = Math.max(0, left) + "px"; t.style.top = Math.max(0, (y != null ? y : prm.point.y) - 28) + "px";
   });
 }
+// 📐 Fibonacci: günlük ya da haftalık mumlarda son büyük salınımın (en yüksek–en düşük) düzeltme seviyeleri + açıklama
+function fibCiz(){
+  const d = CHS.data, g = (d && d.g) || []; if (!g.length) return;
+  let mum = g.map(r=>({time:r[0], open:r[1], high:r[2], low:r[3], close:r[4]}));
+  if (CHS.fib === "haftalik"){
+    const W = {}; mum.forEach(m=>{ const t = new Date(m.time+"T00:00:00Z"); const gun = (t.getUTCDay()+6)%7; const k = new Date(t - gun*864e5).toISOString().slice(0,10);
+      const w = W[k]; if (!w) W[k] = {time:k, open:m.open, high:m.high, low:m.low, close:m.close}; else { w.high=Math.max(w.high,m.high); w.low=Math.min(w.low,m.low); w.close=m.close; } });
+    mum = Object.values(W).sort((a,b)=>a.time<b.time?-1:1);
+  }
+  const el = $("chc"); el.innerHTML = ""; if (CH){ CH.remove(); CH=null; }
+  CH = LightweightCharts.createChart(el, {autoSize:true, layout:{background:{type:"solid", color:"transparent"}, textColor:"#8594a8"}, grid:{vertLines:{color:"#1c2738"}, horzLines:{color:"#1c2738"}},
+    rightPriceScale:{borderColor:"#1c2738"}, timeScale:{borderColor:"#1c2738"}, localization:{locale:"tr-TR", priceFormatter:v=>fmt(v)}});
+  const cs = CH.addCandlestickSeries({upColor:"#19e68c", downColor:"#ff4d6a", borderVisible:false, wickUpColor:"#19e68c", wickDownColor:"#ff4d6a"});
+  cs.setData(mum);
+  let iH = 0, iL = 0; mum.forEach((m,i)=>{ if (m.high > mum[iH].high) iH = i; if (m.low < mum[iL].low) iL = i; });
+  const H = mum[iH].high, L = mum[iL].low, yuk = iL < iH, R = H - L, p = livePrice(CHS.sym) || mum[mum.length-1].close;
+  const oran = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+  const sev = oran.map(o=>({o, f: yuk ? H - R*o : L + R*o}));
+  const ust = [1.272, 1.618].map(o=>({o, f: yuk ? L + R*o : H - R*o, uz:true})).filter(z=>z.f > 0 && Math.abs(z.f/p - 1) < 0.4);   // grafiği ezmesin: fiyata yakın uzantılar
+  const renk = {0:"#8594a8",0.236:"#7c5cff",0.382:"#22c7ff",0.5:"#ffd54a",0.618:"#19e68c",0.786:"#ff9f43",1:"#8594a8"};
+  sev.forEach(z=>cs.createPriceLine({price:z.f, color:renk[z.o], lineWidth: z.o===0.618||z.o===0.5 ? 2 : 1, lineStyle:0, axisLabelVisible:true, title:`${(z.o*100).toFixed(1)}%`}));
+  ust.forEach(z=>cs.createPriceLine({price:z.f, color:"#ff7ad9", lineWidth:1, lineStyle:2, axisLabelVisible:true, title:`${(z.o*100).toFixed(1)}% uzantı`}));
+  try { cs.setMarkers([{time:mum[iH].time, position:"aboveBar", color:"#ffb547", shape:"arrowDown", text:`tepe ${fmt(H)}`}, {time:mum[iL].time, position:"belowBar", color:"#22c7ff", shape:"arrowUp", text:`dip ${fmt(L)}`}].sort((a,b)=>a.time<b.time?-1:1)); } catch(_){}
+  CH.timeScale().fitContent();
+  // açıklama: fiyat hangi iki seviye arasında, en yakın destek/direnç, ne anlama geliyor
+  const hepsi = [...sev, ...ust].sort((a,b)=>a.f-b.f);
+  const alt = hepsi.filter(z=>z.f <= p).pop(), ustS = hepsi.find(z=>z.f > p);
+  const ad = z => z ? `${z.uz?"uzantı ":""}%${(z.o*100).toFixed(1)} (${fmt(z.f)})` : "–";
+  const derin = yuk ? (H - p) / R : (p - L) / R;
+  const yorum = yuk
+    ? (derin < 0.236 ? "Fiyat tepeye çok yakın: yükseliş güçlü, düzeltme henüz başlamamış." : derin <= 0.382 ? "Sığ düzeltme (%23,6–38,2): güçlü trendlerde fiyat çoğu zaman burada alıcı bulur." :
+       derin <= 0.618 ? "Klasik düzeltme bölgesi (%38,2–61,8): 'altın oran' %61,8 en çok izlenen alım bölgesidir; bunun altında kapanış trendi zayıflatır." :
+       derin <= 1 ? "Derin düzeltme (%61,8 altı): yükselişin büyük kısmı geri verilmiş; %78,6 kırılırsa dibe (%100) dönüş ihtimali artar." : "Fiyat salınımın dibinin altında: yükseliş yapısı bozulmuş.")
+    : (derin < 0.236 ? "Fiyat dibe çok yakın: düşüş sürüyor, tepki henüz zayıf." : derin <= 0.382 ? "Zayıf tepki (%23,6–38,2): düşüş trendinde ilk dirençler burada." :
+       derin <= 0.618 ? "Güçlü tepki bölgesi (%38,2–61,8): düşüş trendinde %61,8 en sert direnç; üstünde kapanış dönüş işareti sayılır." :
+       derin <= 1 ? "%61,8 aşılmış: tepki trend dönüşüne evriliyor olabilir; %78,6 ve tepe (%100) sıradaki hedefler." : "Fiyat salınımın tepesinin üstünde: düşüş yapısı bozuldu, uzantı seviyeleri (%127,2 / %161,8) hedef olur.");
+  $("chl").innerHTML = "";
+  $("chn").innerHTML = `<div style="padding:10px 12px;border-radius:12px;background:#0d1622;border:1px solid #2a3a4a;font-size:13px;line-height:1.6">
+    <b>📐 Fibonacci (${CHS.fib==="haftalik"?"haftalık":"günlük"} · ${mum.length} mum)</b> · salınım: ${yuk?`dip ${fmt(L)} → tepe ${fmt(H)} (yükseliş)`:`tepe ${fmt(H)} → dip ${fmt(L)} (düşüş)`} · şu an <b>${fmt(p)}</b>
+    <div>Altındaki destek: <b class="up">${ad(alt)}</b> · üstündeki direnç: <b class="down">${ad(ustS)}</b> · salınımın <b>%${fmt(derin*100,0)}</b>'i ${yuk?"geri verilmiş":"geri alınmış"}</div>
+    <div style="margin-top:4px">${yorum}</div>
+    <details style="margin-top:4px"><summary class="sub">Fibonacci nedir?</summary><div class="sub" style="font-size:12px">Fiyat büyük bir hareketten sonra genelde bir kısmını geri verir. Trader'lar bu geri çekilmenin nerede durabileceğini Fibonacci oranlarıyla (%23,6, %38,2, %50, %61,8, %78,6) işaretler; özellikle %50 ve %61,8 ("altın oran") çok izlendiği için birçok alım/satım emri orada birikir ve seviyeler kendi kendini doğrulayabilir. Uzantılar (%127,2 / %161,8) salınımın ötesindeki olası hedeflerdir. Bu bir olasılık haritasıdır, garanti değil; bu sitede ayrıca sınanmadı. Hacim ve trendle birlikte değerlendir.</div></details></div>`;
+}
 function drawChart(){
+  if (CHS.fib){ try { fibCiz(); } catch(e){ console.log(e); } return; }
   const d = CHS.data; if (!d || !window.LightweightCharts) return;
   const el = $("chc"); el.innerHTML = ""; if (CH){ CH.remove(); CH=null; }
   const dark = {background:{type:"solid", color:"transparent"}, textColor:"#8594a8"};
@@ -1282,7 +1329,7 @@ function showCanli(){
   let CLM = "mum"; try { CLM = localStorage.getItem("bist_clmode") || "mum"; } catch(_){}
   const lv = {cik:["🚨 ÇIK","var(--down)"], kar:["💰 KÂR AL","var(--warn)"], dikkat:["⚠️ DİKKAT","var(--warn)"], tut:["✅ TUT","var(--up)"]};
   const when = new Date(v.zaman).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
-  let h = `<div class="row2" style="margin-bottom:8px"><div>${v.seans?`<span class="live-dot"></span> <b>Seans açık</b>`:`<b>Seans kapalı</b> · son seans`} · son güncelleme ${esc(when)}${v.gecikme_dk?` · veri ~${v.gecikme_dk} dk gecikmeli`:""}</div><button class="ghost" id="cl_r">Yenile</button></div>
+  let h = `<div class="row2" style="margin-bottom:8px"><div>${(v.seans && seansSimdi())?`<span class="live-dot"></span> <b>Seans açık</b>`:`<b>Seans kapalı</b> · son seans`} · son güncelleme ${esc(when)}${v.gecikme_dk?` · veri ~${v.gecikme_dk} dk gecikmeli`:""}</div><button class="ghost" id="cl_r">Yenile</button></div>
     <div style="display:flex;gap:6px;margin:0 0 10px"><button id="cl_mum" class="${CLM==="mum"?"":"ghost"}">🕯 Mum</button><button id="cl_cz" class="${CLM==="cizgi"?"":"ghost"}">📈 Çizgi</button></div>
     <div class="clsec" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px">${TUM.map(x=>{ const on = SEC.includes(x.sym), et = x.canli_etiket||"", rk = /🟢/.test(et)?"#19e68c":/🔴/.test(et)?"#ff4d6a":/🟡/.test(et)?"#ffb547":"var(--line)";
       return `<label style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1px solid ${on?"#2ec5ff":"var(--line)"};background:${on?"rgba(46,197,255,.12)":"transparent"};cursor:pointer;font-size:12.5px">
@@ -1304,7 +1351,7 @@ function showCanli(){
           window.CL_SONF = window.CL_SONF || {}; const once = window.CL_SONF[x.sym]; window.CL_SONF[x.sym] = x.p;
           const fl = once != null && once !== x.p ? (x.p > once ? "fiyatYukari" : "fiyatAsagi") : "";
           return `<div style="text-align:right;line-height:1.05" data-anlik="${esc(x.sym)}"><div class="fiyatBuyuk ${fl}" style="color:${yon}">${fmt(x.p)}<span style="font-size:16px;opacity:.75"> TL</span></div>
-            <div style="font-size:14px;font-weight:700;color:${yon}">${(x.d1||0)>0?"▲":(x.d1||0)<0?"▼":"■"} ${pct(x.d1,2)}</div></div>`; })()}
+            <div style="font-size:14px;font-weight:700;color:${yon}">${(x.d1||0)>0?"▲":(x.d1||0)<0?"▼":"■"} ${pct(x.d1,2)}</div>${x.onceki?`<div style="font-size:11.5px;color:#8594a8;margin-top:1px">dünkü kapanış ${fmt(x.onceki)}</div>`:""}</div>`; })()}
       </div>
       <div class="sub">🛑 stop ${fmt(x.stop)}${x.stop_neden?` (${esc(x.stop_neden)})`:""}${x.cost?` · maliyet ${fmt(x.cost)} ${pct(kz,1)}${x.lot?` · ${fmt(x.lot*(x.p-x.cost),0)} TL`:""}`:""}${x.target?` · 🎯 ${fmt(x.target)}`:""}</div>
       <div id="cl_${i}" style="height:${x.tutulan?360:240}px;margin-top:6px;padding-left:14px"></div>
@@ -2343,6 +2390,7 @@ function ttGosterge(x){
   const renk = v => v>=50?"#19e68c":v>=15?"#ffb547":"#8594a8";
   return `<span title="${esc(ip)}" style="cursor:help">📈 tavanda kapanma ihtimali <b style="color:${renk(I.tavan)}">%${fmt(I.tavan,I.tavan<10?1:0)}</b> · 📉 tabanda <b style="color:${I.taban>=15?"#ff4d6a":"#8594a8"}">%${fmt(I.taban,I.taban<10?1:0)}</b> <span class="sub">(n=${fmt(I.n,0)}; ${isr.join(", ")})</span></span>`;
 }
+function seansSimdi(){ const t = new Date(new Date().toLocaleString("en-US",{timeZone:"Europe/Istanbul"})), d = t.getDay(), m = t.getHours()*60 + t.getMinutes(); return d>0 && d<6 && m >= 9*60+40 && m <= 18*60+10; }
 function canliSatir(sym, sabah){
   const c = CA(sym); if (!c) return "";
   const r = c.canli_etiket||"", renk = /🟢/.test(r) ? "#19e68c" : /🔴/.test(r) ? "#ff4d6a" : "#ffb547";
