@@ -1688,6 +1688,50 @@ def gece_mesaj(R):
     return "\n".join(tl)
 
 
+def hafta_bas(d=None):
+    d = d or now().date()
+    return str(d - timedelta(days=d.weekday()))
+
+
+def haftalik_kz(hold, out):
+    """📅 Bu haftanın TL kazancı: bu hafta kapattığın işlemler (geçen cuma elindeyse o kapanıştan, değilse alış maliyetinden)
+    + elindekilerin bu haftaki değişimi (bu hafta aldıysan maliyetten, değilse geçen cuma kapanışından). Çift sayım olmaz."""
+    hb = hafta_bas()
+    ref = (hold.get("hafta_ref") or {}).get("fiyat", {}) if (hold.get("hafta_ref") or {}).get("hafta") == hb else {}
+    kz, det = 0.0, []
+    for t in hold.get("islemler", []):
+        if (t.get("satis_tarih") or "") >= hb and t.get("lot") and t.get("alis"):
+            r = ref.get(t["sym"]) if (t.get("alis_tarih") or "") < hb and ref.get(t["sym"]) else t["alis"]
+            v = t["lot"] * (t["satis"] - r); kz += v
+            det.append(f"{t['sym']} satış {'+' if v >= 0 else '−'}{abs(v):,.0f}".replace(",", "."))
+    for h in hold.get("hisseler", []):
+        x = next((z for z in out if z["sym"] == h["sym"]), None)
+        if not x or not h.get("lot"):
+            continue
+        r = h["cost"] if (h.get("date") or "") >= hb or not ref.get(h["sym"]) else ref[h["sym"]]
+        v = h["lot"] * (x["p"] - r); kz += v
+        det.append(f"{h['sym']} elinde {'+' if v >= 0 else '−'}{abs(v):,.0f}".replace(",", "."))
+    return round(kz), det
+
+
+def hafta_neden():
+    """Bu hafta sitede/sistemde neler değişti: commit başlıklarından kısa özet (bot kayıtları hariç)."""
+    try:
+        subprocess.run(["git", "fetch", "-q", f"--shallow-since={hafta_bas()}", "origin", "main"], timeout=60)   # Actions sığ klon: haftanın geçmişini getir
+        r = subprocess.run(["git", "log", "origin/main", f"--since={hafta_bas()} 00:00", "--format=%an|%s"], capture_output=True, text=True, timeout=20).stdout
+        L = []
+        for ln in r.splitlines():
+            ad, _, sb = ln.partition("|")
+            if ad == "bist-bot" or not sb:
+                continue
+            bas = sb.split(":")[0].strip()[:70]
+            if bas and bas not in L:
+                L.append(bas)
+        return L[:10]
+    except Exception:
+        return []
+
+
 def gunluk_kz(hold, data, out, today):
     """Bugünkü TL kazanç: elindekiler (bugün aldıysan maliyetinden, değilse dünkü kapanıştan) + bugün KAPATTIĞIN işlemlerin
     tamamının kârı (alış maliyetine göre; satış günü kazanılmış sayılır)."""
@@ -1914,6 +1958,29 @@ def canli_yaz(hold, data):
             hold["gorus_log"] = hold.get("gorus_log", [])[-4000:]
         except Exception as e:
             print("görüş kaydı:", repr(e)[:120])
+    # 📅 haftalık kazanç: canlı hesap; cuma kapanıştan sonra (18:05+) haftanın kaydı düşülür, Telegram'a özet
+    hafta_ = None
+    try:
+        hk_, hdet_ = haftalik_kz(hold, out)
+        hafta_ = {"hafta": hafta_bas(), "kz": hk_, "det": hdet_}
+        if now().weekday() == 4 and mins >= 18 * 60 + 5 and (hold.get("hafta_kayit") or [{}])[-1].get("hafta") != hafta_bas():
+            neden = hafta_neden()
+            islem = [t for t in hold.get("islemler", []) if (t.get("satis_tarih") or "") >= hafta_bas()]
+            kayit = {"hafta": hafta_bas(), "kz": hk_, "det": hdet_, "islem": len(islem), "neden": neden}
+            hold.setdefault("hafta_kayit", []).append(kayit)
+            hold["hafta_kayit"] = hold["hafta_kayit"][-104:]
+            sonraki = str(now().date() + timedelta(days=3))
+            hold["hafta_ref"] = {"hafta": hafta_bas(now().date() + timedelta(days=3)),
+                                 "fiyat": {h["sym"]: next((z["p"] for z in out if z["sym"] == h["sym"]), h["cost"]) for h in hold.get("hisseler", [])}}
+            KIRLI[0] = True
+            onceki = hold["hafta_kayit"][-2]["kz"] if len(hold["hafta_kayit"]) > 1 else None
+            tl = lambda v: f"{v:+,.0f}".replace(",", ".")
+            say(f"📅 HAFTALIK KARNE ({hafta_bas()} haftası): {tl(hk_)} TL" + (f" (geçen hafta {tl(onceki)} TL)" if onceki is not None else "")
+                + f"\n{len(islem)} kapanan işlem · " + " · ".join(hdet_)
+                + ("\n\nBu hafta sistemde değişenler:\n" + "\n".join("• " + n for n in neden) if neden else "")
+                + "\n\nNot: kazancın nedeni piyasa da olabilir; değişikliklerin etkisi birkaç haftalık karşılaştırmayla anlaşılır.")
+    except Exception as e:
+        print("haftalık kazanç:", repr(e)[:150])
     # 💵 günlük kazanç hedefi: bugünkü kâr/zarar (elindeki + bugün kapattıkların); hedefe gelince bir kez Telegram
     gun_kz = None
     try:
@@ -1972,7 +2039,7 @@ def canli_yaz(hold, data):
     secret = hmac.new(KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest()
     try:
         ok = sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "canli",
-                                        "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gun_kz": gun_kz, "gun_detay": GUN_DETAY, "gorus_analiz": hold.get("gorus_analiz"), "gece": (hold.get("gece_son") if (hold.get("gece_son") or {}).get("gun") == today else None),
+                                        "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gun_kz": gun_kz, "gun_detay": GUN_DETAY, "gorus_analiz": hold.get("gorus_analiz"), "hafta": hafta_, "hafta_kayit": (hold.get("hafta_kayit") or [])[-12:], "gece": (hold.get("gece_son") if (hold.get("gece_son") or {}).get("gun") == today else None),
                                                   "hedef_gece": (hold.get("hedef_gece") if (hold.get("hedef_gece") or {}).get("gun") == today else None),
                                                   "gun_hedef": hold.get("gun_hedef") or (5000 if (hold.get("sermaye") or 0) < 100000 else 7500), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
                                                   "fiyatlar": {k_: v_ for k_, v_ in SON_FIYAT.items() if k_ in robot_semboller() and seans}}})
