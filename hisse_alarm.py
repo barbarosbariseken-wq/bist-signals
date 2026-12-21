@@ -2325,7 +2325,7 @@ def canli_yaz(hold, data):
         ok = sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "canli",
                                         "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gun_kz": gun_kz, "gun_detay": GUN_DETAY, "gorus_analiz": hold.get("gorus_analiz"), "hafta": hafta_, "hafta_kayit": (hold.get("hafta_kayit") or [])[-12:], "gece": (hold.get("gece_son") if (hold.get("gece_son") or {}).get("gun") == today else None),
                                                   "hedef_gece": (hold.get("hedef_gece") if (hold.get("hedef_gece") or {}).get("gun") == today else None),
-                                                  "gun_hedef": gun_hedef_tl(hold, out, gun_kz), "gun_zarar": hold.get("gun_zarar_haber") == today, "gun_hedef_yuzde": hold.get("gun_hedef_yuzde"), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
+                                                  "gun_hedef": gun_hedef_tl(hold, out, gun_kz), "gun_zarar": hold.get("gun_zarar_haber") == today, "kuyruk_son": hold.get("kuyruk_son"), "gun_hedef_yuzde": hold.get("gun_hedef_yuzde"), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
                                                   "fiyatlar": {k_: v_ for k_, v_ in SON_FIYAT.items() if k_ in robot_semboller() and seans}}})
     except Exception as e:
         print("canlı yazılamadı:", repr(e)[:200])
@@ -3098,6 +3098,10 @@ def kuyruk_kontrol_g(hold, Q):
     try:
         if hold is not None:
             kuyruk_kontrol(hold, Q)
+            t_ = now()
+            if Q and 17 * 60 + 50 <= t_.hour * 60 + t_.minute <= 18 * 60 + 15 and time.time() - (hold.get("kuyruk_son") or {}).get("t", 0) > 30:
+                hold["kuyruk_son"] = {"gun": str(t_.date()), "t": time.time(), "q": Q}     # kapanıştaki kuyruk: seans dışında sitede görünsün
+                KIRLI[0] = True
     except Exception as e:
         print("kuyruk kontrol:", repr(e)[:100])
 

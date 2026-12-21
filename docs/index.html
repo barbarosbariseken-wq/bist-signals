@@ -1254,10 +1254,16 @@ function gecePanel(){
 // 🔒 TAVANDA / TABANDA etiketi (canlı): sunucunun tüm-hisse taramasından (tt) + saniyelik fiyatlardan; bekleyen lot kuyruktan
 window.TTM = window.TTM || {};
 function ttRozet(sym){
-  const f = window.ANLIK_F && window.ANLIK_F[sym], chg = f && f[1] != null ? f[1] : window.TTM[sym];
+  const f = window.ANLIK_F && window.ANLIK_F[sym];
+  let chg = f && f[1] != null ? f[1] : window.TTM[sym];
+  const cv_ = SV && SV.canli && SV.canli.veri;
+  if (chg == null){      // seans dışı: son seansın kapanışı (kart verisi ya da site verisi)
+    const c_ = cv_ && (cv_.hisseler||[]).find(z=>z.sym===sym), st_ = DATA && (DATA.stocks||[]).find(z=>z.s===sym);
+    chg = c_ && c_.d1 != null ? c_.d1 : st_ ? st_.d1 : null;
+  }
   if (chg == null || Math.abs(chg) < 9.3) return "";
-  const q = (window.KUYRUK||{})[sym], tav = chg > 0, tl = v => v>=1e6 ? fmt(v/1e6,1)+" mn" : fmt(v,0);
-  return `<span class="ttRoz ${tav?"tav":"tab"}" title="${tav?"Tavanda":"Tabanda"}${q&&q[2]!=null?`: ${tl(q[2])} lot ${tav?"alıcı":"satıcı"} bekliyor`:""}">${tav?"🔒 TAVANDA":"🔒 TABANDA"}${q&&q[2]!=null?` · ${tl(q[2])} lot`:""}</span>${(window.KQ_FARK||{})[sym]||""}`;
+  const ks = cv_ && cv_.kuyruk_son, q = (window.KUYRUK||{})[sym] || (ks && ks.q && ks.q[sym]), tav = chg > 0, tl = v => v>=1e6 ? fmt(v/1e6,1)+" mn" : fmt(v,0);
+  return `<span class="ttRoz ${tav?"tav":"tab"}" title="${tav?"Tavanda":"Tabanda"}${q&&q[2]!=null?`: ${tl(q[2])} lot ${tav?"alıcı":"satıcı"} bekliyor`:""}">${tav?"🔒 TAVANDA":"🔒 TABANDA"}${q&&q[2]!=null?` · ${tl(q[2])} lot${!(window.KUYRUK||{})[sym]?" (kapanışta)":""}`:""}</span>${(window.KQ_FARK||{})[sym]||""}`;
 }
 function ttGuncelle(){ document.querySelectorAll("[data-tt]").forEach(e=>{ const h = ttRozet(e.dataset.tt); if (e.innerHTML !== h) e.innerHTML = h; }); }
 // kuyruk lot değişimi: her saniye önceki değerle kıyas (▲ artıyor / ▼ eriyor) + son 1 dk değişimi
