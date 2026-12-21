@@ -2706,7 +2706,7 @@ def hizli_dongu(hold, data, dur):
                         SON_FIYAT[k_] = [v_.get("c"), v_.get("chg")]
                     if secret:
                         sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "anlik",
-                                                   "p_veri": {"t": time.time(), "b": _HIZLI.get("b"), "g": _HIZLI.get("g"), "dip": _HIZLI.get("dip"), "devre": _HIZLI.get("devre"),
+                                                   "p_veri": {"t": time.time(), "b": _HIZLI.get("b"), "g": _HIZLI.get("g"), "dip": _HIZLI.get("dip"), "devre": _HIZLI.get("devre"), "kuyruk": kuyruk_ozet(),
                                                               "f": {k_: [v_.get("c"), v_.get("chg"), v_.get("v")] for k_, v_ in q.items()}}}, timeout=4)
                 else:
                     hata_n += 1
@@ -2753,7 +2753,9 @@ def ws_dongu(hold, data, dur):
             while not dur.is_set():
                 if time.time() - son_kontrol > 5:
                     son_kontrol = time.time()
-                    ist = {h_["sym"] for h_ in hold.get("hisseler", [])} | set(_DVA) | set(alt_semboller(data)[:10]) | set(_SATILAN)
+                    tt_ = sorted(((k_, v_.get("chg") or 0) for k_, v_ in (_HIZLI.get("tum") or {}).items() if abs(v_.get("chg") or 0) >= 9.3), key=lambda z: -abs(z[1]))[:60]
+                    _HIZLI["tt"] = {k_: c_ for k_, c_ in tt_}
+                    ist = {h_["sym"] for h_ in hold.get("hisseler", [])} | set(_DVA) | set(alt_semboller(data)[:10]) | set(_SATILAN) | set(_HIZLI["tt"])
                     yeni = [s_ for s_ in ist if s_ not in abone]
                     if yeni:
                         ws.send(pk("quote_add_symbols", [qs] + ["BIST:" + s_ for s_ in yeni]))
@@ -2781,6 +2783,20 @@ def ws_dongu(hold, data, dur):
             print("canlı bağlantı:", type(e).__name__, str(e)[:80])
             dur.wait(bekle)
             bekle = min(120, bekle * 2)
+
+
+def kuyruk_ozet():
+    """🔒 Tavandaki hissede tavanda bekleyen ALIŞ lotu (en iyi alış kademesi), tabandakinde tabanda bekleyen SATIŞ lotu (canlı bağlantıdan)."""
+    out = {}
+    for k_, chg in (_HIZLI.get("tt") or {}).items():
+        W = _WS.get(k_) or {}
+        if time.time() - W.get("t", 0) > 300:
+            continue
+        if chg >= 9.3 and W.get("bid"):
+            out[k_] = ["tavan", W["bid"], W.get("bid_size"), W.get("ask_size")]
+        elif chg <= -9.3 and W.get("ask"):
+            out[k_] = ["taban", W["ask"], W.get("ask_size"), W.get("bid_size")]
+    return out
 
 
 def hizli_baslat(hold, data):

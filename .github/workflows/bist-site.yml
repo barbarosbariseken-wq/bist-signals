@@ -21,6 +21,9 @@ jobs:
           cache: pip
       - run: pip install yfinance pandas requests
       - run: python site_uret.py
+      - name: Değişken karnesi (her hisse değişkeni kaydedilir ve ölçülür)
+        run: python degisken.py kayit && python degisken.py analiz
+        continue-on-error: true
       - name: Öneri takibi (5 gün sonra sonuç, kendi kendine öğrenme)
         run: python oneri_takip.py
         continue-on-error: true
@@ -51,6 +54,7 @@ jobs:
             git config user.name "bist-bot"
             git config user.email "bist-bot@users.noreply.github.com"
             git add docs/data.json
+            [ -d docs/degisken ] && git add docs/degisken docs/degisken.json || true
             [ -f docs/gelisim.json ] && git add docs/gelisim.json || true
             [ -f docs/ralli.json ] && git add docs/ralli.json || true
             [ -f docs/az_lot.json ] && git add docs/az_lot.json || true
