@@ -149,6 +149,12 @@ def gun_sonu(data, karar, risk_min, bd_held, indir):
             s = by.get(poz["sym"])
             if not s:
                 continue
+            df = frames.get(poz["sym"])             # seans takibi kaçırdıysa: günün en düşüğü stopa değdiyse stoptan çık
+            if df is not None and pd.Timestamp(gun) in df.index and poz["tarih"] <= gun:
+                row, stp = df.loc[pd.Timestamp(gun)], max(poz["stop0"], poz.get("kilit") or 0)
+                if float(row["Low"]) <= stp:
+                    _sat(a, poz, min(stp, float(row["Open"])), gun, f"stop {stp:.2f}")
+                    continue
             if k in SEPET:                          # 🔥 sepet: sadece izleyen stop (yukarı) + haftalık yenileme; ÇIK/süre kuralı yok
                 poz["peak"] = max(poz["peak"], s["p"])
                 if s["p"] <= max(poz["stop0"], poz.get("kilit") or 0):
@@ -270,7 +276,7 @@ def seans(q, gun, karar_yok=None):
             if not g:
                 continue
             stp = max(poz["stop0"], poz.get("kilit") or 0)
-            if g.get("l") and g["l"] <= stp and poz["tarih"] < gun:
+            if g.get("l") and g["l"] <= stp and poz["tarih"] <= gun:      # alış günü de (alış açılıştan: günün dibi alıştan sonradır)
                 _sat(a, poz, min(stp, g.get("o") or stp), gun, f"stop {stp:.2f}")
                 degisti = True
         fy = {s: (q.get(s) or {}).get("c") for s in {p["sym"] for p in a["pozlar"]}}

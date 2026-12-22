@@ -3,9 +3,9 @@
   (oneriler.sirali_adaylar: önce testi geçen ajanların seçimi, sonra ⭐ puan listesi).
 - En fazla 3 pozisyon. Lot: stop çalışırsa sermayenin %1'i kaybedilecek kadar, tek hisseye en fazla sermayenin 1/3'ü.
 - Her akşam elindeki hisseler için "Benim hissem" panelinin kararını uygular (tut_karar.karar, kademeli stop):
-  ÇIK -> hepsini satar · KÂR AL -> yarısını satar (bir kez) · 10 işlem günü dolunca satar.
+  gün içinde stopa inen hisse stop fiyatından satılır (stopun altında açıldıysa açılıştan) · ÇIK -> hepsini satar · KÂR AL -> yarısını satar (bir kez) · 10 işlem günü dolunca satar.
 - Her işlemde hissenin hangi listeden geldiğini yazar; zamanla hangi listelerin para kazandırdığı ortaya çıkar.
-Alış/satış o akşamın kapanışından, %0,2 + %0,2 masraf. Simülasyondur, yatırım tavsiyesi değildir.
+Alış ve diğer satışlar o akşamın kapanışından, %0,2 + %0,2 masraf. Simülasyondur, yatırım tavsiyesi değildir.
 Kullanım: python site_robot.py  -> docs/data.json okur, docs/site_robot.json yazar"""
 import json
 import os
@@ -50,6 +50,13 @@ def sell(st, pos, qty, price, day, why):
     pos["lot"] -= qty
 
 
+def gun_mumu(sym, day):
+    """O günün [açılış, en düşük]'ü: docs/grafik (grafik_uret.py bu betikten önce çalışır); yoksa None."""
+    g = (load(os.path.join("docs", "grafik", f"{sym}.json"), {}) or {}).get("g") or []
+    r = next((x for x in reversed(g) if x[0] == day), None)
+    return (r[1], r[3]) if r and r[1] and r[3] else None
+
+
 def run():
     d = load(os.path.join("docs", "data.json"), None)
     if not d:
@@ -79,6 +86,11 @@ def run():
         if pos.get("son_gun") != day:
             pos["gun"] += 1
             pos["son_gun"] = day
+        m = gun_mumu(pos["s"], day) if pos["g"] < day else None
+        if m and m[1] <= pos["stop"]:                      # gün içinde stopa indi: kapanışı beklemez
+            pos["son"], pos["durum"] = s["p"], "cik"
+            sell(st, pos, pos["lot"], min(pos["stop"], m[0]), day, f"stop {pos['stop']:.2f} (gün içi)")
+            continue
         pos["peak"] = max(pos.get("peak", pos["giris"]), s["p"])
         k = karar(s, pos["giris"], pos["stop"], risk_min, days_held=pos["gun"], target=pos["hedef"], peak=pos["peak"])
         pos["stop"] = max(pos["stop"], k["stop"])
