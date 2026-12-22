@@ -356,7 +356,7 @@ def _(B):
             tl = f"{hesap:,}".replace(",", ".")
             s.bekle("""([tl, f, tamam])=>{ const h=document.querySelector('#hedef .big'), k=document.querySelector('#hold'); return h.innerText.includes(tl) && k.innerText.includes(tl)
               && k.querySelector('.pfSat').dataset.p==f && !!k.querySelector('.hedefTamam')===tamam }""".replace("([tl, f, tamam])=>", f"(()=>{{ const tl='{tl}', f='{f}', tamam={str(kz >= 2500).lower()}; return (()=>") + ")()})()", 6.5)
-        assert "hissede" in s.metin("#hedef") and "Bu hafta" in s.metin("#hedef")
+        assert "elindeki hisseler" in s.metin("#hedef") and "Bu hafta" in s.metin("#hedef")
         temiz(s, "bakiye")
         s.p.locator("#hold .hedefTamam a").evaluate("a=>{a.target='';a.click()}"); s.p.wait_for_timeout(300)
         esit(s.tg[0][:-5], "hs_SANFM670_OZYSR1684", "hepsini sattım")

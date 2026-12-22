@@ -2168,7 +2168,7 @@ function renderHedef(){
   h += `<div class="big">${fmt(now,0)} TL ${gkG!=null?`<span style="font-size:14px;color:${gkG>=0?"var(--up)":"var(--down)"}">${gkG>=0?"▲ +":"▼ −"}${fmt(Math.abs(gkG),0)} TL${gYuz!=null?` (%${gYuz>=0?"+":""}${fmt(gYuz,2)})`:""} bugün</span>`:""} <span class="sub" style="font-size:13px">${v.liste?`portföy: ${esc(v.liste.join(", "))}`:v.hisse?`${esc(HOLD.sym)} ${fmt(HOLD.lot,0)} lot × ${fmt(v.p)}`:""}${v.nakit?` + nakit ${fmt(v.nakit,0)}`:""}</span></div>
     ${(()=>{ const hf = cvH && cvH.hafta; if (!hd_ || now !== hd_ || !hf || hf.hisse == null) return "";
         const nk = hd_ - hf.hisse;
-        return `<div class="sub" style="font-size:12px;margin-top:2px">hissede ${fmt(hf.hisse,0)} + nakit ≈ ${fmt(Math.max(0,nk),0)} TL · ${cvH.seans?"son hesap":"son kayıt"} ${esc(hf.saat||"")} · komisyon düşülmedi</div>`; })()}
+        return `<div class="sub" style="font-size:12px;margin-top:2px">elindeki hisseler ${fmt(hf.hisse,0)} TL · fark ${fmt(nk,0)} TL (nakit ya da düşülmemiş komisyon) · ${cvH.seans?"son hesap":"son kayıt"} ${esc(hf.saat||"")}</div>`; })()}
     ${(()=>{ const cv = SV&&SV.canli&&SV.canli.veri; if (!cv || cv.gun_kz==null) return "";
         const gk = cv.gun_kz, gh = cv.gun_hedef || 2500, w = Math.max(0, Math.min(100, gk/gh*100)), ok = gk >= gh;
         setTimeout(gunBarBagla, 0);
