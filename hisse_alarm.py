@@ -889,6 +889,13 @@ def check_alerts(hold, data, state):
                 m_ = MZ[sym] = {"evre": EVRE, "gun": today, "t0": time.time(), "ref": ref, "taraf": None}
             # TradingView tarayıcısı emir toplamada teorik fiyatı göndermeyebiliyor (21.12.2026 açılışında fiyat dünkü kapanışta dondu):
             # referansla birebir aynıysa "veri yok" sayılır — sahte "teorik eşleşme" gösterilmez, mesaj atılmaz
+            # websocket: emir toplamada son fiyat (lp) değişiyorsa o; değilse alış ≥ satış (kesişen defter) ise ortası ≈ teorik eşleşme
+            W_ = _WS.get(sym) or {}
+            if abs(g["c"] - ref) < 1e-9 and time.time() - W_.get("t", 0) < 60:
+                if W_.get("lp") and abs(W_["lp"] - ref) > 1e-9:
+                    g = dict(g, c=float(W_["lp"]))
+                elif W_.get("bid") and W_.get("ask") and W_["bid"] >= W_["ask"]:
+                    g = dict(g, c=round((W_["bid"] + W_["ask"]) / 2, 2))
             if abs(g["c"] - ref) < 1e-9 and not m_.get("veri"):
                 m_.update({"tef": None, "stop": st_, "asama": ASAMA})
                 lvl = prev.get("lvl") or "tut"
