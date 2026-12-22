@@ -64,6 +64,7 @@ def tek(sym, fiyat):
     r["finans"] = fin
     r["netnet"] = round(fiyat / r["ncav_hb"], 2) if r["ncav_hb"] > 0 and not fin else None     # ≤0,67: Graham'ın %33 güvenlik marjı
     r["pddd"] = round(fiyat * adet / oz[0], 2) if oz[0] > 0 else None
+    r["dd_hb"] = round(oz[0] / adet, 3) if oz[0] > 0 else None          # hisse başına defter değeri
     r["borc_oz"] = round(borc[0] / oz[0], 2) if borc and oz[0] > 0 else None
     nk = al(inc, "Net Income", "Net Income Common Stockholders")
     sat = al(inc, "Total Revenue", "Operating Revenue")
@@ -125,6 +126,13 @@ def main():
                 out.append(r)
             if i % 50 == 0:
                 print(i, len(out))
+    # ikinci tur: Yahoo hız sınırına takılanları yavaşça yeniden dene
+    eksik = [z for z in hisse if z[0] not in {r["s"] for r in out}]
+    print("ikinci tur:", len(eksik))
+    with ThreadPoolExecutor(2) as ex:
+        for r in ex.map(lambda z: (time.sleep(0.5), tek(*z))[1], eksik):
+            if r:
+                out.append(r)
     out.sort(key=lambda z: -z["deger_puan"])
     js = {"zaman": datetime.now(TZ).isoformat(timespec="minutes"), "referans_gun": data.get("referans_gun"), "n": len(out),
           "netnet_n": sum(1 for z in out if z.get("netnet") is not None and z["netnet"] <= 0.67), "hisseler": out}

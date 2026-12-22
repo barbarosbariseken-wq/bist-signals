@@ -370,6 +370,15 @@ const TABS = [
           {k:"_hn", label:"Neden", get:s=>0, cell:s=>{ const x = HWM[s.s]; return x && x.nedenler && x.nedenler.length ? `<span class="sub">${esc(x.nedenler.join(" · "))}</span>` : "–"; }, cls:"hide-s"}],
    filter:s=>!!HWM[s.s], score:s=>HWM[s.s]?HWM[s.s]["olasilik_%"]:0,
    why:s=>(HWM[s.s]&&HWM[s.s].nedenler)||[]},
+  {id:"defter", label:"📘 Defter değeri altı", scoreLabel:"PD/DD", ascDefault:true,
+   descLite:"Piyasa değeri, şirketin defter değerinin (özsermaye: varlıklar − borçlar) altında olanlar: PD/DD < 1. En ucuzdan pahalıya. 📘 Defter sepeti ajanı bunların içinden yükselişe geçenleri sanal olarak alıp satıyor.",
+   desc:"PD/DD = piyasa değeri / defter değeri. 1'in altı: hisse, şirketin muhasebe değerinden ucuza işlem görüyor. Türkiye'de enflasyon muhasebesi nedeniyle bu grup kalabalıktır ve ucuz kalmasının bir sebebi olabilir (zarar, borç, düşük kârlılık): bu yüzden F/K, nakit akışı ve sitenin trend görüşü yanında gösterilir. Veri Yahoo çeyreklik bilançosundan, haftalık; yaklaşık. Yatırım tavsiyesi değildir.",
+   extra:[{k:"_dd", label:"Defter değ./hisse", get:s=>(TEM[s.s]||{}).dd_hb, cell:s=>{ const t=TEM[s.s]||{}; return t.dd_hb?`${fmt(t.dd_hb)} <span class="sub">(${pct((t.dd_hb/s.p-1)*100,0)} üstü)</span>`:"–"; }},
+          {k:"_fk2", label:"F/K", get:s=>(TEM[s.s]||{}).fk, cell:s=>{ const v=(TEM[s.s]||{}).fk; return v==null?"zarar":fmt(v,1); }, cls:"hide-s"},
+          {k:"_na2", label:"Nakit", get:s=>(TEM[s.s]||{}).nakit_pozitif_ceyrek, cell:s=>{ const t=TEM[s.s]||{}; return t.nakit_ceyrek_n?`${t.nakit_pozitif_ceyrek}/${t.nakit_ceyrek_n}`:"–"; }, cls:"hide-s"}],
+   filter:s=>{ const t=TEM[s.s]; return !!(t && t.pddd!=null && t.pddd<1); }, score:s=>(TEM[s.s]||{}).pddd,
+   why:s=>{ const t=TEM[s.s]||{}; const f=[["tut","Tut"],["tir","Yükselişe geçti"],["kalkis","Dipten kalkış"],["yatay","Dipte yatay"],["dus","Düşüşte"],["buy","⭐ Al"]].filter(([k])=>s[k]).map(([,l])=>l);
+     return [`PD/DD ${fmt(t.pddd,2)}: defter değeri hisse başı ${fmt(t.dd_hb)} TL, fiyat ${fmt(s.p)}`, t.fk==null?"F/K yok (son 4 çeyrek zarar)":`F/K ${fmt(t.fk,1)}`, f.length?"Sistem: "+f.join(" · "):"Sistem: belirgin trend yok"].concat(t.neden||[]); }},
   {id:"deger", label:"💎 Değer (Buffett/Graham)", scoreLabel:"Değer puanı",
    descLite:"Bilanço ve gelir tablosuna göre ucuz ve sağlam şirketler: tasfiye değerinin altında işlem görenler (Graham net-net), düşük PD/DD ve F/K, tutarlı pozitif nakit akışı, düşük borç, büyüyen kâr. Haftada bir güncellenir.",
    desc:"Ölçütler (videodaki Buffett–Graham yaklaşımı): <b>NET-NET</b> = fiyat, şirketin dönen varlıklarından TÜM borçları düştükten sonra kalanın (NCAV, tasfiye değeri) 2/3'ünün altında → %33 güvenlik marjı. Banka/aracı kurum/GYO/holdinglerde net-net hesaplanmaz. Veri Yahoo çeyreklik tablolarından, yaklaşık; bazı hisselerde eksik. Bu uzun vadeli bir bakış: kısa vadede işe yarayıp yaramadığı değişken karnesinde ölçülüyor. Yatırım tavsiyesi değildir.",
@@ -1180,7 +1189,7 @@ function otDuzelt(a){   // öğrenilmiş düzeltme puanı (oneri_takip.py): sade
   return o.oz.reduce((t,f,i)=>t + ((o.agirlik[f]||0) * (v[f]==null?0:(v[f]-o.ort[i])/o.sd[i])), 0);
 }
 let AJ = null;
-let TEM = {}; fetch("temel.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ TEM={}; ((j&&j.hisseler)||[]).forEach(x=>TEM[x.s]=x); if (DATA){ try{ renderTabs(); if (tab==="deger") render(); if (tab==="canli") showCanli(); }catch(_){} } }).catch(()=>{});
+let TEM = {}; fetch("temel.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ TEM={}; ((j&&j.hisseler)||[]).forEach(x=>TEM[x.s]=x); if (DATA){ try{ renderTabs(); if (tab==="deger" || tab==="defter") render(); if (tab==="canli") showCanli(); }catch(_){} } }).catch(()=>{});
 function takasSatir(sym){
   const T = (SV && SV.canli && SV.canli.veri && SV.canli.veri.takas || {})[sym]; if (!T) return "";
   return `<div class="sub" style="font-size:12px">🔐 takas (${esc((T.gun||"").split("-").reverse().join("."))}): ilk kurum %${fmt(T.top1,1)} · ilk 5 kurum <b>%${fmt(T.top5,1)}</b>${T.en_toplayan?` · en çok toplayan ${esc(T.en_toplayan)} +${fmt((T.en_fark||0)/1e6,1)} mn lot (%${fmt(T["toplama_%"],1)})`:""}${T.kilit?` · <b style="color:#19e68c">🔒 KİLİTLENİYOR</b>`:""}</div>`;
@@ -1809,7 +1818,7 @@ function showKarne(cid, inline){
 
 function renderTabs(){
   // sade menü: kanıtı olan listeler önde; testte şu an çalışmayan/belirsiz olanlar "Arşiv"de (kapalı)
-  const G = {"defter": "Benim", "canli": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler", "ajanlar": "Öneriler", "azlot": "Öneriler", "liste": "Benim", "deger": "Öneriler",
+  const G = {"defter": "Benim", "canli": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler", "ajanlar": "Öneriler", "azlot": "Öneriler", "liste": "Benim", "deger": "Öneriler", "defter": "Öneriler",
              "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer", "kanit": "Diğer",
              "tir": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta",
              "al": "Arşiv", "yatay": "Arşiv", "trade": "Arşiv", "hf": "Arşiv"};

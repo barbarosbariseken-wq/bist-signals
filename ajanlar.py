@@ -22,11 +22,16 @@ MAX_POZ = 5
 RISK = 1.0
 MASRAF = 0.2        # her yön
 SURE = 10
-SEPET = {"agresif": "canli_ayar", "azlot": "canli_ayar_azlot", "liste": "canli_ayar_liste"}   # 🔥🪙 kazanç laboratuvarının ayarıyla tam yatırımlı haftalık sepetler
+SEPET = {"agresif": "canli_ayar", "azlot": "canli_ayar_azlot", "liste": "canli_ayar_liste", "defter": "canli_ayar_defter"}   # 🔥🪙 kazanç laboratuvarının ayarıyla tam yatırımlı haftalık sepetler
 
 
 def evren(k):
     """Sepetin seçebileceği hisseler: agresif = hepsi (None), azlot = docs/az_lot.json listesi."""
+    if k == "defter":                               # 📘 defter değerinin altında işlem görenler (PD/DD < 1, özsermaye +)
+        try:
+            return {x["s"] for x in json.load(open(os.path.join("docs", "temel.json"), encoding="utf-8")).get("hisseler", []) if x.get("pddd") is not None and x["pddd"] < 1}
+        except Exception:
+            return set()
     if k == "liste":                                # 📋 benim listem: fiili dolaşım değeri en düşük 200 hisse
         try:
             return {x["s"] for x in json.load(open(os.path.join("docs", "benim_liste.json"), encoding="utf-8")).get("liste", [])}

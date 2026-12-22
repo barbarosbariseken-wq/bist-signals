@@ -194,6 +194,32 @@ def main():
                            "ikinci": {k: r2[k] for k in r2 if k != "egri"}, "tum": {k: rt[k] for k in rt if k != "egri"}})
                 print("liste", N, L, sk, fl, r1["toplam_%"], r2["toplam_%"], rt["max_dusus_%"])
     canli_ls = max(ls, key=lambda r: min(r["ilk"]["toplam_%"], r["ikinci"]["toplam_%"]) + 0.5 * min(r["ilk"]["max_dusus_%"], r["ikinci"]["max_dusus_%"])) if ls else None
+    # 📘 defter değerinin altı (PD/DD < 1; bugünkü bilançoya göre — geriye dönük testte bugünün üyeliği kullanılır, iyimser olabilir)
+    try:
+        DF = {x["s"] for x in json.load(open(os.path.join("docs", "temel.json"), encoding="utf-8")).get("hisseler", []) if x.get("pddd") is not None and x["pddd"] < 1}
+    except Exception:
+        DF = set()
+    dfa = []
+    if DF:
+        for N, L, sk, ag, fl in itertools.product([3, 5, 10], [20, 60, 120], [2.0, 3.0], ["esit"], [False, True]):
+            r1 = simule(D, idx, N, L, sk, ag, bas, orta, fl, DF)
+            r2 = simule(D, idx, N, L, sk, ag, orta, son, fl, DF)
+            rt = simule(D, idx, N, L, sk, ag, bas, son, fl, DF)
+            if r1 and r2 and rt:
+                dfa.append({"N": N, "L": L, "stop": sk, "agirlik": ag, "filtre": fl, "ilk": {k: r1[k] for k in r1 if k != "egri"},
+                            "ikinci": {k: r2[k] for k in r2 if k != "egri"}, "tum": {k: rt[k] for k in rt if k != "egri"}})
+    canli_df = max(dfa, key=lambda r: min(r["ilk"]["toplam_%"], r["ikinci"]["toplam_%"]) + 0.5 * min(r["ilk"]["max_dusus_%"], r["ikinci"]["max_dusus_%"])) if dfa else None
+    df_kiyas = None
+    try:
+        C = D[3]
+        r = (C.loc[son] / C.loc[bas] - 1) * 100
+        r = r.replace([np.inf, -np.inf], np.nan).dropna()
+        ic, dis = r[[c for c in r.index if c in DF]], r[[c for c in r.index if c not in DF]]
+        df_kiyas = {"defter_ort_%": round(float(ic.mean()), 1), "defter_ortanca_%": round(float(ic.median()), 1), "defter_n": int(len(ic)),
+                    "diger_ort_%": round(float(dis.mean()), 1), "diger_ortanca_%": round(float(dis.median()), 1), "diger_n": int(len(dis))}
+        print("DEFTER KIYAS", df_kiyas, "en iyi ayar", canli_df and (canli_df["N"], canli_df["L"], canli_df["stop"], canli_df["filtre"], canli_df["tum"]))
+    except Exception as e:
+        print("defter kıyas:", repr(e)[:100])
     # listedeki hisseleri al-tut vs diğerleri (eşit ağırlık, tüm dönem)
     ls_kiyas = None
     try:
@@ -225,6 +251,8 @@ def main():
            "canli_ayar_azlot": canli_az,
            "liste": {"evren": len(LS), "ayarlar": ls, "kiyas": ls_kiyas, "veride_olan": len([t for t in LS if t in D[3].columns])},
            "canli_ayar_liste": canli_ls,
+           "defter": {"evren": len(DF), "ayarlar": dfa, "kiyas": df_kiyas},
+           "canli_ayar_defter": canli_df,
            "veri_temizlik": {"atilan_hisse": len(ATILAN), "kullanilan": int(D[3].shape[1])},
            "kurgu": "günlük ±%11'i aşan (hatalı/bölünmüş veri) hisseler çıkarıldı; her cuma sıralama, pazartesi açılıştan al, masraf %0,4; ayar ilk yarıda seçildi, ikinci yarıda sınandı"}
     json.dump(out, open(OUT, "w"), ensure_ascii=False, indent=1)
