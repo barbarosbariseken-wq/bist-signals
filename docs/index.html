@@ -705,7 +705,7 @@ function fibCiz(){
     <div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#ffb5470f;border:1px solid #ffb54755;font-size:12px">🧪 <b>Sınadık (BIST, 2 yıl, ~41 bin seviye testi):</b> Fibonacci seviyeleri, aralarındaki rastgele seviyelerden (%30, %44, %56, %70) <b>daha iyi tutmadı</b> — destek olarak %59'a %59, direnç olarak %67'ye %67. Yani fiyat geri çekilmelerde gerçekten duraklıyor, ama oranın "Fibonacci" olması bir avantaj sağlamıyor. Seviyeleri kesin alım noktası değil, kaba bir bölge olarak kullan.</div></div>`;
 }
 // 📱 Midas görünümü: ızgarasız, sade; canlı kartlar ve hisse penceresi aynı çizimi kullanır
-const MDS = {up:"#68df85", dn:"#ea6544", fitil:"#8a8a94", ref:"#8a8a94", R:[["1g","1G"],["1h","1H"],["1a","1A"],["3a","3A"],["1y","1Y"],["5y","5Y"]]};
+const MDS = {up:"#68df85", dn:"#ea6544", fitil:"#8a8a94", ref:"#8a8a94", notr:"#f4f6f8", R:[["1g","1G"],["1h","1H"],["1a","1A"],["3a","3A"],["1y","1Y"],["5y","5Y"]]};
 const MDS_OPT = saat => ({autoSize:true, layout:{background:{type:"solid",color:"transparent"}, textColor:"#7d8796", attributionLogo:false}, grid:{vertLines:{visible:false}, horzLines:{visible:false}},
   rightPriceScale:{visible:false, scaleMargins:{top:0.06, bottom:0.17}}, timeScale:{borderVisible:false, timeVisible:saat, secondsVisible:false, minBarSpacing:0.05}, crosshair:{vertLine:{color:"#5b6472",labelVisible:saat}, horzLine:{color:"#5b6472",labelVisible:false}},
   localization:{locale:"tr-TR", priceFormatter:p=>fmt(p)}});
@@ -725,8 +725,14 @@ function mdsEtiket(cs, el, liste){
   el.style.position = "relative";
   const L = liste.map(([f,yazi,renk])=>{ const d = document.createElement("div");
     d.className = "mdsE"; d.style.cssText = `position:absolute;left:2px;display:none;z-index:3;pointer-events:none;padding:1px 8px;border-radius:999px;background:rgba(10,14,20,.85);border:1px solid ${renk}88;color:${renk==="#8a8a94"?"#e6edf6":renk};font-size:11.5px;font-weight:600;white-space:nowrap`;
+    if (renk === MDS.notr){ d.style.background = MDS.notr; d.style.color = "#0a0d12"; d.style.zIndex = 4; }
     d.textContent = (yazi ? yazi + " " : "") + "₺" + fmt(f); el.appendChild(d); return {d, f}; }).sort((a,b)=>b.f-a.f);
-  const yer = () => { let alt = -99; L.forEach(z=>{ const y = cs.priceToCoordinate(z.f); if (y == null || y < 0 || y > el.clientHeight - 26){ z.d.style.display = "none"; return; }
+  // dünkü kapanış = günün nötr çizgisi: üstü hafif yeşil, altı hafif kırmızı
+  const n = L.find((z,i)=>z.d.style.zIndex === "4"), gol = n ? ["rgba(104,223,133,.07)","rgba(234,101,68,.09)"].map(c=>{ const g = document.createElement("div"); g.className = "mdsN";
+    g.style.cssText = `position:absolute;left:0;right:0;pointer-events:none;z-index:1;background:${c}`; el.appendChild(g); return g; }) : null;
+  const golge = () => { if (!gol) return; const H = el.clientHeight - 26, y0 = cs.priceToCoordinate(n.f); if (y0 == null) return; const y = Math.max(0, Math.min(H, y0));
+    gol[0].style.top = "0"; gol[0].style.height = y + "px"; gol[1].style.top = y + "px"; gol[1].style.height = (H - y) + "px"; };
+  const yer = () => { golge(); let alt = -99; L.forEach(z=>{ const y = cs.priceToCoordinate(z.f); if (y == null || y < 0 || y > el.clientHeight - 26){ z.d.style.display = "none"; return; }
     const t = Math.max(y - 22, alt + 21); alt = t; z.d.style.display = "block"; z.d.style.top = Math.max(0, t) + "px"; }); };
   setTimeout(yer, 40); const s = setInterval(()=>{ if (!el.isConnected) return clearInterval(s); yer(); }, 400);
 }
@@ -1765,8 +1771,8 @@ function showCanli(){
           k.querySelector("[data-a]").onclick = ()=>git("a");
         }); }
       if (CLM !== "cizgi") mdsHacim(ch, mumGrup(x.bars, 900), r=>r[0]);
-      const cizgi = [[x.onceki, "", MDS.ref, 1], [x.stop, x.tutulan?"stop":"alırsan stop", "#ff6b6b", 2], [x.cost, "maliyet", "#4ac8ff", 2], [x.gun_sat && x.gun_sat.fiyat, "çıkış", "#ffd54a", 0], [x.plan_hedef, "hedef", "#ffd54a", 2]].filter(z=>z[0]);
-      cizgi.forEach(([f,,c,st])=>cs.createPriceLine({price:f, color:c, lineWidth:1, lineStyle:st, axisLabelVisible:false, title:""}));
+      const cizgi = [[x.onceki, "dünkü kapanış", MDS.notr, 2], [x.stop, x.tutulan?"stop":"alırsan stop", "#ff6b6b", 2], [x.cost, "maliyet", "#4ac8ff", 2], [x.gun_sat && x.gun_sat.fiyat, "çıkış", "#ffd54a", 0], [x.plan_hedef, "hedef", "#ffd54a", 2]].filter(z=>z[0]);
+      cizgi.forEach(([f,,c,st])=>cs.createPriceLine({price:f, color:c, lineWidth:c===MDS.notr?2:1, lineStyle:st, axisLabelVisible:false, title:""}));
       mdsEtiket(cs, el, cizgi);
       try {
   // ⚡ devre kesici devredeyse: durma anından sağa gölge + teorik eşleşme çizgisi
