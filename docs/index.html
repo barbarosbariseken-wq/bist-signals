@@ -2316,11 +2316,14 @@ function hedefKarti(top, cv){
   const bugIdx = G.findIndex(k=>k>=bugun), gecen = bugIdx < 0 ? N : bugIdx + (G[bugIdx]===bugun ? 1 : 0);   // bugün dahil geçen gün
   const kalan = Math.max(1, N - Math.max(gecen, 0)), bitti = deger >= TAS[TAS.length-1];
   const gerek = bitti ? 0 : Math.pow(HH/deger, 1/Math.max(1, N - (G.includes(bugun) ? gecen - 1 : gecen))) - 1;
-  const gk = cv && typeof cv.gun_kz === "number" ? cv.gun_kz : null;
-  const fark = ilerle - gecen;                                                                     // + önde, − geride (gün)
+  const gk = cv && typeof cv.gun_kz === "number" && String(cv.zaman||"").slice(0,10) === bugun ? cv.gun_kz : (cv && String(cv.zaman||"").slice(0,10) !== bugun ? 0 : null);
+  const tr_ = new Date(Date.now()+3*36e5), dkG = tr_.getUTCHours()*60 + tr_.getUTCMinutes();
+  const bugunBitti = !G.includes(bugun) || dkG >= 18*60+10;                                      // bugünün kutusu seans bitince "beklenen" olur
+  const beklenen = G.includes(bugun) && !bugunBitti ? gecen - 1 : gecen;
+  const fark = ilerle - beklenen;                                                                     // + önde, − geride (gün)
   const kutu = (k, i) => {
     const ok = i < tam, yarim = i === tam && kesir > 0.01, gecmis = k < bugun, bu = k === bugun;
-    const renk = ok ? "#19e68c" : yarim ? "#4ad9ff" : (gecmis || bu) ? "#ffb547" : "#2a3a4f";
+    const renk = ok ? "#19e68c" : yarim ? "#4ad9ff" : (gecmis || (bu && bugunBitti)) ? "#ffb547" : bu ? "#4ad9ff" : "#2a3a4f";
     const ic = ok ? "✓" : yarim ? `<span style="font-size:9px">%${Math.round(kesir*100)}</span>` : "";
     const dolgu = ok ? "background:#19e68c22;" : yarim ? `background:linear-gradient(0deg,#4ad9ff44 ${Math.round(kesir*100)}%,transparent ${Math.round(kesir*100)}%);` : "";
     return `<div title="${k.split("-").reverse().join(".")}${ok?" · tamam":yarim?` · %${Math.round(kesir*100)} dolu (fazla kazanç taşındı)`:gecmis?" · geride":""}" style="width:30px;text-align:center">
