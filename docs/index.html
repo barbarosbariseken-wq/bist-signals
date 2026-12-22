@@ -2572,7 +2572,7 @@ function gecisAdim(sym, lot, p, yeni){
 function renderHold(){
   renderHedef();
   const el = $("hold"); if (!el || !DATA) return;
-  if (renderPortfoy()){ renderAlt(null); renderRejim(); renderKarneW(); return; }
+  if (renderPortfoy()){ renderAlt(null); renderRejim(); renderKarneW(); if (SR===null && !window.SR_YUK){ window.SR_YUK = true; loadSR(); } return; }   // portföy görünümünde de site robotu yüklenir
   const acikH = [...el.querySelectorAll("details")].map(d=>d.open);
   setTimeout(()=>el.querySelectorAll("details").forEach((d,i)=>{ if (acikH[i]) d.open = true; }), 0);   // yenilenince açık ayrıntılar kapanmasın
   renderAlt(null); renderRejim(); renderKarneW();
