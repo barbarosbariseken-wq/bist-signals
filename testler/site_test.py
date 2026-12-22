@@ -421,7 +421,7 @@ def _(B):
         hs = s.srv.hisseler[0]["lot"] * s.srv.fiyat["SANFM"]; tl = f"{round(hs + 30466.14):,}".replace(",", ".")
         s.srv.islemler.append(dict(s.srv.islemler[0], sym="SANFM", alis=6.2, satis=6.1, lot=2200, alis_tarih=BUGUN, satis_tarih=BUGUN))
         s.bekle(f"(()=>{{const h=document.querySelector('#hedef').innerText,k=document.querySelector('#hold').innerText; return h.includes('{tl}') && h.includes('30.466') && k.split('{tl}').length>=3 && k.includes('nakit %68') }})()", 7)
-        assert p.locator(".satgeriUyari a[href$='satgeri_SANFM']").count() == 1
+        assert p.locator(".satgeriUyari a[href$='satgeri_SANFM_610']").count() == 1
         p.click("#pfYeni"); p.wait_for_selector("#gcOk"); assert "30.466" in s.metin("#gcIc")
         p.locator("#gcIc .ad").first.click(); assert int(p.input_value("#gcYl")) > 0, "nakitle lot"
         temiz(s, "yarı nakit")
@@ -554,7 +554,7 @@ def _(B):
         h = {"anapara": 1000.0 + 10 * 6.3 + 5 * 17.3, "islemler": [], "hisseler": [{"sym": "A", "cost": 6.3, "lot": 10, "date": "2026-12-01"}, {"sym": "B", "cost": 17.3, "lot": 5, "date": "2026-12-01"}]}
         top = lambda: round(H.nakit_hesap(h) + sum(z["lot"] * F[z["sym"]] for z in h["hisseler"]), 2)
         t0 = top()
-        for k in ("/start ds_B_1733_5_1755", "/sat A 6,22", "/ekle A 6,22 10", "/satgeri A", "/yari A 6,22", "/satgeri A", "/islem a B 17,33 3 12:00", "/sat"):
+        for k in ("/start ds_B_1733_5_1755", "/sat A 6,22", "/ekle A 6,22 10", "/start satgeri_A", "/start satgeri_A", "/yari A 6,22", "/satgeri A 6,22 tekrar", "/islem a B 17,33 3 12:00", "/sat"):
             H.run_command(k, h, None, {}, {}); esit(top(), t0, k)
         esit(sorted((z["sym"], z["lot"]) for z in h["hisseler"]), [("A", 10), ("B", 3)], "belirsiz /sat hepsini satmaz")
     finally:

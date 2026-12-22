@@ -2353,9 +2353,10 @@ function renderPortfoy(){
         <button class="ghost" onclick="openChart('${esc(x.sym)}')">📈</button></div></div>`; }).join("");
   el.innerHTML = `<div class="row2"><h3>💼 Portföyüm</h3><span class="sub" style="font-size:12px">${hs.length?`${nkt>1?`hisse ${fmt(top,0)} + nakit ${fmt(nkt,0)} = <b>${fmt(top+nkt,0)} TL</b>`:`${fmt(top,0)} TL`} · <b class="${kz>=0?"up":"down"}">${kz>=0?"+":"−"}${fmt(Math.abs(kz),0)} TL</b>`:`elinde hisse yok${nkt>1?` · nakit <b>${fmt(nkt,0)} TL</b>`:""}`}</span></div>
     ${(()=>{ // aynı lot hem bugün satılmış hem elde: büyük ihtimalle yanlış kayıt
-      const y = hs.find(x=>(A.islemler||[]).some(t=>t.sym===x.sym && t.satis_tarih===todayTR() && t.lot && t.lot===x.lot && (t.alis!==x.cost || t.alis_tarih!==x.date))); if (!y) return "";
+      const yt_ = x=>(A.islemler||[]).slice().reverse().find(t=>t.sym===x.sym && t.satis_tarih===todayTR() && t.lot && t.lot===x.lot && (t.alis!==x.cost || t.alis_tarih!==x.date)), y = hs.find(yt_); if (!y) return "";
       return `<div class="satgeriUyari" style="margin:8px 0;padding:10px;border-radius:12px;border:1px solid #ffb547;background:#ffb54714;font-size:12.5px">⚠️ <b>${esc(y.sym)}</b> bugün satılmış yazılmış ama ${fmt(y.lot,0)} lotla elinde görünüyor. Satmadıysan zararı/kârı iki kez sayılıyor.
-        <div style="margin-top:6px"><a href="https://t.me/BistIstanbulSinyal_bot?start=satgeri_${esc(y.sym)}" target="_blank" style="display:inline-block;padding:7px 12px;border-radius:10px;background:#ffb547;color:#1a1206;font-weight:800;text-decoration:none">↩️ Satmadım, kaydı geri al</a></div>
+        <div style="margin-top:6px"><a href="https://t.me/BistIstanbulSinyal_bot?start=satgeri_${esc(y.sym)}_${Math.round(yt_(y).satis*100)}" target="_blank" style="display:inline-block;padding:7px 12px;border-radius:10px;background:#ffb547;color:#1a1206;font-weight:800;text-decoration:none">↩️ Satmadım, kaydı geri al</a></div>
+        <div class="sub" style="font-size:11.5px;margin-top:4px">Bir kez basman yeterli. Seans dışında bot Telegram'ı saatte bir okur; cevap o zaman gelir.</div>
         <div class="sub" style="font-size:11px;margin-top:4px">Gerçekten satıp aynı lotla geri aldıysan bir şey yapma.</div></div>`; })()}
     ${(()=>{ const gk = typeof cv.gun_kz === "number" ? cv.gun_kz : null, gh = cv.gun_hedef || 2500;
       if (gk == null || gk > -gh) return "";
@@ -2488,7 +2489,7 @@ function islemlerim(A){
       return `<div style="padding:6px 0;border-top:1px solid #1f2d3d;font-size:12px">
         <div style="display:flex;justify-content:space-between"><b>${esc(t.sym)}</b><b class="${t.net>=0?"up":"down"}">${pct(t.net,1)}${v!=null?` · ${v>=0?"+":"−"}${fmt(Math.abs(v),0)} TL`:""}</b></div>
         <div class="sub">${fmt(t.alis)} → ${fmt(t.satis)}${t.lot?` · ${fmt(t.lot,0)} lot`:""} · ${esc((t.alis_tarih||"").split("-").reverse().join("."))}${t.alis_saat?" "+esc(t.alis_saat):""} → ${esc((t.satis_tarih||"").split("-").reverse().join("."))}${t.satis_saat?" "+esc(t.satis_saat):""}${g!=null?` (${g} gün)`:""}</div>
-        <div class="sub">sistem: alırken ${dur(t.alis_durum)} · satarken ${dur(t.satis_durum)}${so!=null?` · sattıktan sonra <span class="${so>=0?"up":"down"}">${pct(so,1)}</span>`:""}${T.findIndex(z=>z.sym===t.sym)===i && i<5?` · <a href="https://t.me/BistIstanbulSinyal_bot?start=satgeri_${esc(t.sym)}" target="_blank" onclick="return confirm('${esc(t.sym)} satış kaydı silinip hisse eski haliyle elindekilere dönecek. Bu satış yanlış mı yazıldı?')" class="sub">↩️ yanlış kayıt, geri al</a>`:""}</div></div>`; }).join("")}</div></div>`;
+        <div class="sub">sistem: alırken ${dur(t.alis_durum)} · satarken ${dur(t.satis_durum)}${so!=null?` · sattıktan sonra <span class="${so>=0?"up":"down"}">${pct(so,1)}</span>`:""}${T.findIndex(z=>z.sym===t.sym)===i && i<5?` · <a href="https://t.me/BistIstanbulSinyal_bot?start=satgeri_${esc(t.sym)}_${Math.round(t.satis*100)}" target="_blank" onclick="return confirm('${esc(t.sym)} satış kaydı silinip hisse eski haliyle elindekilere dönecek. Bu satış yanlış mı yazıldı?')" class="sub">↩️ yanlış kayıt, geri al</a>`:""}</div></div>`; }).join("")}</div></div>`;
 }
 // 🔁 geçiş penceresi: tarama animasyonu → (sattığın hisse) → adaylar + alım yeri → fiyat/lot → Telegram
 function gecisAc(sym, lot, p, yeni){

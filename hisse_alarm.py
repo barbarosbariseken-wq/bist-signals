@@ -424,7 +424,7 @@ def run_command(text, hold, data, state, by):
     elif text.startswith("/start nakit_"):                                      # siteden: nakit_kurus
         text = "/nakit " + (f"{int(text.split('_')[1]) / 100:.2f}".replace(".", ",") if text.split("_")[1].isdigit() else "")
     elif text.startswith("/start satgeri_"):                                    # siteden: satgeri_SYM
-        text = "/satgeri " + text.split("_")[1]
+        text = "/satgeri " + " ".join(z if i != 1 or not z.isdigit() else str(int(z) / 100) for i, z in enumerate(text.split("_")[1:3]))
     elif text.startswith("/start isl_"):                                        # grafikten: isl_a|s_SYM_kurus_lot_HHMM
         p_ = text.split("_")
         if len(p_) >= 6 and p_[3].isdigit():
@@ -592,9 +592,13 @@ def run_command(text, hold, data, state, by):
         say(f"💵 Nakit {tl(v)} TL olarak kaydedildi (sistemin hesabı {tl(eski)} TL idi)." if v is not None and v >= 0 else f"💵 Nakit ≈ {tl(eski)} TL. Farklıysa: /nakit 30466")
     elif cmd == "/satgeri" and len(parts) >= 2:             # yanlış yazılan son satışı geri al
         sym_ = parts[1].upper()
-        i_ = next((i for i in range(len(hold.get("islemler", [])) - 1, -1, -1) if hold["islemler"][i]["sym"] == sym_), None)
+        fy_ = num(parts[2]) if len(parts) > 2 else None                 # siteden gelen bağlantı satış fiyatını taşır: sadece o kayıt silinir
+        i_ = next((i for i in range(len(hold.get("islemler", [])) - 1, -1, -1) if hold["islemler"][i]["sym"] == sym_ and (not fy_ or abs(hold["islemler"][i]["satis"] - fy_) < 0.006)), None)
+        if (hold.get("satgeri_gun") or {}).get(sym_) == str(now().date()) and "tekrar" not in parts:      # düğmeye iki kez basıldıysa eski satışı da silme
+            say(f"ℹ️ {sym_} satışı bugün zaten geri alındı; ikinci basışı saymadım. Bir satışı daha silmek istiyorsan: /satgeri {sym_} FİYAT tekrar"); return
         if i_ is None:
             say(f"❓ {sym_} için kayıtlı satış bulamadım."); return
+        hold.setdefault("satgeri_gun", {})[sym_] = str(now().date())
         nakit_hesap(hold)
         t = hold["islemler"].pop(i_)
         h = next((h for h in hold["hisseler"] if h["sym"] == sym_), None)
