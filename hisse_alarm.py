@@ -1783,28 +1783,32 @@ def alim_yeri(p, bars, base, stop, hedef, onceki):
             "uzak": round((ideal / p - 1) * 100, 1)}
 
 
-def gun_satis_bolgesi(h, x, base):
-    """🎯 Bugün için satış bölgesi (elindeki hisse): açılıştan tipik gün içi yükseliş (0,6 × ATR) ile üstteki en yakın kısa vade
-    direncin KÜÇÜĞÜ; maliyetin en az %1 üstü. Gün içi tavana yakın/aşılmışsa bir üst direnç. SINANMADI: her gün kaydedilir, karnesi ölçülür."""
-    p = x.get("p")
-    atr = base.get("atrp") or 0
-    if not p or not atr:
+def gun_satis_bolgesi(h, x, base, plan=None):
+    """🎯 Bugünün çıkış fiyatı (elindeki hisse): günde BİR KEZ hesaplanır, fiyat yükseldikçe yukarı kaçmaz (plan: günün kaydı).
+    Açılıştan tipik gün içi yükseliş (0,6 × ATR) ile üstteki en yakın kısa vade direncin KÜÇÜĞÜ; maliyetin en az %1 üstü.
+    Hesap o anki fiyata değil güne sabitlenmiş fiyata bakar: açılış (bugün aldıysan alış fiyatın). SINANMADI: karnesi ölçülür."""
+    p, atr, gun, cost = x.get("p"), base.get("atrp") or 0, x.get("gun"), h.get("cost")
+    if not p or not atr or not gun:
         return None
-    ac = x.get("acilis") or next((b[1] for b in (x.get("bars") or []) if b[0] >= int(datetime.fromisoformat(f"{now().date()}T10:00:00").replace(tzinfo=TZ).timestamp())), None) or x.get("onceki") or p
-    tipik = ac * (1 + 0.6 * atr / 100)
-    direncler = sorted(z["f"] for z in ((base.get("sr") or {}).get("kisa") or []) if isinstance(z, dict) and z.get("f") and z["f"] > p * 1.003)
-    aday, neden = tipik, f"açılıştan tipik gün içi yükseliş (0,6×ATR %{atr:.1f})"
-    if direncler and direncler[0] < tipik:
-        aday, neden = direncler[0] * 0.997, f"üstteki ilk direncin ({direncler[0]:.2f}) hemen altı: satıcılar orada birikir"
-    if aday <= p * 1.002:                                   # tipik yükseliş zaten aşıldı: bir üst direnç ya da şimdiki fiyatın biraz üstü
-        ust = [d for d in direncler if d > p * 1.005]
-        aday, neden = (ust[0] * 0.997, f"tipik yükseliş aşıldı; sıradaki direnç {ust[0]:.2f}") if ust else (p * 1.01, "tipik yükseliş aşıldı, direnç yok: %1 üstü")
-    taban = h["cost"] * 1.01 if h.get("cost") else 0
-    if aday < taban:
-        aday, neden = taban, "maliyetin %1 üstü (masraf + küçük kâr)"
-    tavan_ = (x.get("onceki") or p) * 1.0995
-    aday = min(aday, tavan_)
-    return {"fiyat": round(aday, 2), "neden": neden, "kar_tl": round((aday - h["cost"]) * h["lot"]) if h.get("lot") and h.get("cost") else None}
+    if not plan or plan.get("gun") != gun or plan.get("cost") != cost:      # yeni gün ya da maliyet değişti (yeni alış / düzeltme)
+        ac = gun_acilis(x) or x.get("onceki") or p
+        ref = cost if h.get("date") == gun and cost else ac
+        tipik = ac * (1 + 0.6 * atr / 100)
+        direncler = sorted(z["f"] for z in ((base.get("sr") or {}).get("kisa") or []) if isinstance(z, dict) and z.get("f") and z["f"] > ref * 1.005)
+        aday, neden = tipik, f"açılıştan ({ac:.2f}) tipik gün içi yükseliş (0,6×ATR %{atr:.1f})"
+        if direncler and direncler[0] < tipik:
+            aday, neden = direncler[0] * 0.997, f"üstteki ilk direncin ({direncler[0]:.2f}) hemen altı: satıcılar orada birikir"
+        if cost and aday < cost * 1.01:
+            aday, neden = cost * 1.01, "maliyetin %1 üstü (masraf + küçük kâr)"
+        aday = min(aday, (x.get("onceki") or p) * 1.0995)
+        plan = {"gun": gun, "cost": cost, "fiyat": round(aday, 2), "neden": neden}
+    return dict(plan, kar_tl=round((plan["fiyat"] - cost) * h["lot"]) if h.get("lot") and cost else None)
+
+
+def gun_acilis(x):
+    """Kartın gösterdiği günün açılışı: resmi açılış; yoksa 10:00'dan sonraki ilk mum."""
+    t10 = int(datetime.fromisoformat(f"{x['gun']}T10:00:00").replace(tzinfo=TZ).timestamp())
+    return x.get("acilis") or next((b[1] for b in (x.get("bars") or []) if b[0] >= t10), None)
 
 
 _GECE = {"t": 0, "j": None}
@@ -2013,7 +2017,7 @@ def gun_hedef_tl(hold, out, gun_kz=None, hesap=None):
             return round(bas * y / 100)
     # kilometre taşına göre: 100 bine kadar 2.500, 100 bin geçilince 5.000, 250 bin 10.000, 500 bin 20.000, 1 M 30.000 TL
     deger = sum((h.get("lot") or 0) * next((z["p"] for z in out if z["sym"] == h["sym"]), h["cost"]) for h in hold.get("hisseler", []))
-    deger = max(deger, hesap or 0)                     # elde + nakit: hepsini satınca hedef 2.500'e geri düşmesin
+    deger = deger or hesap or 0                        # hepsini satınca hedef 2.500'e geri düşmesin
     bas = (deger - (gun_kz or 0)) if deger else 0
     if bas >= 100000:
         return 30000 if bas >= 1000000 else 20000 if bas >= 500000 else 10000 if bas >= 250000 else 5000
@@ -2150,6 +2154,7 @@ def canli_yaz(hold, data):
         s_["canli"] = bar_day == today and bar_day > data.get("referans_gun", "")   # gün içi: zirve/stop kapanışlarla
         if bars and bar_day > data.get("referans_gun", ""):
             s_["dh"] = max(b_[2] for b_ in bars if b_[0] >= bars[0][0])     # bugünün en yükseği (canlı mumlardan)
+        ac_ = gun_acilis({"gun": bar_day, "bars": bars, "acilis": (ACILIS.get(sym) or (None, None))[1] if (ACILIS.get(sym) or (None,))[0] == bar_day else None}) or bars[0][1]
         h = held.get(sym)
         cand = next((a for a in alt_liste(data) if a["s"] == sym), None) or next((a for a in data.get("adaylar", []) if a["s"] == sym), None)
         if not h and not cand:           # 📌 izleme listesinden: plan stopu (2×ATR) ve hedefi (2R)
@@ -2159,10 +2164,18 @@ def canli_yaz(hold, data):
         try:
             if h:
                 k = karar(s_, h["cost"], stop0(h), data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"),
-                          peak=h.get("peak"), acilis=bars[0][1], peak_canli=h.get("zirve_canli"))
-            else:   # aday: "bugün alsaydım" gözüyle (elinde tutma süresine bağlı kurallar uygulanmaz)
-                k = karar(s_, base["p"], (cand or {}).get("stop"), data["ayar"]["risk_min"], days_held=0,
-                          target=(cand or {}).get("hedef"), peak=base["p"])
+                          peak=h.get("peak"), acilis=ac_, peak_canli=h.get("zirve_canli"))
+                bd_ = bd_held(h) or 0                         # Telegram'daki süre kuralı kartta da geçerli
+                if bd_ >= SURE_GUN and not (h.get("target") and last >= h["target"]) and KURAL_ACIK("sure_cik"):
+                    k["cik"].append(f"süre doldu: {SURE_GUN} işlem gününde hedef 1 ({h.get('target') or 0:.2f}) gelmedi, para boşta beklemesin")
+                    k["seviye"] = "cik"
+            else:   # aday: "bugün alsaydım" gözüyle; plan güne sabit: seansta bugünkü açılıştan, seans dışında son fiyattan.
+                    # Bot'un gerçekten koyacağı stop (plan_for + izleyen); kartta, grafikte ve alım görüşünde AYNI sayı
+                ref_ = ac_ if seans and bar_day == today else last
+                st_p, hd_p = plan_for(base, ref_)
+                k = karar(s_, ref_, st_p, data["ayar"]["risk_min"], days_held=0, target=hd_p, peak=ref_)
+                k["stop_neden"] = f"alırsan; {'bugünkü açılışa' if ref_ == ac_ else 'son fiyata'} ({ref_:.2f}) göre"
+                cand = dict(cand or {}, stop=k["stop"], hedef=hd_p)
         except Exception:
             k = {"seviye": None, "stop": None, "stop_neden": "", "cik": [], "kar": [], "dikkat": [], "iyi": []}
         if h and sym in SINIR and k["seviye"] == "cik":       # Telegram'la aynı: mum kapanışı beklenirken ÇIK değil
@@ -2174,7 +2187,7 @@ def canli_yaz(hold, data):
                     "hacim_normal": prof, "acilis": (ACILIS.get(sym) or (None, None))[1] if (ACILIS.get(sym) or (None,))[0] == bar_day else None, "tik": [z for z in LIVE_TIK.get(sym, []) if z[0] >= bugun_ts][-1500:] if (bar_day == today and h) else [], "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
                     "stop_neden": ("bugünkü seviye: açılış - günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k["stop_neden"]), "cik": k["cik"][:3], "kar": k["kar"][:3],
                     "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "yakin": k.get("yakin", [])[:4], "gorus": (ajan_gorus(sym, last, k.get("bugun_stop") or k["stop"], [b_ for b_ in bars if b_[0] >= bugun_ts], base, prev, yakin=bool(k.get("yakin")), seviye=k["seviye"]) if h and k["seviye"] != "cik" else None), "cost": h.get("cost") if h else None,
-                    "lot": h.get("lot") if h else None, "target": h.get("target") if h else None,
+                    "lot": h.get("lot") if h else None, "target": h.get("target") if h else None, "plan_hedef": None if h else (cand or {}).get("hedef"),
                     "isaret": [[int(datetime.fromisoformat(f"{z['gun']}T{z['saat']}:00").replace(tzinfo=TZ).timestamp()), z["tip"], z["p"], z.get("lot")]
                                for z in hold.get("isaret", []) if z["sym"] == sym and z["gun"] == bar_day],
                     "alim_yeri": None if h else _guvenli(alim_yeri, last, [b_ for b_ in bars if b_[0] >= bugun_ts], base, (cand or {}).get("stop"), (cand or {}).get("hedef"), prev),
@@ -2262,7 +2275,12 @@ def canli_yaz(hold, data):
         if not h or not x["tutulan"]:
             continue
         try:
-            gs = gun_satis_bolgesi(h, x, by_.get(x["sym"]) or {})
+            GP = hold.setdefault("gun_sat_plan", {})
+            gs = gun_satis_bolgesi(h, x, by_.get(x["sym"]) or {}, GP.get(x["sym"]))
+            pl_ = gs and {k_: gs[k_] for k_ in ("gun", "cost", "fiyat", "neden")}
+            if pl_ and GP.get(x["sym"]) != pl_ and (x["gun"] < today or mins >= 10 * 60 + 1):     # açılış belli olunca günün planı kilitlenir
+                GP[x["sym"]] = pl_
+                KIRLI[0] = True
         except Exception as e:
             print("satış bölgesi:", repr(e)[:120]); gs = None
         x["gun_sat"] = gs

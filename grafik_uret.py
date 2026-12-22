@@ -2,6 +2,7 @@
   g: son 6 ayın günlük mumları   [["2026-12-18", açılış, yüksek, düşük, kapanış, hacim], ...]
   i: son 5 işlem gününün 30 dakikalık mumları  [[unix_saniye, açılış, yüksek, düşük, kapanış, hacim], ...]
   d: son işlem gününün 5 dakikalık mumları (aynı biçim)
+docs/grafik/SEMBOL_h.json: son 5 yılın haftalık mumları (1Y / 5Y düğmeleri); cuma günleri ya da dosya yoksa yenilenir
 Veri Yahoo'dan (~15 dk gecikmeli), son günlük kapanış sitedeki düzeltmeyle aynıdır (TradingView yaması).
 Kullanım: python grafik_uret.py  (docs/data.json'daki hisseler için)"""
 import json
@@ -64,6 +65,12 @@ def main():
     intra = intraday(tickers)
     day5 = intraday(tickers, "1d", "5m")
     os.makedirs(OUT, exist_ok=True)
+    eksik = [t for t in tickers if not os.path.exists(os.path.join(OUT, t + "_h.json"))]
+    hafta = intraday(tickers if pd.Timestamp.now(tz="Europe/Istanbul").weekday() == 4 else eksik, "5y", "1wk")
+    for t, L in hafta.items():
+        L = [[str(pd.Timestamp(z[0] + 3 * 3600, unit="s").date()), *z[1:5]] for z in L]
+        with open(os.path.join(OUT, t + "_h.json"), "w", encoding="utf-8") as f:
+            json.dump(L, f, separators=(",", ":"))
     n = 0
     for t in tickers:
         g = []

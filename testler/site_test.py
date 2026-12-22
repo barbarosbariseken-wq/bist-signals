@@ -173,6 +173,8 @@ class Sayfa:
 
     def yol(self, r):
         u = r.request.url
+        if u.startswith(ADRES) and "_h.json" in u:          # 5 yıllık haftalık mumlar akşam işinde üretilir: örnek veri
+            return r.fulfill(json=[[str((_g - timedelta(days=7 * (260 - i))).date()), 5, 6, 4, 5.5] for i in range(260)])
         if u.startswith(ADRES):
             return r.continue_()
         if "t.me/" in u:
@@ -234,6 +236,14 @@ def ac(B, **k):
 
 def esit(a, b, ne=""):
     assert a == b, f"{ne}: {a!r} ≠ {b!r}"
+
+
+def cikis_sabit():
+    """Bugünün çıkış fiyatı günde bir kez hesaplanır: fiyat yükselse de değişmez."""
+    sys.path.insert(0, KOK)
+    import hisse_alarm as H
+    x, h = {"sym": "A", "gun": "2026-12-22", "p": 6.3, "onceki": 6.29, "acilis": 6.28, "bars": []}, {"sym": "A", "cost": 6.3, "lot": 10, "date": "2026-12-22"}
+    return {H.gun_satis_bolgesi(h, dict(x, p=p), {"atrp": 5.8})["fiyat"] for p in (6.2, 6.3, 6.49, 6.8)}
 
 
 def temiz(s, ne=""):
@@ -347,16 +357,31 @@ def _(B):
         assert "Sattığın hisse" in s.metin("#karne"); assert "DEVRE" in s.metin("#pops"); temiz(s, f"{g} devre")
 
 
+@test("Canlı: 1G–5Y düğmeleri, mum/çizgi, destek/direnç, tam ekran; stop ve çıkış çizgisi")
+def _(B):
+    for g in GENLER:
+        s = ac(B, gen=g).hazir(); p = s.p; s.sekme("canli"); p.wait_for_selector("#clk_SANFM .mdsE")
+        assert p.evaluate("document.querySelector('#clk_SANFM .mdsg').clientHeight") >= 500, "boy"
+        esit(p.evaluate("CL_SERI.SANFM.G"), 900, "15 dk mum")
+        for k in ("1h", "1a", "3a", "1y", "5y", "1g"):
+            p.click(f"#clk_SANFM [data-rng='{k}']"); s.bekle(f"document.querySelector('#clk_SANFM [data-rng=\"{k}\"]').className==='on' && !!document.querySelector('#clk_SANFM .mdsg canvas')")
+        p.click("#clk_SANFM [data-svy]"); p.wait_for_timeout(500); p.click("#clk_SANFM [data-mod]"); s.bekle("CL_SERI.SANFM && CL_SERI.SANFM.mod==='cizgi'")
+        p.click("#clk_SANFM [data-tam]"); s.bekle("(()=>{const r=document.querySelector('.mdsk.tam')?.getBoundingClientRect(); return r && r.width>=innerWidth-1 && r.height>=innerHeight-1})()")
+        p.click("#clk_SANFM [data-tam]"); s.bekle("!document.querySelector('.mdsk.tam') && !document.body.classList.contains('mdsTam')")
+        temiz(s, "midas grafik")
+
+
 @test("bakiye: fiyat/kazanç değişince Canlı dışındaki sekmede ~6 sn içinde güncellenir (hedeften önce ve sonra)")
 def _(B):
     for g in GENLER:
         s = ac(B, gen=g).hazir(); s.sekme("trader")
-        for f, kz, hesap in ((6.6, 2239, 59747), (6.75, 2865, 60373), (6.7, 2755, 60263)):
-            s.srv.fiyat["SANFM"], s.srv.gun_kz, s.srv.hesap, s.srv.kz = f, kz, hesap, hesap - 54452
+        for f, kz in ((6.6, 2239), (6.75, 2865), (6.7, 2755)):
+            s.srv.fiyat["SANFM"], s.srv.gun_kz = f, kz
+            hesap = round(sum(h["lot"] * s.srv.fiyat[h["sym"]] for h in s.srv.hisseler))      # iki kart ve Portföyüm: sadece lot × fiyat
             tl = f"{hesap:,}".replace(",", ".")
-            s.bekle("""([tl, f, tamam])=>{ const h=document.querySelector('#hedef .big'), k=document.querySelector('#hold'); return h.innerText.includes(tl) && k.innerText.includes(tl)
+            s.bekle("""([tl, f, tamam])=>{ const h=document.querySelector('#hedef .big'), k=document.querySelector('#hold'); return h.innerText.includes(tl) && k.innerText.split(tl).length >= 3
               && k.querySelector('.pfSat').dataset.p==f && !!k.querySelector('.hedefTamam')===tamam }""".replace("([tl, f, tamam])=>", f"(()=>{{ const tl='{tl}', f='{f}', tamam={str(kz >= 2500).lower()}; return (()=>") + ")()})()", 6.5)
-        assert "elindeki hisseler" in s.metin("#hedef") and "Bu hafta" in s.metin("#hedef")
+        assert "59.373" not in s.metin("#hedef") and "Bu hafta" in s.metin("#hedef")
         temiz(s, "bakiye")
         s.p.locator("#hold .hedefTamam a").evaluate("a=>{a.target='';a.click()}"); s.p.wait_for_timeout(300)
         esit(s.tg[0][:-5], "hs_SANFM670_OZYSR1684", "hepsini sattım")
@@ -367,7 +392,7 @@ def _(B):
 def _(B):
     s = ac(B).hazir(); p = s.p
     for _i in range(2):          # ikinci kaydetme değeri bozmamalı (1500,5 → 15005 oluyordu)
-        p.click("#hd_edit"); _i or p.fill("#hd_n", "1500,5"); p.click("#hd_save"); esit(p.evaluate("TS.hedef.nakit"), 1500.5)
+        p.click("#hd_edit"); _i or p.fill("#hd_d", "50.000,5"); p.click("#hd_save"); esit(p.evaluate("TS.hedef.dip"), 50000.5)
     p.click(".hkSure[data-a='1']"); assert "/ 22 gün" in s.metin("#hold") or "/ 23 gün" in s.metin("#hold") or "/ 21 gün" in s.metin("#hold"), "1 ay"
     temiz(s)
 
@@ -402,7 +427,7 @@ def _(B):
     assert "2 işlem" in t and "NETGL" in t and "MERKO" in t and "+1.920" in t
     sv = Sunucu(); sv.hisseler = []
     s = ac(B, srv=sv).hazir(); s.p.wait_for_timeout(6000); t = s.metin("#hold")
-    assert "elinde hisse yok" in t and "59.373" in t and "İşlemlerim" in t and s.p.is_visible("#pfYeni"), t[:200]
+    assert "elinde hisse yok" in t and "İşlemlerim" in t and s.p.is_visible("#pfYeni"), t[:200]
     temiz(s, "hepsi satıldı")
     sv = Sunucu(); sv.hisseler = []; sv.islemler = []; sv.canli_var = False
     s = ac(B, srv=sv).hazir(); assert "Henüz hisse girmedin" in s.metin("#hold"); temiz(s, "boş portföy")
@@ -432,7 +457,7 @@ def _(B):
 
 @test("ajanlar, kanıt, robot, haftalık karne, gelişim, ralli bölümleri dolu")
 def _(B):
-    s = ac(B).hazir(); s.p.wait_for_timeout(500)
+    s = ac(B).hazir(); s.bekle("document.querySelector('#srobot').innerText.includes('Site robotu')"); s.p.wait_for_timeout(500)
     for sel, m in (("#srobot", "Site robotu"), ("#ajan", "Sabah notu"), ("#karneW", "2 işlem"), ("#gelisim", "Sistem ne öğrendi"), ("#ralli", "alli")):
         assert m in s.metin(sel), sel
     s.sekme("ajanlar"); assert s.p.locator("#karne .wk").count() > 5
@@ -487,6 +512,11 @@ def _(B):
             assert len(s.metin("#" + i)) > 100, i
         assert s.p.locator("canvas").count() >= 2; temiz(s, f"abd {g}")
     s = ac(B, sayfa="abd.html", cdn=False); s.p.wait_for_selector("#tabBt tr >> nth=3", timeout=5000); assert len(s.metin("#ajanlar")) > 100
+
+
+@test("çıkış fiyatı fiyatla birlikte yukarı kaçmaz")
+def _(B):
+    esit(len(cikis_sabit()), 1)
 
 
 @test("bot: sitenin kurduğu bağlantılar hisse_alarm.py'de doğru hisseye işlenir")
