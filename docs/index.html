@@ -1634,6 +1634,7 @@ function showCanli(){
       if (x.cost) cs.createPriceLine({price:x.cost, color:"#22c7ff", lineWidth:1, lineStyle:2, axisLabelVisible:true, title:"maliyet"});
       if (x.gun_sat && x.gun_sat.fiyat) cs.createPriceLine({price:x.gun_sat.fiyat, color:"#ffd54a", lineWidth:2, lineStyle:0, axisLabelVisible:true, title:"🎯 bugün sat"});
       if (x.onceki) cs.createPriceLine({price:x.onceki, color:"#8594a8", lineWidth:1, lineStyle:1, axisLabelVisible:false, title:"dünkü kapanış"});
+      try {
   // ⚡ devre kesici devredeyse: durma anından sağa gölge + teorik eşleşme çizgisi
       // 🌅🌇 açılış / kapanış seansı: grafik kararır, teorik eşleşme fiyatı nabız gibi atan çizgi + ortada canlı kart + geri sayım
       const trD_ = new Date(Date.now()+3*36e5), dk_ = trD_.getUTCHours()*60 + trD_.getUTCMinutes();
@@ -1707,6 +1708,7 @@ function showCanli(){
         setTimeout(yer, 50); ch.timeScale().subscribeVisibleTimeRangeChange(yer);
         const dkSayac = setInterval(()=>{ if (!el.isConnected){ clearInterval(dkSayac); return; } yer(); }, 1000);   // ⏱ geri sayım
       }
+      } catch(e_){ console.warn('müzayede/devre katmanı', x.sym, e_); }
       { const st = DATA && DATA.stocks.find(z=>z.s===x.sym); const sr = x.sr || (st && st.sr);   // sunucu gün içinde rol değişimini uygular
         const ln = (z, c, t) => z && cs.createPriceLine({price:z.f, color:c, lineWidth:z.g>=3?2:1, lineStyle:z.g>=3?0:2, axisLabelVisible:true, title:`${t} (${z.g}×)`});
         if (sr){ ln(sr.R, "#ffb547", sr.R && sr.R.kirildi ? "direnç (kırılan destek)" : "direnç"); ln(sr.R2, "#ffb54788", "direnç 2");
