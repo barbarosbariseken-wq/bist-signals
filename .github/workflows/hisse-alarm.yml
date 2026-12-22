@@ -69,3 +69,12 @@ jobs:
             echo "seans öncesi → izleme başlatılıyor"
             gh workflow run hisse-alarm.yml --ref main || true
           fi
+          # site verisi akşam güncellenmediyse (GitHub 18:50'yi atladıysa) site işini başlat
+          if [ "$D" -le 5 ] && [ "$H" -ge 1630 ] && [ "$H" -lt 2100 ]; then
+            git pull -q origin main || true
+            REF=$(python3 -c "import json;print(json.load(open('docs/data.json')).get('referans_gun',''))")
+            if [ "$REF" != "$(date -u +%Y-%m-%d)" ]; then
+              echo "site verisi eski ($REF) → bist-site başlatılıyor"
+              gh workflow run bist-site.yml --ref main || true
+            fi
+          fi
