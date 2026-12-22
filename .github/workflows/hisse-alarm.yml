@@ -28,7 +28,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install requests cryptography pandas yfinance websocket-client
+      - run: pip install requests cryptography pandas yfinance websocket-client pillow
       - name: Hisse alarmı + Telegram komutları (seansta sürekli izleme)
         run: |
           git config user.name "bist-bot"

@@ -274,6 +274,27 @@ def satilan_guncelle(hold):
     _SATILAN = [z["sym"] for z in hold["satilan"]]
 
 
+def takas_isle(hold, data, m):
+    """🔐 Takas ajanı: Telegram'a gönderilen 'Takas Analizi' ekran görüntüsünü OCR ile okur (takas_ajan.py)."""
+    import takas_ajan
+    fid = (m["photo"][-1]["file_id"] if m.get("photo") else m["document"]["file_id"])
+    fp = (tg("getFile", file_id=fid).get("result") or {}).get("file_path")
+    if not fp:
+        say("🔐 Görüntüyü indiremedim; tekrar gönderir misin?"); return
+    yol = "/tmp/takas_" + fid[-10:] + ".jpg"
+    open(yol, "wb").write(requests.get(f"https://api.telegram.org/file/bot{TOKEN}/{fp}", timeout=60).content)
+    S = {x["s"] for x in (data or {}).get("stocks", [])}
+    r = takas_ajan.oku(yol, S)
+    x = next((z for z in (data or {}).get("stocks", []) if z["s"] == r.get("sym")), None)
+    if r.get("ocr_ok"):
+        T = hold.setdefault("takas", {})
+        T[r["sym"]] = dict(r, gun=str(now().date()), p=(x or {}).get("p"))
+        hold.setdefault("gorus_log", []).append({"t": int(time.time()), "gun": str(now().date()), "sym": r["sym"], "tur": "takas",
+                                                 "karar": "kilit" if r["kilit"] else "yogun" if (r.get("top5") or 0) >= 55 else "dagnik", "p": (x or {}).get("p")})
+        KIRLI[0] = True
+    say(takas_ajan.mesaj(r, x))
+
+
 def handle_commands(hold, data, state):
     by = {s["s"]: s for s in data["stocks"]} if data else {}
     first = not hold.get("init")
@@ -314,6 +335,14 @@ def handle_commands(hold, data, state):
         else:
             m = up.get("message") or {}
             if str(m.get("chat", {}).get("id")) != CHAT:
+                continue
+            if m.get("photo") or (m.get("document") or {}).get("mime_type", "").startswith("image"):
+                try:
+                    takas_isle(hold, data, m)
+                except Exception as e:
+                    print("takas görüntüsü:", repr(e)[:150])
+                    say("🔐 Takas görüntüsünü işlerken hata oldu; tekrar gönderir misin?")
+                changed = True
                 continue
             texts.append((m.get("text") or "").strip())
     # 🔁 siteden tek dokunuşla hisse değişimi: /start gecis_ESKİ_satışkuruş_YENİ_alışkuruş_lot → /sat + /gec + /lot
@@ -1410,7 +1439,7 @@ def ozel_kontrol(hold, data, q_all):
         return
     by = {x["s"]: x for x in data.get("stocks", [])}
     xu20 = (((data.get("piyasa") or {}).get("endeks") or {}).get("d20")) or 0
-    for sym in ozel_liste():
+    for sym in list(dict.fromkeys(ozel_liste() + [k for k, v in (hold.get("takas") or {}).items() if v.get("kilit")])):
         g = q_all.get(sym) or {}
         p, chg, v = g.get("c"), g.get("chg"), g.get("v") or 0
         if not p or chg is None:
@@ -1438,7 +1467,8 @@ def ozel_kontrol(hold, data, q_all):
         O["oneri"] = True
         sr = x.get("sr") or {}
         R2 = (sr.get("R2") or {}).get("f")
-        say(f"⭐🟢 {sym} ALINABİLİR (sessiz takipteki hissen): {p:.2f} TL (%{chg:+.1f})\n"
+        tk_ = (hold.get("takas") or {}).get(sym)
+        say(f"⭐🟢 {sym} ALINABİLİR (sessiz takipteki hissen{', takası kilitli: ilk 5 kurum %' + str(tk_['top5']) if tk_ and tk_.get('kilit') else ''}): {p:.2f} TL (%{chg:+.1f})\n"
             f"• {R:.2f} direncini kırdı, hacim temposu {tempo_son / tempo_once:.1f}×\n"
             f"• piyasadan güçlü: 20 günde %{g20:+.1f} (BIST 100 %{xu20:+.1f})\n"
             f"Plan: stop {R * 0.98:.2f} (direncin %2 altı) · hedef {R2:.2f}" if R2 else "Plan: stop {:.2f}".format(R * 0.98))
@@ -1683,10 +1713,10 @@ def gorus_ozet_metin(A):
           ("dip", "al"): "🎣 'Dipten dönüyor' (sattıkların)", ("dip_genel", "al"): "🎣 'Sert düşüşten dönüyor' (tüm hisseler)",
           ("zirve", "sat"): "🔺 'Zirveden dönüyor' (elindeki)", ("kalkis", "al"): "🚀 'Tabandan güçlü kalkış'",
           ("devre", "al"): "🟢⚡ 'Devre sonrası yukarı eşleşti'", ("sr", "kirilim"): "🧱🚀 'Direnci kırıyor'", ("sr", "destek"): "🧱🎯 'Desteğe çekildi'",
-          ("seri", "aday"): "🔁 'Seri tavan adayı'", ("seri", "sabah"): "🚀🔁 'Dün tavan, bugün de güçlü açtı'"}
+          ("seri", "aday"): "🔁 'Seri tavan adayı'", ("takas", "kilit"): "🔐 'Takas kilitleniyor'", ("takas", "yogun"): "🔐 'Takas yoğun'", ("takas", "dagnik"): "🔐 'Takas dağınık'", ("seri", "sabah"): "🚀🔁 'Dün tavan, bugün de güçlü açtı'"}
     by = {(g["tur"], g["karar"]): g for g in A["gruplar"]}
     sat = [f"🧪 AJAN GÖRÜŞLERİ KARNESİ ({A['kayit']} görüş kaydı)"]
-    for tur in ("tut", "alim", "dip", "dip_genel", "zirve", "kalkis", "devre", "sr", "seri"):
+    for tur in ("tut", "alim", "dip", "dip_genel", "zirve", "kalkis", "devre", "sr", "seri", "takas"):
         kon = by.get((tur, "_tum"))
         for k_, isim in ad.items():
             if k_[0] != tur or k_ not in by:
@@ -2394,7 +2424,7 @@ def canli_yaz(hold, data):
         ok = sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "canli",
                                         "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gun_kz": gun_kz, "gun_detay": GUN_DETAY, "gorus_analiz": hold.get("gorus_analiz"), "hafta": hafta_, "hafta_kayit": (hold.get("hafta_kayit") or [])[-12:], "gece": (hold.get("gece_son") if (hold.get("gece_son") or {}).get("gun") == today else None),
                                                   "hedef_gece": (hold.get("hedef_gece") if (hold.get("hedef_gece") or {}).get("gun") == today else None),
-                                                  "gun_hedef": gun_hedef_tl(hold, out, gun_kz), "gun_zarar": hold.get("gun_zarar_haber") == today, "kuyruk_son": hold.get("kuyruk_son"), "gun_hedef_yuzde": hold.get("gun_hedef_yuzde"), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
+                                                  "gun_hedef": gun_hedef_tl(hold, out, gun_kz), "gun_zarar": hold.get("gun_zarar_haber") == today, "takas": {k: {z: v.get(z) for z in ("top1", "top5", "en_toplayan", "en_fark", "toplama_%", "kilit", "gun")} for k, v in (hold.get("takas") or {}).items()}, "kuyruk_son": hold.get("kuyruk_son"), "gun_hedef_yuzde": hold.get("gun_hedef_yuzde"), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
                                                   "fiyatlar": {k_: v_ for k_, v_ in SON_FIYAT.items() if k_ in robot_semboller() and seans}}})
     except Exception as e:
         print("canlı yazılamadı:", repr(e)[:200])
@@ -3112,7 +3142,7 @@ def ws_dongu(hold, data, dur):
                     son_kontrol = time.time()
                     tt_ = sorted(((k_, v_.get("chg") or 0) for k_, v_ in (_HIZLI.get("tum") or {}).items() if abs(v_.get("chg") or 0) >= 9.3), key=lambda z: -abs(z[1]))[:60]
                     _HIZLI["tt"] = {k_: c_ for k_, c_ in tt_}
-                    ist = {h_["sym"] for h_ in hold.get("hisseler", [])} | set(_DVA) | set(alt_semboller(data)[:10]) | set(_SATILAN) | set(_HIZLI["tt"]) | set(izle_listesi()) | set(ozel_liste())
+                    ist = {h_["sym"] for h_ in hold.get("hisseler", [])} | set(_DVA) | set(alt_semboller(data)[:10]) | set(_SATILAN) | set(_HIZLI["tt"]) | set(izle_listesi()) | set(ozel_liste()) | {k for k, v in (hold.get("takas") or {}).items() if v.get("kilit")}
                     yeni = [s_ for s_ in ist if s_ not in abone]
                     if yeni:
                         ws.send(pk("quote_add_symbols", [qs] + ["BIST:" + s_ for s_ in yeni]))

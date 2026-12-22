@@ -1181,8 +1181,12 @@ function otDuzelt(a){   // öğrenilmiş düzeltme puanı (oneri_takip.py): sade
 }
 let AJ = null;
 let TEM = {}; fetch("temel.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ TEM={}; ((j&&j.hisseler)||[]).forEach(x=>TEM[x.s]=x); if (DATA){ try{ renderTabs(); if (tab==="deger") render(); if (tab==="canli") showCanli(); }catch(_){} } }).catch(()=>{});
+function takasSatir(sym){
+  const T = (SV && SV.canli && SV.canli.veri && SV.canli.veri.takas || {})[sym]; if (!T) return "";
+  return `<div class="sub" style="font-size:12px">🔐 takas (${esc((T.gun||"").split("-").reverse().join("."))}): ilk kurum %${fmt(T.top1,1)} · ilk 5 kurum <b>%${fmt(T.top5,1)}</b>${T.en_toplayan?` · en çok toplayan ${esc(T.en_toplayan)} +${fmt((T.en_fark||0)/1e6,1)} mn lot (%${fmt(T["toplama_%"],1)})`:""}${T.kilit?` · <b style="color:#19e68c">🔒 KİLİTLENİYOR</b>`:""}</div>`;
+}
 function temelSatir(sym){
-  const t = TEM[sym]; if (!t) return "";
+  const t = TEM[sym]; if (!t) return takasSatir(sym);
   const p = [];
   if (t.netnet!=null) p.push(`fiyat/NCAV <b style="color:${t.netnet<=0.67?"#19e68c":t.netnet<=1?"#ffb547":"inherit"}">${fmt(t.netnet,2)}</b>${t.netnet<=0.67?" (net-net ✓)":""}`);
   if (t.pddd!=null) p.push(`PD/DD ${fmt(t.pddd,2)}`);
@@ -1190,7 +1194,7 @@ function temelSatir(sym){
   if (t.nakit_ceyrek_n) p.push(`nakit akışı ${t.nakit_pozitif_ceyrek}/${t.nakit_ceyrek_n} çeyrek +`);
   if (t.borc_oz!=null) p.push(`borç/özs. ${fmt(t.borc_oz,2)}`);
   if (t["satis_buyume_%"]!=null) p.push(`satış ${pct(t["satis_buyume_%"],0)}`);
-  return `<div class="sub" style="font-size:12px">💎 değer ${t.deger_puan}/100 · ${p.join(" · ")}</div>`;
+  return `<div class="sub" style="font-size:12px">💎 değer ${t.deger_puan}/100 · ${p.join(" · ")}</div>` + takasSatir(sym);
 }
 let BLM = {}; fetch("benim_liste.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ BLM={}; ((j&&j.liste)||[]).forEach(x=>BLM[x.s]=x.sira); if (DATA){ try{ renderTabs(); if (tab==="liste") render(); }catch(_){} } }).catch(()=>{});
 let AZM = {}; fetch("az_lot.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ AZM={}; ((j&&j.liste)||[]).forEach(x=>AZM[x.s]=x); if (DATA){ try{ renderTabs(); if (tab==="azlot") render(); }catch(_){} } }).catch(()=>{});
