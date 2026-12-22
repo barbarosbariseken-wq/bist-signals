@@ -1,5 +1,5 @@
 {
- "guncel": "2026-12-21",
+ "guncel": "2026-12-22",
  "kural": {
   "fiyat_max": 20.0,
   "lot_max_mn": 50.0,
@@ -409,16 +409,6 @@
    "kaynak": "fiili dolaşım"
   },
   {
-   "s": "VSNMD",
-   "ad": "Visne Madencilik Uretim Sanayi ve Ticaret AS",
-   "p": 17.26,
-   "lot_mn": 37.2,
-   "fiili_deger_mn": 642.1,
-   "hacim_mn": 19.29,
-   "piyasa_degeri_mn": 3130.0,
-   "kaynak": "fiili dolaşım"
-  },
-  {
    "s": "CEOEM",
    "ad": "CEO EVENT MEDYA A.Ş.",
    "p": 14.6,
@@ -476,6 +466,16 @@
    "fiili_deger_mn": 725.3,
    "hacim_mn": 76.31,
    "piyasa_degeri_mn": 2878.0,
+   "kaynak": "fiili dolaşım"
+  },
+  {
+   "s": "VSNMD",
+   "ad": "Visne Madencilik Uretim Sanayi ve Ticaret AS",
+   "p": 17.26,
+   "lot_mn": 42.54,
+   "fiili_deger_mn": 734.2,
+   "hacim_mn": 19.29,
+   "piyasa_degeri_mn": 3130.0,
    "kaynak": "fiili dolaşım"
   },
   {
