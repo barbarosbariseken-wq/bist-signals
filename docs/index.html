@@ -183,13 +183,8 @@ footer{color:var(--mute);font-size:12px;margin:18px 0 30px}
 @keyframes mzNabiz{0%,100%{box-shadow:0 0 6px 1px var(--mzr),0 0 0 0 var(--mzr)}50%{box-shadow:0 0 16px 4px var(--mzr),0 0 0 6px transparent}}
 @keyframes mzTara{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 @keyframes mzFlas{0%{transform:scale(1.18);filter:brightness(1.8)}100%{transform:none;filter:none}}
-.mzveil{position:absolute;inset:0 56px 24px 0;background:radial-gradient(ellipse at 50% 45%,rgba(6,10,18,.55),rgba(6,10,18,.82));backdrop-filter:saturate(.5);z-index:3;pointer-events:none;overflow:hidden}
+.mzveil{position:absolute;inset:0 0 24px 0;background:radial-gradient(ellipse at 50% 45%,rgba(6,10,18,.55),rgba(6,10,18,.82));backdrop-filter:saturate(.5);z-index:3;pointer-events:none;overflow:hidden}
 .mzveil::after{content:"";position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.05),transparent);animation:mzTara 3.2s linear infinite}
-.mzcizgi{position:absolute;left:0;right:56px;height:44px;z-index:4;pointer-events:none;transition:top .6s ease;overflow:visible}
-.mzcizgi svg{width:100%;height:44px;overflow:visible}
-.mzcizgi .iz{fill:none;stroke:var(--mzr);stroke-width:1.5;opacity:.28}
-.mzcizgi .nabiz{fill:none;stroke:var(--mzr);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px var(--mzr)) drop-shadow(0 0 10px var(--mzr));stroke-dasharray:var(--mzd) var(--mzt);animation:mzKos 2.4s linear infinite}
-@keyframes mzKos{from{stroke-dashoffset:var(--mzd)}to{stroke-dashoffset:calc(-1 * var(--mzt))}}
 .mzkart{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;pointer-events:none;text-align:center;background:rgba(11,18,32,.92);border:1px solid var(--mzr);border-radius:14px;padding:10px 16px;min-width:230px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 .mzkart .tef{font-size:30px;font-weight:800;letter-spacing:.5px;display:inline-block}
 .mzkart .tef.flas{animation:mzFlas .7s ease-out}
@@ -1800,22 +1795,11 @@ function showCanli(){
         el.style.position = "relative"; el.style.setProperty("--mzr", `rgb(${renk})`);
         cs.createPriceLine({price:M.tef, color:`rgba(${renk},.35)`, lineWidth:1, lineStyle:2, axisLabelVisible:true, title:(ac?"🌅":"🌇")+" teorik eşleşme"});
         const veil = document.createElement("div"); veil.className = "mzveil"; el.appendChild(veil);
-        const cz = document.createElement("div"); cz.className = "mzcizgi"; el.appendChild(cz);
-        // EKG gibi kalp atışı: çizgi boyunca düz-düz-zirve; parlak bir ışık soldan sağa koşar
-        const ekg = () => { const w = Math.max(200, el.clientWidth - 56), P = 150; let d = "M0,22";
-          for (let x = 0; x < w; x += P){ d += ` L${x+P*0.42},22 L${x+P*0.48},17 L${x+P*0.53},22 L${x+P*0.57},26 L${x+P*0.62},2 L${x+P*0.67},40 L${x+P*0.72},18 L${x+P*0.77},22`; }
-          d += ` L${w},22`;
-          cz.innerHTML = `<svg viewBox="0 0 ${w} 44" preserveAspectRatio="none"><path class="iz" d="${d}"/><path class="nabiz" d="${d}"/></svg>`;
-          const pth = cz.querySelector(".nabiz"), L = pth.getTotalLength();
-          cz.style.setProperty("--mzd", Math.round(Math.min(260, L*0.18))); cz.style.setProperty("--mzt", Math.round(L));
-          pth.style.animationDuration = Math.max(2.2, L/420) + "s"; };
-        ekg();
         const kart = document.createElement("div"); kart.className = "mzkart"; el.appendChild(kart);
         window.MZ_ONCE = window.MZ_ONCE || {};
         const degisti = window.MZ_ONCE[x.sym] != null && window.MZ_ONCE[x.sym] !== M.tef; window.MZ_ONCE[x.sym] = M.tef;
         const hedefDk = ac ? 9*60+55 : 18*60+5, basDk = ac ? 9*60+40 : 18*60+1;
         const ciz = () => {
-          const y = cs.priceToCoordinate(M.tef); if (y != null) cz.style.top = (y-22) + "px";
           const d = new Date(Date.now() + 3*3600e3), dk = d.getUTCHours()*60 + d.getUTCMinutes() + d.getUTCSeconds()/60;
           const kalan = Math.max(0, hedefDk - dk), oran = Math.min(1, Math.max(0, (dk - basDk) / (hedefDk - basDk)));
           const toplama = M.asama === "toplama" && kalan > 0;
@@ -2212,17 +2196,17 @@ function hedefState(){ TS.hedef = Object.assign({}, HD_DEF, TS.hedef||{}); retur
 function portfoyDeger(){
   const H = hedefState();
   const p = HOLD.sym ? livePrice(HOLD.sym) : null;
-  const all = (SV && SV.alarm && SV.alarm.veri && SV.alarm.veri.hisseler) || [];
+  const A_ = (SV && SV.alarm && SV.alarm.veri) || {}, all = A_.hisseler || [], nakit = Math.max(0, +A_.nakit||0);      // nakit: sunucu işlemlerden hesaplar
   const srv = all.find(x=>x.sym===HOLD.sym);
   if (!HOLD.lot && srv && srv.lot) HOLD.lot = srv.lot;        // Telegram'da /lot ile girildiyse
   // Telegram'da portföy varsa (birden fazla hisse) değer hepsinin toplamı
   const withLot = all.filter(x=>x.lot);
   if (withLot.length > 1 || (withLot.length === 1 && withLot[0].sym !== HOLD.sym)){
     const hisse = withLot.reduce((t,x)=>t + x.lot * (livePrice(x.sym) || x.son_fiyat || x.cost), 0);
-    return {hisse, nakit: +H.nakit||0, toplam: hisse + (+H.nakit||0), p, liste: withLot.map(x=>x.sym)};
+    return {hisse, nakit, toplam: hisse + nakit, p, liste: withLot.map(x=>x.sym)};
   }
   const hisse = HOLD.lot && p ? HOLD.lot * p : 0;
-  return {hisse, nakit: +H.nakit||0, toplam: hisse + (+H.nakit||0), p};
+  return {hisse, nakit, toplam: hisse + nakit, p};
 }
 let HD_ONCE = null;
 function renderHedef(){
@@ -2230,12 +2214,13 @@ function renderHedef(){
   const acik = [...el.querySelectorAll("details")].map(d=>d.open);
   el.style.display = "";
   const H = hedefState(), v = portfoyDeger();
-  const now = hesapDeger();      // elindeki lot × anlık fiyat (Portföyüm ile aynı sayı)
+  const now = hesapDeger();      // hisse (lot × anlık fiyat) + nakit; Portföyüm ile aynı sayı
   let h = `<div class="row2"><h3>🎯 Hedef: ${fmt(H.hedef,0)} TL</h3><button class="ghost" id="hd_edit">${editHedef?"Kapat":"Ayarla"}</button></div>`;
   if (editHedef){
     h += `<label>Hedef (TL)<input id="hd_h" inputmode="numeric" value="${H.hedef}"></label>
       <label>Başlangıç noktası / dip (TL)<input id="hd_d" inputmode="numeric" value="${H.dip}"></label>
-      <div class="sub">Üstteki tutar sadece elindeki hisselerin değeridir: "Benim hissem"deki lot × güncel fiyattan otomatik hesaplanır.</div>
+      <label>Hesabındaki nakit (TL)<input id="hd_n" inputmode="decimal" value="${fmt(v.nakit,0)}"></label>
+      <div class="sub">Toplam = elindeki lot × anlık fiyat + nakit. Nakit alış ve satışlarından kendiliğinden hesaplanır (komisyon hariç); Midas'taki farklıysa buraya yaz, Telegram açılınca Başlat'a bas.</div>
       <button id="hd_save">Kaydet</button>`;
   }
   if (!now){ el.innerHTML = h + `<div class="sub">"Benim hissem" → Düzenle'den lot sayını gir, ilerleme otomatik hesaplansın.</div>`; bindHedef(); return; }
@@ -2258,7 +2243,7 @@ function renderHedef(){
   const cvG = SV&&SV.canli&&SV.canli.veri, gkG = cvG && typeof cvG.gun_kz === "number" ? cvG.gun_kz : dun;
   const gYuz = gkG!=null && now-gkG > 0 ? gkG/(now-gkG)*100 : null;
   h += `<div class="big">${fmt(now,0)} TL ${gkG!=null?`<span style="font-size:14px;color:${gkG>=0?"var(--up)":"var(--down)"}">${gkG>=0?"▲ +":"▼ −"}${fmt(Math.abs(gkG),0)} TL${gYuz!=null?` (%${gYuz>=0?"+":""}${fmt(gYuz,2)})`:""} bugün</span>`:""} <span class="sub" style="font-size:13px">${v.liste?`portföy: ${esc(v.liste.join(", "))}`:v.hisse?`${esc(HOLD.sym)} ${fmt(HOLD.lot,0)} lot × ${fmt(v.p)}`:""}</span></div>
-    ${v.hisse ? "" : `<div class="sub" style="font-size:12px;margin-top:2px">Elinde hisse yok: son değer gösteriliyor, yeni hisse alınca güncellenir.</div>`}
+    ${v.nakit > 1 ? `<div style="font-size:13px;margin-top:2px">📈 hisse <b>${fmt(v.hisse,0)}</b> + 💵 nakit <b>${fmt(v.nakit,0)}</b> TL</div>` : ""}
     ${(()=>{ const cv = SV&&SV.canli&&SV.canli.veri; if (!cv || cv.gun_kz==null) return "";
         const gk = cv.gun_kz, gh = cv.gun_hedef || 2500, w = Math.max(0, Math.min(100, gk/gh*100)), ok = gk >= gh;
         setTimeout(gunBarBagla, 0);
@@ -2287,13 +2272,16 @@ function renderHedef(){
   HD_ONCE = now;
 }
 let editHedef = false;
+const $_nakitFark = (a, b) => Math.abs(a - Math.round(b)) >= 1;
 function bindHedef(){
   if ($("hd_edit")) $("hd_edit").onclick = ()=>{ editHedef=!editHedef; renderHedef(); };
   if ($("hd_save")) $("hd_save").onclick = ()=>{
     const H = hedefState(), n = id => nz($(id).value);
     const a = n("hd_h"), b = n("hd_d");
     if (a>0) H.hedef = a; if (b>0) H.dip = b;
-    editHedef = false; saveTS(); renderHedef(); };
+    const c = n("hd_n"), nk = portfoyDeger().nakit;
+    editHedef = false; saveTS(); renderHedef();
+    if (c >= 0 && $_nakitFark(c, nk)) location.href = `https://t.me/BistIstanbulSinyal_bot?start=nakit_${Math.round(c*100)}`; };
 }
 // 🎯 stop · maliyet · fiyat · hedef çubuğu (her hisse için aynı yerde, büyük)
 function rangeBar(stop, cost, p, target, sr){
@@ -2348,7 +2336,7 @@ function renderPortfoy(){
   try { localStorage.removeItem("bist_eski_hold"); } catch(_){}
   const cv = (SV.canli && SV.canli.veri) || {}, CL = Object.fromEntries((cv.hisseler||[]).filter(x=>x.tutulan).map(x=>[x.sym,x]));
   const lv = {cik:["🚨 ÇIK","#ff4d6a"], kar:["💰 KÂR AL","#ffb547"], dikkat:["⚠️ DİKKAT","#ffb547"], tut:["✅ TUT","#19e68c"]};
-  let top = 0, kz = 0;
+  let top = 0, kz = 0; const nkt = Math.max(0, +A.nakit||0);
   const kartlar = hs.map(x=>{ const c = CL[x.sym] || {}, p = livePrice(x.sym) || c.p || x.son_fiyat || x.cost, st = c.stop || x.guncel_stop || x.stop, L = lv[c.seviye] || null;
     const deg = x.lot ? x.lot*p : 0, k = x.lot ? x.lot*(p-x.cost) : 0; top += deg; kz += k;
     return `<div class="pfKart" style="padding:10px;margin:8px 0;border-radius:12px;background:#0d1622;border:1px solid #1f2d3d">
@@ -2363,7 +2351,12 @@ function renderPortfoy(){
         <button class="pfSat" data-s="${esc(x.sym)}" data-l="${x.lot||""}" data-p="${p}" style="flex:1;background:linear-gradient(90deg,#ff4d6a,#ff7a59);font-weight:800">🔴 Sattım</button>
         <button class="ghost pfHedef" data-s="${esc(x.sym)}">🎯</button>
         <button class="ghost" onclick="openChart('${esc(x.sym)}')">📈</button></div></div>`; }).join("");
-  el.innerHTML = `<div class="row2"><h3>💼 Portföyüm</h3><span class="sub" style="font-size:12px">${hs.length?`${fmt(top,0)} TL · <b class="${kz>=0?"up":"down"}">${kz>=0?"+":"−"}${fmt(Math.abs(kz),0)} TL</b>`:"elinde hisse yok"}</span></div>
+  el.innerHTML = `<div class="row2"><h3>💼 Portföyüm</h3><span class="sub" style="font-size:12px">${hs.length?`${nkt>1?`hisse ${fmt(top,0)} + nakit ${fmt(nkt,0)} = <b>${fmt(top+nkt,0)} TL</b>`:`${fmt(top,0)} TL`} · <b class="${kz>=0?"up":"down"}">${kz>=0?"+":"−"}${fmt(Math.abs(kz),0)} TL</b>`:`elinde hisse yok${nkt>1?` · nakit <b>${fmt(nkt,0)} TL</b>`:""}`}</span></div>
+    ${(()=>{ // aynı lot hem bugün satılmış hem elde: büyük ihtimalle yanlış kayıt
+      const y = hs.find(x=>(A.islemler||[]).some(t=>t.sym===x.sym && t.satis_tarih===todayTR() && t.lot && t.lot===x.lot && (t.alis!==x.cost || t.alis_tarih!==x.date))); if (!y) return "";
+      return `<div class="satgeriUyari" style="margin:8px 0;padding:10px;border-radius:12px;border:1px solid #ffb547;background:#ffb54714;font-size:12.5px">⚠️ <b>${esc(y.sym)}</b> bugün satılmış yazılmış ama ${fmt(y.lot,0)} lotla elinde görünüyor. Satmadıysan zararı/kârı iki kez sayılıyor.
+        <div style="margin-top:6px"><a href="https://t.me/BistIstanbulSinyal_bot?start=satgeri_${esc(y.sym)}" target="_blank" style="display:inline-block;padding:7px 12px;border-radius:10px;background:#ffb547;color:#1a1206;font-weight:800;text-decoration:none">↩️ Satmadım, kaydı geri al</a></div>
+        <div class="sub" style="font-size:11px;margin-top:4px">Gerçekten satıp aynı lotla geri aldıysan bir şey yapma.</div></div>`; })()}
     ${(()=>{ const gk = typeof cv.gun_kz === "number" ? cv.gun_kz : null, gh = cv.gun_hedef || 2500;
       if (gk == null || gk > -gh) return "";
       return `<div style="margin:8px 0 12px;padding:14px;border-radius:16px;text-align:center;background:radial-gradient(circle at 50% 0%,#ff4d6a44,#2a0b12);border:2px solid #ff4d6a">
@@ -2382,15 +2375,16 @@ function renderPortfoy(){
         <div style="font-size:15px;margin:2px 0 8px"><b class="up">+${fmt(gk,0)} TL</b> / ${fmt(gh,0)} TL</div>
         ${el_.length ? `<div style="font-size:14px;font-weight:800;color:#ffd166">👉 HEPSİNİ SAT · bugün başka işlem yok</div>
           <div class="sub" style="font-size:12px;margin:4px 0 8px">${el_.map(x=>`${esc(x.sym)} ${fmt(x.lot,0)} lot ≈ ${fmt(livePrice(x.sym)||x.son_fiyat||x.cost)}`).join(" · ")}</div>
-          <a href="${link}" target="_blank" style="display:inline-block;padding:9px 18px;border-radius:12px;background:#19e68c;color:#062014;font-weight:900;text-decoration:none">✅ Hepsini sattım</a>`
+          ${el_.length > 1 ? `<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:8px">${el_.map(x=>`<a href="https://t.me/BistIstanbulSinyal_bot?start=ds_${esc(x.sym)}_${Math.round((livePrice(x.sym)||x.son_fiyat||x.cost)*100)}_${x.lot}_${t}" target="_blank" class="tekSat" style="padding:7px 12px;border-radius:10px;border:1px solid #19e68c;color:#19e68c;font-weight:800;text-decoration:none">sadece ${esc(x.sym)} sattım</a>`).join("")}</div>` : ""}
+          <a href="${link}" target="_blank" onclick="return confirm('Şunların TAMAMI satıldı yazılacak: ${el_.map(x=>`${esc(x.sym)} ${fmt(x.lot,0)} lot`).join(", ")}. Hepsini sattın mı?')" style="display:inline-block;padding:9px 18px;border-radius:12px;background:#19e68c;color:#062014;font-weight:900;text-decoration:none">✅ ${el_.length>1?"HEPSİNİ sattım":"Sattım"}</a>`
         : `<div style="font-size:14px;font-weight:800">Hepsi satıldı · bugün bitti 🎉</div>`}
         <div class="sub" style="font-size:11.5px;margin-top:8px">Alım uyarıları 17:50'ye kadar susturuldu. Kapanışa 2-3 dk kala (≈17:55) yarına girmeye değer adaylar gelecek.</div></div>`; })()}
     ${hedefKarti(top, cv)}
     ${(()=>{ // 🧺 yoğunlaşma (Buffett/Graham: tek hisseye ≤%10; kısa vadeli stratejin için esnek sınır %50) — sadece bilgi
       const el_ = hs.filter(x=>x.lot); if (!el_.length || !top) return "";
-      const pay = el_.map(x=>({s:x.sym, y:(livePrice(x.sym)||x.cost)*x.lot/top*100})).sort((a,b)=>b.y-a.y);
+      const pay = el_.map(x=>({s:x.sym, y:(livePrice(x.sym)||x.cost)*x.lot/(top+nkt)*100})).sort((a,b)=>b.y-a.y);
       const m = pay[0];
-      return `<div class="sub" style="font-size:11.5px;margin:2px 0 8px">🧺 Dağılım: ${pay.map(z=>`${esc(z.s)} %${fmt(z.y,0)}`).join(" · ")}${m.y>50?` · <span style="color:#ffb547">tek hissede %${fmt(m.y,0)}: bu hisse %10 düşerse portföy %${fmt(m.y/10,1)} düşer</span>`:""}</div>`; })()}
+      return `<div class="sub" style="font-size:11.5px;margin:2px 0 8px">🧺 Dağılım: ${pay.map(z=>`${esc(z.s)} %${fmt(z.y,0)}`).join(" · ")}${nkt>1?` · 💵 nakit %${fmt(nkt/(top+nkt)*100,0)}`:""}${m.y>50?` · <span style="color:#ffb547">tek hissede %${fmt(m.y,0)}: bu hisse %10 düşerse portföy %${fmt(m.y/10,1)} düşer</span>`:""}</div>`; })()}
     ${kartlar}
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><button class="ghost" id="pfYeni" style="font-size:12px">➕ Yeni hisse aldım</button>
 </div>${islemlerim(A)}`;
@@ -2406,8 +2400,8 @@ const HK = {bas:54452, basT:"2026-12-20", ilk:"2026-12-21", hedef:100000, tatil:
 function isGunler(a, b){ const r=[]; const d=new Date(a+"T12:00:00"), e=new Date(b+"T12:00:00"); while (d < e){ d.setDate(d.getDate()+1); const g=d.getDay(), k=d.toISOString().slice(0,10); if (g && g<6 && !HK.tatil.includes(k)) r.push(k); } return r; }
 function isGun(a, b){ return isGunler(a, b).length; }
 // 🏁 100 bin hedefi: her işlem günü bir kutu. Fazla kazanç sonraki günlere taşar (bileşik): ilerleme = ln(değer/başlangıç) / ln(1+günlük oran) gün.
-function hesapDeger(){          // sadece elindeki hisselerin o anki değeri; hepsi satılınca son bilinen değer
-  const t = portfoyDeger().hisse;
+function hesapDeger(){          // toplam para: elindeki hisselerin o anki değeri + nakit
+  const t = portfoyDeger().toplam;
   try{ if (t > 1000) localStorage.setItem("bist_hk_son", String(Math.round(t))); return t || +(localStorage.getItem("bist_hk_son")||0) || 0; }catch(_){ return t || 0; }
 }
 function hedefKarti(top, cv){
@@ -2490,11 +2484,11 @@ function islemlerim(A){
   return `<div style="margin-top:12px"><div class="row2"><h3 style="margin:0">📒 İşlemlerim</h3><span class="sub" style="font-size:12px">${T.length} işlem · <b class="${topTL>=0?"up":"down"}">${topTL>=0?"+":"−"}${fmt(Math.abs(topTL),0)} TL</b></span></div>
     ${okTxt.length?`<div style="font-size:12px;margin-top:4px">${okTxt.map(x=>`<div>✅ ${x}</div>`).join("")}</div>`:""}
     ${dkTxt.length?`<div style="font-size:12px;margin-top:2px">${dkTxt.map(x=>`<div>⚠️ ${x}</div>`).join("")}</div>`:""}
-    <div style="margin-top:6px">${T.slice(0,40).map(t=>{ const v = tl(t), so = sonra(t), g = gun(t);
+    <div style="margin-top:6px">${T.slice(0,40).map((t,i)=>{ const v = tl(t), so = sonra(t), g = gun(t);
       return `<div style="padding:6px 0;border-top:1px solid #1f2d3d;font-size:12px">
         <div style="display:flex;justify-content:space-between"><b>${esc(t.sym)}</b><b class="${t.net>=0?"up":"down"}">${pct(t.net,1)}${v!=null?` · ${v>=0?"+":"−"}${fmt(Math.abs(v),0)} TL`:""}</b></div>
         <div class="sub">${fmt(t.alis)} → ${fmt(t.satis)}${t.lot?` · ${fmt(t.lot,0)} lot`:""} · ${esc((t.alis_tarih||"").split("-").reverse().join("."))}${t.alis_saat?" "+esc(t.alis_saat):""} → ${esc((t.satis_tarih||"").split("-").reverse().join("."))}${t.satis_saat?" "+esc(t.satis_saat):""}${g!=null?` (${g} gün)`:""}</div>
-        <div class="sub">sistem: alırken ${dur(t.alis_durum)} · satarken ${dur(t.satis_durum)}${so!=null?` · sattıktan sonra <span class="${so>=0?"up":"down"}">${pct(so,1)}</span>`:""}</div></div>`; }).join("")}</div></div>`;
+        <div class="sub">sistem: alırken ${dur(t.alis_durum)} · satarken ${dur(t.satis_durum)}${so!=null?` · sattıktan sonra <span class="${so>=0?"up":"down"}">${pct(so,1)}</span>`:""}${T.findIndex(z=>z.sym===t.sym)===i && i<5?` · <a href="https://t.me/BistIstanbulSinyal_bot?start=satgeri_${esc(t.sym)}" target="_blank" onclick="return confirm('${esc(t.sym)} satış kaydı silinip hisse eski haliyle elindekilere dönecek. Bu satış yanlış mı yazıldı?')" class="sub">↩️ yanlış kayıt, geri al</a>`:""}</div></div>`; }).join("")}</div></div>`;
 }
 // 🔁 geçiş penceresi: tarama animasyonu → (sattığın hisse) → adaylar + alım yeri → fiyat/lot → Telegram
 function gecisAc(sym, lot, p, yeni){
@@ -2530,9 +2524,9 @@ function gecisAdim(sym, lot, p, yeni){
   let ad = (cv.hisseler||[]).filter(x=>!x.tutulan && !elde.has(x.sym) && x.alim && x.alim.karar !== "alma");
   ad.sort((a,b)=>((b.alim.karar==="al")-(a.alim.karar==="al")) || ((b.canli_skor||0)-(a.canli_skor||0)));
   ad = ad.slice(0,6);
-  const gelir = sym && lot && p ? lot*p : 0;
+  const gelir = sym && lot && p ? lot*p : 0, NK = portfoyDeger().nakit;
   ic.innerHTML = `${sym?`<div style="font-weight:800;font-size:16px">🔴 ${esc(sym)} satışı</div>
-      <div style="display:flex;gap:8px;align-items:center;margin:6px 0 10px;font-size:13px">Fiyat <input id="gcSp" value="${fmt(p)}" inputmode="decimal" style="width:80px"> Lot <input id="gcSl" value="${lot||""}" inputmode="numeric" style="width:80px"> <span class="sub" id="gcGelir">≈ ${fmt(gelir,0)} TL</span></div>`:`<div style="font-weight:800;font-size:16px">➕ Yeni hisse</div>`}
+      <div style="display:flex;gap:8px;align-items:center;margin:6px 0 10px;font-size:13px">Fiyat <input id="gcSp" value="${fmt(p)}" inputmode="decimal" style="width:80px"> Lot <input id="gcSl" value="${lot||""}" inputmode="numeric" style="width:80px"> <span class="sub" id="gcGelir">≈ ${fmt(gelir,0)} TL</span></div>`:`<div style="font-weight:800;font-size:16px">➕ Yeni hisse</div>${NK>1?`<div class="sub" style="font-size:12.5px">💵 kullanabileceğin nakit ≈ <b>${fmt(NK,0)} TL</b></div>`:""}`}
     <div style="font-weight:800;color:#19e68c;margin-top:4px">🚀 Girebileceğin hisseler <span class="sub" style="font-size:11px;font-weight:400">(canlı sıra · testte işe yarayan tek kural: piyasadan güçlü gitmek)</span></div>
     ${ad.length ? ad.map((x,i)=>{ const Y = x.alim_yeri || {}, G = x.alim;
       return `<div class="ad" data-s="${esc(x.sym)}" data-i="${Y.ideal||x.p}" data-h="${Y.agresif||x.p}" data-d="${Y.derin||""}" style="animation-delay:${i*0.08}s">
@@ -2558,7 +2552,7 @@ function gecisAdim(sym, lot, p, yeni){
     const fiy = v => `<span class="fp" data-v="${v}">${v===ideal?"✅ ideal":v===hemen?"⚡ hemen":"🔽 derin"} ${fmt(v)}</span>`;
     document.getElementById("gcFp").innerHTML = [ideal, hemen, derin].filter(v=>v).map(fiy).join("") + `<span class="sub" style="font-size:11px"> · ya da kendi fiyatını yaz</span>`;
     const yp = document.getElementById("gcYp"), yl = document.getElementById("gcYl");
-    const lotHes = ()=>{ const f = num(yp.value), para = sym ? (sp()||0)*(sl()||0) : 0; if (f>0 && para>0) yl.value = Math.floor(para / f); };
+    const lotHes = ()=>{ const f = num(yp.value), para = sym ? (sp()||0)*(sl()||0) : NK; if (f>0 && para>0) yl.value = Math.floor(para / f); };
     yp.value = fmt(ideal || hemen); lotHes(); yp.oninput = lotHes;
     document.querySelectorAll("#gcFp .fp").forEach(e=>e.onclick=()=>{ yp.value = fmt(+e.dataset.v); lotHes(); });
     document.getElementById("gcOk").disabled = false; kutu.scrollIntoView({behavior:"smooth", block:"nearest"}); };

@@ -227,7 +227,10 @@ def log_trade(hold, h, exit_price, nasil, lot=None):
     t = {"sym": h["sym"], "alis": h["cost"], "alis_tarih": h.get("date"), "satis": round(exit_price, 4),
          "satis_tarih": str(now().date()), "net": round((exit_price / h["cost"] - 1) * 100 - 0.4, 2), "nasil": nasil,
          "lot": lot if lot is not None else h.get("lot")}
+    nakit_hesap(hold)                                    # anapara kaydı yoksa satıştan ÖNCE kurulsun
     hold.setdefault("islemler", []).append(t)
+    for e_ in hold["islemler"][:-200]:                   # listeden düşen eski işlemin kârı anaparaya geçer (nakit değişmez)
+        hold["anapara"] += (e_.get("lot") or 0) * ((e_.get("satis") or 0) - (e_.get("alis") or 0))
     hold["islemler"] = hold["islemler"][-200:]
     satilan_ekle(hold, t["sym"], t["satis"], t["satis_tarih"])
     t["satis_saat"] = now().strftime("%H:%M")
@@ -236,6 +239,19 @@ def log_trade(hold, h, exit_price, nasil, lot=None):
     t["alis_saat"] = h.get("saat")
     isaret_ekle(hold, t["sym"], "sat", t["satis"], t.get("lot"))
     return t
+
+
+def nakit_hesap(hold):
+    """💵 Hesaptaki nakit = anapara + kapanan işlemlerin kârı − elindekilerin alış tutarı. Al, sat, düzelt, geri al: hepsinde
+    kendiliğinden doğru kalır (ayrı bir nakit sayacı tutulmaz). Komisyon düşülmez; /nakit 30466 ile gerçek tutara eşitlenir."""
+    kar = lambda L: sum((t.get("lot") or 0) * (t["satis"] - t["alis"]) for t in L if t.get("alis") and t.get("satis"))
+    T = hold.get("islemler", [])
+    if hold.get("anapara") is None:
+        # 22.12.2026 17:25: hesabın tamamı hissedeydi (SANFM 4.555 × 6,30 + OZYSR 1.758 × 17,30), nakit 0
+        once = [t for t in T if (t.get("satis_tarih") or "") < "2026-12-22" or (t.get("satis_tarih") == "2026-12-22" and (t.get("satis_saat") or "") < "17:26")]
+        hold["anapara"] = round(4555 * 6.30 + 1758 * 17.30 - kar(once), 2)
+        KIRLI[0] = True
+    return round(hold["anapara"] + kar(T) - sum((h.get("lot") or 0) * (h.get("cost") or 0) for h in hold.get("hisseler", [])), 2)
 
 
 def isaret_ekle(hold, sym, tip, p, lot, saat=None):
@@ -405,6 +421,10 @@ def run_command(text, hold, data, state, by):
         parts = text.split("_")
         cmd0 = "/hedef" if text.startswith("/start hedef_") else "/stop"
         text = f"{cmd0} {parts[1]} {int(parts[2]) / 100 if len(parts) > 2 and parts[2].isdigit() else ''}".strip()
+    elif text.startswith("/start nakit_"):                                      # siteden: nakit_kurus
+        text = "/nakit " + (f"{int(text.split('_')[1]) / 100:.2f}".replace(".", ",") if text.split("_")[1].isdigit() else "")
+    elif text.startswith("/start satgeri_"):                                    # siteden: satgeri_SYM
+        text = "/satgeri " + text.split("_")[1]
     elif text.startswith("/start isl_"):                                        # grafikten: isl_a|s_SYM_kurus_lot_HHMM
         p_ = text.split("_")
         if len(p_) >= 6 and p_[3].isdigit():
@@ -452,6 +472,9 @@ def run_command(text, hold, data, state, by):
         if target_sym:
             args = args[1:]
         sp = num(args[0]) if args else None
+        if not target_sym and len(hold["hisseler"]) > 1:      # hangisi belli değilse hepsini satma, sor
+            say("❓ Hangisini sattın? Dokun ya da yaz: /sat " + hold["hisseler"][0]["sym"] + " 6,40", [[{"text": f"💵 {h['sym']} sattım", "callback_data": f"sat:{h['sym']}"}] for h in hold["hisseler"]])
+            return
         if target_sym and not any(h["sym"] == target_sym for h in hold["hisseler"]):
             say(f"❓ {target_sym} izlenen hisseler arasında yok. İzlenenler: {', '.join(h['sym'] for h in hold['hisseler']) or '-'}")
             return
@@ -560,6 +583,43 @@ def run_command(text, hold, data, state, by):
                 f"🔁 {sym_}'i {SATILAN_GUN} işlem günü izliyorum: yeniden alım için koşullar oluşursa sitede ve burada haber veririm.")
         else:
             say(f"❓ {sym_} için kayıtlı satış bulamadım.")
+    elif cmd == "/nakit":
+        v = num(parts[1].replace(".", "") if len(parts) > 1 and "," in parts[1] or len(parts) > 1 and re.match(r"^\d{1,3}(\.\d{3})+$", parts[1]) else parts[1]) if len(parts) > 1 else None
+        eski = nakit_hesap(hold)
+        if v is not None and v >= 0:
+            hold["anapara"] = round(hold["anapara"] + v - eski, 2)
+        tl = lambda z: f"{z:,.0f}".replace(",", ".")
+        say(f"💵 Nakit {tl(v)} TL olarak kaydedildi (sistemin hesabı {tl(eski)} TL idi)." if v is not None and v >= 0 else f"💵 Nakit ≈ {tl(eski)} TL. Farklıysa: /nakit 30466")
+    elif cmd == "/satgeri" and len(parts) >= 2:             # yanlış yazılan son satışı geri al
+        sym_ = parts[1].upper()
+        i_ = next((i for i in range(len(hold.get("islemler", [])) - 1, -1, -1) if hold["islemler"][i]["sym"] == sym_), None)
+        if i_ is None:
+            say(f"❓ {sym_} için kayıtlı satış bulamadım."); return
+        nakit_hesap(hold)
+        t = hold["islemler"].pop(i_)
+        h = next((h for h in hold["hisseler"] if h["sym"] == sym_), None)
+        if h and h.get("lot") and t.get("lot") and (h["lot"] != t["lot"] or (h["cost"] == t["alis"] and h.get("date") == t.get("alis_tarih"))):
+            h["cost"] = round((h["cost"] * h["lot"] + t["alis"] * t["lot"]) / (h["lot"] + t["lot"]), 4)      # kısmi satış: lotlar geri eklenir
+            h["lot"] += t["lot"]
+        else:                                                # tamamı satılmış yazılmış (sonra elle yeniden eklenmişse o kayıt eskisine döner)
+            stop_, tgt = plan_for(by.get(sym_), t["alis"])
+            yeni = {"sym": sym_, "cost": t["alis"], "date": t.get("alis_tarih") or str(now().date()), "saat": t.get("alis_saat"), "stop": stop_, "target": tgt,
+                    "peak": max(t["alis"], (h or {}).get("peak") or 0), "lot": t.get("lot"), "alis_durum": t.get("alis_durum")}
+            if h:
+                yeni.update({k_: h[k_] for k_ in ("stop_el", "hedef_el", "zirve_canli") if h.get(k_)})
+                j_ = next((j for j in range(len(hold.get("isaret", [])) - 1, -1, -1) if hold["isaret"][j]["sym"] == sym_ and hold["isaret"][j]["tip"] == "al"), None)
+                if j_ is not None and hold["isaret"][j_]["saat"] >= (t.get("satis_saat") or ""):
+                    hold["isaret"].pop(j_)
+                hold["hisseler"][hold["hisseler"].index(h)] = yeni
+            else:
+                hold["hisseler"].append(yeni)
+            h = yeni
+        j_ = next((j for j in range(len(hold.get("isaret", [])) - 1, -1, -1) if hold["isaret"][j]["sym"] == sym_ and hold["isaret"][j]["tip"] == "sat"), None)
+        if j_ is not None and hold["isaret"][j_]["gun"] == t.get("satis_tarih"):
+            hold["isaret"].pop(j_)
+        hold["satilan"] = [z for z in hold.get("satilan", []) if z["sym"] != sym_]
+        hold.pop("gun_kapali", None)
+        say(f"↩️ {sym_} satış kaydı silindi ({t['satis']:.2f}). Elinde: {h.get('lot') or '?'} lot, maliyet {h['cost']:.2f} · stop {h['stop']:.2f}. Nakit ≈ " + f"{nakit_hesap(hold):,.0f}".replace(",", ".") + " TL.")
     elif cmd == "/islem" and len(parts) >= 5:                # /islem a|s SYM fiyat lot [HH:MM] — grafikteki noktadan alış/satış
         tip, sym, fiyat = parts[1].lower(), parts[2].upper(), num(parts[3])
         lot = int(num(parts[4].replace(".", "")) or 0)
@@ -663,7 +723,7 @@ def run_command(text, hold, data, state, by):
         say(status_text(hold, data) or "Şu an izlenen hisse yok. Yeni hisse: /gec SEMBOL")
     elif cmd in ("/yardim", "/yardım", "/start", "/help"):
         say("Komutlar:\n/gec PGSUS [fiyat] – o hisseye geçtim\n/sat [fiyat] – sattım, nakitteyim\n/maliyet 6,01 – maliyetimi düzelt\n"
-            "/tarih 16.12 – alış tarihimi düzelt\n/lot 9130 – kaç lotum var\n/portfoy – önerilen hisselerle portföy\n/ekle PGSUS 167,9 100 – portföye hisse ekle\n/yari SANFM [fiyat] – yarısını sattım\n/sat PGSUS [fiyat] – tek hisseyi sat\n/sermaye 100000 – lot hesabı için\n/risk 1 – işlem başına risk %\n"
+            "/tarih 16.12 – alış tarihimi düzelt\n/lot 9130 – kaç lotum var\n/portfoy – önerilen hisselerle portföy\n/ekle PGSUS 167,9 100 – portföye hisse ekle\n/yari SANFM [fiyat] – yarısını sattım\n/sat PGSUS [fiyat] – tek hisseyi sat\n/sermaye 100000 – lot hesabı için\n/risk 1 – işlem başına risk %\n/nakit 30466 – hesabımdaki nakit\n/satgeri SANFM – yanlış yazılan satışı geri al\n"
             "/durum – şu anki durum\n/veri – fiyat gerçek zamanlı mı?\n/karne – gerçek işlemlerim\n/gecikme – canlı veri bana ne kazandırırdı?")
 
 
@@ -1197,7 +1257,7 @@ def site_ozet(hold, data, state):
            "zararli": sum(1 for x in k if x > 0), "en_kotu": max(k) if k else None,
            "son": [{"t": g["t"], "sym": g["sym"], "olay": g["olay"], "erken": g["erken"], "gercek": g["gercek"],
                     "kayip": g["kayip"], "dk": g["dk"]} for g in ol[-20:]][::-1]}
-    return {"hisseler": hs, "gecikme": gec, "islemler": hold.get("islemler", [])[-100:], "sermaye": hold.get("sermaye"),
+    return {"hisseler": hs, "gecikme": gec, "islemler": hold.get("islemler", [])[-100:], "nakit": nakit_hesap(hold), "sermaye": hold.get("sermaye"),
             "risk": hold.get("risk", 1.0), "zaman": now().isoformat(timespec="minutes")}
 
 
@@ -2000,7 +2060,7 @@ def hafta_neden():
         return []
 
 
-def gun_hedef_tl(hold, out, gun_kz=None, hesap=None):
+def gun_hedef_tl(hold, out, gun_kz=None):
     """Günlük hedef (TL). Zorluk sabit kalsın diye yüzde: günün başındaki paranın %'si (para büyüdükçe TL hedef de büyür).
     21.12: 2.500 TL / 54.452 TL (günün başı) ≈ %4,6. /gunhedef 3000 yazılırsa sabit TL'ye döner."""
     if not hold.get("hedef_tl_v3"):                    # 21.12 21:30: kullanıcı kararı: hedef hep sabit 2.500 TL
@@ -2017,7 +2077,7 @@ def gun_hedef_tl(hold, out, gun_kz=None, hesap=None):
             return round(bas * y / 100)
     # kilometre taşına göre: 100 bine kadar 2.500, 100 bin geçilince 5.000, 250 bin 10.000, 500 bin 20.000, 1 M 30.000 TL
     deger = sum((h.get("lot") or 0) * next((z["p"] for z in out if z["sym"] == h["sym"]), h["cost"]) for h in hold.get("hisseler", []))
-    deger = deger or hesap or 0                        # hepsini satınca hedef 2.500'e geri düşmesin
+    deger += max(0, nakit_hesap(hold))                 # toplam para (hisse + nakit): satınca hedef 2.500'e geri düşmesin
     bas = (deger - (gun_kz or 0)) if deger else 0
     if bas >= 100000:
         return 30000 if bas >= 1000000 else 20000 if bas >= 500000 else 10000 if bas >= 250000 else 5000
@@ -2340,12 +2400,9 @@ def canli_yaz(hold, data):
         hafta_devret(hold)
         hk_, hdet_ = haftalik_kz(hold, out)
         hafta_ = {"hafta": hafta_bas(), "kz": hk_, "det": hdet_}
-        # 💼 hesabın toplam değeri (elde + nakit): 21.12.2026 sabahı 54.452 TL + o günden beri kapanmış haftalar + bu hafta
-        #    (sadece elindeki hisselerin değeri, sattığın gün nakdi saymadığı için 100 bin kartını bozuyordu)
-        hk_kayit = [z for z in (hold.get("hafta_kayit") or []) if z.get("hafta", "") >= "2026-12-21" and z.get("hafta") != hafta_bas()]
-        hafta_["hesap"] = round(54452 + sum(z.get("kz") or 0 for z in hk_kayit) + (hk_ or 0))
         fiy_ = {x["sym"]: para_fiyat(x) for x in out if x["tutulan"]}
         hafta_["hisse"] = round(sum((h.get("lot") or 0) * fiy_.get(h["sym"], h.get("cost") or 0) for h in hold.get("hisseler", [])))
+        hafta_["nakit"] = round(nakit_hesap(hold))
         hafta_["saat"] = now().strftime("%H:%M:%S")
         if (hold.get("hafta_son") or {}).get("gun") != today or (mins >= 18 * 60 and not hold["hafta_son"].get("kapanis")):
             KIRLI[0] = True                                  # günde iki kez diske: açılışta ve kapanışta
@@ -2373,7 +2430,7 @@ def canli_yaz(hold, data):
     gun_kz = None
     try:
         gun_kz = gunluk_kz(hold, data, out, today)
-        hedef_g = gun_hedef_tl(hold, out, gun_kz, (hafta_ or {}).get("hesap"))
+        hedef_g = gun_hedef_tl(hold, out, gun_kz)
         zl_ = -hedef_g                                  # 🛑 günlük zarar sınırı = günlük hedef kadar (şimdi 2.500 TL)
         if seans and gun_kz is not None and gun_kz <= zl_ and hold.get("gun_zarar_haber") != today:
             hold["gun_zarar_haber"] = today
@@ -2402,7 +2459,8 @@ def canli_yaz(hold, data):
             link_ = "https://t.me/BistIstanbulSinyal_bot?start=hs_" + "_".join(f"{x['sym']}{round(x['p'] * 100)}" for x in el_) + "_" + now().strftime("%H%M") if el_ else ""
             say(f"🏁✅✅ GÜNLÜK HEDEF TAMAM: +{gun_kz:,.0f} TL (hedef {hedef_g:,.0f})\n".replace(",", ".")
                 + ("👉 HEPSİNİ SAT, bugün başka işlem yok:\n" + "\n".join(f"   • {x['sym']} {x.get('lot') or ''} lot ≈ {x['p']:.2f}" for x in el_)
-                   + f"\nSattıysan tek dokunuş: {link_}" if el_ else "Elinde hisse yok: bugün bitti, başka işlem yok.")
+                   + ("\nSadece birini sattıysan:\n" + "\n".join(f"   • {x['sym']}: https://t.me/{BOT_ADI}?start=ds_{x['sym']}_{round(x['p'] * 100)}_{x.get('lot') or 0}_{now().strftime('%H%M')}" for x in el_) if len(el_) > 1 else "")
+                   + f"\n{'HEPSİNİ sattıysan' if len(el_) > 1 else 'Sattıysan tek dokunuş'}: {link_}" if el_ else "Elinde hisse yok: bugün bitti, başka işlem yok.")
                 + "\n\nBugün yeni alım uyarısı susturuldu. 17:50'den sonra, kapanışa 2-3 dk kala, yarına girmeye değer adaylar gelecek."
                 + "\n\n" + gun_hedef_mesaj(hold, out, gun_kz, hedef_g) + ek)
     except Exception as e:
@@ -2481,7 +2539,7 @@ def canli_yaz(hold, data):
         ok = sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "canli",
                                         "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gun_kz": gun_kz, "gun_detay": GUN_DETAY, "gorus_analiz": hold.get("gorus_analiz"), "hafta": hafta_, "hafta_kayit": (hold.get("hafta_kayit") or [])[-12:], "gece": (hold.get("gece_son") if (hold.get("gece_son") or {}).get("gun") == today else None),
                                                   "hedef_gece": (hold.get("hedef_gece") if (hold.get("hedef_gece") or {}).get("gun") == today else None),
-                                                  "gun_hedef": gun_hedef_tl(hold, out, gun_kz, (hafta_ or {}).get("hesap")), "gun_zarar": hold.get("gun_zarar_haber") == today, "takas": {k: {z: v.get(z) for z in ("top1", "top5", "en_toplayan", "en_fark", "toplama_%", "kilit", "gun")} for k, v in (hold.get("takas") or {}).items()}, "kuyruk_son": hold.get("kuyruk_son"), "gun_hedef_yuzde": hold.get("gun_hedef_yuzde"), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
+                                                  "gun_hedef": gun_hedef_tl(hold, out, gun_kz), "gun_zarar": hold.get("gun_zarar_haber") == today, "takas": {k: {z: v.get(z) for z in ("top1", "top5", "en_toplayan", "en_fark", "toplama_%", "kilit", "gun")} for k, v in (hold.get("takas") or {}).items()}, "kuyruk_son": hold.get("kuyruk_son"), "gun_hedef_yuzde": hold.get("gun_hedef_yuzde"), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
                                                   "fiyatlar": {k_: v_ for k_, v_ in SON_FIYAT.items() if k_ in robot_semboller() and seans}}})
     except Exception as e:
         print("canlı yazılamadı:", repr(e)[:200])
