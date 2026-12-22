@@ -12,10 +12,10 @@
 .wrap{max-width:1200px;margin:0 auto;padding:16px}
 h1{margin:0;font-size:24px;background:linear-gradient(90deg,#22c7ff,#19e68c,#7c5cff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .sub{color:var(--sub)}.up{color:var(--up)}.down{color:var(--down)}.warn{color:var(--warn)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0;overflow-x:auto}
 table{width:100%;border-collapse:collapse}td,th{padding:7px 8px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}th{color:var(--sub);font-weight:600;font-size:12px}
 td:first-child,th:first-child{text-align:left}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:12px}
 .ajan h3{margin:0 0 2px;font-size:16px}.big{font-size:24px;font-weight:800}
 .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;border:1px solid var(--line)}
 a{color:var(--accent)}.chart{height:260px}
@@ -57,6 +57,7 @@ const pct=(v,d=1)=>v==null?"–":`<span class="${v>=0?"up":"down"}">${v>=0?"+":"
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const RENK={bizim:"#19e68c",momentum:"#7c5cff",trend:"#22c7ff",minervini:"#ffd54a",canslim:"#ff7ad9",ema21:"#4dd0e1",ogrenen:"#ffffff",kazanan:"#ff9f43",rsi2:"#ffb547",gece:"#ff7ad9",spy:"#8594a8"};
 function egriCiz(el, A){
+  if (!window.LightweightCharts){ el.innerHTML='<div class="sub">Grafik kütüphanesi yüklenemedi; tablolar aşağıda.</div>'; el.style.height="auto"; return; }
   const ch = LightweightCharts.createChart(el,{layout:{background:{color:"transparent"},textColor:"#8594a8"},grid:{vertLines:{color:"#1c2738"},horzLines:{color:"#1c2738"}},
     rightPriceScale:{borderColor:"#1c2738"},timeScale:{borderColor:"#1c2738"},localization:{locale:"tr-TR",priceFormatter:p=>"$"+fmt(p,0)}});
   Object.entries(A).forEach(([k,a])=>{ const e=(a.egri||[]).filter(x=>x&&x[1]); if(e.length<1) return;

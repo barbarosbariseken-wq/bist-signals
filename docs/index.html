@@ -435,7 +435,7 @@ const TABS = [
   {id:"mom", label:"Momentum", scoreLabel:"6 ay getiri %",
    desc:"Son 6 ayda (son 1 ay hariç) en çok yükselen %10. Akademik çalışmalarda en çok sınanmış basit kurallardan biri: güçlü gidenler bir süre daha güçlü gitme eğiliminde. Kısa vadeli bir al-sat sinyali değil; aylık bakılır. Kanıt sekmesinde BIST'te işe yarayıp yaramadığına bak.",
    filter:s=>s.mom, score:s=>s.mom.score, why:s=>s.mom.why},
-  {id:"defter", special:true, label:"📒 Sanal işlemlerim", descLite:"Gerçek para koymadan önce alım-satımlarını burada dene. Satış fiyatını boş bırakırsan işlem açık kalır ve anlık kârını/zararını görürsün.",
+  {id:"sanalim", special:true, label:"📒 Sanal işlemlerim", descLite:"Gerçek para koymadan önce alım-satımlarını burada dene. Satış fiyatını boş bırakırsan işlem açık kalır ve anlık kârını/zararını görürsün.",
    desc:"Üstte robotun dört listeyi kendi kendine denediği sanal hesaplar ve hangisinin daha tutarlı olduğu; altta senin kendi denemelerin. Kendi işlemlerinde satış fiyatını boş bırakırsan işlem açık kalır ve anlık kâr/zararı görünür."},
   {id:"ajanlar", special:true, label:"🤖 Ajanlar", desc:"Her ajan bir alım stratejisi: kendi 100.000 TL sanal parasıyla canlıda işlem yapar (sinyal kapanışta, alış ertesi gün gerçek açılıştan, çıkış sitenin kurallarıyla). Strateji laboratuvarı her cumartesi hepsini rastgele girişe karşı sınar.", filter:()=>false},
   {id:"canli", special:true, label:"🔴 Canlı", desc:"Seans içinde elindeki hisselerin 5 dakikalık grafiği (mum ya da çizgi), oluştukça çizilir (gerçek zamanlı fiyatla; seans içinde sistem sürekli izler, bu sayfa dakikada bir kendini yeniler). Her kartta o anki fiyata göre TUT / DİKKAT / KÂR AL / ÇIK kararı, stop ve nedenleri var. Seans dışında son seansın grafiği görünür.", descLite:"Seans içinde hisselerinin canlı grafiği ve anlık kararı."},
@@ -540,7 +540,7 @@ function loadLWC(){
   if (window.LightweightCharts) return Promise.resolve();
   if (!LWC_P) LWC_P = new Promise((ok, no)=>{ const sc = document.createElement("script");
     sc.src = "https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js";
-    sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+    sc.onload = ok; sc.onerror = ()=>{ LWC_P = null; sc.remove(); no(new Error("grafik kütüphanesi yüklenemedi; internet bağlantını kontrol edip tekrar dene")); }; document.head.appendChild(sc); });
   return LWC_P;
 }
 function closeChart(){ $("chm").classList.remove("on"); if (CH){ CH.remove(); CH=null; } CHS.sym=null; document.body.style.overflow=""; }
@@ -561,7 +561,7 @@ async function openChart(sym, ev){
   { const cb = $("izle_cb"); if (cb) cb.onchange = ()=>izleDegis(sym, cb.checked); }
   { const m = (()=>{ try { return localStorage.getItem("bist_clmode")||"mum"; } catch(_){ return "mum"; } })();
     $("chr").insertAdjacentHTML("beforeend", `<span style="flex:1"></span><button data-m="mum" class="${m==="mum"?"on":""}">🕯 Mum</button><button data-m="cizgi" class="${m==="cizgi"?"on":""}">📈 Çizgi</button>`);
-    $("chr").querySelectorAll("button[data-m]").forEach(b=>b.onclick=()=>{ try { localStorage.setItem("bist_clmode", b.dataset.m); } catch(_){}
+    $("chr").querySelectorAll("button[data-m]").forEach(b=>b.onclick=()=>{ try { localStorage.setItem("bist_clmode", b.dataset.m); } catch(_){} CHS.fib=null; $("chr").querySelectorAll("button[data-f]").forEach(z=>z.classList.remove("on"));
       $("chr").querySelectorAll("button[data-m]").forEach(z=>z.classList.toggle("on", z===b)); drawChart(); }); }
   $("chr").querySelectorAll("button[data-r]").forEach(b=>b.onclick=()=>{ CHS.rng=b.dataset.r; CHS.fib=null; $("chr").querySelectorAll("button[data-r]").forEach(z=>z.classList.toggle("on", z===b)); $("chr").querySelectorAll("button[data-f]").forEach(z=>z.classList.remove("on")); drawChart(); });
   $("chr").insertAdjacentHTML("beforeend", `<button data-f="gunluk">📐 Fib günlük</button><button data-f="haftalik">📐 Fib haftalık</button>`);
@@ -790,6 +790,7 @@ function buyInfo(x){
 
 function render(){
   if (!tabVisible(currentTab())) { tab = "trader"; }
+  if (tab !== "canli") ["gecePanel","tutPanel","tajPanel","kuyrukPanel","seriPanel","devrePanel","dipPanel"].forEach(i=>{ const e = $(i); if (e) e.style.display = "none"; });   // Canlı'ya özel paneller
   animate("tablebox","karne","desc","tradebox");
   const t = currentTab();
   $("rules").style.display = isOwner() ? "" : "none";
@@ -798,7 +799,7 @@ function render(){
     else if (t.id==="haftalik") $("desc").innerHTML = haftalikDesc();
     else { const ilk = (tx||"").split(/(?<=[.:])\s/)[0]; const kalan = (tx||"").slice(ilk.length).trim();
       $("desc").innerHTML = kalan ? `<details><summary>${esc(ilk)} <span class="sub">ayrıntı</span></summary><div style="margin-top:6px">${esc(kalan)}</div></details>` : esc(tx||""); } }
-  if (t.special){ $("tradebox").style.display="none"; if (t.id==="defter") return showDefter(); if (t.id==="canli") return showCanli(); if (t.id==="ajanlar") return showAjanlar(); if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
+  if (t.special){ $("tradebox").style.display="none"; if (t.id==="sanalim") return showDefter(); if (t.id==="canli") return showCanli(); if (t.id==="ajanlar") return showAjanlar(); if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
   $("karne").style.display="none"; $("tools").style.display=""; $("tablebox").style.display="";
   if (t.id==="hf" && isOwner()){ $("tradebox").style.display="block"; showKarne("tradebox", true); }
   else if (t.id==="trade" && isOwner()){ $("tradebox").style.display="block"; $("tradebox").innerHTML = tradePanel(); bindTrade(); } else $("tradebox").style.display="none";
@@ -850,7 +851,9 @@ let TS_KEY = "bist_trade_v1";
 const TS_DEF = {cost:0.4, capital:0, riskPct:1, dayLimit:0, totalLimit:0, journal:[]};
 let TS = Object.assign({}, TS_DEF);
 function saveTS(){ try { localStorage.setItem(TS_KEY, JSON.stringify(TS)); } catch(e) {} syncDirty(); }
-const nz = x => { const v = parseFloat(String(x).replace(",", ".")); return isFinite(v) ? v : 0; };
+// sayı okuma: "6,17" · "6.17" · "1.250,50" · "100.000" hepsi doğru anlaşılır (virgül varsa nokta binlik ayracıdır)
+const nz = x => { let s = String(x??"").trim(); if (s.includes(",")) s = s.replace(/\./g,"").replace(",", "."); else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g,"");
+  const v = parseFloat(s); return isFinite(v) ? v : 0; };
 function lotsFor(s){
   if (!(TS.capital>0) || !(TS.riskPct>0) || !s.trade) return null;
   const stopPct = s.trade.rng/2;                                   // stop mesafesi: ortalama aralığın yarısı
@@ -920,7 +923,7 @@ function bindTrade(){
 
 // hisse hangi listelerde? (Tümü'nde ya da herhangi bir sekmede satıra tıklayınca gösterilir)
 function listsOf(s){
-  return TABS.filter(t=>t.filter && !["tum","defter","kanit","karne","ttest"].includes(t.id) && tabVisible(t))
+  return TABS.filter(t=>t.filter && !["tum","sanalim","kanit","karne","ttest"].includes(t.id) && tabVisible(t))
              .filter(t=>{ try { return !!t.filter(s); } catch(e){ return false; } });
 }
 function goTabSym(id, sym, ev){
@@ -944,7 +947,7 @@ let SB = {canli:"bekle", gecmis:"bekle", ekim:"bekle"};
 function loadSB(){
   for (const [k,f] of [["canli","sanal.json"],["gecmis","sanal_gecmis.json"],["ekim","sanal_2026-10-15.json"]]){
     if (SB[k] !== "bekle") continue; SB[k] = "yukleniyor";
-    fetch(f+"?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{SB[k]=j||false; if(tab==="defter") render(); renderRobot(); if (k==="gecmis" && SV) renderAlarm();}).catch(()=>{SB[k]=false; if(tab==="defter") render();});
+    fetch(f+"?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{SB[k]=j||false; if(tab==="sanalim") render(); renderRobot(); if (k==="gecmis" && SV) renderAlarm();}).catch(()=>{SB[k]=false; if(tab==="sanalim") render();});
   }
 }
 let sbView = "canli";
@@ -1271,7 +1274,7 @@ function tutarlilikPanel(){
     const isabet = satis(k) ? 100 - g.g1.yukari : g.g1.yukari, renk = isabet>=75?"#19e68c":isabet>=55?"#ffb547":"#ff4d6a";
     return `<tr><td>${ad[k]}</td><td style="text-align:right">${g.g1.n}</td><td style="text-align:right;color:${renk};font-weight:700">%${fmt(isabet,0)}</td><td style="text-align:right">${pct(g.g1.ort,2)}</td></tr>`; }).join("") : "";
   el.innerHTML = `<summary style="cursor:pointer;margin:4px 0 8px;font-size:13px"><b>📊 Sistem tutarlılığı</b> <span class="sub" style="font-size:11px">(her uyarının ertesi gün yönü tuttu mu · hedef %75 · her akşam güncellenir)</span></summary>
-    ${satirlar ? `<table style="width:100%;font-size:12.5px;margin-bottom:8px"><tr class="sub"><td>Özellik</td><td style="text-align:right">kayıt</td><td style="text-align:right">isabet</td><td style="text-align:right">1 gün sonra ort.</td></tr>${satirlar}</table>
+    ${satirlar ? `<div style="overflow-x:auto"><table style="width:100%;font-size:12.5px;margin-bottom:8px"><tr class="sub"><td>Özellik</td><td style="text-align:right">kayıt</td><td style="text-align:right">isabet</td><td style="text-align:right">1 gün sonra ort.</td></tr>${satirlar}</table></div>
       <div class="sub" style="font-size:11px;margin-bottom:8px">İsabet: "al/tut" uyarılarında ertesi gün yükselen, "sat/çık" uyarılarında düşen oranı. 🟢 ≥%75 · 🟡 %55–75 · 🔴 <%55 (iyileştirilecek ya da kapatılacak). 30 kayıttan azı şans olabilir.</div>`
       : `<div class="sub" style="font-size:12px;margin-bottom:8px">Henüz ölçüm yok: uyarılar bugünden kaydediliyor, ilk sonuçlar yarın akşam.</div>`}`;
 }
@@ -1415,7 +1418,7 @@ async function anlikCek(){
     window.ANLIK_F = v.f || {}; if (v.tt) window.TTM = v.tt;
     try { seriPanel(v.seri || []); } catch(_){}
     try { ttGuncelle(); } catch(_){}
-    if (tab !== "canli"){ Object.entries(v.f||{}).forEach(([sym,a])=>{ const pk = document.querySelector(`#pops .pop[data-et="durum:${sym}"] .pb > b`); if (pk && a[0]) pk.textContent = `${fmt(a[0])} TL`; }); return; }
+    if (tab !== "canli"){ Object.entries(v.f||{}).forEach(([sym,a])=>{ if (a[0]) document.querySelectorAll(`[data-pf="${sym}"]`).forEach(e=>{ e.textContent = fmt(a[0]); }); const pk = document.querySelector(`#pops .pop[data-et="durum:${sym}"] .pb > b`); if (pk && a[0]) pk.textContent = `${fmt(a[0])} TL`; }); return; }
     const tNow = Math.floor(v.t) + 3*3600;
     Object.entries(v.f).forEach(([sym, a])=>{
       const p = a[0], d1 = a[1]; if (!p) return;
@@ -1521,7 +1524,7 @@ function showCanli(){
           ${gorusKarne("tut", G.karar)}
           <div class="sub" style="font-size:11px;margin-top:4px">Anlık duruma bakan görüş; işaretler tek tek test edilmedi. Karar senin, stop her durumda geçerli.</div></div>`; })():""}
       ${x.satilan?`<div style="margin-top:8px;padding:6px 10px;border-radius:10px;border:1px dashed #7c5cff;font-size:12.5px">🔁 <b>Sattığın hisse</b>: ${fmt(x.satilan.fiyat)}'den sattın (${esc(x.satilan.tarih.split("-").reverse().join("."))}) · şimdi ${fmt(x.p)} <b class="${(x.satilan.fark||0)<0?"down":"up"}">${pct(x.satilan.fark,1)}</b>. Yeniden alım koşulu oluşursa (🛒 Bugün alırdım) Telegram'a da yazarım.
-        <a href="#" class="sub" style="margin-left:6px" onclick="const v=prompt('Satış fiyatını düzelt (ör. 6,15):','${String(x.satilan.fiyat).replace(".",",")}');if(v){const f=parseFloat(v.replace(',','.'));if(f>0)location.href='https://t.me/BistIstanbulSinyal_bot?start=satfix_${esc(x.sym)}_'+Math.round(f*100);}return false;">satış fiyatını düzelt</a></div>`:""}
+        <a href="#" class="sub" style="margin-left:6px" onclick="const v=prompt('Satış fiyatını düzelt (ör. 6,15):','${String(x.satilan.fiyat).replace(".",",")}');if(v){const f=nz(v);if(f>0)location.href='https://t.me/BistIstanbulSinyal_bot?start=satfix_${esc(x.sym)}_'+Math.round(f*100);}return false;">satış fiyatını düzelt</a></div>`:""}
       ${x.gun_sat?`<div style="margin-top:8px;padding:8px 10px;border-radius:10px;border:1px solid #ffd54a;background:#ffd54a14;font-size:12.5px">
           🎯 <b style="color:#ffd54a">Bugünkü satış bölgesi: ${fmt(x.gun_sat.fiyat)} TL</b> <span class="sub">(şu an ${fmt(x.p)}, %${fmt((x.gun_sat.fiyat/x.p-1)*100,1)} yukarıda${x.gun_sat.kar_tl!=null?` · orada satarsan ≈ ${x.gun_sat.kar_tl>=0?"+":"−"}${fmt(Math.abs(x.gun_sat.kar_tl),0)} TL`:""})</span>
           <div class="sub" style="font-size:11.5px;margin-top:2px">${esc(x.gun_sat.neden)}. Fiyat buraya gelince Telegram'a "şimdi sat" yazar. İstersen aracı kurumda bu fiyata <b>satış emri</b> girip arkana bakma.</div>
@@ -1632,7 +1635,7 @@ function showCanli(){
             <div class="sub" style="font-size:11px;margin-top:4px">Telegram açılır, Başlat'a bas: kaydedilir, grafikte işaretlenir${elde?"; lot elindekinden azsa kısmi satış":""}.</div>`;
           el.appendChild(k);
           k.querySelector("[data-k]").onclick = e=>{ e.preventDefault(); k.remove(); };
-          const git = tip=>{ const f = parseFloat(k.querySelector("[data-f]").value.replace(/\./g,"").replace(",", ".")), l = parseInt(k.querySelector("[data-l]").value.replace(/\D/g,""));
+          const git = tip=>{ const f = nz(k.querySelector("[data-f]").value), l = parseInt(k.querySelector("[data-l]").value.replace(/\D/g,""));
             if (!(f>0) || !(l>0)) return alert("Fiyat ve lot gir");
             location.href = `https://t.me/BistIstanbulSinyal_bot?start=isl_${tip}_${encodeURIComponent(x.sym)}_${Math.round(f*100)}_${l}_${hh}${mm}`; };
           const bs = k.querySelector("[data-s]"); if (bs) bs.onclick = ()=>git("s");
@@ -1778,7 +1781,8 @@ function showCanli(){
       el.addEventListener("dblclick", ()=>{ ch.__kullanici = false; tumGun(); });
     } catch(e){ console.error("canlı grafik", x.sym, e); } });
     requestAnimationFrame(()=>requestAnimationFrame(degistir));     // yeni grafikler çizildikten sonra göster
-  });
+  }).catch(e=>{ if (TOK !== window.CL_TOK){ kap.remove(); return; }
+    HS.forEach((x,i)=>{ const el = Q("cl_"+i); if (el) el.innerHTML = `<div class="sub">Grafik açılamadı: ${esc(e.message)}</div>`; }); degistir(); });
 }
 function showKanit(){
   $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
@@ -1818,7 +1822,7 @@ function showKarne(cid, inline){
 
 function renderTabs(){
   // sade menü: kanıtı olan listeler önde; testte şu an çalışmayan/belirsiz olanlar "Arşiv"de (kapalı)
-  const G = {"defter": "Benim", "canli": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler", "ajanlar": "Öneriler", "azlot": "Öneriler", "liste": "Benim", "deger": "Öneriler", "defter": "Öneriler",
+  const G = {"sanalim": "Benim", "canli": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler", "ajanlar": "Öneriler", "azlot": "Öneriler", "liste": "Benim", "deger": "Öneriler", "defter": "Öneriler",
              "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer", "kanit": "Diğer",
              "tir": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta",
              "al": "Arşiv", "yatay": "Arşiv", "trade": "Arşiv", "hf": "Arşiv"};
@@ -1827,7 +1831,7 @@ function renderTabs(){
 
   const order = ["Benim","Öneriler","Son 1,5 hafta","Kaçın","Diğer","Arşiv"];
   const btn = t => {
-    const n = t.id==="defter" ? (TS.journal.length?`<small>${TS.journal.length}</small>`:"") : t.special ? "" : `<small>${DATA.stocks.filter(t.filter).length}</small>`;
+    const n = t.id==="sanalim" ? (TS.journal.length?`<small>${TS.journal.length}</small>`:"") : t.special ? "" : `<small>${DATA.stocks.filter(t.filter).length}</small>`;
     const o = t.id==="haftalik" ? (HW ? {durum: HW.durum==="güvenilir" ? "güvenilir" : HW.durum==="belirsiz" ? "şu an çalışmıyor" : ""} : null) : isOwner() && OG && (OG.siralama||[]).find(r=>r.key===t.id);
     const b = !o ? "" : (o.durum==="güvenilir" || o.durum==="kaçın (çalışıyor)") ? ' <span title="şu an tutarlı">✅</span>' : o.durum==="şu an çalışmıyor" ? ' <span title="şu an çalışmıyor">⚠️</span>' : "";
     return `<button class="tab" role="tab" aria-selected="${t.id===tab}" data-t="${t.id}">${esc(t.label)}${b}${n}</button>`;
@@ -2022,17 +2026,17 @@ function renderSanal(){
   }
   if (TS.hist.length) h += `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)"><div class="row2"><b>Toplam gidişat</b><b class="${tot>=0?"up":"down"}">${fmt(tot,0)} TL</b></div>${TS.hist.length>1?miniChart(TS.hist.map(x=>x.v),[{v:0,c:"#8594a8"}]):`<div class="sub">Grafik ikinci günden itibaren çizilir.</div>`}</div>`;
   if (changed) saveTS();
-  h += `<div style="margin-top:8px"><a href="#defter" onclick="goTab('defter');return false" class="sub">Tüm sanal işlemler ve robot karşılaştırması →</a></div>`;
+  h += `<div style="margin-top:8px"><a href="#sanalim" onclick="goTab('sanalim');return false" class="sub">Tüm sanal işlemler ve robot karşılaştırması →</a></div>`;
   el.innerHTML = h;
   $("sv_add").onclick = ()=>{ sanalAdd=!sanalAdd; renderSanal(); };
   if ($("sv_go")) $("sv_go").onclick = ()=>{
     const sym=$("sv_sym").value.trim().toUpperCase(), qty=nz($("sv_qty").value); const p=livePrice(sym);
     if (!sym || !(qty>0)) { alert("Hisse ve adet gerekli."); return; }
     if (!p) { alert(sym+" listede bulunamadı."); return; }
-    TS.journal.push({d:todayTR(), sym, buy:p, qty, sell:null}); saveTS(); sanalAdd=false; renderSanal(); if (tab==="defter") render(); renderTabs(); };
+    TS.journal.push({d:todayTR(), sym, buy:p, qty, sell:null}); saveTS(); sanalAdd=false; renderSanal(); if (tab==="sanalim") render(); renderTabs(); };
   document.querySelectorAll("#sanal .sv_close").forEach(b=>b.onclick=()=>{ const j=TS.journal[+b.dataset.i]; const p=livePrice(j.sym);
     const a=prompt(`${j.sym} kaç TL'den kapansın?`, p?String(p).replace(".",","):""); if (a===null) return; const v=nz(a); if(!(v>0)) return;
-    j.sell=v; j.dc=todayTR(); saveTS(); renderSanal(); if (tab==="defter") render(); });
+    j.sell=v; j.dc=todayTR(); saveTS(); renderSanal(); if (tab==="sanalim") render(); });
 }
 
 
@@ -2067,7 +2071,7 @@ function renderRobot(){
   const el = $("robot"); if (!el) return;
   loadSB();
   const D = SB.canli;
-  let h = `<div class="row2"><h3>🤖 Robot deniyor</h3><a href="#defter" onclick="goTab('defter');return false" class="sub">ayrıntı →</a></div>`;
+  let h = `<div class="row2"><h3>🤖 Robot deniyor</h3><a href="#sanalim" onclick="goTab('sanalim');return false" class="sub">ayrıntı →</a></div>`;
   if (!D || D==="bekle" || D==="yukleniyor"){ el.innerHTML = h + `<div class="sub">${D===false?"Robot ilk akşam taramasında başlayacak.":"Yükleniyor…"}</div>`; return; }
   const O = D.ozet;
   const rows = Object.keys(O).map(k=>Object.assign({k}, O[k], {top:(O[k].toplam_tl||0)+(O[k].acik_tl||0)})).sort((a,b)=>b.top-a.top);
@@ -2196,7 +2200,7 @@ let editHedef = false;
 function bindHedef(){
   if ($("hd_edit")) $("hd_edit").onclick = ()=>{ editHedef=!editHedef; renderHedef(); };
   if ($("hd_save")) $("hd_save").onclick = ()=>{
-    const H = hedefState(), n = id => parseFloat(String($(id).value).replace(/\./g,"").replace(",", "."));
+    const H = hedefState(), n = id => nz($(id).value);
     const a = n("hd_h"), b = n("hd_d"), c = n("hd_n");
     if (a>0) H.hedef = a; if (b>0) H.dip = b; H.nakit = c>=0 ? c : 0;
     editHedef = false; saveTS(); renderHedef(); };
@@ -2228,7 +2232,7 @@ function sellPart(half){
   const s = DATA.stocks.find(x=>x.s===HOLD.sym), cur = livePrice(HOLD.sym) || (s&&s.p);
   const ans = prompt(half ? `${HOLD.sym} yarısını kaçtan sattın? (TL)` : `${HOLD.sym} kaçtan sattın? (TL)`, String(cur).replace(".", ","));
   if (ans === null) return;
-  const px = parseFloat(String(ans).replace(",", ".")); if (!(px > 0)) return alert("Fiyat anlaşılamadı.");
+  const px = nz(ans); if (!(px > 0)) return alert("Fiyat anlaşılamadı.");
   const lotS = HOLD.lot ? (half ? Math.floor(HOLD.lot/2) : HOLD.lot) : null;
   HOLD.history = HOLD.history || [];
   HOLD.history.push({date: todayTR(), from: HOLD.sym, fromCost: HOLD.cost, exit: px, half, lot: lotS});
@@ -2250,7 +2254,7 @@ function buyWithBox(){
 // 💼 Portföyüm: tüm hisseler tek kartta, her birinde "Sattım" → tarama animasyonu → yeni hisse ve alım yeri → tek dokunuşla Telegram
 function renderPortfoy(){
   const el = $("hold"), A = SV && SV.alarm && SV.alarm.veri, hs = (A && A.hisseler) || [];
-  if (!el || !DATA || !hs.length) return false;
+  if (!el || !DATA || !A || (!hs.length && !(A.islemler||[]).length)) return false;      // hepsi satılınca da hedef ve İşlemlerim görünür kalsın
   try { localStorage.removeItem("bist_eski_hold"); } catch(_){}
   const cv = (SV.canli && SV.canli.veri) || {}, CL = Object.fromEntries((cv.hisseler||[]).filter(x=>x.tutulan).map(x=>[x.sym,x]));
   const lv = {cik:["🚨 ÇIK","#ff4d6a"], kar:["💰 KÂR AL","#ffb547"], dikkat:["⚠️ DİKKAT","#ffb547"], tut:["✅ TUT","#19e68c"]};
@@ -2269,7 +2273,7 @@ function renderPortfoy(){
         <button class="pfSat" data-s="${esc(x.sym)}" data-l="${x.lot||""}" data-p="${p}" style="flex:1;background:linear-gradient(90deg,#ff4d6a,#ff7a59);font-weight:800">🔴 Sattım</button>
         <button class="ghost pfHedef" data-s="${esc(x.sym)}">🎯</button>
         <button class="ghost" onclick="openChart('${esc(x.sym)}')">📈</button></div></div>`; }).join("");
-  el.innerHTML = `<div class="row2"><h3>💼 Portföyüm</h3><span class="sub" style="font-size:12px">${fmt(top,0)} TL · <b class="${kz>=0?"up":"down"}">${kz>=0?"+":"−"}${fmt(Math.abs(kz),0)} TL</b></span></div>
+  el.innerHTML = `<div class="row2"><h3>💼 Portföyüm</h3><span class="sub" style="font-size:12px">${hs.length?`${fmt(top,0)} TL · <b class="${kz>=0?"up":"down"}">${kz>=0?"+":"−"}${fmt(Math.abs(kz),0)} TL</b>`:"elinde hisse yok"}</span></div>
     ${(()=>{ const gk = typeof cv.gun_kz === "number" ? cv.gun_kz : null, gh = cv.gun_hedef || 2500;
       if (gk == null || gk > -gh) return "";
       return `<div style="margin:8px 0 12px;padding:14px;border-radius:16px;text-align:center;background:radial-gradient(circle at 50% 0%,#ff4d6a44,#2a0b12);border:2px solid #ff4d6a">
@@ -2301,7 +2305,7 @@ function renderPortfoy(){
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><button class="ghost" id="pfYeni" style="font-size:12px">➕ Yeni hisse aldım</button>
 </div>${islemlerim(A)}`;
   el.querySelectorAll(".pfSat").forEach(b=>b.onclick=()=>gecisAc(b.dataset.s, +b.dataset.l || 0, +b.dataset.p));
-  el.querySelectorAll(".pfHedef").forEach(b=>b.onclick=()=>{ const v = prompt(`${b.dataset.s} için stop (sadece yukarı) — boş bırak: değiştirme`, ""); if (v){ const f = parseFloat(v.replace(",", ".")); if (f>0) location.href = `https://t.me/BistIstanbulSinyal_bot?start=stop_${b.dataset.s}_${Math.round(f*100)}`; } });
+  el.querySelectorAll(".pfHedef").forEach(b=>b.onclick=()=>{ const v = prompt(`${b.dataset.s} için stop (sadece yukarı) — boş bırak: değiştirme`, ""); if (v){ const f = nz(v); if (f>0) location.href = `https://t.me/BistIstanbulSinyal_bot?start=stop_${b.dataset.s}_${Math.round(f*100)}`; } });
   const yb = $("pfYeni"); if (yb) yb.onclick = ()=>gecisAc(null, 0, 0);
   el.querySelectorAll(".hkSure").forEach(b=>b.onclick=()=>{ try{ localStorage.setItem("bist_hk_ay", b.dataset.a); }catch(_){} renderPortfoy(); });
   $("alarm").style.display = "none";
@@ -2405,7 +2409,7 @@ function islemlerim(A){
         <div class="sub">sistem: alırken ${dur(t.alis_durum)} · satarken ${dur(t.satis_durum)}${so!=null?` · sattıktan sonra <span class="${so>=0?"up":"down"}">${pct(so,1)}</span>`:""}</div></div>`; }).join("")}</div></div>`;
 }
 // 🔁 geçiş penceresi: tarama animasyonu → (sattığın hisse) → adaylar + alım yeri → fiyat/lot → Telegram
-function gecisAc(sym, lot, p){
+function gecisAc(sym, lot, p, yeni){
   document.getElementById("gcModal")?.remove();
   const m = document.createElement("div"); m.id = "gcModal";
   m.style.cssText = "position:fixed;inset:0;z-index:200;background:rgba(3,8,15,.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:14px";
@@ -2430,9 +2434,9 @@ function gecisAc(sym, lot, p){
   m.onclick = e=>{ if (e.target === m) m.remove(); };
   const yazi = ["canlı veriler okunuyor…","piyasadan güçlü gidenler…","alım yerleri hesaplanıyor…"]; let yi = 0;
   const yt = setInterval(()=>{ const y = document.getElementById("gcYazi"); if (y) y.textContent = yazi[(yi++)%3]; }, 400);
-  setTimeout(()=>{ clearInterval(yt); gecisAdim(sym, lot, p); }, 1300);
+  setTimeout(()=>{ clearInterval(yt); gecisAdim(sym, lot, p, yeni); }, 1300);
 }
-function gecisAdim(sym, lot, p){
+function gecisAdim(sym, lot, p, yeni){
   const ic = document.getElementById("gcIc"); if (!ic) return;
   const cv = (SV && SV.canli && SV.canli.veri) || {}, elde = new Set(((SV&&SV.alarm&&SV.alarm.veri&&SV.alarm.veri.hisseler)||[]).map(x=>x.sym));
   let ad = (cv.hisseler||[]).filter(x=>!x.tutulan && !elde.has(x.sym) && x.alim && x.alim.karar !== "alma");
@@ -2457,7 +2461,7 @@ function gecisAdim(sym, lot, p){
       <button id="gcOk" style="flex:2;background:linear-gradient(90deg,#19e68c,#22c7ff);color:#04121c;font-weight:800" disabled>✅ Kaydet (Telegram'da Başlat'a bas)</button></div>
     <div style="margin-top:6px"><a href="#" id="gcElle" class="sub" style="font-size:12px">başka bir hisse yazacağım</a></div>
     <div class="sub" style="font-size:11px;margin-top:6px">Alım yerleri sınanmadı (takipte). Yatırım tavsiyesi değil.</div>`;
-  const num = v => parseFloat(String(v||"").replace(/\./g,"").replace(",", "."));
+  const num = nz;
   const sp = ()=> sym ? num(document.getElementById("gcSp").value) : 0, sl = ()=> sym ? parseInt(String(document.getElementById("gcSl").value).replace(/\D/g,"")) : 0;
   if (sym){ const g = ()=>{ document.getElementById("gcGelir").textContent = `≈ ${fmt((sp()||0)*(sl()||0),0)} TL`; }; ["gcSp","gcSl"].forEach(i=>document.getElementById(i).oninput = g); }
   let SEC = null;
@@ -2471,7 +2475,8 @@ function gecisAdim(sym, lot, p){
     document.querySelectorAll("#gcFp .fp").forEach(e=>e.onclick=()=>{ yp.value = fmt(+e.dataset.v); lotHes(); });
     document.getElementById("gcOk").disabled = false; kutu.scrollIntoView({behavior:"smooth", block:"nearest"}); };
   document.querySelectorAll("#gcIc .ad").forEach(e=>e.onclick=()=>{ document.querySelectorAll("#gcIc .ad").forEach(z=>z.classList.remove("sec")); e.classList.add("sec"); sec(e.dataset.s, +e.dataset.i, +e.dataset.h, +e.dataset.d || null); });
-  document.getElementById("gcElle").onclick = ev=>{ ev.preventDefault(); const s_ = (prompt("Hisse kodu (ör. OZSYR):")||"").trim().toUpperCase(); if (!s_) return; const q = livePrice(s_) || ((DATA.stocks.find(z=>z.s===s_)||{}).p) || 0; sec(s_, q, q, null); };
+  document.getElementById("gcElle").onclick = ev=>{ ev.preventDefault(); const s_ = (prompt("Hisse kodu (ör. OZSYR):")||"").trim().toUpperCase(); if (!s_) return; const q = livePrice(s_) || ((DATA.stocks.find(z=>z.s===s_)||{}).p) || 0; sec(s_, null, q, null); };
+  if (yeni){ const x = (cv.hisseler||[]).find(z=>z.sym===yeni) || {}, Y = x.alim_yeri || {}, q = x.p || livePrice(yeni) || 0; sec(yeni, Y.ideal||null, Y.agresif||q, Y.derin||null); }
   const saat = ()=>{ const d = new Date(new Date().toLocaleString("en-US",{timeZone:"Europe/Istanbul"})); return String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0"); };
   const git = link => { location.href = `https://t.me/BistIstanbulSinyal_bot?start=${link}`; setTimeout(()=>document.getElementById("gcModal")?.remove(), 800); };
   const nb = document.getElementById("gcNakit"); if (nb) nb.onclick = ()=>{ if (!(sp()>0) || !(sl()>0)) return alert("Satış fiyatı ve lot gir"); git(`ds_${sym}_${Math.round(sp()*100)}_${sl()}_${saat()}`); };
@@ -2505,8 +2510,8 @@ function renderHold(){
   }
   if (editHold){
     h += `<label>Hisse<input id="h_sym" value="${esc(HOLD.sym||"")}"></label>
-      <label>Maliyetin (TL, isteğe bağlı)<input id="h_cost" value="${HOLD.cost??""}"></label>
-      <label>Başlangıç stopu (TL) — boş bırak, otomatik: maliyetin 2× günlük hareket altı (%3–10); sonra fiyat yükseldikçe kendiliğinden yukarı taşınır<input id="h_stop" value="${HOLD.stop??""}"></label>
+      <label>Maliyetin (TL, isteğe bağlı)<input id="h_cost" value="${String(HOLD.cost??"").replace(".",",")}"></label>
+      <label>Başlangıç stopu (TL) — boş bırak, otomatik: maliyetin 2× günlük hareket altı (%3–10); sonra fiyat yükseldikçe kendiliğinden yukarı taşınır<input id="h_stop" value="${String(HOLD.stop??"").replace(".",",")}"></label>
       <label>Alış tarihi<input id="h_date" type="date" value="${HOLD.date||""}"></label>
       <label>Lot (adet)<input id="h_lot" inputmode="numeric" value="${HOLD.lot??""}"></label>
       <button id="h_save">Kaydet</button>`;
@@ -2554,7 +2559,7 @@ function renderHold(){
   renderAlt(v);
   if (HOLD.history && HOLD.history.length){
     h += `<details style="margin-top:8px"><summary><b>Geçiş geçmişi (${HOLD.history.length})</b></summary><ul>`
-      + HOLD.history.slice().reverse().map(x=>`<li>${esc(x.date)}: ${esc(x.from)} → ${esc(x.to)} (${fmt(x.price)} TL)${x.fromCost&&x.exit?` · ${esc(x.from)} sonucu ${pct((x.exit/x.fromCost-1)*100)}`:""}</li>`).join("") + `</ul></details>`;
+      + HOLD.history.slice().reverse().map(x=>`<li>${esc(x.date)}: ${esc(x.from||"nakit")} ${x.to ? `→ ${esc(x.to)} (${fmt(x.price)} TL)` : `${x.half?"yarısı satıldı":"satıldı"} (${fmt(x.exit)} TL)`}${x.fromCost&&x.exit?` · ${esc(x.from)} sonucu ${pct((x.exit/x.fromCost-1)*100)}`:""}</li>`).join("") + `</ul></details>`;
   }
   el.innerHTML = h; bindHold(); renderSanal(); renderRobot();
 }
@@ -2716,7 +2721,8 @@ function renderAlt(v){
   window.ALT_V = v;
   const el = $("altbox"); if (!el || !DATA) return;
   const must = v && (v.level==="degistir" || v.level==="kar");
-  let cands = (DATA.adaylar||[]).filter(a=>a.s!==HOLD.sym).slice(0,8);
+  const elde = new Set([HOLD.sym, ...((SV && SV.alarm && SV.alarm.veri && SV.alarm.veri.hisseler)||[]).map(x=>x.sym)]);   // elindekilerin hiçbiri alternatif olarak çıkmasın
+  let cands = (DATA.adaylar||[]).filter(a=>!elde.has(a.s)).slice(0,8);
   if (OT && OT.ogrenme && OT.ogrenme.aktif) cands = cands.map(a=>({...a, _adj: otDuzelt(a)})).sort((x,y)=>(y.alinabilirlik/10+y._adj)-(x.alinabilirlik/10+x._adj));
   cands = cands.slice(0,5);
   el.className = must ? "must" : "";
@@ -2725,7 +2731,7 @@ function renderAlt(v){
   let SIRA = 0;   // en iyiden en kötüye tek sıra: önce testi geçen ajanların seçimi (güce göre), sonra ⭐ puana göre
   { const lab = {}; ((window.SLAB && window.SLAB.stratejiler) || []).forEach(r=>lab[r.key]=r);
     const sec = []; Object.entries((AJ && AJ.ajanlar) || {}).forEach(([k,a])=>{ if (!(lab[k]||{}).canli) return;
-      [...(a.pozlar||[]).map(p=>p.sym), ...(a.bekleyen||[]).map(b=>b.sym)].forEach(sy=>{ if (sy!==HOLD.sym && !sec.some(z=>z.s===sy)) sec.push({s:sy, ad:lab[k].ad, fark:lab[k].fark}); }); });
+      [...(a.pozlar||[]).map(p=>p.sym), ...(a.bekleyen||[]).map(b=>b.sym)].forEach(sy=>{ if (!elde.has(sy) && !sec.some(z=>z.s===sy)) sec.push({s:sy, ad:lab[k].ad, fark:lab[k].fark}); }); });
     const rozet = (renk, yazi, acik) => `<div style="margin:2px 0 6px;padding:6px 8px;border-radius:8px;border:1px solid ${renk};background:${renk}14;font-size:12px"><b style="color:${renk}">${yazi}</b><div class="sub" style="font-size:11.5px;margin-top:2px">${acik}</div></div>`;
     const lotSat = (p, stop) => { const r = riskLot(p, stop); if (r && r.lot < 1) return `<div class="m">⚠️ 1 lot bile (${fmt(p,0)} TL) risk sınırını aşıyor: bu hisse senin bütçene uygun değil</div>`; return r ? `<div class="m">📐 en fazla <b style="color:var(--ink)">${fmt(r.lot,0)} lot</b> (≈${fmt(r.lot*p,0)} TL; stopta kayıp ≤ ${fmt(r.kayip,0)} TL = %${fmt(r.rp,1)})</div>` : ""; };
     if (sec.length){
@@ -2752,7 +2758,27 @@ function renderAlt(v){
         const sat = (ad, g) => { const hw = (g||{}).hafta||{}, tt = (g||{}).toplam||{}; return `${ad}: ${hw.n?`son hafta <b>${hw.iyi}/${hw.n}</b> iyi (ort. ${pct(hw.ort,1)}${hw.piyasa!=null?`, piyasa ${pct(hw.piyasa,1)}`:""})`:"ilk sonuçlar 5 işlem günü sonra"}${tt.n?` · toplam ${tt.iyi}/${tt.n} (ort. ${pct(tt.ort,1)})`:""}`; };
         return `• ${sat("1️⃣ Önce bunlara bak", G.ajan)}<br>• ${sat("2️⃣ Yedek liste", G.puan)}`; })()}<br>
       🧠 ${o.aktif?`Öğrenilen sıralama açık: iyi gidenlerin ortak yanı ${(o.ortak||[]).slice(0,3).map(x=>esc(x.oz)+" "+x.yon).join(", ")}`:`Öğrenme: ${o.n||0}/${o.gerekli||60} öneri birikince iyi gidenlerin ortak özellikleri çıkarılıp sınanacak${o.n>=(o.gerekli||60)?" (sınamada sırayı iyileştirmedi, kapalı)":""}`}</div>`; }
-  el.innerHTML = h;
+  el.innerHTML = h; bindGec();
+}
+// "Buna geçtim" düğmeleri: portföy sunucudaysa geçiş penceresi seçili hisseyle açılır (birden fazla hissede sadece alış yazılır; eski /gec hepsini satılmış sayardı)
+function bindGec(){
+  document.querySelectorAll("#hold .h_go, #altbox .h_go").forEach(b=>b.onclick=()=>{
+    const to=b.dataset.to, p=parseFloat(b.dataset.p), hs=(SV && SV.alarm && SV.alarm.veri && SV.alarm.veri.hisseler) || [];
+    if (hs.length){ const x = hs.length===1 ? hs[0] : null; return gecisAc(x&&x.sym, x&&x.lot||0, x&&(livePrice(x.sym)||x.son_fiyat||x.cost)||0, to); }
+    const ans = prompt(`${to} hissesine kaç TL'den geçtin?`, String(p).replace(".",","));
+    if (ans===null) return;
+    const price = nz(ans) || p;
+    const by = Object.fromEntries(DATA.stocks.map(x=>[x.s,x]));
+    const old = by[HOLD.sym];
+    HOLD.history = HOLD.history || [];
+    HOLD.history.push({date:new Date().toLocaleDateString("tr-TR"), from:HOLD.sym, fromCost:HOLD.cost, exit: old?old.p:null, to, price});
+    HOLD.sym = to; HOLD.cost = price; HOLD.stop = null; HOLD.date = todayTR(); HOLD.plan = null;
+    showAlt=false; saveHold(); renderHold();
+    if (isOwner()){   // Telegram'daki alarmı da yeni hisseye çevir (bota "Başlat"a basman yeterli)
+      const kurus = Math.round(price*100);
+      setTimeout(()=>{ location.href = `https://t.me/BistIstanbulSinyal_bot?start=gec_${encodeURIComponent(to)}_${kurus}`; }, 150);
+    }
+  });
 }
 function bindHold(){
   { const hb=$("h_hedef"); if (hb) hb.onclick=()=>{
@@ -2764,14 +2790,14 @@ function bindHold(){
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span>Stop</span><input id="hd_s" type="text" inputmode="decimal" style="width:80px" placeholder="ör. 18,70"><button id="hd_sk">Stopu kaydet</button></div>
         <div class="sub" style="margin-top:6px">Kaydet'e basınca Telegram açılır, <b>Başlat</b>'a bas; sunucu ~10 sn içinde alır.</div>`;
       hb.closest(".row2").insertAdjacentElement("afterend", d);
-      const git=(k,v)=>{ const x=parseFloat(String(v).replace(",",".")); if(!(x>0)) return alert("Geçerli bir fiyat yaz");
+      const git=(k,v)=>{ const x=nz(v); if(!(x>0)) return alert("Geçerli bir fiyat yaz");
         location.href=`https://t.me/BistIstanbulSinyal_bot?start=${k}_${encodeURIComponent(HOLD.sym||"")}_${Math.round(x*100)}`; };
       d.querySelector("#hd_hk").onclick=()=>git("hedef",d.querySelector("#hd_h").value);
       d.querySelector("#hd_sk").onclick=()=>git("stop",d.querySelector("#hd_s").value);
   }; }
   { const g = $("h_gecis"); if (g) g.onclick = ()=>{ window.GECIS_AC = !window.GECIS_AC; renderHold(); }; }
   { const ok = $("gc_ok"); if (ok) ok.onclick = ()=>{
-      const nm = v => { const x = parseFloat(String(v||"").replace(/\./g,"").replace(",", ".")); return isFinite(x) ? x : null; };
+      const nm = v => nz(v) || null;
       const sp = nm(($("gc_sp")||{}).value), ys = String(($("gc_ys")||{}).value||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,""),
             yp = nm(($("gc_yp")||{}).value), lot = parseInt(String(($("gc_lot")||{}).value||"").replace(/\D/g,""),10);
       let link;
@@ -2789,7 +2815,7 @@ function bindHold(){
     }; }
   if ($("h_edit")) $("h_edit").onclick = ()=>{ editHold=!editHold; renderHold(); };
   if ($("h_alt")) $("h_alt").onclick = ()=>{ showAlt=!showAlt; renderHold(); };
-  const capSave = ()=>{ const c = nz(String($("h_cap").value).replace(/\./g,"")), r = nz($("h_rp").value); TS.capital = c>0?c:0; TS.riskPct = r>0&&r<=5?r:1; saveTS(); renderHold(); };
+  const capSave = ()=>{ const c = nz($("h_cap").value), r = nz($("h_rp").value); TS.capital = c>0?c:0; TS.riskPct = r>0&&r<=5?r:1; saveTS(); renderHold(); };
   if ($("h_cap")) { $("h_cap").onchange = capSave; $("h_rp").onchange = capSave; }
   if ($("h_half")) $("h_half").onclick = ()=>sellPart(true);
   if ($("h_full")) $("h_full").onclick = ()=>sellPart(false);
@@ -2802,25 +2828,8 @@ function bindHold(){
     HOLD.sym = $("h_sym").value.trim().toUpperCase();
     const c = nz($("h_cost").value), st = nz($("h_stop").value);
     HOLD.cost = c>0?c:null; HOLD.stop = st>0?st:null; HOLD.date = $("h_date").value || null; { const l = parseInt(String($("h_lot").value).replace(/\D/g,"")); HOLD.lot = l>0?l:null; } HOLD.plan = null; editHold=false; saveHold(); renderHold(); };
-  document.querySelectorAll("#hold .h_go, #altbox .h_go").forEach(b=>b.onclick=()=>{
-    const to=b.dataset.to, p=parseFloat(b.dataset.p);
-    const ans = prompt(`${to} hissesine kaç TL'den geçtin?`, String(p).replace(".",","));
-    if (ans===null) return;
-    const price = nz(ans) || p;
-    const by = Object.fromEntries(DATA.stocks.map(x=>[x.s,x]));
-    const old = by[HOLD.sym];
-    HOLD.history = HOLD.history || [];
-    HOLD.history.push({date:new Date().toLocaleDateString("tr-TR"), from:HOLD.sym, fromCost:HOLD.cost, exit: old?old.p:null, to, price});
-    HOLD.sym = to; HOLD.cost = price; HOLD.stop = null; HOLD.date = todayTR(); HOLD.plan = null;
-    showAlt=false; saveHold(); renderHold();
-    if (isOwner()){   // Telegram'daki alarmı da yeni hisseye çevir (bota "Başlat"a basman yeterli)
-      const kurus = Math.round(price*100);
-      setTimeout(()=>{ location.href = `https://t.me/BistIstanbulSinyal_bot?start=gec_${encodeURIComponent(to)}_${kurus}`; }, 150);
-    }
-  });
+  bindGec();
 }
-
-
 let lastRefresh = 0;
 function refreshAll(){
   if (Date.now() - lastRefresh < 60*1000) return;
@@ -2893,7 +2902,7 @@ async function pullCloud(force){
     if (r && r.hata) { cloudLost(); return false; }
     if (r.guncel > localT() || (force && r.guncel >= localT())) {
       applyRemote(r.veri, r.guncel);
-      if (DATA){ renderHold(); if (typeof renderSanal==="function") try{ renderSanal(); }catch(_){} if (tab==="defter") render(); }
+      if (DATA){ renderHold(); if (typeof renderSanal==="function") try{ renderSanal(); }catch(_){} if (tab==="sanalim") render(); }
     }
     cloudBadge("☁ eşitlendi"); return true;
   } catch(e) { cloudBadge("☁ çevrimdışı"); return false; }
@@ -2919,11 +2928,14 @@ async function pullServer(){
     const asig = r.ajan_canli && r.ajan_canli.guncel;
     if (asig !== PS_ASIG){ PS_ASIG = asig; if (tab==="ajanlar") try{ showAjanlar(); }catch(_){} }
     if (sig !== PS_SIG){ PS_SIG = sig; renderAlarm(); try{ renderAjan(); }catch(_){} if (DATA) renderHold(); }
-    else if (DATA) renderHedef(); } } catch(e) {}
+    else if (DATA) renderHedef();
+    // 💼 portföy kartı, 100 bin hedefi ve "hedef tamam" kutusu da fiyat / kazanç değişince her sekmede güncellensin
+    const cv = (r.canli && r.canli.veri) || {}, psig = JSON.stringify([cv.gun_kz, cv.gun_hedef, cv.hafta && cv.hafta.hesap, (cv.hisseler||[]).filter(x=>x.tutulan).map(x=>[x.sym, x.p])]);
+    if (psig !== window.PF_SIG){ window.PF_SIG = psig; if (DATA) renderPortfoy(); } } } catch(e) {}
 }
 function renderAlarm(){
   const el = $("alarm"); if (!el) return;
-  if (document.querySelector("#hold .pfKart")){ el.style.display = "none"; return; }
+  if (document.querySelector("#hold #pfYeni")){ el.style.display = "none"; return; }
   const a = SV && SV.alarm && SV.alarm.veri;
   if (!a){ el.style.display="none"; return; }
   el.style.display="";
@@ -2984,7 +2996,7 @@ async function firstSync(res){
 let USER = null;
 const OWNERS = ["barbarosbaris.eken"];
 const isOwner = () => OWNERS.includes(USER);
-const HIDE_ALL = new Set(["karne","ttest","dip","mom","defter"]);   // sadeleştirme: menüden kaldırıldı
+const HIDE_ALL = new Set(["karne","ttest","dip","mom","sanalim"]);   // sadeleştirme: menüden kaldırıldı
 const LITE_HIDE = new Set(["kanit","canli"]);   // arkadaş görünümünde gizli
 const tabVisible = t => !HIDE_ALL.has(t.id) && (isOwner() || !LITE_HIDE.has(t.id));
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
@@ -3306,6 +3318,7 @@ function popBaslat(){
   setTimeout(tur, 3000);
   POP_T = setInterval(tur, 5000);
 }
+if (typeof USER !== "undefined" && isOwner()) popBaslat();   // kayıtlı oturumla açılışta loadUserState bu koddan önce çalışıyor: döngü hiç başlamıyordu
 function popAyar(){
   const P = popGet();
   const izin = window.Notification ? Notification.permission : "yok";
