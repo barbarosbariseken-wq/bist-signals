@@ -1639,7 +1639,9 @@ function showCanli(){
     popGoster("#19e68c", `🎯 ${esc(x.sym)} ideal alım yerinde`, `<b>${fmt(x.p)} TL</b> · ideal ${fmt(x.alim_yeri.ideal)} (${esc(x.alim_yeri.neden||"")}) · derin ${fmt(x.alim_yeri.derin)}<div class="sub" style="margin-top:4px">${esc(x.alim.metin||"")} · alım yeri sınanmadı, karar senin.</div>`, x.sym); });
   // ⚡ devre kesici devredeyse: durma anından sağa gölge + teorik eşleşme çizgisi
       // 🌅🌇 açılış / kapanış seansı: grafik kararır, teorik eşleşme fiyatı nabız gibi atan çizgi + ortada canlı kart + geri sayım
-      if (x.muzayede && x.muzayede.tef == null){
+      const trD_ = new Date(Date.now()+3*36e5), dk_ = trD_.getUTCHours()*60 + trD_.getUTCMinutes();
+      // teorik fiyat gelmiyorsa kart emir toplama bitince (açılış 09:55 / kapanış 18:05) kalkar; grafik açılış fiyatıyla temiz başlar
+      if (x.muzayede && x.muzayede.tef == null && !((x.muzayede.evre === "acilis" && dk_ >= 9*60+55) || (x.muzayede.evre !== "acilis" && dk_ >= 18*60+5))){
         // TradingView emir toplamada teorik fiyat göndermiyorsa: sahte fiyat gösterme, durumu söyle
         const M = x.muzayede, ac = M.evre === "acilis";
         el.style.position = "relative"; el.style.setProperty("--mzr", "rgb(133,148,168)");
