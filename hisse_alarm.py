@@ -1931,6 +1931,28 @@ def hafta_bas(d=None):
     return str(d - timedelta(days=d.weekday()))
 
 
+def para_fiyat(x):
+    """Para hesabında kullanılan fiyat: hızlı döngünün fiyatı 60 sn'den tazeyse o, değilse karttaki (mumlardan gelen) fiyat.
+    5 dk'lık Yahoo mumları gecikebildiği için bakiye ve günlük kazanç geride kalmasın."""
+    q_ = (_HIZLI.get("q") or {}).get(x["sym"]) or {}
+    if q_.get("c") and time.time() - (_HIZLI.get("t") or 0) < 60 and x.get("gun") == str(now().date()):
+        return float(q_["c"])
+    return x["p"]
+
+
+def hafta_devret(hold):
+    """Cuma 18:05 karnesi hiç yazılamadıysa (iş kapandı, tatil) biten hafta son bilinen haliyle kaydedilir;
+    yoksa o haftanın kazancı toplam bakiyeden silinirdi."""
+    s_, hb = hold.get("hafta_son") or {}, hafta_bas()
+    if not s_.get("hafta") or s_["hafta"] >= hb or any(z.get("hafta") == s_["hafta"] for z in hold.get("hafta_kayit") or []):
+        return
+    hold.setdefault("hafta_kayit", []).append({k_: s_.get(k_) for k_ in ("hafta", "kz", "det", "islem")} | {"neden": []})
+    hold["hafta_kayit"] = hold["hafta_kayit"][-104:]
+    if (hold.get("hafta_ref") or {}).get("hafta") != hb:
+        hold["hafta_ref"] = {"hafta": hb, "fiyat": s_.get("fiyat") or {}}
+    KIRLI[0] = True
+
+
 def haftalik_kz(hold, out):
     """📅 Bu haftanın TL kazancı: bu hafta kapattığın işlemler (geçen cuma elindeyse o kapanıştan, değilse alış maliyetinden)
     + elindekilerin bu haftaki değişimi (bu hafta aldıysan maliyetten, değilse geçen cuma kapanışından). Çift sayım olmaz."""
@@ -1947,7 +1969,7 @@ def haftalik_kz(hold, out):
         if not x or not h.get("lot"):
             continue
         r = h["cost"] if (h.get("date") or "") >= hb or not ref.get(h["sym"]) else ref[h["sym"]]
-        v = h["lot"] * (x["p"] - r); kz += v
+        v = h["lot"] * (para_fiyat(x) - r); kz += v
         det.append(f"{h['sym']} elinde {'+' if v >= 0 else '−'}{abs(v):,.0f}".replace(",", "."))
     return round(kz), det
 
@@ -1970,7 +1992,7 @@ def hafta_neden():
         return []
 
 
-def gun_hedef_tl(hold, out, gun_kz=None):
+def gun_hedef_tl(hold, out, gun_kz=None, hesap=None):
     """Günlük hedef (TL). Zorluk sabit kalsın diye yüzde: günün başındaki paranın %'si (para büyüdükçe TL hedef de büyür).
     21.12: 2.500 TL / 54.452 TL (günün başı) ≈ %4,6. /gunhedef 3000 yazılırsa sabit TL'ye döner."""
     if not hold.get("hedef_tl_v3"):                    # 21.12 21:30: kullanıcı kararı: hedef hep sabit 2.500 TL
@@ -1987,6 +2009,7 @@ def gun_hedef_tl(hold, out, gun_kz=None):
             return round(bas * y / 100)
     # kilometre taşına göre: 100 bine kadar 2.500, 100 bin geçilince 5.000, 250 bin 10.000, 500 bin 20.000, 1 M 30.000 TL
     deger = sum((h.get("lot") or 0) * next((z["p"] for z in out if z["sym"] == h["sym"]), h["cost"]) for h in hold.get("hisseler", []))
+    deger = max(deger, hesap or 0)                     # elde + nakit: hepsini satınca hedef 2.500'e geri düşmesin
     bas = (deger - (gun_kz or 0)) if deger else 0
     if bas >= 100000:
         return 30000 if bas >= 1000000 else 20000 if bas >= 500000 else 10000 if bas >= 250000 else 5000
@@ -2005,7 +2028,7 @@ def gunluk_kz(hold, data, out, today):
             continue
         ref = h["cost"] if h.get("date") == today else (x.get("onceki") or (by.get(h["sym"]) or {}).get("p"))
         if ref:
-            v = h["lot"] * (x["p"] - ref); kz += v; var = True
+            v = h["lot"] * (para_fiyat(x) - ref); kz += v; var = True
             det.append([h["sym"], round(v), "elinde" + (" (bugün aldın, maliyetten)" if h.get("date") == today else " (dünkü kapanıştan)"), h["lot"], ref])
     for t in hold.get("islemler", []):
         if t.get("satis_tarih") == today and t.get("lot") and t.get("alis"):
@@ -2292,12 +2315,20 @@ def canli_yaz(hold, data):
     # 📅 haftalık kazanç: canlı hesap; cuma kapanıştan sonra (18:05+) haftanın kaydı düşülür, Telegram'a özet
     hafta_ = None
     try:
+        hafta_devret(hold)
         hk_, hdet_ = haftalik_kz(hold, out)
         hafta_ = {"hafta": hafta_bas(), "kz": hk_, "det": hdet_}
         # 💼 hesabın toplam değeri (elde + nakit): 21.12.2026 sabahı 54.452 TL + o günden beri kapanmış haftalar + bu hafta
         #    (sadece elindeki hisselerin değeri, sattığın gün nakdi saymadığı için 100 bin kartını bozuyordu)
         hk_kayit = [z for z in (hold.get("hafta_kayit") or []) if z.get("hafta", "") >= "2026-12-21" and z.get("hafta") != hafta_bas()]
         hafta_["hesap"] = round(54452 + sum(z.get("kz") or 0 for z in hk_kayit) + (hk_ or 0))
+        fiy_ = {x["sym"]: para_fiyat(x) for x in out if x["tutulan"]}
+        hafta_["hisse"] = round(sum((h.get("lot") or 0) * fiy_.get(h["sym"], h.get("cost") or 0) for h in hold.get("hisseler", [])))
+        hafta_["saat"] = now().strftime("%H:%M:%S")
+        if (hold.get("hafta_son") or {}).get("gun") != today or (mins >= 18 * 60 and not hold["hafta_son"].get("kapanis")):
+            KIRLI[0] = True                                  # günde iki kez diske: açılışta ve kapanışta
+        hold["hafta_son"] = {"hafta": hafta_bas(), "gun": today, "kapanis": mins >= 18 * 60, "kz": hk_, "det": hdet_, "fiyat": fiy_,
+                             "islem": len([t for t in hold.get("islemler", []) if (t.get("satis_tarih") or "") >= hafta_bas()])}
         if now().weekday() == 4 and mins >= 18 * 60 + 5 and (hold.get("hafta_kayit") or [{}])[-1].get("hafta") != hafta_bas():
             neden = hafta_neden()
             islem = [t for t in hold.get("islemler", []) if (t.get("satis_tarih") or "") >= hafta_bas()]
@@ -2320,7 +2351,7 @@ def canli_yaz(hold, data):
     gun_kz = None
     try:
         gun_kz = gunluk_kz(hold, data, out, today)
-        hedef_g = gun_hedef_tl(hold, out, gun_kz)
+        hedef_g = gun_hedef_tl(hold, out, gun_kz, (hafta_ or {}).get("hesap"))
         zl_ = -hedef_g                                  # 🛑 günlük zarar sınırı = günlük hedef kadar (şimdi 2.500 TL)
         if seans and gun_kz is not None and gun_kz <= zl_ and hold.get("gun_zarar_haber") != today:
             hold["gun_zarar_haber"] = today
@@ -2428,7 +2459,7 @@ def canli_yaz(hold, data):
         ok = sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "canli",
                                         "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "gun_kz": gun_kz, "gun_detay": GUN_DETAY, "gorus_analiz": hold.get("gorus_analiz"), "hafta": hafta_, "hafta_kayit": (hold.get("hafta_kayit") or [])[-12:], "gece": (hold.get("gece_son") if (hold.get("gece_son") or {}).get("gun") == today else None),
                                                   "hedef_gece": (hold.get("hedef_gece") if (hold.get("hedef_gece") or {}).get("gun") == today else None),
-                                                  "gun_hedef": gun_hedef_tl(hold, out, gun_kz), "gun_zarar": hold.get("gun_zarar_haber") == today, "takas": {k: {z: v.get(z) for z in ("top1", "top5", "en_toplayan", "en_fark", "toplama_%", "kilit", "gun")} for k, v in (hold.get("takas") or {}).items()}, "kuyruk_son": hold.get("kuyruk_son"), "gun_hedef_yuzde": hold.get("gun_hedef_yuzde"), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
+                                                  "gun_hedef": gun_hedef_tl(hold, out, gun_kz, (hafta_ or {}).get("hesap")), "gun_zarar": hold.get("gun_zarar_haber") == today, "takas": {k: {z: v.get(z) for z in ("top1", "top5", "en_toplayan", "en_fark", "toplama_%", "kilit", "gun")} for k, v in (hold.get("takas") or {}).items()}, "kuyruk_son": hold.get("kuyruk_son"), "gun_hedef_yuzde": hold.get("gun_hedef_yuzde"), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
                                                   "fiyatlar": {k_: v_ for k_, v_ in SON_FIYAT.items() if k_ in robot_semboller() and seans}}})
     except Exception as e:
         print("canlı yazılamadı:", repr(e)[:200])
