@@ -710,6 +710,12 @@ const MDS_OPT = saat => ({autoSize:true, layout:{background:{type:"solid",color:
   rightPriceScale:{visible:false, scaleMargins:{top:0.06, bottom:0.17}}, timeScale:{borderVisible:false, timeVisible:saat, secondsVisible:false, minBarSpacing:0.05}, crosshair:{vertLine:{color:"#5b6472",labelVisible:saat}, horzLine:{color:"#5b6472",labelVisible:false}},
   localization:{locale:"tr-TR", priceFormatter:p=>fmt(p)}});
 const mdsMum = () => ({upColor:MDS.up, downColor:MDS.dn, borderVisible:false, wickUpColor:MDS.fitil, wickDownColor:MDS.fitil, priceLineVisible:false, lastValueVisible:false});
+// en geniş görünüm = verinin tamamı (n nokta): daha fazla uzaklaşmaz, kenarlardan taşmaz; sadece yakınlaşır
+function mdsSinir(ch, n){
+  const ts = ch.timeScale(), son = Math.max(1, n-1); let ic = false;
+  ts.subscribeVisibleLogicalRangeChange(a=>{ if (!a || ic) return; const w = Math.min(a.to-a.from, son), f = Math.max(0, Math.min(son-w, a.from));
+    if (Math.abs(f-a.from) < 0.05 && Math.abs(f+w-a.to) < 0.05) return; ic = true; try { ts.setVisibleLogicalRange({from:f, to:f+w}); } catch(_){} ic = false; });
+}
 function mdsHacim(ch, rows, tm){
   const vs = ch.addHistogramSeries({priceFormat:{type:"volume"}, priceScaleId:"v", lastValueVisible:false, priceLineVisible:false});
   ch.priceScale("v").applyOptions({scaleMargins:{top:0.88, bottom:0}});
@@ -753,7 +759,7 @@ function mdsCiz(el, rows, mod, saat){
   cs.setData(rows.map(r=>mod === "cizgi" ? {time:r[0], value:r[4]} : {time:r[0], open:r[1], high:r[2], low:r[3], close:r[4]}));
   if (mod !== "cizgi") mdsHacim(ch, rows, r=>r[0]);
   cs.createPriceLine({price:ref, color:MDS.ref, lineWidth:1, lineStyle:1, axisLabelVisible:false, title:""});
-  ipucu(ch, cs, el, saat); ch.timeScale().fitContent();
+  ipucu(ch, cs, el, saat); ch.timeScale().fitContent(); mdsSinir(ch, rows.length);
   return {ch, cs, ref};
 }
 const GRF = {};      // grafik dosyaları (sekme açık kaldıkça bir kez iner)
@@ -796,7 +802,7 @@ function drawChart(){
     lg.push(`<span><i style="background:#ffb547"></i>${CHS.rng==="1y"||CHS.rng==="5y"?"10 haftalık":"10 günlük"} ort.</span>`, `<span><i style="background:#7c5cff"></i>${CHS.rng==="1y"||CHS.rng==="5y"?"20 haftalık":"20 günlük"} ort.</span>`);
   }
   chartLevels(CHS.sym).forEach(l=>{ cs.createPriceLine({price:l.p, color:l.c, lineWidth:1, lineStyle:2, axisLabelVisible:true, title:l.t}); lg.push(`<span><i style="background:${l.c}"></i>${esc(l.t)} ${fmt(l.p)}</span>`); });
-  CH.timeScale().fitContent();
+  CH.timeScale().fitContent(); mdsSinir(CH, CHS.rng==="1g" && CM !== "cizgi" ? mumGrup(rows, 900).length : rows.length);
   $("chl").innerHTML = lg.join("");
   const first = rows[0][4], last = rows[rows.length-1][4], hi = Math.max(...rows.map(r=>r[2])), lo = Math.min(...rows.map(r=>r[3]));
   $("chn").innerHTML = `Bu aralıkta: ${pct((last/first-1)*100,1)} · en yüksek ${fmt(hi)} · en düşük ${fmt(lo)} · veri ~15 dk gecikmeli, akşam güncellenir.`;
@@ -1544,7 +1550,7 @@ function canliAlt(x, el){
 function mdsYakin(ch, el){
       const ar = (window.CL_ARALIK||{})[ch.__sym];
       const tumGun = () => ch.timeScale().fitContent();
-      if (ar){ try { ch.timeScale().setVisibleRange(ar); ch.__kullanici = true; } catch(_){ tumGun(); } } else tumGun();
+      if (ar){ try { ch.timeScale().setVisibleLogicalRange(ar); ch.__kullanici = true; } catch(_){ tumGun(); } } else tumGun();
       // kullanıcı tekerlekle yakınlaştırır ya da sürüklerse aralığı (saat olarak) hatırla; tek tıklama sayılmaz (çift tıklama: tüm güne dön)
       el.addEventListener("wheel", ()=>{ ch.__kullanici = true; }, {passive:true});
       el.addEventListener("mousemove", e=>{ if (e.buttons) ch.__kullanici = true; });
@@ -1560,7 +1566,7 @@ function showCanli(){
   // pırpırlanmasın: yeni görünüm arkada çizilir, hazır olunca eskisiyle yer değiştirir (çift tampon)
   const TOK = (window.CL_TOK = (window.CL_TOK||0) + 1);
   const ESKI_CH = CL_CHARTS; CL_CHARTS = [];
-  window.CL_ARALIK = {}; ESKI_CH.forEach(c=>{ try{ if (c.__kullanici) CL_ARALIK[c.__sym] = c.timeScale().getVisibleRange(); }catch(_){} });
+  window.CL_ARALIK = {}; ESKI_CH.forEach(c=>{ try{ if (c.__kullanici) CL_ARALIK[c.__sym] = c.timeScale().getVisibleLogicalRange(); }catch(_){} });
   const eskiTemizle = () => ESKI_CH.forEach(c=>{ try{ c.remove(); }catch(_){} });
   if (!SB_TOK) { eskiTemizle(); $("karne").innerHTML = `<div class="wk" style="padding:14px">Canlı sekmesi için hesabınla giriş yapmış olman gerekiyor.</div>`; return; }
   if (!v) { eskiTemizle(); $("karne").innerHTML = `<div class="wk" style="padding:14px">Henüz canlı veri yok. Seans açıldıktan sonra (10:00) alarm sistemi 5 dakikada bir buraya mum gönderecek. ${SV===null?"Yükleniyor…":""}</div>`; if (SV===null) pullServer().then(()=>{ if (tab==="canli" && SV && SV.canli) showCanli(); }); return; }
@@ -1742,7 +1748,7 @@ function showCanli(){
         window.CL_SERI[x.sym] = {cs, mod:"mum", G:900, son: mum[mum.length-1].time, mum: Object.assign({}, mum[mum.length-1])};
       }
       { const eks = ch.addLineSeries({visible:false, lastValueVisible:false, priceLineVisible:false, crosshairMarkerVisible:false});   // gün boyu eksen (10:00–18:10), ana seri ucundan büyüyebilsin
-        const w = []; for (let t = seansBas - 900; t <= gun0 + 18*3600 + 600; t += CLM === "cizgi" ? 30 : 900) w.push({time:t}); eks.setData(w); }
+        const w = []; for (let t = seansBas - 900; t <= gun0 + 18*3600 + 600; t += CLM === "cizgi" ? 30 : 900) w.push({time:t}); eks.setData(w); mdsSinir(ch, w.length); }
       ipucu(ch, cs, el, true); solEtiket(cs, el);
       // 📍 alış/satış işaretleri (bugün) + grafikte noktaya tıklayıp "buradan aldım / sattım"
       { const Gm = CLM === "cizgi" ? 30 : 900;

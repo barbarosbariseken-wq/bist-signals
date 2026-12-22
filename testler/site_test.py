@@ -363,6 +363,19 @@ def _(B):
         s = ac(B, gen=g).hazir(); p = s.p; s.sekme("canli"); p.wait_for_selector("#clk_SANFM .mdsE")
         assert p.evaluate("document.querySelector('#clk_SANFM .mdsg').clientHeight") >= 500, "boy"
         esit(p.evaluate("CL_SERI.SANFM.G"), 900, "15 dk mum")
+        if g > 500:          # tekerlek: günün tamamından fazla uzaklaşmaz, yakınlaşır
+            ar = "(()=>{const r=CL_CHARTS[0].timeScale().getVisibleLogicalRange(); return [r.from, r.to]})()"
+            p.locator("#cl_0").scroll_into_view_if_needed(); p.hover("#cl_0"); tam = p.evaluate(ar)
+            for _i in range(3):
+                p.mouse.wheel(0, 900); p.wait_for_timeout(200); esit(p.evaluate(ar), tam, "uzaklaşma")
+            for _i in range(12):          # yenileme anına denk gelen tekerlek sayılmayabilir
+                p.mouse.wheel(0, -300); p.wait_for_timeout(200); r = p.evaluate(ar)
+                if r[1] - r[0] < (tam[1] - tam[0]) * 0.8: break
+            assert r[1] - r[0] < (tam[1] - tam[0]) * 0.8, ("yakınlaşmadı", tam, r)
+            p.wait_for_timeout(6500); r2 = p.evaluate(ar); assert abs(r2[0] - r[0]) < 0.6 and abs(r2[1] - r[1]) < 0.6, ("yenilenince kaydı", r, r2)
+            for _i in range(8):
+                p.mouse.wheel(0, 900); p.wait_for_timeout(200)
+            esit(p.evaluate(ar), tam, "geri tam gün")
         for k in ("1h", "1a", "3a", "1y", "5y", "1g"):
             p.click(f"#clk_SANFM [data-rng='{k}']"); s.bekle(f"document.querySelector('#clk_SANFM [data-rng=\"{k}\"]').className==='on' && !!document.querySelector('#clk_SANFM .mdsg canvas')")
         p.click("#clk_SANFM [data-svy]"); p.wait_for_timeout(500); p.click("#clk_SANFM [data-mod]"); s.bekle("CL_SERI.SANFM && CL_SERI.SANFM.mod==='cizgi'")
