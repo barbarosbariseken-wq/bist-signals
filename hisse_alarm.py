@@ -3443,6 +3443,53 @@ def izle(hold, data, state):
     if kirli:
         sakla(hold, state)
     print("sürekli izleme bitti")
+    gece_izle(hold, data, state, bas)
+
+
+GECE_BITIS = 23 * 60 + 45
+GECE_SN = 50 * 60         # her iş en çok 50 dk; zincir adımı devamını başlatır (site verisi kontrolü de iş aralarında yapılır)
+
+
+def gece_izle(hold, data, state, bas):
+    """🌙 Seans bitince 23:45'e kadar: Telegram komutları ~10 sn'de cevaplanır, Canlı'ya yeni eklenen hissenin bugünkü grafiği ve
+    ajan görüşü birkaç saniyede yazılır. Kod değişirse yeniden başlar; akşam verisi gelirse biter (yeni iş taze veriyle açılır)."""
+    acik_mi = lambda: now().weekday() < 5 and 18 * 60 + 20 <= now().hour * 60 + now().minute < GECE_BITIS
+    veri_iz = lambda: subprocess.run(["git", "rev-parse", "origin/main:docs/data.json"], capture_output=True, text=True, timeout=30).stdout.strip()
+    if not acik_mi():
+        return
+    t0, son_komut, son_kod, ilk = time.time(), 0, time.time(), veri_iz()
+    print("gece izleme başladı", flush=True)
+    while acik_mi() and time.time() - t0 < GECE_SN:
+        time.sleep(4)
+        _HIZLI["ana"] = time.time()
+        try:
+            c1 = False
+            if time.time() - son_komut >= 10:
+                son_komut = time.time()
+                c1 = handle_commands(hold, data, state)
+                if c1:
+                    check_alerts(hold, data, state)
+                    hold["canli_v"] = None                      # portföy değişti: kartlar yeniden yazılsın
+            c2 = canli_yaz(hold, data)
+            if c1 or KIRLI[0] or c2:
+                KIRLI[0] = False
+                site_yaz(hold, data, state)
+                sakla(hold, state)
+            if time.time() - son_kod >= 60:
+                son_kod = time.time()
+                if kod_guncel_mi():
+                    print("kod güncellendi: gece izleme yeni kodla yeniden başlıyor", flush=True)
+                    sakla(hold, state)
+                    subprocess.run(["git", "pull", "-q", "--rebase", "origin", "main"], timeout=60)
+                    hafiza_yaz(bas)
+                    os.execv(sys.executable, [sys.executable] + sys.argv)
+                if veri_iz() != ilk:
+                    print("akşam verisi geldi: yeni iş taze veriyle başlayacak", flush=True)
+                    break
+        except Exception as e:
+            print("gece izleme hatası:", repr(e)[:200])
+            time.sleep(10)
+    print("gece izleme bitti")
 
 
 if __name__ == "__main__":

@@ -384,6 +384,18 @@ def _(B):
         temiz(s, "midas grafik")
 
 
+@test("Canlı: yeni eklenen hisse önce eski grafikle uyarılı açılır, sunucu kartı gelince görüş yazar; robot satırı")
+def _(B):
+    s = ac(B).hazir(); p = s.p; s.sekme("canli"); p.wait_for_selector("#clk_SANFM .mdsE")
+    yeni = next(x["s"] for x in DATA["stocks"] if x["s"] not in s.srv.adaylar + ["SANFM", "OZYSR"] and os.path.exists(os.path.join(DOCS, "grafik", x["s"] + ".json")))
+    p.evaluate("s=>izleDegis(s, true)", yeni); p.wait_for_selector(f"#clk_{yeni}", timeout=8000); t = s.metin(f"#clk_{yeni}")
+    assert "eski grafik" in t and "görüşü hazırlanıyor" in t and "Robotlar:" in t, t[:300]
+    s.srv.adaylar.append(yeni); s.bekle(f"document.querySelector('#clk_{yeni}')?.innerText.includes('Bugün alır mıydım')", 8)
+    t = s.metin(f"#clk_{yeni}"); assert "eski grafik" not in t and "hazırlanıyor" not in t
+    assert "tutuyor" in s.metin("#clk_SANFM .robotSatir") or "tutan robot yok" in s.metin("#clk_SANFM .robotSatir")
+    temiz(s, "yeni hisse")
+
+
 @test("bakiye: fiyat/kazanç değişince Canlı dışındaki sekmede ~6 sn içinde güncellenir (hedeften önce ve sonra)")
 def _(B):
     for g in GENLER:
@@ -406,7 +418,7 @@ def _(B):
     s = ac(B).hazir(); p = s.p
     for _i in range(2):          # ikinci kaydetme değeri bozmamalı (1500,5 → 15005 oluyordu)
         p.click("#hd_edit"); _i or p.fill("#hd_d", "50.000,5"); p.click("#hd_save"); esit(p.evaluate("TS.hedef.dip"), 50000.5); esit(s.tg, [])
-    p.click("#hd_edit"); p.fill("#hd_n", "30.466,14"); p.click("#hd_save"); p.wait_for_timeout(500); esit(s.tg, ["nakit_3046614"], "nakit bağlantısı")
+    p.click("#hd_edit"); p.fill("#hd_n", "30.466,14"); p.wait_for_timeout(6000); esit(p.input_value("#hd_n"), "30.466,14", "yenileme yazılanı silmez"); p.click("#hd_save"); p.wait_for_timeout(500); esit(s.tg, ["nakit_3046614"], "nakit bağlantısı")
     p.click(".hkSure[data-a='1']"); assert "/ 22 gün" in s.metin("#hold") or "/ 23 gün" in s.metin("#hold") or "/ 21 gün" in s.metin("#hold"), "1 ay"
     temiz(s)
 

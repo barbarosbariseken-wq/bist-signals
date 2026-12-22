@@ -1506,6 +1506,17 @@ async function anlikCek(){
     });
   } catch(_){}
 }
+// bot hafta içi 09:10–23:45 sürekli ayakta: eklenen hisse birkaç saniyede işlenir
+function botAcik(){ const t = new Date(Date.now()+3*36e5), g = t.getUTCDay(), m = t.getUTCHours()*60+t.getUTCMinutes(); return g > 0 && g < 6 && m >= 9*60+38 && m < 23*60+45; }
+// 🤖 bu hisseyi hangi sanal robotlar tutuyor / yarın alacak
+function robotSatir(sym){
+  const L = Object.values((AJ && AJ.ajanlar) || {}), tut = [], bek = [];
+  L.forEach(a=>{ const p = (a.pozlar||[]).find(z=>z.sym===sym); if (p) tut.push(`${esc(a.ad)} <span class="sub">(${fmt(p.giris)}'den · stop ${fmt(Math.max(p.stop0||0, p.kilit||0))})</span>`);
+    const b = (a.bekleyen||[]).find(z=>z.sym===sym); if (b) bek.push(esc(a.ad) + (b.sat ? " (satacak)" : "")); });
+  const s = SR && (SR.acik||[]).find(z=>z.s===sym); if (s) tut.push(`🧑‍💼 Site robotu <span class="sub">(${fmt(s.giris)}'den · stop ${fmt(s.stop)})</span>`);
+  if (!L.length && !SR) return "";
+  return `<div class="robotSatir" style="margin-top:8px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);font-size:12.5px">🤖 <b>Robotlar:</b> ${tut.length ? `${tut.length} robot tutuyor: ${tut.join(" · ")}` : "şu an tutan robot yok"}${bek.length ? `<div>⏳ Yarın açılışta: ${bek.join(", ")}</div>` : ""}</div>`;
+}
 // kartın altı: para akışı + tavan/taban, destek/direnç ve temel bilgi yazıları
 function canliAlt(x, el){
   const st = DATA && DATA.stocks.find(z=>z.s===x.sym), sr = x.sr || (st && st.sr), kisa = (x.sr && x.sr.kisa) || (st && st.sr && st.sr.kisa) || [];
@@ -1592,7 +1603,7 @@ function showCanli(){
     const PL = yerelPlan(bars[0][1], st.atrp);
     TUM.push({sym, p, d1: onceki ? (p/onceki-1)*100 : d1, onceki, bars, gun: new Date((bars[bars.length-1][0]+3*3600)*1000).toISOString().slice(0,10),
       stop:PL.stop, plan_hedef:PL.hedef, stop_neden:`alırsan; günün açılışına (${fmt(bars[0][1])}) göre`,
-      tutulan:false, canli_etiket: seansSimdi() ? "📌 eklendi · sunucu birkaç sn içinde canlıya alır" : "🌙 seans dışı · son günün grafiği", yerel:true});
+      tutulan:false, canli_etiket: (g=>g !== todayTR() && todayTR() !== DATA.referans_gun && botAcik() ? `⏳ eski grafik (${g.slice(8)}.${g.slice(5,7)}) · bugünkü grafik ve ajan görüşü birazdan gelir` : botAcik() ? "⏳ eklendi · ajan görüşü birazdan gelir" : "🌙 son günün grafiği · ajan görüşü bot uyanınca gelir (saatte bir)")(new Date((bars[bars.length-1][0]+3*3600)*1000).toISOString().slice(0,10)), yerel:true});
   });
   const HS = TUM.filter(x=>SEC.includes(x.sym));
   let CLM = "mum"; try { CLM = localStorage.getItem("bist_clmode") || "mum"; } catch(_){}
@@ -1642,6 +1653,8 @@ function showCanli(){
           🎯 <b style="color:#ffd54a">Bugünkü çıkış fiyatı: ${fmt(x.gun_sat.fiyat)} TL</b> <span class="sub">(şu an ${fmt(x.p)}, ${x.p>=x.gun_sat.fiyat?"✅ geldi":`%${fmt((x.gun_sat.fiyat/x.p-1)*100,1)} yukarıda`}${x.gun_sat.kar_tl!=null?` · orada satarsan ≈ ${x.gun_sat.kar_tl>=0?"+":"−"}${fmt(Math.abs(x.gun_sat.kar_tl),0)} TL`:""})</span>
           <div class="sub" style="font-size:11.5px;margin-top:2px">${esc(x.gun_sat.neden)}. Günde bir kez hesaplanır, gün içinde değişmez. Fiyat buraya gelince Telegram'a "şimdi sat" yazar. İstersen aracı kurumda bu fiyata <b>satış emri</b> girip arkana bakma.</div>
           <div class="sub" style="font-size:11px;margin-top:2px">Kural sınanmadı; trend güçlüyse (TUT) kalmak geçmişte ortalamada daha iyiydi. Karar senin.</div></div>`:""}
+      ${robotSatir(x.sym)}
+      ${x.yerel?`<div class="sub" style="margin-top:8px;padding:8px 10px;border-radius:10px;border:1px dashed #ffb547;font-size:12.5px">🤖 Ajan görüşü hazırlanıyor: ${botAcik()?"birkaç saniye içinde burada görünür.":"bot gece saatte bir uyanıyor, sonraki uyanışında gelir."}</div>`:""}
       ${x.alim?(()=>{ const G = x.alim, rk = G.karar==="alma"?"#ff4d6a":G.karar==="al"?"#19e68c":"#ffb547", ik = G.karar==="alma"?"🚫":G.karar==="al"?"🛒":"🤔";
         return `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;border:1px solid ${rk};background:${rk}12;font-size:12.5px">
           <b style="color:${rk}">${ik} Bugün alır mıydım? ${esc(G.metin)}</b>
@@ -2211,6 +2224,7 @@ function portfoyDeger(){
 let HD_ONCE = null;
 function renderHedef(){
   const el = $("hedef"); if (!el || !DATA || !isOwner()) { if (el) el.style.display="none"; return; }
+  if (editHedef && $("hd_save")) return;                 // "Ayarla" açıkken yenileme yazdığını silmesin
   const acik = [...el.querySelectorAll("details")].map(d=>d.open);
   el.style.display = "";
   const H = hedefState(), v = portfoyDeger();

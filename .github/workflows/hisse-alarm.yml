@@ -59,8 +59,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           D=$(date -u +%u); H=$(date -u +%H%M)
-          if [ "$D" -le 5 ] && [ "$H" -ge 0600 ] && [ "$H" -lt 1455 ]; then
-            echo "seans sürüyor → devam işi başlatılıyor"
+          [ "${{ job.status }}" = "success" ] || sleep 120          # hata varsa peş peşe yeniden başlatma
+          if [ "$D" -le 5 ] && [ "$H" -ge 0600 ] && [ "$H" -lt 2045 ]; then      # 23:45 TSİ'ye kadar (seans + gece izleme)
+            echo "izleme sürüyor → devam işi başlatılıyor"
             gh workflow run hisse-alarm.yml --ref main || true
           elif [ "$D" -le 5 ] && [ "$H" -ge 0100 ] && [ "$H" -lt 0600 ]; then
             # gece işi: 09:10'a (06:10 UTC) kadar bekle, sonra seans işini kendisi başlat
@@ -70,7 +71,7 @@ jobs:
             gh workflow run hisse-alarm.yml --ref main || true
           fi
           # site verisi akşam güncellenmediyse (GitHub 18:50'yi atladıysa) site işini başlat
-          if [ "$D" -le 5 ] && [ "$H" -ge 1630 ] && [ "$H" -lt 2100 ]; then
+          if [ "$D" -le 5 ] && [ "$H" -ge 1555 ] && [ "$H" -lt 2100 ]; then
             git pull -q origin main || true
             REF=$(python3 -c "import json;print(json.load(open('docs/data.json')).get('referans_gun',''))")
             if [ "$REF" != "$(date -u +%Y-%m-%d)" ]; then
