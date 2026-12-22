@@ -404,7 +404,7 @@ def run_command(text, hold, data, state, by):
     elif text.startswith("/start hedef_") or text.startswith("/start stop_"):  # siteden: hedef_SYM_kurus / stop_SYM_kurus
         parts = text.split("_")
         cmd0 = "/hedef" if text.startswith("/start hedef_") else "/stop"
-        text = f"{cmd0} {int(parts[2]) / 100 if len(parts) > 2 and parts[2].isdigit() else ''}".strip()
+        text = f"{cmd0} {parts[1]} {int(parts[2]) / 100 if len(parts) > 2 and parts[2].isdigit() else ''}".strip()
     elif text.startswith("/start isl_"):                                        # grafikten: isl_a|s_SYM_kurus_lot_HHMM
         p_ = text.split("_")
         if len(p_) >= 6 and p_[3].isdigit():
@@ -613,16 +613,20 @@ def run_command(text, hold, data, state, by):
         if v and v > 0:
             hold["gun_hedef"] = v
             say(f"💵 Günlük kazanç hedefi {v:,.0f} TL.".replace(",", ".") + " Bugünkü kâr buraya gelince yazarım (günde bir kez).")
-    elif cmd == "/hedef" and hold["hisseler"]:
-        h = hold["hisseler"][0]
+    elif cmd in ("/hedef", "/stop") and len(parts) >= 2 and num(parts[1]) is None and not any(h["sym"] == parts[1].upper() for h in hold["hisseler"]):
+        say(f"❓ {parts[1].upper()} elinde görünmüyor. İzlenenler: {', '.join(h['sym'] for h in hold['hisseler']) or '-'}")
+    elif cmd == "/hedef" and hold["hisseler"]:                 # /hedef 7,10 (ilk hisse) ya da /hedef OZYSR 17,90
+        h = next((h for h in hold["hisseler"] if len(parts) >= 2 and h["sym"] == parts[1].upper()), None)
+        parts = parts if h is None else parts[:1] + parts[2:]
+        h = h or hold["hisseler"][0]
         v = num(parts[1]) if len(parts) >= 2 else None
         h["hedef_el"] = v
         h.pop("hedef_el_haber", None)
         say(f"🎯 {h['sym']} satış hedefin {v:.2f} TL. Fiyat buraya gelince ANINDA yazarım (gün içinde, 2 sn'de bir bakıyorum)." if v
             else f"🎯 {h['sym']} satış hedefi kaldırıldı.")
-    elif cmd == "/stop" and len(parts) >= 2 and hold["hisseler"]:
-        h = hold["hisseler"][0]
-        v = num(parts[1])
+    elif cmd == "/stop" and len(parts) >= 2 and hold["hisseler"]:      # /stop 5,90 (ilk hisse) ya da /stop OZYSR 15,90
+        h = next((h for h in hold["hisseler"] if h["sym"] == parts[1].upper()), None) or hold["hisseler"][0]
+        v = num(parts[-1])
         if v:
             eski = globals()["stop0"](h) or 0
             if v >= eski:
