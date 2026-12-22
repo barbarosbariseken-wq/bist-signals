@@ -2294,6 +2294,10 @@ def canli_yaz(hold, data):
     try:
         hk_, hdet_ = haftalik_kz(hold, out)
         hafta_ = {"hafta": hafta_bas(), "kz": hk_, "det": hdet_}
+        # 💼 hesabın toplam değeri (elde + nakit): 21.12.2026 sabahı 54.452 TL + o günden beri kapanmış haftalar + bu hafta
+        #    (sadece elindeki hisselerin değeri, sattığın gün nakdi saymadığı için 100 bin kartını bozuyordu)
+        hk_kayit = [z for z in (hold.get("hafta_kayit") or []) if z.get("hafta", "") >= "2026-12-21" and z.get("hafta") != hafta_bas()]
+        hafta_["hesap"] = round(54452 + sum(z.get("kz") or 0 for z in hk_kayit) + (hk_ or 0))
         if now().weekday() == 4 and mins >= 18 * 60 + 5 and (hold.get("hafta_kayit") or [{}])[-1].get("hafta") != hafta_bas():
             neden = hafta_neden()
             islem = [t for t in hold.get("islemler", []) if (t.get("satis_tarih") or "") >= hafta_bas()]

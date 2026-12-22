@@ -2123,7 +2123,8 @@ function renderHedef(){
   const el = $("hedef"); if (!el || !DATA || !isOwner()) { if (el) el.style.display="none"; return; }
   const acik = [...el.querySelectorAll("details")].map(d=>d.open);
   el.style.display = "";
-  const H = hedefState(), v = portfoyDeger(), now = v.toplam;
+  const H = hedefState(), v = portfoyDeger(), cvH = SV && SV.canli && SV.canli.veri, hd_ = hesapDeger(cvH);
+  const now = hd_ && hd_ > (v.toplam||0) ? hd_ : v.toplam;   // elde + nakit: hisse satınca hesap küçülmüş görünmesin
   let h = `<div class="row2"><h3>🎯 Hedef: ${fmt(H.hedef,0)} TL</h3><button class="ghost" id="hd_edit">${editHedef?"Kapat":"Ayarla"}</button></div>`;
   if (editHedef){
     h += `<label>Hedef (TL)<input id="hd_h" inputmode="numeric" value="${H.hedef}"></label>
@@ -2299,7 +2300,14 @@ const HK = {bas:54452, basT:"2026-12-20", ilk:"2026-12-21", hedef:100000, tatil:
 function isGunler(a, b){ const r=[]; const d=new Date(a+"T12:00:00"), e=new Date(b+"T12:00:00"); while (d < e){ d.setDate(d.getDate()+1); const g=d.getDay(), k=d.toISOString().slice(0,10); if (g && g<6 && !HK.tatil.includes(k)) r.push(k); } return r; }
 function isGun(a, b){ return isGunler(a, b).length; }
 // 🏁 100 bin hedefi: her işlem günü bir kutu. Fazla kazanç sonraki günlere taşar (bileşik): ilerleme = ln(değer/başlangıç) / ln(1+günlük oran) gün.
+function hesapDeger(cv){
+  if (!cv || !cv.hafta) return null;
+  if (typeof cv.hafta.hesap === "number" && cv.hafta.hesap > 1000) return cv.hafta.hesap;
+  if (typeof cv.hafta.kz === "number" && String(cv.hafta.hafta||"") === "2026-12-21") return 54452 + cv.hafta.kz;
+  return null;
+}
 function hedefKarti(top, cv){
+  top = hesapDeger(cv) || top;   // elde + nakit (satınca düşmesin)
   let ay = 2; try{ ay = +(localStorage.getItem("bist_hk_ay")||2) || 2; }catch(_){}
   let deger = top; try{ if (deger > 1000) localStorage.setItem("bist_hk_son", String(Math.round(deger))); else deger = +(localStorage.getItem("bist_hk_son")||0) || HK.bas; }catch(_){ if (!deger) deger = HK.bas; }
   const bit = new Date(HK.ilk+"T12:00:00"); bit.setMonth(bit.getMonth()+ay); const bitT = bit.toISOString().slice(0,10);
