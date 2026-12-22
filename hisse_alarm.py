@@ -694,7 +694,7 @@ def status_text(hold, data):
         if h["sym"] in q:
             s["p"], s["d1"] = q[h["sym"]]["c"], q[h["sym"]]["chg"]
         k = karar(s, h["cost"], stop0(h), data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"), peak=h.get("peak"),
-                  acilis=(q.get(h["sym"]) or {}).get("o") or (s.get("o") if (data or {}).get("referans_gun", "") >= h.get("date", "") else None))
+                  acilis=(q.get(h["sym"]) or {}).get("o") or (s.get("o") if (data or {}).get("referans_gun", "") >= h.get("date", "") else None), peak_canli=h.get("zirve_canli"))
         lvl = {"cik": "🚨 ÇIK", "kar": "💰 KÂR AL", "dikkat": "⚠️ DİKKAT", "tut": "✅ TUT"}[k["seviye"]]
         if h.get("lot"):
             lines.append(f"💼 {h['lot']} lot · değer {h['lot'] * s['p']:,.0f} TL · kâr/zarar {h['lot'] * (s['p'] - h['cost']):+,.0f} TL".replace(",", "."))
@@ -782,6 +782,10 @@ def check_alerts(hold, data, state):
             s["canli"] = bool(open_now)                    # gün içi fiyat: stop zirvesine katılmaz (sadece kapanışlar)
             if g.get("h"):
                 s["dh"] = g["h"]          # bugünün gün içi en yükseği (dirence değdi mi?)
+            zc_ = max(g.get("h") or 0, g["c"]) if open_now else 0
+            if zc_ and zc_ > (h.get("zirve_canli") or 0) + 1e-9:
+                h["zirve_canli"] = round(zc_, 4)          # alıştan beri canlı en yüksek (büyük harekette stopu çeker)
+                changed = True
         if h.get("date") == today and h.get("stop_kilit") and h["stop_kilit"] > (h.get("stop") or 0) + 1e-9:
             h["stop_kilit"] = None                         # alış günü kapanış yok: kilit olamaz (gün içi fiyatla kilitlenmiş hatalı kilit temizlenir)
             changed = True
@@ -797,7 +801,7 @@ def check_alerts(hold, data, state):
                 f"Maliyete göre %{(s['p'] / h['cost'] - 1) * 100:+.1f}" + (f" · ≈ {h['lot'] * (s['p'] - h['cost']):+,.0f} TL".replace(",", ".") if h.get("lot") else "")
                 + "\nÇıkmak istiyorsan şimdi. Satınca: siteden 🔁 Değiştirdim ya da /sat", None)
         acilis = g.get("o") if (live and g) else (base.get("o") if data.get("referans_gun", "") >= h.get("date", "") else None)
-        k = karar(s, h["cost"], stop0(h), data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"), peak=h.get("peak"), acilis=acilis)
+        k = karar(s, h["cost"], stop0(h), data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"), peak=h.get("peak"), acilis=acilis, peak_canli=h.get("zirve_canli"))
         # 🔒 stop sadece yukarı: kademeli stop her kontrolde, bugünkü (açılışa göre) stop gün kapanınca kilitlenir
         kil = max(h.get("stop_kilit") or 0, k["stop"] if s["p"] > k["stop"] else 0, (k["bugun_stop"] if not (live and open_now) and s["p"] > k["bugun_stop"] else 0))
         if kil > (h.get("stop_kilit") or 0) + 1e-9:
@@ -2098,7 +2102,7 @@ def canli_yaz(hold, data):
         try:
             if h:
                 k = karar(s_, h["cost"], stop0(h), data["ayar"]["risk_min"], days_held=bd_held(h), target=h.get("target"),
-                          peak=h.get("peak"), acilis=bars[0][1])
+                          peak=h.get("peak"), acilis=bars[0][1], peak_canli=h.get("zirve_canli"))
             else:   # aday: "bugün alsaydım" gözüyle (elinde tutma süresine bağlı kurallar uygulanmaz)
                 k = karar(s_, base["p"], (cand or {}).get("stop"), data["ayar"]["risk_min"], days_held=0,
                           target=(cand or {}).get("hedef"), peak=base["p"])

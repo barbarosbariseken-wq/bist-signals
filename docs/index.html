@@ -1634,9 +1634,6 @@ function showCanli(){
       if (x.cost) cs.createPriceLine({price:x.cost, color:"#22c7ff", lineWidth:1, lineStyle:2, axisLabelVisible:true, title:"maliyet"});
       if (x.gun_sat && x.gun_sat.fiyat) cs.createPriceLine({price:x.gun_sat.fiyat, color:"#ffd54a", lineWidth:2, lineStyle:0, axisLabelVisible:true, title:"🎯 bugün sat"});
       if (x.onceki) cs.createPriceLine({price:x.onceki, color:"#8594a8", lineWidth:1, lineStyle:1, axisLabelVisible:false, title:"dünkü kapanış"});
-      // 🎯 alternatif ideal alım yerine geldi (günde bir kez)
-  (v.hisseler||[]).filter(x=>!x.tutulan && x.alim_yeri && x.alim_yeri.durum==="bolgede" && x.alim && x.alim.karar!=="alma").forEach(x=>{ const id = "ay:"+x.sym+":"+bugun; if (P.d[id]) return; P.d[id] = 1;
-    popGoster("#19e68c", `🎯 ${esc(x.sym)} ideal alım yerinde`, `<b>${fmt(x.p)} TL</b> · ideal ${fmt(x.alim_yeri.ideal)} (${esc(x.alim_yeri.neden||"")}) · derin ${fmt(x.alim_yeri.derin)}<div class="sub" style="margin-top:4px">${esc(x.alim.metin||"")} · alım yeri sınanmadı, karar senin.</div>`, x.sym); });
   // ⚡ devre kesici devredeyse: durma anından sağa gölge + teorik eşleşme çizgisi
       // 🌅🌇 açılış / kapanış seansı: grafik kararır, teorik eşleşme fiyatı nabız gibi atan çizgi + ortada canlı kart + geri sayım
       const trD_ = new Date(Date.now()+3*36e5), dk_ = trD_.getUTCHours()*60 + trD_.getUTCMinutes();
@@ -3231,6 +3228,9 @@ function popKontrol(){
   const P = popGet(); P.d = P.d || {}; P.f = P.f || {};
   const bugun = todayTR();
   const LV = {cik:["🚨","ÇIK","#ff4d6a"], kar:["💰","KÂR AL","#ffb547"], dikkat:["⚠️","DİKKAT","#ffb547"], tut:["✅","TUT","#19e68c"]};
+  // 🎯 alternatif ideal alım yerine geldi (günde bir kez)
+  (v.hisseler||[]).filter(x=>!x.tutulan && x.alim_yeri && x.alim_yeri.durum==="bolgede" && x.alim && x.alim.karar!=="alma").forEach(x=>{ const id = "ay:"+x.sym+":"+bugun; if (P.d[id]) return; P.d[id] = 1;
+  popGoster("#19e68c", `🎯 ${esc(x.sym)} ideal alım yerinde`, `<b>${fmt(x.p)} TL</b> · ideal ${fmt(x.alim_yeri.ideal)} (${esc(x.alim_yeri.neden||"")}) · derin ${fmt(x.alim_yeri.derin)}<div class="sub" style="margin-top:4px">${esc(x.alim.metin||"")} · alım yeri sınanmadı, karar senin.</div>`, x.sym); });
   (v.hisseler||[]).filter(x=>x.tutulan).forEach(x=>{
     const yk = x.seviye!=="cik" && x.yakin && x.yakin.length;
     const now = (x.seviye||"") + (yk?"+yakin":"");

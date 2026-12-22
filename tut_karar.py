@@ -15,8 +15,14 @@ def _spark_stats(s):
     return {"r8": (sp[-1] / sp[-9] - 1) * 100, "rng8": (max(w) - min(w)) / (sum(w) / len(w)) * 100}
 
 
-def kademeli_stop(p, cost, stop0, atrp, peak):
+def kademeli_stop(p, cost, stop0, atrp, peak, peak_canli=None):
     tiers = []
+    # 22.12: gün içi zirve (alıştan beri canlı en yüksek) sadece BÜYÜK hareketlerde stopu çeker: küçük kıpırtı (+%3) stopu
+    # başabaşa kilitleyip normal dalgada çıkarmasın (NETGL 21.12); ama +%6 / +%8 görülen kâr tamamen geri verilmesin
+    if cost and peak_canli and peak_canli >= cost * 1.06:
+        tiers.append((cost * 1.005, f"başabaş: gün içinde +%{(peak_canli / cost - 1) * 100:.0f} gördü, stop maliyetin üstüne çekildi"))
+    if cost and peak_canli and peak_canli >= cost * 1.08:
+        tiers.append((cost + (peak_canli - cost) * 0.35, f"kâr kilidi: gün içi zirve {peak_canli:.2f}, görülen kârın %35'i korunuyor"))
     if stop0:
         tiers.append((stop0, "başlangıç stopu"))
     pct = max(1.5 * (atrp or 4.0), 4.0)
@@ -64,7 +70,7 @@ acik = lambda k: KURAL.get(k, True)
 ERKEN_CIK = ("rsi",) if acik("rsi_yakin_cik") else ()     # uyari_test'te "çık" çıkan 🟠 türleri; "stop" da eklenebilir (bkz. aşağıdaki not)
 
 
-def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, peak=None, acilis=None):
+def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, peak=None, acilis=None, peak_canli=None):
     out, kar, dik, iyi = [], [], [], []
     p, d1, d5, r, r5 = s["p"], s.get("d1"), s.get("d5"), s.get("rsi"), s.get("rsi5")
     e10, e20, atrp, hi10 = s.get("e10"), s.get("e20"), s.get("atrp"), s.get("hi10")
@@ -73,7 +79,7 @@ def karar(s, cost=None, stop=None, risk_min=40, days_held=None, target=None, pea
     # alıştan beri en yüksek KAPANIŞ (kural kapanışlarla test edildi). Gün içi canlı fiyat zirveye katılmaz: yoksa %7'lik
     # oynaklığı olan bir hisse gün içinde bir anlık %3 kıpırdayınca stop başabaşa kilitlenip normal dalgada ÇIK verir (NETGL 21.12)
     peak = (max(peak, p) if not s.get("canli") else peak) if peak else max(hi10 or p, p)
-    eff, why = kademeli_stop(p, cost, stop0, atrp, peak)
+    eff, why = kademeli_stop(p, cost, stop0, atrp, peak, peak_canli)
     gs = gunluk_stop(acilis, eff, atrp, cost) if acilis and days_held != 0 else None
     if p <= eff:
         out.append(f"fiyat {p:.2f} TL, stop seviyende ({eff:.2f}: {why})")
