@@ -12,6 +12,7 @@ on:
         default: ""
 permissions:
   contents: write
+  actions: write          # zincir: iş kendi devamını başlatır (GitHub zamanlamayı atlasa da izleme kopmaz)
 concurrency:
   group: hisse-alarm
   cancel-in-progress: false
@@ -51,4 +52,20 @@ jobs:
           if ! git diff --staged --quiet; then
             git commit -m "hisse alarmı [skip ci]"
             for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+          fi
+      - name: Zincir (GitHub zamanlanmış işleri atlıyor; izleme kendi devamını başlatır)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          D=$(date -u +%u); H=$(date -u +%H%M)
+          if [ "$D" -le 5 ] && [ "$H" -ge 0600 ] && [ "$H" -lt 1455 ]; then
+            echo "seans sürüyor → devam işi başlatılıyor"
+            gh workflow run hisse-alarm.yml --ref main || true
+          elif [ "$D" -le 5 ] && [ "$H" -ge 0100 ] && [ "$H" -lt 0600 ]; then
+            # gece işi: 09:10'a (06:10 UTC) kadar bekle, sonra seans işini kendisi başlat
+            HEDEF=$(date -u -d "06:10" +%s); SIMDI=$(date -u +%s)
+            BEKLE=$((HEDEF - SIMDI)); [ $BEKLE -gt 0 ] && [ $BEKLE -lt 20000 ] && sleep $BEKLE
+            echo "seans öncesi → izleme başlatılıyor"
+            gh workflow run hisse-alarm.yml --ref main || true
           fi
