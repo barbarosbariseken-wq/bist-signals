@@ -1,0 +1,575 @@
+"""Site testi: docs/ yerelde sunulur, Playwright + Chrome ile gezilir. Supabase'in yerine sahte sunucu geçer (canlı sisteme hiç bağlanmaz),
+Telegram bağlantıları yakalanır, açılmaz. Çalıştır: python testler/site_test.py [--ekran KLASÖR] [süzgeç]
+Saat, data.json'daki son işlem gününden sonraki iş günü 16:30 (TSİ) gibi gösterilir. Hata varsa çıkış kodu 1."""
+import copy
+import glob
+import http.server
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import traceback
+from datetime import datetime, timedelta
+from functools import partial
+from zoneinfo import ZoneInfo
+
+from playwright.sync_api import sync_playwright
+
+KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DOCS = os.path.join(KOK, "docs")
+CHROME = os.environ.get("CHROME", "/usr/bin/google-chrome")
+TZ = ZoneInfo("Europe/Istanbul")
+SAHIP = "barbarosbaris.eken"
+CDN = "https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"
+DATA = json.load(open(os.path.join(DOCS, "data.json"), encoding="utf-8"))
+BY = {x["s"]: x for x in DATA["stocks"]}
+
+_g = datetime.fromisoformat(DATA["referans_gun"]) + timedelta(days=1)
+while _g.weekday() > 4:
+    _g += timedelta(days=1)
+SANAL = _g.replace(hour=16, minute=30, tzinfo=TZ)            # testte "şimdi"
+KAYMA = SANAL.timestamp() - time.time()
+BUGUN = str(_g.date())
+HAFTA = str((_g - timedelta(days=_g.weekday())).date())
+simdi = lambda: time.time() + KAYMA
+
+
+# ---------- sahte sunucu (şekiller: hisse_alarm.py site_ozet / canli_yaz / hizli_dongu) ----------
+def mumlar(acilis, son):
+    t0 = int(SANAL.replace(hour=10, minute=0).timestamp())
+    n = (int(SANAL.timestamp()) - t0) // 300
+    out, once = [], acilis
+    for i in range(n):
+        c = round(acilis + (son - acilis) * (i + 1) / n + (0.01 if i % 3 else -0.01), 2)
+        out.append([t0 + i * 300, once, max(once, c) + 0.01, min(once, c) - 0.01, c, 12000 + (i * 7919) % 30000])
+        once = c
+    return out
+
+
+class Sunucu:
+    def __init__(self):
+        dun = str((_g - timedelta(days=1)).date())
+        self.hisseler = [
+            {"sym": "SANFM", "cost": 6.01, "stop": 5.75, "stop_kilit": None, "stop_el": None, "hedef_el": None, "target": 6.85, "guncel_stop": 5.9, "stop_neden": "izleyen stop",
+             "yakin": [], "date": dun, "peak": 6.35, "gun": 1, "lot": 2200, "sure": 10, "durum": "tut", "son_fiyat": BY["SANFM"]["p"]},
+            {"sym": "OZYSR", "cost": 16.1, "stop": 15.2, "stop_kilit": None, "stop_el": None, "hedef_el": None, "target": 17.9, "guncel_stop": 15.6, "stop_neden": "başlangıç stopu",
+             "yakin": [], "date": BUGUN, "peak": 16.9, "gun": 0, "lot": 880, "sure": 10, "durum": "dikkat", "son_fiyat": BY["OZYSR"]["p"]}]
+        self.islemler = [
+            {"sym": "NETGL", "alis": 18.2, "alis_tarih": "2026-12-16", "satis": 19.48, "satis_tarih": dun, "net": 6.63, "nasil": "satış", "lot": 1500, "satis_saat": "15:12",
+             "satis_durum": "kar", "alis_durum": "al", "alis_saat": "11:05"},
+            {"sym": "MERKO", "alis": 1.2, "alis_tarih": "2026-12-15", "satis": 1.13, "satis_tarih": dun, "net": -6.23, "nasil": "satış", "lot": 9000, "satis_saat": "10:40",
+             "satis_durum": "cik", "alis_durum": "alma", "alis_saat": None}]
+        self.fiyat = {"SANFM": 6.43, "OZYSR": 16.84}
+        self.gun_kz, self.gun_hedef, self.kz, self.hesap = 1865, 2500, 4921, 59373
+        self.adaylar = [a["s"] for a in DATA["adaylar"]][:5]
+        self.ek, self.anlik_ek = {}, {}
+        self.kapali = self.oturum_yok = False
+        self.bulut, self.bulut_t, self.cagri, self.surum, self.canli_var = {}, 0, [], 0, True
+
+    def kart(self, sym, elde):
+        b, h = BY[sym], next((z for z in self.hisseler if z["sym"] == sym), {})
+        p, onc = self.fiyat.get(sym, round(b["p"] * 1.02, 2)), b["p"]
+        stop, hedef = (h["guncel_stop"], h["target"]) if elde else (round(p * 0.95, 2), round(p * 1.1, 2))
+        i = 0 if elde else self.adaylar.index(sym) if sym in self.adaylar else 9
+        return {"sym": sym, "tutulan": elde, "canli_skor": None if elde else 3 - i, "canli_etiket": None if elde else ["🟢 bugün güçlü", "🟡 nötr", "🔴 bugün zayıf"][min(i, 2)],
+                "alici": None if elde else 60 - i * 8, "guven": None if elde else "yuksek" if i == 0 else "puan", "bars": mumlar(b.get("o") or onc, p), "gun": BUGUN, "p": p,
+                "d1": round((p / onc - 1) * 100, 2), "onceki": onc, "sr": dict(b["sr"], gun_tepe=p, gun_dip=onc) if b.get("sr") else None, "devre": None, "muzayede": None,
+                "hacim_normal": 800000, "acilis": b.get("o"), "tik": [[int(simdi()) - 600 + k * 10, p] for k in range(50)] if elde else [], "seviye": h.get("durum") or "tut", "stop": stop,
+                "kademeli": stop, "stop_neden": "izleyen stop", "cik": [], "kar": [], "dikkat": ["fiyat 10 günlük ortalamanın altında"], "iyi": ["trend sağlam"], "yakin": [],
+                "gorus": {"karar": "bekle", "metin": "Ben olsam tutardım", "eksi": [], "arti": ["stop uzakta, durum TUT"]} if elde else None, "cost": h.get("cost"), "lot": h.get("lot"),
+                "target": hedef if elde else None, "isaret": [[int(SANAL.replace(hour=11, minute=0).timestamp()), "al", p, h.get("lot")]] if elde and h.get("date") == BUGUN else [],
+                "alim_yeri": None if elde else {"ideal": round(p * 0.99, 2), "derin": round(p * 0.975, 2), "agresif": p, "neden": "günün ortalama fiyatı (VWAP)", "rr": 2.4, "rr_simdi": 1.9,
+                                               "uzak": -1.0, "durum": "bekle"},
+                "alim": None if elde else {"karar": "al" if i < 2 else "kararsiz" if i < 4 else "alma", "metin": "Bugün alırdım" if i < 2 else "Kararsız", "eksi": ["açılıştan zayıf"],
+                                           "arti": ["piyasadan güçlü"], "plan": f"Plan: stop {stop:.2f} · hedef {hedef:.2f}", "alim": True},
+                "gun_sat": {"fiyat": round(p * 1.02, 2), "neden": "açılıştan tipik gün içi yükseliş", "kar_tl": 640} if elde else None}
+
+    def canli(self):
+        hs = [self.kart(h["sym"], True) for h in self.hisseler] + [self.kart(s, False) for s in self.adaylar if s not in {h["sym"] for h in self.hisseler}]
+        det = [[h["sym"], round(h["lot"] * (self.fiyat[h["sym"]] - BY[h["sym"]]["p"])), "elinde (dünkü kapanıştan)", h["lot"], BY[h["sym"]]["p"]] for h in self.hisseler if h.get("lot")]
+        hisse = round(sum((h.get("lot") or 0) * self.fiyat[h["sym"]] for h in self.hisseler))
+        return dict({"zaman": datetime.fromtimestamp(simdi(), TZ).isoformat(timespec="minutes"), "seans": True, "gun_kz": self.gun_kz, "gun_detay": det,
+                     "gorus_analiz": {"gruplar": [{"tur": "tut", "karar": k, "gun": {"n": 9}, "g1": {"n": 9, "ort": 0.4, "yukari": 60}, "g5": {"n": 0}} for k in ("bekle", "_tum")]},
+                     "hafta": {"hafta": HAFTA, "kz": self.kz, "det": ["NETGL satış +1.920", "SANFM elinde +924"], "hesap": self.hesap, "hisse": hisse, "saat": "16:21:05"},
+                     "hafta_kayit": [], "gece": None, "hedef_gece": None, "gun_hedef": self.gun_hedef, "gun_zarar": False, "takas": {}, "kuyruk_son": None, "gun_hedef_yuzde": None,
+                     "gecikme_dk": 0, "hisseler": hs, "firsat": [], "fiyatlar": {}}, **self.ek)
+
+    def anlik(self):
+        f = {s: [p, round((p / BY[s]["p"] - 1) * 100, 2), 100000] for s, p in self.fiyat.items()}
+        f["XU100"] = [11210.5, 1.01, 0]
+        b = [[x["s"], x["p"], x["d1"]] for x in DATA["stocks"] if x.get("d1") is not None][:30]
+        return dict({"t": simdi(), "b": b, "g": [300, 250, 12, 3], "dip": [], "devre": [], "kuyruk": {}, "tt": {}, "seri": [], "f": f}, **self.anlik_ek)
+
+    def cevap(self, fn, a):
+        self.cagri.append((fn, a))
+        yok = {"hata": "oturum"}
+        if fn == "bist_giris":
+            if a["p_u"] not in (SAHIP, "arkadas"):
+                return {"hata": "yok"}
+            return {"u": a["p_u"], "token": "test", "veri": self.bulut, "guncel": self.bulut_t} if a["p_p"] == "deneme-parola" else {"hata": "sifre"}
+        if fn == "bist_kayit":
+            return {"hata": "var"} if a["p_u"] == "arkadas" else {"u": a["p_u"], "token": "test", "veri": {}, "guncel": 0}
+        if fn == "bist_cikis":
+            return True
+        if self.oturum_yok:
+            return yok
+        if fn == "bist_oku":
+            return {"u": SAHIP, "veri": self.bulut, "guncel": self.bulut_t}
+        if fn == "bist_yaz":
+            self.bulut, self.bulut_t = a["p_veri"], a["p_guncel"]
+            return {"kabul": True, "guncel": self.bulut_t}
+        if fn == "bist_sunucu_oku":
+            self.surum += 1
+            alarm = {"hisseler": self.hisseler, "gecikme": {"olculen": 0, "bekleyen": 0, "ort": None, "toplam": None, "zararli": 0, "en_kotu": None, "son": []}, "islemler": self.islemler,
+                     "sermaye": None, "risk": 1.0, "zaman": BUGUN + "T16:20"}
+            r = {"alarm": {"veri": alarm, "guncel": BUGUN + "T13:20:00+00:00"},
+                 "ajan": {"veri": {"zaman": BUGUN + "T09:15", "ozet": "Sabah notu.", "hisseler": [{"sym": "SANFM", "rol": "elde", "teknik": "t", "bilanco": "b", "risk": "r"}]}, "guncel": BUGUN},
+                 "ajan_canli": {"veri": {"ajanlar": {}}, "guncel": BUGUN}}
+            if self.canli_var:
+                r["canli"] = {"veri": self.canli(), "guncel": f"{BUGUN}T13:30:{self.surum}"}
+            return r
+        if fn == "bist_sunucu_anlik":
+            return {"veri": self.anlik()}
+        raise AssertionError("bilinmeyen RPC " + fn)
+
+
+def kutuphane():
+    """Grafik kütüphanesi: CDN yerine npm'den bir kez indirilir."""
+    yol = os.path.join(tempfile.gettempdir(), "bist_lwc_4.2.3.js")
+    if not os.path.exists(yol):
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["npm", "pack", "--silent", "lightweight-charts@4.2.3"], cwd=d, check=True, capture_output=True)
+            subprocess.run(["tar", "xzf", glob.glob(d + "/*.tgz")[0]], cwd=d, check=True)
+            open(yol, "wb").write(open(d + "/package/dist/lightweight-charts.standalone.production.js", "rb").read())
+    return open(yol, encoding="utf-8").read()
+
+
+class Sayfa:
+    """Bir tarayıcı oturumu: sahte sunucu, yakalanan Telegram bağlantıları, konsol hataları."""
+    def __init__(self, tarayici, gen=1400, srv=None, oturum=SAHIP, sayfa="index.html", depo=None, cdn=True, cevaplar=None):
+        self.srv, self.tg, self.hata, self.uyari, self.cdn = srv or Sunucu(), [], [], [], cdn
+        self.cx = tarayici.new_context(viewport={"width": gen, "height": 900}, locale="tr-TR", timezone_id="Europe/Istanbul", has_touch=gen < 500, is_mobile=gen < 500)
+        self.cevaplar = list(cevaplar or [])
+        kur = {"bist_session": oturum, "bist_tok": "test"} if oturum else {}
+        kur.update({k: v if isinstance(v, str) else json.dumps(v) for k, v in (depo or {}).items()})
+        self.cx.add_init_script("""(()=>{ const R = Date, off = %d; class D extends R { constructor(...a){ a.length ? super(...a) : super(R.now()+off); } static now(){ return R.now()+off; } } window.Date = D;
+          if (!sessionStorage.getItem("_kur")){ sessionStorage.setItem("_kur","1"); Object.entries(%s).forEach(([k,v])=>localStorage.setItem(k,v)); } })()""" % (KAYMA * 1000, json.dumps(kur)))
+        self.cx.route("**/*", self.yol)
+        self.p = self.cx.new_page()
+        self.p.on("console", lambda m: m.type == "error" and self.hata.append("konsol: " + m.text[:200]))
+        self.p.on("pageerror", lambda e: self.hata.append("sayfa hatası: " + str(e)[:300]))
+        self.p.on("response", lambda r: r.status >= 400 and self.hata.append(f"{r.status} {r.url.split('?')[0]}"))
+        self.p.on("dialog", self.pencere)
+        self.p.goto(f"{ADRES}/{sayfa}")
+
+    def pencere(self, d):
+        self.uyari.append(d.message)
+        c = self.cevaplar.pop(0) if self.cevaplar else None
+        d.accept(c) if c is not None else (d.accept() if d.type == "alert" else d.dismiss())
+
+    def yol(self, r):
+        u = r.request.url
+        if u.startswith(ADRES):
+            return r.continue_()
+        if "t.me/" in u:
+            self.tg.append(u.split("start=")[-1])
+            return r.fulfill(status=204)
+        if u.startswith(CDN):
+            return r.fulfill(body=LWC, content_type="application/javascript") if self.cdn else r.abort()
+        m = re.search(r"supabase\.co/rest/v1/rpc/(\w+)", u)
+        if m:
+            if r.request.method == "OPTIONS":
+                return r.fulfill(status=204, headers={"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*"})
+            if self.srv.kapali:
+                return r.abort()
+            return r.fulfill(json=copy.deepcopy(self.srv.cevap(m.group(1), r.request.post_data_json)), headers={"Access-Control-Allow-Origin": "*"})
+        self.hata.append("beklenmeyen istek: " + u[:120])
+        r.abort()
+
+    def bekle(self, js, sn=10):
+        self.p.wait_for_function(js, timeout=sn * 1000)
+
+    def hazir(self):
+        self.bekle("typeof DATA!=='undefined' && !!DATA && document.querySelectorAll('#tabs .tab').length>3")
+        self.bekle("!!SV && !!document.querySelector('#hold h3')")
+        return self
+
+    def sekme(self, t):
+        self.p.evaluate("t=>goTab(t)", t)
+        self.p.wait_for_timeout(250)
+
+    def metin(self, s="body"):
+        return self.p.locator(s).first.inner_text()
+
+    def bozuk(self):
+        """Görünen metinde undefined / NaN / null; telefonda yana taşma."""
+        return self.p.evaluate("""()=>{ document.querySelectorAll("details").forEach(d=>d.open=true); const o=[];
+          document.body.innerText.split("\\n").forEach(s=>{ if (/\\b(undefined|NaN|null|Infinity)\\b|\\[object/.test(s)) o.push(s.trim().slice(0,140)); });
+          document.querySelectorAll("[title],[data-tip]").forEach(e=>{ const t=(e.title||"")+(e.dataset.tip||""); if (/\\b(undefined|NaN|null)\\b/.test(t)) o.push("ipucu: "+t.slice(0,100)); });
+          const w=document.documentElement; if (w.scrollWidth > w.clientWidth+1) o.push("yana taşma: "+w.scrollWidth+">"+w.clientWidth);
+          return [...new Set(o)]; }""")
+
+    def kapat(self):
+        self.cx.close()
+
+
+# ---------- testler ----------
+TESTLER = []
+SON = []          # açık sayfalar: test bitince kapanır, hata olursa ekran görüntüsü alınır
+
+
+def test(ad):
+    return lambda f: TESTLER.append((ad, f)) or f
+
+
+def ac(B, **k):
+    s = Sayfa(B, **k)
+    SON.append(s)
+    return s
+
+
+def esit(a, b, ne=""):
+    assert a == b, f"{ne}: {a!r} ≠ {b!r}"
+
+
+def temiz(s, ne=""):
+    assert not s.bozuk(), f"{ne} bozuk metin/taşma: {s.bozuk()[:3]}"
+    assert not s.hata, f"{ne} hata: {s.hata[:3]}"
+
+
+GENLER = (1400, 390)
+CANLI_PANEL = "['gecePanel','tutPanel','tajPanel','kuyrukPanel','seriPanel','devrePanel','dipPanel'].filter(i=>{const e=document.getElementById(i);return e&&e.offsetHeight>0})"
+
+
+@test("dosyalar: bütün .py derlenir, bütün docs json okunur")
+def _(B):
+    for f in glob.glob(KOK + "/*.py"):
+        compile(open(f, encoding="utf-8").read(), f, "exec")
+    for f in glob.glob(DOCS + "/**/*.json", recursive=True):
+        json.load(open(f, encoding="utf-8"))
+
+
+@test("sekmeler: hepsi açılır, dolu, bozuk metin / taşma / konsol hatası yok")
+def _(B):
+    for g in GENLER:
+        s = ac(B, gen=g).hazir()
+        gorunen = s.p.evaluate("TABS.filter(tabVisible).map(t=>t.id)")
+        esit(sorted(set(gorunen)), sorted(gorunen), "aynı kimlikli iki sekme")
+        esit(sorted(s.p.evaluate("[...document.querySelectorAll('#tabs .tab')].map(b=>b.dataset.t)")), sorted(gorunen), "menü")
+        for t in gorunen:
+            s.p.evaluate("t=>document.querySelector(`#tabs .tab[data-t=${t}]`).click()", t)
+            s.p.wait_for_timeout(500)
+            esit(s.p.evaluate("tab"), t)
+            if s.p.evaluate("!!currentTab().special"):
+                assert len(s.metin("#karne")) > 200, t + " boş"
+            else:
+                n = s.p.evaluate("DATA.stocks.filter(currentTab().filter).length")
+                esit(s.p.locator("#tbody tr.row").count(), min(n, 50), t + " satır")
+                assert n or s.p.locator("#tbody .empty").count(), t + " boş mesajı yok"
+            temiz(s, f"{g}px {t}")
+
+
+@test("liste: arama, sıralama, satır ayrıntısı, liste bağlantısı, başlık ipucu, gösterim sayısı")
+def _(B):
+    s = ac(B).hazir(); p = s.p
+    s.sekme("tum")
+    p.fill("#q", "sanf"); esit(p.locator("#tbody tr.row").count(), 1, "arama")
+    p.click("#tbody tr.row td >> nth=2"); assert "Kategori" in s.metin("#tbody tr.det"); temiz(s, "ayrıntı")
+    p.click("#tbody tr.det .chip >> nth=0"); p.wait_for_timeout(200); assert s.p.evaluate("tab") != "tum" and p.locator("tr.det").count() == 1
+    s.sekme("tum"); p.fill("#q", ""); p.select_option("#lim", "0"); esit(p.locator("#tbody tr.row").count(), min(700, len(DATA["stocks"])), "tümü")
+    for k in p.evaluate("[...document.querySelectorAll('#thead th')].map(t=>t.dataset.k)"):
+        for _i in range(2):
+            p.click(f"#thead th[data-k='{k}']")
+            esit(p.evaluate("""k=>{ const c=COLS.concat([{k:"_buy",get:s=>buyInfo(s).sc},{k:"_sc",get:s=>{const v=currentTab().score(s);return v==null?-1:v}}]).find(c=>c.k===k), by=Object.fromEntries(DATA.stocks.map(x=>[x.s,x]));
+              const v=[...document.querySelectorAll('#tbody tr.row')].map(r=>c.get(by[r.dataset.s])).filter(x=>x!=null); return v.every((x,i)=>!i || (typeof x==="string" ? v[i-1].localeCompare(x) : v[i-1]-x)*(sortAsc?1:-1) <= 0) }""", k), True, "sıra " + k)
+    p.hover("#thead th[data-k='rsi']"); assert p.is_visible("#tip") and s.metin("#tip")
+    temiz(s)
+
+
+@test("grafik: her süre, mum/çizgi, seviyeler, Fibonacci, kapatma; kütüphane gelmezse mesaj ve yeniden deneme")
+def _(B):
+    for g in GENLER:
+        s = ac(B, gen=g).hazir(); p = s.p
+        p.evaluate("openChart('SANFM')"); p.wait_for_selector("#chc canvas")
+        for r in p.evaluate("[...document.querySelectorAll('#chr button[data-r]')].map(b=>b.dataset.r)"):
+            for m in ("mum", "cizgi"):
+                p.click(f"#chr button[data-m={m}]"); p.click(f"#chr button[data-r='{r}']"); p.wait_for_timeout(80)
+                assert p.locator("#chc canvas").count() and "Maliyetin" in s.metin("#chl") and "Direnç" in s.metin("#chl"), (r, m)
+        for f in ("gunluk", "haftalik"):
+            p.click(f"#chr button[data-f={f}]"); p.wait_for_timeout(80); assert "salınım" in s.metin("#chn")
+        p.click("#chr button[data-m=cizgi]"); esit(p.evaluate("CHS.fib"), None, "çizgiye basınca fib kapanır")
+        temiz(s, f"{g} grafik"); p.keyboard.press("Escape"); assert not p.is_visible("#chm")
+    s = ac(B, cdn=False).hazir(); s.p.evaluate("openChart('SANFM')"); s.p.wait_for_timeout(500)
+    assert "yüklenemedi" in s.metin("#chc") and "[object" not in s.metin("#chc")
+    s.sekme("canli"); s.p.wait_for_timeout(500); assert "Grafik açılamadı" in s.metin("#cl_0")
+    s.cdn = True; s.p.evaluate("openChart('SANFM')"); s.p.wait_for_selector("#chc canvas", timeout=5000)
+    assert not [h for h in s.hata if "sayfa hatası" in h], s.hata
+
+
+@test("Canlı: mum/çizgi, hisse ekle/kaldır, anlık fiyat ~1 sn, özel paneller sadece Canlı'da")
+def _(B):
+    for g in GENLER:
+        s = ac(B, gen=g).hazir(); p = s.p
+        s.srv.anlik_ek = {"dip": [{"sym": "THYAO", "tip": "dip", "p": 340.0, "tepe": 350.0, "dip": 335.0, "dus": -4.3, "don": 1.5}], "seri": [["ADEL", 1, True, "düşük", 48, 2.1, 19.42]],
+                          "devre": [{"sym": "BRSAN", "p0": 690.0, "tepe": 730.0, "dus": -5.4, "t0": simdi() - 120}], "kuyruk": {"ADEL": ["tavan", 19.42, 1200000, 500]}, "tt": {"ADEL": 9.97}}
+        s.srv.ek = {"gece": {"zaman": "17:45", "masraf": 0.4, "aday": [], "elde": [{"sym": "SANFM", "karar": "kal", "metin": "iyi", "oz": {"p": 6.4, "chg": 2.0}}]}}
+        s.sekme("canli"); p.wait_for_selector("#clk_SANFM canvas"); p.wait_for_selector("#clk_OZYSR canvas")
+        p.click("#cl_cz"); p.wait_for_timeout(700); esit(p.evaluate("CL_SERI.SANFM.mod"), "cizgi"); p.click("#cl_mum"); p.wait_for_timeout(700); esit(p.evaluate("CL_SERI.SANFM.mod"), "mum")
+        s.srv.fiyat["SANFM"] = 6.51
+        s.bekle("document.querySelector('#clk_SANFM .fiyatBuyuk').innerText.startsWith('6,51') && document.querySelector('#hold [data-pf=SANFM]').innerText==='6,51'", 3)
+        a = s.srv.adaylar[2]
+        p.check(f".clsec input[data-sec={a}]"); p.wait_for_selector(f"#clk_{a} canvas")
+        p.evaluate("s=>document.querySelector(`[data-kaldir=${s}]`).click()", a); p.wait_for_timeout(700); esit(p.locator(f"#clk_{a}").count(), 0, "kaldırıldı")
+        s.sekme("tum"); p.evaluate("canliEkle('AKBNK')"); p.wait_for_selector("#clk_AKBNK canvas"); assert p.evaluate("IZLE.includes('AKBNK')")
+        p.wait_for_timeout(3500); esit(len(p.evaluate(CANLI_PANEL)), 7, "paneller"); temiz(s, f"{g} canlı")
+        s.sekme("trader"); p.wait_for_timeout(2500); esit(p.evaluate(CANLI_PANEL), [], "başka sekmede kalan panel")
+        assert p.locator("#pops .pop").count(), "dipten dönüş uyarısı"
+        assert any(f == "bist_yaz" and "AKBNK" in a_["p_veri"]["izle"] for f, a_ in s.srv.cagri), "izleme listesi eşitlenmedi"
+
+
+@test("Canlı: devre kesici, açılış/kapanış seansı, sattığın hisse kartları")
+def _(B):
+    for g in GENLER:
+        s = ac(B, gen=g).hazir(); asil = s.srv.canli
+
+        def degisik():
+            v = asil(); h = v["hisseler"]
+            h[0]["devre"] = {"yon": "asagi", "ref": 6.4, "tef": 6.0, "t0": simdi() - 200, "tef_var": True, "toplama_bit": simdi() + 200, "bitis": simdi() + 300, "pazar": "Yıldız"}
+            h[1]["muzayede"] = {"evre": "kapanis", "asama": "toplama", "ref": 16.8, "tef": 16.9, "stop": 15.6, "t0": simdi()}
+            h[2]["satilan"] = {"fiyat": 280.0, "tarih": BUGUN, "fark": 4.2}
+            return v
+        s.srv.canli = degisik
+        s.sekme("canli"); s.p.wait_for_selector("#clk_OZYSR .mzkart", timeout=8000); s.p.wait_for_selector("#clk_SANFM .dkgolge"); s.p.wait_for_timeout(1200)
+        assert "Sattığın hisse" in s.metin("#karne"); assert "DEVRE" in s.metin("#pops"); temiz(s, f"{g} devre")
+
+
+@test("bakiye: fiyat/kazanç değişince Canlı dışındaki sekmede ~6 sn içinde güncellenir (hedeften önce ve sonra)")
+def _(B):
+    for g in GENLER:
+        s = ac(B, gen=g).hazir(); s.sekme("trader")
+        for f, kz, hesap in ((6.6, 2239, 59747), (6.75, 2865, 60373), (6.7, 2755, 60263)):
+            s.srv.fiyat["SANFM"], s.srv.gun_kz, s.srv.hesap, s.srv.kz = f, kz, hesap, hesap - 54452
+            tl = f"{hesap:,}".replace(",", ".")
+            s.bekle("""([tl, f, tamam])=>{ const h=document.querySelector('#hedef .big'), k=document.querySelector('#hold'); return h.innerText.includes(tl) && k.innerText.includes(tl)
+              && k.querySelector('.pfSat').dataset.p==f && !!k.querySelector('.hedefTamam')===tamam }""".replace("([tl, f, tamam])=>", f"(()=>{{ const tl='{tl}', f='{f}', tamam={str(kz >= 2500).lower()}; return (()=>") + ")()})()", 6.5)
+        assert "hissede" in s.metin("#hedef") and "Bu hafta" in s.metin("#hedef")
+        temiz(s, "bakiye")
+        s.p.locator("#hold .hedefTamam a").evaluate("a=>{a.target='';a.click()}"); s.p.wait_for_timeout(300)
+        esit(s.tg[0][:-5], "hs_SANFM670_OZYSR1684", "hepsini sattım")
+        s.srv.gun_kz = -2600; s.bekle("document.querySelector('#hold').innerText.includes('BUGÜN SENİN GÜNÜN DEĞİL')", 6.5)
+
+
+@test("bakiye kartı: ayarla/kaydet, 1 ay/2 ay")
+def _(B):
+    s = ac(B).hazir(); p = s.p
+    for _i in range(2):          # ikinci kaydetme değeri bozmamalı (1500,5 → 15005 oluyordu)
+        p.click("#hd_edit"); _i or p.fill("#hd_n", "1500,5"); p.click("#hd_save"); esit(p.evaluate("TS.hedef.nakit"), 1500.5)
+    p.click(".hkSure[data-a='1']"); assert "/ 22 gün" in s.metin("#hold") or "/ 23 gün" in s.metin("#hold") or "/ 21 gün" in s.metin("#hold"), "1 ay"
+    temiz(s)
+
+
+@test("Sattım / Yeni hisse aldım / stop / Buna geçtim: Telegram bağlantıları ve sayı yazımı")
+def _(B):
+    for g in GENLER:
+        s = ac(B, gen=g, cevaplar=["15,90", "1.250,50"]).hazir(); p = s.p
+
+        def pencere(sel):
+            p.evaluate("s=>{document.getElementById('gcModal')?.remove();document.querySelector(s).click()}", sel); p.wait_for_selector("#gcOk")
+
+        def tg():
+            p.wait_for_timeout(1000); o = [re.sub(r"_16\d\d$", "_SAAT", x) for x in s.tg]; s.tg.clear(); return o
+        pencere(".pfSat[data-s=SANFM]"); assert "OZYSR" not in s.metin("#gcIc"); p.click("#gcNakit"); esit(tg(), ["ds_SANFM_643_2200_SAAT"])
+        for yazi in ("6.17", "6,17"):
+            pencere(".pfSat[data-s=SANFM]"); p.fill("#gcSp", yazi); p.click("#gcNakit"); esit(tg(), ["ds_SANFM_617_2200_SAAT"], yazi)
+        a = s.srv.adaylar[1]; ideal = round(s.srv.kart(a, False)["alim_yeri"]["ideal"] * 100)
+        pencere(".pfSat[data-s=SANFM]"); p.click(f"#gcIc .ad[data-s={a}]"); p.click("#gcOk"); esit(tg(), [f"dg_SANFM_643_2200_{a}_{ideal}_{int(2200 * 6.43 / (ideal / 100))}_SAAT"])
+        pencere("#pfYeni"); p.click(f"#gcIc .ad[data-s={a}]"); p.fill("#gcYl", "10"); p.click("#gcOk"); esit(tg(), [f"isl_a_{a}_{ideal}_10_SAAT"])
+        p.evaluate("document.querySelector('.pfHedef[data-s=OZYSR]').click()"); esit(tg(), ["stop_OZYSR_1590"])
+        p.evaluate("document.querySelector('.pfHedef[data-s=OZYSR]').click()"); esit(tg(), ["stop_OZYSR_125050"])
+        esit(p.evaluate("[...document.querySelectorAll('#altbox .ai .symlink')].map(e=>e.innerText).filter(s=>['SANFM','OZYSR'].includes(s))"), [], "elindeki hisse alternatiflerde")
+        to = p.evaluate("document.querySelector('#altbox .h_go').dataset.to"); pencere("#altbox .h_go"); esit(s.metin("#gcYs"), to, "Buna geçtim")
+        p.fill("#gcYl", "5"); p.click("#gcOk"); assert tg()[0].startswith(f"isl_a_{to}_"), "iki hissede sadece alış"
+        temiz(s, "geçiş")
+
+
+@test("İşlemlerim ve kapanan işlemler; hepsi satılınca kart kaybolmaz")
+def _(B):
+    s = ac(B).hazir(); t = s.metin("#hold")
+    assert "2 işlem" in t and "NETGL" in t and "MERKO" in t and "+1.920" in t
+    sv = Sunucu(); sv.hisseler = []
+    s = ac(B, srv=sv).hazir(); s.p.wait_for_timeout(6000); t = s.metin("#hold")
+    assert "elinde hisse yok" in t and "59.373" in t and "İşlemlerim" in t and s.p.is_visible("#pfYeni"), t[:200]
+    temiz(s, "hepsi satıldı")
+    sv = Sunucu(); sv.hisseler = []; sv.islemler = []; sv.canli_var = False
+    s = ac(B, srv=sv).hazir(); assert "Henüz hisse girmedin" in s.metin("#hold"); temiz(s, "boş portföy")
+
+
+@test("Benim hissem (sunucuda portföy yokken): plan, yarısını sattım, Hedef/Stop, Değiştirdim, düzenle")
+def _(B):
+    sv = Sunucu(); asil = sv.cevap; sv.cevap = lambda fn, a: {} if fn == "bist_sunucu_oku" else asil(fn, a)
+    s = ac(B, srv=sv, cevaplar=["6,90"], depo={"bist_hold_v1:" + SAHIP: {"sym": "SANFM", "cost": 6.015, "stop": None, "date": DATA["referans_gun"], "lot": 2200, "history": []}, "bist_sync_t:" + SAHIP: "5"})
+    p = s.p; s.bekle("!!DATA && !!document.querySelector('#h_edit')"); assert "Satış planı" in s.metin("#hold")
+    p.click("#h_edit"); p.click("#h_save"); esit(p.evaluate("HOLD.cost"), 6.015, "düzenle-kaydet maliyeti bozmasın")
+    p.evaluate("sellPart(true)"); p.wait_for_timeout(500); esit(s.tg.pop(), "yari_SANFM_690"); esit(p.evaluate("HOLD.lot"), 1100); temiz(s, "geçmiş")
+    p.click("#h_hedef"); p.fill("#hd_s", "6,20"); p.click("#hd_sk"); p.wait_for_timeout(200); esit(s.tg.pop(), "stop_SANFM_620")
+    p.fill("#hedefKutu #hd_h", "7.10"); p.click("#hd_hk"); p.wait_for_timeout(200); esit(s.tg.pop(), "hedef_SANFM_710")
+    p.click("#h_gecis"); p.fill("#gc_ys", "netgl"); p.fill("#gc_yp", "19,50"); p.fill("#gc_lot", "700"); p.click("#gc_ok"); p.wait_for_timeout(200); assert s.tg.pop().endswith("_NETGL_1950_700")
+
+
+@test("Trade paneli: sermaye yazımı, Lot sütunu; seans içi veri gelince 'marj var'")
+def _(B):
+    for g in GENLER:
+        s = ac(B, gen=g).hazir(); p = s.p; s.sekme("trade")
+        p.click("#tradebox summary >> nth=0"); p.fill("#t_cap", "100.000"); p.press("#t_cap", "Tab"); esit(p.evaluate("TS.capital"), 100000)
+        assert p.evaluate("DATA.stocks.filter(s=>s.trade).some(s=>lotsFor(s)>0)")
+        p.evaluate("""g=>{ GI={gun:g, zaman:g+"T16:00+03:00", maliyet:0.4, endeks:{c:11200,chg:0.9,son:"16:00"}, hisseler:Object.fromEntries(DATA.stocks.filter(s=>s.trade).slice(0,5).map(s=>[s.s,{o:s.p,h:s.p*1.05,l:s.p*.98,c:s.p*1.02,rng:7,chg:2,pace:1.2,pos:60,marj:true,why:["test"],son:"16:00"}]))}; render(); }""", BUGUN)
+        esit(p.locator("#tbody .up:has-text('marj var')").count(), 5, "marj"); temiz(s, "trade")
+
+
+@test("ajanlar, kanıt, robot, haftalık karne, gelişim, ralli bölümleri dolu")
+def _(B):
+    s = ac(B).hazir(); s.p.wait_for_timeout(500)
+    for sel, m in (("#srobot", "Site robotu"), ("#ajan", "Sabah notu"), ("#karneW", "2 işlem"), ("#gelisim", "Sistem ne öğrendi"), ("#ralli", "alli")):
+        assert m in s.metin(sel), sel
+    s.sekme("ajanlar"); assert s.p.locator("#karne .wk").count() > 5
+    s.sekme("kanit")
+    for m in ("Kural denetimi", "Uyarı gelince", "Destek / direnç testi", "Haftalık yükselebilecekler", "TUT → ÇIK", "Alınabilirlik puanının karnesi"):
+        assert m in s.metin("#karne"), m
+    s.p.click("#ralli"); temiz(s)
+
+
+@test("uyarılar: durum değişince ve fırsatta kutu açılır (oturum açık başlayınca da), ses ayarı; kayan bant")
+def _(B):
+    s = ac(B).hazir(); p = s.p; s.bekle("!!popGet().d", 9)
+    s.srv.hisseler[0]["durum"] = "cik"; s.srv.ek = {"firsat": [{"sym": "TOASO", "p": 292.0, "d1": 2.1, "puan": 88, "stop": 280.0, "hedef": 316.0, "neden": ["güçlü"], "guven": "puan"}]}
+    s.bekle("document.querySelector('#pops').innerText.includes('SANFM artık ÇIK') && document.querySelector('#pops').innerText.includes('Fırsat: TOASO')", 7)
+    p.click("#popset"); p.click("#pp_s"); assert "kapalı" in s.metin("#pp_s"); temiz(s, "uyarı")
+    assert p.locator("#tapein [data-b]").count() >= 40 and "canlı" in s.metin("#xu")
+
+
+@test("giriş: öncesi, yanlış şifre, bilinmeyen ad, çıkış, kayıt, süresi dolan oturum")
+def _(B):
+    s = ac(B, oturum=None); p = s.p; p.wait_for_selector("#l_go"); temiz(s, "giriş öncesi"); esit(p.locator("#tbody tr").count(), 0)
+
+    def gir(u, w, bek):
+        p.fill("#l_u", u); p.fill("#l_p", w); p.click("#l_go"); s.bekle(f"(document.querySelector('.lerr')||{{innerText:''}}).innerText.includes('{bek}')", 5)
+    gir("yokboyle", "x", "bulunamadı"); gir("arkadas", "yanlis", "Şifre yanlış"); gir("arkadas", "", "gerekli")
+    s.srv.kapali = True; gir("arkadas", "deneme-parola", "ulaşılamadı"); s.srv.kapali = False; s.hata.clear()
+    p.fill("#l_u", SAHIP); p.fill("#l_p", "deneme-parola"); p.click("#l_go"); s.hazir(); assert "eşitlendi" in s.metin("#who"); temiz(s, "giriş")
+    p.click("#logout"); p.wait_for_selector("#l_reg"); esit(p.evaluate("localStorage.getItem('bist_tok')"), None)
+    p.click("#l_reg")
+    for a, b, m in (("deneme-1", "deneme-2", "aynı değil"), ("deneme-1", "deneme-1", "alınmış")):
+        p.fill("#r_u", "arkadas"); p.fill("#r_p", a); p.fill("#r_p2", b); p.click("#r_go"); s.bekle(f"document.querySelector('.lerr').innerText.includes('{m}')", 3)
+    sv = Sunucu(); sv.oturum_yok = True; s = ac(B, srv=sv); s.p.wait_for_selector("#l_go"); assert "Oturumun kapanmış" in s.metin(".lerr")
+    s = ac(B, oturum="arkadas"); s.bekle("!!DATA && document.querySelectorAll('#tabs .tab').length>3")
+    assert "canli" not in s.p.evaluate("[...document.querySelectorAll('#tabs .tab')].map(b=>b.dataset.t)") and not s.p.is_visible("#hedef"); temiz(s, "arkadaş")
+
+
+@test("çevrimdışı Supabase: listeler çalışır, bağlantı gelince kendiliğinden toparlanır")
+def _(B):
+    sv = Sunucu(); sv.kapali = True; s = ac(B, srv=sv); s.bekle("!!DATA && document.querySelectorAll('#tbody tr.row').length>3")
+    assert "çevrimdışı" in s.metin("#cloud")
+    for t in ("canli", "ajanlar", "kanit", "tum"):
+        s.sekme(t); assert not s.bozuk(), t
+    assert not [h for h in s.hata if "sayfa hatası" in h], s.hata
+    sv.kapali = False; s.bekle("!!SV && document.querySelector('#hold').innerText.includes('Portföyüm')", 7)
+
+
+@test("abd.html: tablolar, grafikler, telefonda taşma yok; kütüphane gelmezse tablolar yine dolu")
+def _(B):
+    for g in GENLER:
+        s = ac(B, gen=g, sayfa="abd.html"); s.p.wait_for_selector("#tabBt tr >> nth=3")
+        for i in ("tabCanli", "tabH", "kaz", "olay", "kars", "ajanlar"):
+            assert len(s.metin("#" + i)) > 100, i
+        assert s.p.locator("canvas").count() >= 2; temiz(s, f"abd {g}")
+    s = ac(B, sayfa="abd.html", cdn=False); s.p.wait_for_selector("#tabBt tr >> nth=3", timeout=5000); assert len(s.metin("#ajanlar")) > 100
+
+
+@test("bot: sitenin kurduğu bağlantılar hisse_alarm.py'de doğru hisseye işlenir")
+def _(B):
+    kod = r'''
+import json, os, sys
+sys.path.insert(0, sys.argv[1]); os.chdir(sys.argv[1]); sys.dont_write_bytecode = True
+import requests
+def yasak(*a, **k): raise SystemExit("ağ isteği yapıldı")
+requests.post = requests.get = requests.request = yasak
+import hisse_alarm as H
+H.say = lambda *a, **k: None; H.tg = lambda *a, **k: {}; H.quotes = lambda s: {}; H.portfoy_oneri = lambda *a, **k: ("",)
+D = json.load(open("docs/data.json", encoding="utf-8")); g = str(H.now().date()); out = {}
+for l in json.loads(sys.argv[2]):
+    h = {"init": True, "islemler": [], "hisseler": [{"sym": "SANFM", "cost": 6.01, "stop": 5.75, "target": 6.85, "peak": 6.35, "date": g, "lot": 2200}, {"sym": "OZYSR", "cost": 16.1, "stop": 15.2, "target": 17.9, "peak": 16.9, "date": g, "lot": 880}]}
+    os.environ["KOMUT"] = ("" if l[0] == "/" else "/start ") + l; H.handle_commands(h, D, {})
+    out[l] = [[[z["sym"], z.get("lot"), z.get("stop_el"), z.get("hedef_el")] for z in h["hisseler"]], [[t["sym"], t["satis"], t["lot"]] for t in h["islemler"]]]
+print("SONUC" + json.dumps(out))'''
+    S, O = ["SANFM", 2200, None, None], ["OZYSR", 880, None, None]
+    bek = {"stop_OZYSR_1590": [[S, ["OZYSR", 880, 15.9, None]], []], "stop_SANFM_600": [[["SANFM", 2200, 6.0, None], O], []], "hedef_OZYSR_1790": [[S, ["OZYSR", 880, None, 17.9]], []],
+           "/stop 6,00": [[["SANFM", 2200, 6.0, None], O], []], "/hedef 7,10": [[["SANFM", 2200, None, 7.1], O], []], "stop_YOKTR_1590": [[S, O], []],
+           "ds_SANFM_643_2200_1630": [[O], [["SANFM", 6.43, 2200]]], "dg_SANFM_643_2200_THYAO_34283_41_1630": [[O, ["THYAO", 41, None, None]], [["SANFM", 6.43, 2200]]],
+           "isl_a_TOASO_29486_10_1630": [[S, O, ["TOASO", 10, None, None]], []], "isl_s_OZYSR_1690_100_1512": [[S, ["OZYSR", 780, None, None]], [["OZYSR", 16.9, 100]]],
+           "hs_SANFM643_OZYSR1684_1630": [[], [["SANFM", 6.43, 2200], ["OZYSR", 16.84, 880]]], "yari_SANFM_690": [[["SANFM", 1100, None, None], O], [["SANFM", 6.9, 1100]]],
+           "sat_SANFM_690": [[O], [["SANFM", 6.9, 2200]]], "ekle_THYAO_34000_5": [[S, O, ["THYAO", 5, None, None]], []]}
+    env = {k: v for k, v in os.environ.items() if k not in ("TELEGRAM_TOKEN", "TELEGRAM_CHAT_ID", "SNAPSHOT_KEY", "TV_SESSION")}
+    r = subprocess.run([sys.executable, "-c", kod, KOK, json.dumps(list(bek))], capture_output=True, text=True, env=env, timeout=120)
+    assert "SONUC" in r.stdout, r.stderr[-500:]
+    son = json.loads(r.stdout.split("SONUC")[1])
+    for k, v in bek.items():
+        esit(son[k], v, k)
+
+
+def tazelik():
+    """Bilgi: gerçek saate göre verinin yaşı (test sonucu sayılmaz; GitHub zamanlaması atlanınca buradan görülür)."""
+    s = datetime.now(TZ)
+    for f, saat in (("data.json", 30), ("gunici.json", 2), ("temel.json", 24 * 8), ("tavan_ajan.json", 30)):
+        try:
+            d = json.load(open(os.path.join(DOCS, f), encoding="utf-8")); z = datetime.fromisoformat(d.get("guncelleme") or d["zaman"])
+            yas = (s - z).total_seconds() / 3600
+            seans = s.weekday() < 5 and 11 <= s.hour < 18
+            print(f"  veri {f}: {z:%d.%m %H:%M} ({yas:.0f} saat önce)" + ("  <-- ESKİ" if yas > saat and (f != "gunici.json" or seans) else ""))
+        except Exception as e:
+            print("  veri", f, repr(e)[:80])
+
+
+def main():
+    global ADRES, LWC
+    arg = sys.argv[1:]
+    ekran = arg.pop(arg.index("--ekran") + 1) if "--ekran" in arg else None
+    suz = next((a for a in arg if a != "--ekran"), "").lower()
+    LWC = kutuphane()
+
+    class Sessiz(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+    sv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), partial(Sessiz, directory=DOCS))
+    threading.Thread(target=sv.serve_forever, daemon=True).start()
+    ADRES = f"http://127.0.0.1:{sv.server_port}"
+    kalan = 0
+    with sync_playwright() as pw:
+        # tarayıcının dışarıya hiçbir bağlantısı yok (ölü vekil); yalnız 127.0.0.1
+        B = pw.chromium.launch(executable_path=CHROME, args=["--proxy-server=127.0.0.1:9", "--disable-background-networking"])
+        for i, (ad, f) in enumerate(TESTLER):
+            if suz not in ad.lower():
+                continue
+            t0 = time.time()
+            try:
+                f(B); print(f"GEÇTİ  {ad} ({time.time() - t0:.0f} sn)", flush=True)
+            except Exception as e:
+                kalan += 1
+                yer = [x.lineno for x in traceback.extract_tb(e.__traceback__) if x.filename == os.path.abspath(__file__)]
+                print(f"KALDI  {ad}\n       satır {yer[-3:]}: {str(e)[:400]}", flush=True)
+                if ekran and SON:
+                    os.makedirs(ekran, exist_ok=True); SON[-1].p.screenshot(path=f"{ekran}/{i}.png")
+            for s in SON:
+                s.kapat()
+            SON.clear()
+        B.close()
+    tazelik()
+    print(f"\n{kalan} test kaldı" if kalan else "\nhepsi geçti")
+    sys.exit(1 if kalan else 0)
+
+
+if __name__ == "__main__":
+    main()
