@@ -436,6 +436,8 @@ def _(B):
         hd = p.evaluate("g=>{const T=hkTakvim(60000); return T.HB*Math.pow(1+T.r,g)}", gun); s.srv.nakit = round(hd - lot, 2); assert s.srv.nakit > 0
         s.bekle("document.querySelector('#gunKutu')?.innerText.includes(%r)" % bek[0], 8); t = s.metin("#gunKutu")
         assert all(b in t for b in bek), (gun, bek, t)
+    kt = p.evaluate("[...document.querySelectorAll('.kutuTL')].map(x=>nz(x.innerText))"); T = p.evaluate("(()=>{const t=hkTakvim(60000);return [t.HH-t.HB,t.N]})()")
+    esit(len(kt), T[1]); assert abs(sum(kt) - T[0]) < T[1], (sum(kt), T)          # kutuların TL toplamı = hedefe kalan yol
     s.srv.gun_kz = 2600; s.bekle("document.querySelector('#hedef').innerText.includes('GELDİN')", 8)
     temiz(s, "gün kutusu")
 
