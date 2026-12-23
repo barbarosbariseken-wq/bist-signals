@@ -187,6 +187,17 @@ def num(x):
         return None
 
 
+def fiyat_supheli(sym, fiyat, by, parts):
+    """Girilen işlem fiyatı şu anki fiyattan %25'ten fazla uzaksa (virgül/sıfır hatası; günlük sınır ±%10) kaydetme, sor.
+    Eski bir alışsa komutun sonuna "eminim" yazılır."""
+    p = cur_price(sym, by)
+    if not fiyat or not p or "eminim" in [str(z).lower() for z in parts] or abs(fiyat / p - 1) <= 0.25:
+        return False
+    say(f"⚠️ {sym} için {fiyat:.2f} TL yazılmış, oysa fiyat şu an ≈ {p:.2f}. Yanlış olabilir diye KAYDETMEDİM.\n"
+        f"Doğru fiyatla tekrar yaz. Fiyat gerçekten buysa komutun sonuna \"eminim\" ekle: {' '.join(str(z) for z in parts)} eminim")
+    return True
+
+
 def plan_for(s, cost):
     atrp = (s or {}).get("atrp") or 4.0
     stop0 = min(cost * 0.97, max(cost * (1 - 2 * atrp / 100), cost * 0.90))
@@ -520,6 +531,8 @@ def run_command(text, hold, data, state, by):
         if not price:
             say(f"❓ {sym} bulunamadı. Örnek: /ekle PGSUS 167,90 100")
             return
+        if fiyat_supheli(sym, price, by, parts):
+            return
         ex = [h for h in hold["hisseler"] if h["sym"] == sym]
         if ex:                                   # aynı hisseye ekleme: ortalama maliyet
             h = ex[0]
@@ -630,6 +643,8 @@ def run_command(text, hold, data, state, by):
         saat = parts[5] if len(parts) > 5 and re.match(r"^\d\d:\d\d$", parts[5]) else now().strftime("%H:%M")
         if not fiyat or lot <= 0:
             say("❓ Fiyat ya da lot okunamadı."); return
+        if fiyat_supheli(sym, fiyat, by, parts):
+            return
         if tip == "s":
             h = next((h for h in hold["hisseler"] if h["sym"] == sym), None)
             if not h:
