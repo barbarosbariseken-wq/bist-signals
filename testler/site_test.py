@@ -389,9 +389,12 @@ def _(B):
     s = ac(B).hazir(); p = s.p; s.sekme("canli"); p.wait_for_selector("#clk_SANFM .mdsE")
     yeni = next(x["s"] for x in DATA["stocks"] if x["s"] not in s.srv.adaylar + ["SANFM", "OZYSR"] and os.path.exists(os.path.join(DOCS, "grafik", x["s"] + ".json")))
     p.evaluate("s=>izleDegis(s, true)", yeni); p.wait_for_selector(f"#clk_{yeni}", timeout=8000); t = s.metin(f"#clk_{yeni}")
-    assert "eski grafik" in t and "görüşü hazırlanıyor" in t and "Robotlar:" in t, t[:300]
-    s.srv.adaylar.append(yeni); s.bekle(f"document.querySelector('#clk_{yeni}')?.innerText.includes('Bugün alır mıydım')", 8)
-    t = s.metin(f"#clk_{yeni}"); assert "eski grafik" not in t and "hazırlanıyor" not in t
+    assert "Bugün alır mıydım" in t and "Ön görüş" in t and "Robotlar:" in t, t[:400]
+    for y in [x["s"] for x in DATA["stocks"]][::60]:          # rastgele hisseler: hepsinde görüş çıkar
+        G = p.evaluate("s=>{const st=DATA.stocks.find(z=>z.s===s), P=yerelPlan(st.p, st.atrp); return yerelGorus(st, {p:st.p, d1:st.d1, stop:P.stop, plan_hedef:P.hedef, bars:[], gun:'2026-01-01'})}", y)
+        assert G and G["metin"] and "NaN" not in str(G) and "undefined" not in str(G), (y, G)
+    s.srv.adaylar.append(yeni); s.bekle(f"document.querySelector('#clk_{yeni}')?.innerText.includes('Bugün alır mıydım') && !document.querySelector('#clk_{yeni}').innerText.includes('Ön görüş')", 8)
+    t = s.metin(f"#clk_{yeni}"); assert "son günün grafiği" not in t
     assert "tutuyor" in s.metin("#clk_SANFM .robotSatir") or "tutan robot yok" in s.metin("#clk_SANFM .robotSatir")
     temiz(s, "yeni hisse")
 

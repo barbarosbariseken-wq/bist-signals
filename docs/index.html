@@ -1506,8 +1506,23 @@ async function anlikCek(){
     });
   } catch(_){}
 }
-// bot hafta içi 09:10–23:45 sürekli ayakta: eklenen hisse birkaç saniyede işlenir
-function botAcik(){ const t = new Date(Date.now()+3*36e5), g = t.getUTCDay(), m = t.getUTCHours()*60+t.getUTCMinutes(); return g > 0 && g < 6 && m >= 9*60+38 && m < 23*60+45; }
+// 🛒 "Bugün alır mıydım?" ön görüşü: bot kartı gelmeden sitenin kendi verisiyle, sunucudaki alim_gorus ile aynı kurallar
+function yerelGorus(st, x){
+  const p = x.p, stop = x.stop, en = (DATA.piyasa||{}).endeks || {}, arti = [], eksi = []; let puan = 0; if (!p || !st.s) return null;
+  if (st.d20!=null && en.d20!=null){ const f = st.d20 - en.d20;
+    if (f >= 5){ arti.push(`son 20 günde piyasadan %${fmt(f,0)} güçlü (testte işe yarayan tek alım kuralı)`); puan += 2; } else if (f < 0){ eksi.push(`son 20 günde piyasadan %${fmt(-f,0)} zayıf`); puan -= 2; } }
+  if (st.e20 && p > st.e20*1.25){ eksi.push(`20 günlük ortalamanın %${fmt((p/st.e20-1)*100,0)} üstünde: çok ısınmış, geri çekilme riski`); puan--; }
+  const g = x.gun === todayTR() ? "bugün" : "son gün";
+  if (x.d1 >= 7){ eksi.push(`${g} %${fmt(x.d1,1)} yükselmiş: kovalamak riskli`); puan--; } else if (x.d1 <= -7){ eksi.push(`${g} %${fmt(-x.d1,1)} düşmüş: düşen bıçağı tutma`); puan--; }
+  if (x.bars.length){ const t = Math.max(...x.bars.map(b=>b[2])), d = Math.min(...x.bars.map(b=>b[3])); if (t > d && (t-p)/(t-d) > 0.7 && x.d1 < 0){ eksi.push("fiyat günün dibine yakın, toparlanma yok"); puan--; } }
+  if (stop && p <= stop){ eksi.push("fiyat plan stopunun altında"); puan -= 2; }
+  if (en.piyasa_ok === false) eksi.push("piyasa zayıf (BIST 100 50 günlük ortalamanın altında): riski yarıya indir");
+  const [karar, metin] = puan >= 2 ? ["al","Bugün alırdım"] : puan >= 0 && arti.length ? ["kararsiz","Alırdım ama az lotla, stopu koyarak"] : puan >= 0 ? ["kararsiz","Kararsız: güçlü bir neden yok, beklerdim"] : ["alma","Bugün almazdım"];
+  let plan = "";
+  if (karar !== "alma" && stop && p > stop){ const nk = portfoyDeger().nakit, R = riskLot(p, stop), lot = R ? R.lot : 0;
+    plan = `Plan: stop ${fmt(stop)} · hedef ${fmt(x.plan_hedef)}` + (R ? lot >= 1 ? ` · en fazla ${fmt(lot,0)} lot (≈${fmt(lot*p,0)} TL${nk>1?`, nakdin ${fmt(nk,0)} TL`:""}; stopta kayıp ≤ ${fmt(lot*(p-stop),0)} TL)` : " · 1 lot bile risk sınırını aşıyor" : ""); }
+  return {karar, metin, arti, eksi, plan, on:true};
+}
 // 🤖 bu hisseyi hangi sanal robotlar tutuyor / yarın alacak
 function robotSatir(sym){
   const L = Object.values((AJ && AJ.ajanlar) || {}), tut = [], bek = [];
@@ -1603,8 +1618,9 @@ function showCanli(){
     const PL = yerelPlan(bars[0][1], st.atrp);
     TUM.push({sym, p, d1: onceki ? (p/onceki-1)*100 : d1, onceki, bars, gun: new Date((bars[bars.length-1][0]+3*3600)*1000).toISOString().slice(0,10),
       stop:PL.stop, plan_hedef:PL.hedef, stop_neden:`alırsan; günün açılışına (${fmt(bars[0][1])}) göre`,
-      tutulan:false, canli_etiket: (g=>g !== todayTR() && todayTR() !== DATA.referans_gun && botAcik() ? `⏳ eski grafik (${g.slice(8)}.${g.slice(5,7)}) · bugünkü grafik ve ajan görüşü birazdan gelir` : botAcik() ? "⏳ eklendi · ajan görüşü birazdan gelir" : "🌙 son günün grafiği · ajan görüşü bot uyanınca gelir (saatte bir)")(new Date((bars[bars.length-1][0]+3*3600)*1000).toISOString().slice(0,10)), yerel:true});
+      tutulan:false, canli_etiket: seansSimdi() ? "⏳ eklendi · canlı veri birkaç sn içinde gelir" : "🌙 son günün grafiği", yerel:true});
   });
+  TUM.forEach(x=>{ if (!x.tutulan && !x.alim && SEC.includes(x.sym)) x.alim = yerelGorus((DATA && DATA.stocks || []).find(z=>z.s===x.sym) || {}, x); });
   const HS = TUM.filter(x=>SEC.includes(x.sym));
   let CLM = "mum"; try { CLM = localStorage.getItem("bist_clmode") || "mum"; } catch(_){}
   const SVY = (()=>{ try { return localStorage.getItem("bist_clsvy")==="1"; } catch(_){ return false; } })();      // 🧱 destek/direnç çizgileri: istenince
@@ -1654,10 +1670,9 @@ function showCanli(){
           <div class="sub" style="font-size:11.5px;margin-top:2px">${esc(x.gun_sat.neden)}. Günde bir kez hesaplanır, gün içinde değişmez. Fiyat buraya gelince Telegram'a "şimdi sat" yazar. İstersen aracı kurumda bu fiyata <b>satış emri</b> girip arkana bakma.</div>
           <div class="sub" style="font-size:11px;margin-top:2px">Kural sınanmadı; trend güçlüyse (TUT) kalmak geçmişte ortalamada daha iyiydi. Karar senin.</div></div>`:""}
       ${robotSatir(x.sym)}
-      ${x.yerel?`<div class="sub" style="margin-top:8px;padding:8px 10px;border-radius:10px;border:1px dashed #ffb547;font-size:12.5px">🤖 Ajan görüşü hazırlanıyor: ${botAcik()?"birkaç saniye içinde burada görünür.":"bot gece saatte bir uyanıyor, sonraki uyanışında gelir."}</div>`:""}
       ${x.alim?(()=>{ const G = x.alim, rk = G.karar==="alma"?"#ff4d6a":G.karar==="al"?"#19e68c":"#ffb547", ik = G.karar==="alma"?"🚫":G.karar==="al"?"🛒":"🤔";
         return `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;border:1px solid ${rk};background:${rk}12;font-size:12.5px">
-          <b style="color:${rk}">${ik} Bugün alır mıydım? ${esc(G.metin)}</b>
+          <b style="color:${rk}">${ik} Bugün alır mıydım? ${esc(G.metin)}</b>${G.on?`<div class="sub" style="font-size:11.5px">Ön görüş: ${x.gun===todayTR()?"günün verisine":`son kapanışa (${x.gun.slice(8)}.${x.gun.slice(5,7)})`} göre. Seans içinde bot birkaç saniyede canlı görüşle değiştirir.</div>`:""}
           ${G.arti.length?`<div style="margin-top:3px">${G.arti.map(w=>`<div>➕ ${esc(w)}</div>`).join("")}</div>`:""}
           ${G.eksi.length?`<div style="margin-top:3px">${G.eksi.map(w=>`<div>➖ ${esc(w)}</div>`).join("")}</div>`:""}
           ${G.plan?`<div style="margin-top:4px"><b>${esc(G.plan)}</b></div>`:""}
@@ -2676,7 +2691,8 @@ function toplamPara(nakit){
   if (!v && HOLD.sym && HOLD.lot) v = HOLD.lot * ((by[HOLD.sym]||{}).p || HOLD.cost || 0);
   return (v + (nakit||0)) || TS.capital || 0;
 }
-function riskLot(p, stop, nakit){
+function riskLot(p, stop, nakit){          // toplam para = hisse + nakit; lot nakde sığar
+  if (nakit === undefined) nakit = portfoyDeger().nakit;
   const cap = toplamPara(nakit); if (!(cap>0) || !(p>0) || !(stop>0) || stop >= p) return null;
   const rp = (TS.riskPct || 1) * (piyasaZayif() ? 0.5 : 1);
   let lot = Math.floor(cap * rp / 100 / (p - stop));
