@@ -442,6 +442,23 @@ def _(B):
     temiz(s, "gün kutusu")
 
 
+@test("grafikte AL oku gerçek alış fiyatında durur; gelmeyen veri aralığı gri")
+def _(B):
+    class S(Sunucu):
+        def kart(s, sym, e):
+            k = super().kart(sym, e)
+            if sym == "SANFM":
+                f = k["bars"][-1][4]; t = k["bars"][-1][0] + 300 + 1500
+                k["tik"] = [[t + i * 10, round(f * 1.013, 2)] for i in range(5)]; k["isaret"] = [[t + 5, "al", round(f * 1.013, 2), 100]]
+            return k
+    for mod in ("cizgi", "mum"):
+        s = ac(B, srv=S(), depo={"bist_clmode": mod}).hazir(); s.sekme("canli"); s.p.wait_for_selector("#clk_SANFM .mdsE")
+        d = s.p.evaluate("(()=>{const c=CL_CHARTS[0], i=c.__isl[0]; const v=i.data()[0]; return [c.__isl.length, v.value, i.markers()[0].text, i.priceToCoordinate(v.value)]})()")
+        esit(d[0], 1); esit(d[2], "AL " + f"{d[1]:.2f}".replace(".", ",")); assert d[3] and d[3] > 0
+        esit(s.p.locator("#clk_SANFM .mdsBos").count(), 1 if mod == "cizgi" else 0)
+        temiz(s, "al oku"); s.kapat()
+
+
 @test("yarı nakit: toplam = hisse + nakit; yanlış satış uyarısı; hedef kutusunda tek tek satış; nakitle lot hesabı")
 def _(B):
     for g in GENLER:

@@ -292,6 +292,8 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
 @keyframes dlF{0%{background:#ffffff55;transform:scale(1.12)}100%{transform:scale(1)}}.dlFlas{animation:dlF .7s ease-out,dmNabiz 1.8s ease-in-out infinite}
 .damga.dTav{color:#19e68c;background:rgba(25,230,140,.07)}.damga.dTab{color:#ff4d6a;background:rgba(255,77,106,.07)}
 @media(max-width:560px){.damga{right:120px;top:40px;font-size:16px;padding:3px 9px}.damgaLot{right:100px;top:78px;font-size:11px}}
+#srobot table{width:100%;max-width:100%}#srobot td{white-space:normal;overflow-wrap:anywhere}#srobot td+td{white-space:nowrap;overflow-wrap:normal}
+@media (max-width:480px){#srobot td,#srobot th{padding-left:4px;padding-right:4px}}
 </style>
 </head>
 <body>
@@ -1750,8 +1752,9 @@ function showCanli(){
         const ref = x.onceki || x.bars[0][1];
         cs = ch.addLineSeries({color:(x.p||ref) >= ref ? MDS.up : MDS.dn, lineWidth:2, priceLineVisible:false, lastValueVisible:false, lastPriceAnimation:1});
         // çizgi: her 5 dk mumun kapanışı mumun bittiği ana konur; 10:00 noktası = açılış fiyatı (09:55'teki teorik eşleşme ile belirlenen fiyat)
-        let veri = x.bars.map(r=>({time:T(r)+300, value:r[4]}));
-        if (tik.length >= 2){ const t0 = tik[0].time; veri = veri.filter(v=>v.time < t0).concat(tik.filter(z=>z.time > seansBas)); }
+        let veri = x.bars.map(r=>({time:T(r)+300, value:r[4]})), bos = null;
+        if (tik.length >= 2){ const t0 = tik[0].time, sb = Math.max(0, ...veri.filter(v=>v.time < t0).map(v=>v.time)); if (sb && t0 - sb > 420) bos = [sb, t0];     // yeni eklenen hisse: geçmiş mumlar 15 dk gecikmeli
+          veri = veri.filter(v=>v.time < t0).concat(tik.filter(z=>z.time > seansBas)); }
         const acilisF = x.acilis || (x.bars[0] && T(x.bars[0]) === seansBas ? x.bars[0][1] : null);
         if (acilisF) veri = [{time:seansBas, value:acilisF}, ...veri.filter(v=>v.time > seansBas)];
         veri = sirala(veri);
@@ -1759,7 +1762,8 @@ function showCanli(){
         // (kütüphane her noktaya eşit yer verir: düzensiz aralıklı fiyat izi grafiği "kendi kendine kaydırıyordu")
         const G = 30, son = Math.ceil(veri[veri.length-1].time / G) * G, ilk = Math.floor(veri[0].time / G) * G, izgara = [];
         let j = 0, deger = veri[0].value;
-        for (let t = ilk; t <= son; t += G){ while (j < veri.length && veri[j].time <= t){ deger = veri[j].value; j++; } izgara.push({time:t, value:deger}); }
+        for (let t = ilk; t <= son; t += G){ while (j < veri.length && veri[j].time <= t){ deger = veri[j].value; j++; } izgara.push(bos && t > bos[0] && t < bos[1] ? {time:t, value:deger, color:"#4b5563"} : {time:t, value:deger}); }
+        if (bos) el.insertAdjacentHTML("beforeend", `<div class="mdsBos" style="position:absolute;right:6px;top:2px;z-index:3;font-size:11.5px;color:#9aa7b8">gri kısım: o aralığın verisi henüz gelmedi (15 dk gecikmeli)</div>`);
         if (x.onceki) for (let t = ilk - G; t >= seansBas - 900; t -= G) izgara.unshift({time:t, value:x.onceki});      // 10:00 öncesi: dünkü kapanıştan başlar
         cs.setData(izgara);
         window.CL_SERI[x.sym] = {cs, mod:"cizgi", G, son: izgara[izgara.length-1].time};
@@ -1777,8 +1781,10 @@ function showCanli(){
       { const Gm = CLM === "cizgi" ? 30 : 900;
         const mk = (x.isaret||[]).map(z=>{ const t = Math.floor((z[0] + 3*3600) / Gm) * Gm, al = z[1] === "al";
           return {time:t, position: al ? "belowBar" : "aboveBar", color: al ? "#19e68c" : "#ff4d6a", shape: al ? "arrowUp" : "arrowDown",
-                  text: `${al ? "AL" : "SAT"} ${fmt(z[2])}`}; }).sort((a,b)=>a.time-b.time);
-        if (mk.length) try { cs.setMarkers(mk); } catch(_){}
+                  text: `${al ? "AL" : "SAT"} ${fmt(z[2])}`, p: z[2]}; }).sort((a,b)=>a.time-b.time);
+        // ok, o andaki çizgiye değil GERÇEK işlem fiyatına konur (veri gecikmeli/boşken çizgi başka fiyatta olabilir)
+        mk.forEach(m=>{ try { const im = ch.addLineSeries({color:m.color, lineVisible:false, priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false, pointMarkersVisible:true, pointMarkersRadius:4});
+          im.setData([{time:m.time, value:m.p}]); im.setMarkers([m]); (ch.__isl = ch.__isl || []).push(im); } catch(_){} });
         if (isOwner()) ch.subscribeClick(prm=>{
           if (!prm || !prm.time || !prm.point) return;
           const d = prm.seriesData && prm.seriesData.get(cs); const fy = d ? (d.value != null ? d.value : d.close) : null; if (!fy) return;
