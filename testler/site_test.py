@@ -421,7 +421,7 @@ def _(B):
     s = ac(B).hazir(); p = s.p
     for _i in range(2):          # ikinci kaydetme değeri bozmamalı (1500,5 → 15005 oluyordu)
         p.click("#hd_edit"); _i or p.fill("#hd_d", "50.000,5"); p.click("#hd_save"); esit(p.evaluate("TS.hedef.dip"), 50000.5); esit(s.tg, [])
-    p.click("#hd_edit"); p.fill("#hd_n", "30.466,14"); p.wait_for_timeout(6000); esit(p.input_value("#hd_n"), "30.466,14", "yenileme yazılanı silmez"); p.click("#hd_save"); p.wait_for_timeout(500); esit(s.tg, ["nakit_3046614"], "nakit bağlantısı")
+    p.click("#hd_edit"); assert p.locator("#hd_n").count() == 0; p.fill("#hd_h", "1.250.000"); p.wait_for_timeout(6000); esit(p.input_value("#hd_h"), "1.250.000", "yenileme yazılanı silmez"); p.click("#hd_save")
     p.click(".hkSure[data-a='1']"); assert "/ 22 gün" in s.metin("#hold") or "/ 23 gün" in s.metin("#hold") or "/ 21 gün" in s.metin("#hold"), "1 ay"
     temiz(s)
 
@@ -431,15 +431,50 @@ def _(B):
     s = ac(B).hazir(); p = s.p
     p.evaluate("localStorage.setItem('bist_hk_ay','1')"); s.srv.gun_kz = 57
     bi = p.evaluate("hkTakvim(60000).G.indexOf(todayTR())"); assert bi >= 1, bi
-    lot = sum(h["lot"] * s.srv.fiyat[h["sym"]] for h in s.srv.hisseler)
+    lot = sum(h["lot"] * h["cost"] for h in s.srv.hisseler)          # tikler satışa göre: elindekiler alış fiyatından
     for gun, bek in ((bi + 1.12, ("BUGÜN TAMAM", "doluyor", "%12")), (bi + 0.4, ("bugün %40 dolu",)), (bi - 0.5, ("önce", "doluyor"))):
         hd = p.evaluate("g=>{const T=hkTakvim(60000); return T.HB*Math.pow(1+T.r,g)}", gun); s.srv.nakit = round(hd - lot, 2); assert s.srv.nakit > 0
         s.bekle("document.querySelector('#gunKutu')?.innerText.includes(%r)" % bek[0], 8); t = s.metin("#gunKutu")
         assert all(b in t for b in bek), (gun, bek, t)
+        f = s.srv.fiyat["SANFM"]; s.srv.fiyat["SANFM"] = round(f * 1.09, 2); p.wait_for_timeout(6500); esit(s.metin("#gunKutu"), t, "satmadan fiyat artınca kutu dolmaz"); s.srv.fiyat["SANFM"] = f
     kt = p.evaluate("[...document.querySelectorAll('.kutuTL')].map(x=>nz(x.innerText))"); T = p.evaluate("(()=>{const t=hkTakvim(60000);return [t.HH-t.HB,t.N]})()")
     esit(len(kt), T[1]); assert abs(sum(kt) - T[0]) < T[1], (sum(kt), T)          # kutuların TL toplamı = hedefe kalan yol
     s.srv.gun_kz = 2600; s.bekle("document.querySelector('#hedef').innerText.includes('GELDİN')", 8)
     temiz(s, "gün kutusu")
+
+
+@test("takvim kutusu satışla: +%1 satınca kutu orada kalır, fiyat oynasa da değişmez; zararla satınca düşer")
+def _(B):
+    s = ac(B).hazir(); p = s.p; v = s.srv
+    v.hisseler = [dict(v.hisseler[0], sym="SANFM", cost=6.0, lot=9500)]; v.nakit = 0.0; v.fiyat["SANFM"] = 6.0
+    oku = "hkTakvim(portfoyDeger().satis).ilerle"
+    s.bekle("Math.abs(portfoyDeger().satis-57000)<1", 8); a = p.evaluate(oku)
+    v.fiyat["SANFM"] = 6.06; p.wait_for_timeout(6500); esit(p.evaluate(oku), a, "satmadan değişmez")
+    def sat(al, sa):          # hepsini sat; botun yaptığı gibi kâr nakde geçer
+        v.islemler.append(dict(v.islemler[0], sym="SANFM", alis=al, satis=sa, lot=9500, alis_tarih=BUGUN, satis_tarih=BUGUN)); v.hisseler = []; v.nakit = 57000 + 9500 * (sa - al)
+    sat(6.0, 6.06); s.bekle("Math.abs(portfoyDeger().satis-57570)<1", 8); b = p.evaluate(oku); assert b > a, (a, b)
+    v.hisseler = [dict(Sunucu().hisseler[1], cost=16.0, lot=3500)]; v.nakit = 57570 - 56000; v.fiyat["OZYSR"] = 14.6; p.wait_for_timeout(6500)
+    assert abs(p.evaluate(oku) - b) < 1e-6, "yeni hisse düşse de satana kadar kutu yerinde"
+    v.nakit, v.hisseler = 57570 - 3500 * 1.0, []; s.bekle("Math.abs(portfoyDeger().satis-54070)<1", 8); assert p.evaluate(oku) < a
+    temiz(s, "satış kutusu")
+
+
+@test("günlük hedef çubuğu: fareyle / dokununca fiyat paneli; kart yenilenince çalışmaya devam eder, çıkınca kapanır")
+def _(B):
+    for g in GENLER:
+        s = ac(B, gen=g).hazir(); p = s.p
+        for kz, bek in ((-6811, "hepsini şu fiyattan satarsan"), (2600, "şu fiyata gelirse")):
+            s.srv.gun_kz = kz; s.bekle("(document.querySelector('#gunBar')?.dataset.kutu==='1')===%s" % ("true" if kz < 0 else "false"), 8)
+            for _i in range(2):          # ikinci tur: sunucudan yeni veri gelip kart yeniden çizildikten sonra
+                p.evaluate("document.querySelector('#gunBar').scrollIntoView({block:'center'})"); p.wait_for_timeout(200); k = p.locator("#gunBar").bounding_box()
+                p.mouse.move(k["x"] + k["width"] * .3, k["y"] + k["height"] / 2); p.mouse.move(k["x"] + k["width"] * .5, k["y"] + k["height"] / 2)
+                assert p.locator("#gunPanel").is_visible(), (g, kz, _i); t = s.metin("#gunPanel"); assert bek in t and "NaN" not in t and "+−" not in t, t
+                q = p.locator("#gunPanel").bounding_box(); assert q["x"] >= 0 and q["x"] + q["width"] <= g and q["y"] >= 0, q
+                if kz < 0 and not _i:          # panelin fiyatından satınca kutu gerçekten yarım dolar
+                    fy = p.evaluate("nz(document.querySelector('#gunPanel').innerText.match(/([\\d.,]+) TL/)[1])")
+                    y = p.evaluate("fy=>{const v=portfoyDeger(), e=SV.alarm.veri.hisseler.slice().sort((a,b)=>b.lot*livePrice(b.sym)-a.lot*livePrice(a.sym))[0], T=hkTakvim(v.satis+e.lot*(fy-e.cost)); return T.kesir}", fy); assert abs(y - .5) < .03, (fy, y)
+                p.mouse.move(k["x"] + 20, 5); assert not p.locator("#gunPanel").is_visible(); p.wait_for_timeout(5500)
+        temiz(s, "çubuk"); s.kapat()
 
 
 @test("grafikte AL oku gerçek alış fiyatında durur; gelmeyen veri aralığı gri")
@@ -459,16 +494,16 @@ def _(B):
         temiz(s, "al oku"); s.kapat()
 
 
-@test("yarı nakit: toplam = hisse + nakit; yanlış satış uyarısı; hedef kutusunda tek tek satış; nakitle lot hesabı")
+@test("yarı nakit: kartlarda sadece lot × fiyat, nakit yazmaz; yanlış satış uyarısı; hedef kutusunda tek tek satış; nakitle lot hesabı")
 def _(B):
     for g in GENLER:
         s = ac(B, gen=g).hazir(); p = s.p; s.sekme("trader")
         assert p.locator(".tekSat").count() == 0
         s.srv.gun_kz = 2700; s.bekle("document.querySelectorAll('.tekSat').length===2 && document.querySelector('#hold').innerText.includes('HEPSİNİ sattım')", 7)
         s.srv.hisseler = s.srv.hisseler[:1]; s.srv.nakit = 30466.14; s.srv.gun_kz = 1000
-        hs = s.srv.hisseler[0]["lot"] * s.srv.fiyat["SANFM"]; tl = f"{round(hs + 30466.14):,}".replace(",", ".")
+        hs = s.srv.hisseler[0]["lot"] * s.srv.fiyat["SANFM"]; tl = f"{round(hs):,}".replace(",", ".")
         s.srv.islemler.append(dict(s.srv.islemler[0], sym="SANFM", alis=6.2, satis=6.1, lot=2200, alis_tarih=BUGUN, satis_tarih=BUGUN))
-        s.bekle(f"(()=>{{const h=document.querySelector('#hedef').innerText,k=document.querySelector('#hold').innerText; return h.includes('{tl}') && h.includes('30.466') && k.split('{tl}').length>=3 && k.includes('nakit %68') }})()", 7)
+        s.bekle(f"(()=>{{const h=document.querySelector('#hedef').innerText,k=document.querySelector('#hold').innerText; return h.includes('{tl}') && k.split('{tl}').length>=3 && !/nakit/i.test(h+k) }})()", 7)
         assert p.locator(".satgeriUyari a[href$='satgeri_SANFM_610']").count() == 1
         p.click("#pfYeni"); p.wait_for_selector("#gcOk"); assert "30.466" in s.metin("#gcIc")
         p.locator("#gcIc .ad").first.click(); assert int(p.input_value("#gcYl")) > 0, "nakitle lot"

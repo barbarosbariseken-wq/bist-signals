@@ -265,6 +265,11 @@ def nakit_hesap(hold):
     return round(hold["anapara"] + kar(T) - sum((h.get("lot") or 0) * (h.get("cost") or 0) for h in hold.get("hisseler", [])), 2)
 
 
+def satis_parasi(hold):
+    """Sadece SATIŞLA değişen para: elindekiler alış fiyatından + satışlardan kalan (açık kâr/zarar sayılmaz). Takvim kutuları bununla dolar."""
+    return round(nakit_hesap(hold) + sum((h.get("lot") or 0) * (h.get("cost") or 0) for h in hold.get("hisseler", [])), 2)
+
+
 def isaret_ekle(hold, sym, tip, p, lot, saat=None):
     """Canlı grafikte gösterilecek alış/satış işareti (bugünün)."""
     if tip == "al":
@@ -2455,13 +2460,13 @@ def canli_yaz(hold, data):
     try:
         gun_kz = gunluk_kz(hold, data, out, today)
         hedef_g = gun_hedef_tl(hold, out, gun_kz)
-        top_, es_ = ((hafta_ or {}).get("hisse") or 0) + max(0, nakit_hesap(hold)), takvim_esik(hold, today)
+        top_, es_ = satis_parasi(hold), takvim_esik(hold, today)      # sitedeki tiklerle aynı: sadece satışla dolar
         if seans and mins >= 10 * 60 + 5 and es_ and top_ >= es_ and hold.get("takvim_haber") != today:
             hold["takvim_haber"] = today
             KIRLI[0] = True
             tl_ = lambda v: f"{v:,.0f}".replace(",", ".")
             if not hedef_sessiz({**hold, "takvim_haber": None}):
-                say(f"🏁✅ BUGÜNÜN KUTUSU DOLU: toplam {tl_(top_)} TL (gereken {tl_(es_)}).\n17:50'ye kadar sadece elindeki hisselerin uyarıları gelecek"
+                say(f"🏁✅ BUGÜNÜN KUTUSU SATIŞLARINLA DOLDU ({tl_(top_)} / {tl_(es_)} TL).\n17:50'ye kadar sadece elindeki hisselerin uyarıları gelecek"
                     + (": " + ", ".join(h["sym"] for h in hold["hisseler"]) if hold.get("hisseler") else "") + ".\nYeni alım uyarılarını bugün yine de istersen: /sesac")
         if hold.get("gun_zarar_haber") == today and gun_kz is not None and gun_kz > -hedef_g and any(t.get("satis_tarih") == today and t.get("satis") == t.get("alis") for t in hold.get("islemler", [])):
             hold["gun_zarar_haber"] = None              # zarar sınırı yanlış girilmiş (sonra düzeltilmiş) bir alıştan tetiklenmişti
