@@ -426,6 +426,20 @@ def _(B):
     temiz(s)
 
 
+@test("günlük hedef kartı takvimle aynı: bugün doluysa 'tamam' ve sıradaki gün; değilse bugünün yüzdesi; gerideyse eski gün")
+def _(B):
+    s = ac(B).hazir(); p = s.p
+    p.evaluate("localStorage.setItem('bist_hk_ay','1')"); s.srv.gun_kz = 57
+    bi = p.evaluate("hkTakvim(60000).G.indexOf(todayTR())"); assert bi >= 1, bi
+    lot = sum(h["lot"] * s.srv.fiyat[h["sym"]] for h in s.srv.hisseler)
+    for gun, bek in ((bi + 1.12, ("BUGÜN TAMAM", "doluyor", "%12")), (bi + 0.4, ("bugün %40 dolu",)), (bi - 0.5, ("önce", "doluyor"))):
+        hd = p.evaluate("g=>{const T=hkTakvim(60000); return T.HB*Math.pow(1+T.r,g)}", gun); s.srv.nakit = round(hd - lot, 2); assert s.srv.nakit > 0
+        s.bekle("document.querySelector('#gunKutu')?.innerText.includes(%r)" % bek[0], 8); t = s.metin("#gunKutu")
+        assert all(b in t for b in bek), (gun, bek, t)
+    s.srv.gun_kz = 2600; s.bekle("document.querySelector('#hedef').innerText.includes('GELDİN')", 8)
+    temiz(s, "gün kutusu")
+
+
 @test("yarı nakit: toplam = hisse + nakit; yanlış satış uyarısı; hedef kutusunda tek tek satış; nakitle lot hesabı")
 def _(B):
     for g in GENLER:

@@ -2277,7 +2277,12 @@ function renderHedef(){
         const gk = cv.gun_kz, gh = cv.gun_hedef || 2500, w = Math.max(0, Math.min(100, gk/gh*100)), ok = gk >= gh;
         setTimeout(gunBarBagla, 0);
         const gy = now-gk > 0 ? gk/(now-gk)*100 : null, hy = now-gk > 0 ? gh/(now-gk)*100 : null;
-        return `<div style="margin:6px 0 2px;font-size:13px">💵 Günlük hedef: <b class="${gk>=0?"up":"down"}">${gk>=0?"+":"−"}${fmt(Math.abs(gk),0)}${gy!=null?` (%${gy>=0?"+":""}${fmt(gy,2)})`:""}</b> / ${fmt(gh,0)} TL${hy!=null?` (%${fmt(hy,1)})`:""} ${ok?`<b style="color:#19e68c">🎯 GELDİN: kârı koru</b>${(cv.hedef_gece&&cv.hedef_gece.elde||[]).map(e=>`<div style="font-size:12px;margin-top:2px">${e.karar==="kal"?"🟢 YARINA KAL":e.karar==="cik"?"🔴 BUGÜN ÇIK":"🟡 NÖTR"} — <b>${esc(e.sym)}</b>: ${esc(e.metin)}</div>`).join("")}`:`<span class="sub">(kalan ${fmt(Math.max(0,gh-gk),0)} TL)</span>`}</div><div id="gunBar" style="cursor:crosshair;padding:3px 0">${bar(w, ok?"#19e68c":"linear-gradient(90deg,#ffb547,#19e68c)")}</div>
+        const K = gunKutusu(now), gkT = `<b class="${gk>=0?"up":"down"}">${gk>=0?"+":"−"}${fmt(Math.abs(gk),0)} TL${gy!=null?` (%${gy>=0?"+":""}${fmt(gy,2)})`:""}</b>`;
+        const ust = K && !ok ? `<div id="gunKutu" style="margin:6px 0 2px;font-size:13px">💵 Günlük hedef: ${K.tamam?`<b style="color:#19e68c">✅ BUGÜN TAMAM</b>${gk<gh?` <span class="sub" style="font-size:11.5px">(önceki günlerin fazlasıyla)</span>`:""}`:K.geride?`<b style="color:#ffb547">önce ${esc(K.gun)} doluyor</b>`:`<b>bugün %${K.yuzde} dolu</b>`}
+          <div style="margin-top:2px">${K.bitti?"🎉 takvimin tamamı doldu":`${K.tamam?`⏭ <b>${esc(K.gun)}</b> doluyor: <b style="color:#4ad9ff">%${K.yuzde}</b> · `:""}<span class="sub">kutunun dolmasına ${fmt(K.kalan,0)} TL</span>`}</div></div>
+          <div style="padding:3px 0">${bar(K.yuzde, K.tamam?"#4ad9ff":"linear-gradient(90deg,#ffb547,#19e68c)")}</div>
+          <div class="sub" style="font-size:12px">Bugünkü kazancın: ${gkT} · Telegram "hedefe geldin" uyarısı ${fmt(gh,0)} TL'de</div>` : "";
+        return `${ust || `<div style="margin:6px 0 2px;font-size:13px">💵 Günlük hedef: <b class="${gk>=0?"up":"down"}">${gk>=0?"+":"−"}${fmt(Math.abs(gk),0)}${gy!=null?` (%${gy>=0?"+":""}${fmt(gy,2)})`:""}</b> / ${fmt(gh,0)} TL${hy!=null?` (%${fmt(hy,1)})`:""} ${ok?`<b style="color:#19e68c">🎯 GELDİN: kârı koru</b>${(cv.hedef_gece&&cv.hedef_gece.elde||[]).map(e=>`<div style="font-size:12px;margin-top:2px">${e.karar==="kal"?"🟢 YARINA KAL":e.karar==="cik"?"🔴 BUGÜN ÇIK":"🟡 NÖTR"} — <b>${esc(e.sym)}</b>: ${esc(e.metin)}</div>`).join("")}`:`<span class="sub">(kalan ${fmt(Math.max(0,gh-gk),0)} TL)</span>`}</div><div id="gunBar" style="cursor:crosshair;padding:3px 0">${bar(w, ok?"#19e68c":"linear-gradient(90deg,#ffb547,#19e68c)")}</div>`}
           ${cv.hafta?`<div style="margin-top:6px;font-size:13px">📅 Bu hafta: <b class="${cv.hafta.kz>=0?"up":"down"}">${cv.hafta.kz>=0?"+":"−"}${fmt(Math.abs(cv.hafta.kz),0)} TL</b> <span class="sub" style="font-size:11px">${esc((cv.hafta.det||[]).join(" · "))}</span></div>`:""}
           ${(cv.hafta_kayit||[]).length?`<details style="margin-top:2px"><summary class="sub" style="font-size:12px">📅 Haftadan haftaya kazancım (${cv.hafta_kayit.length} hafta)</summary>
             ${cv.hafta_kayit.slice().reverse().map(k=>`<div style="margin:4px 0;font-size:12px"><b>${esc(k.hafta.split("-").reverse().join("."))} haftası: <span class="${k.kz>=0?"up":"down"}">${k.kz>=0?"+":"−"}${fmt(Math.abs(k.kz),0)} TL</span></b> · ${k.islem} işlem
@@ -2382,7 +2387,7 @@ function renderPortfoy(){
         <button class="ghost" onclick="openChart('${esc(x.sym)}')">📈</button></div></div>`; }).join("");
   el.innerHTML = `<div class="row2"><h3>💼 Portföyüm</h3><span class="sub" style="font-size:12px">${hs.length?`${nkt>1?`hisse ${fmt(top,0)} + nakit ${fmt(nkt,0)} = <b>${fmt(top+nkt,0)} TL</b>`:`${fmt(top,0)} TL`} · <b class="${kz>=0?"up":"down"}">${kz>=0?"+":"−"}${fmt(Math.abs(kz),0)} TL</b>`:`elinde hisse yok${nkt>1?` · nakit <b>${fmt(nkt,0)} TL</b>`:""}`}</span></div>
     ${(()=>{ // aynı lot hem bugün satılmış hem elde: büyük ihtimalle yanlış kayıt
-      const yt_ = x=>(A.islemler||[]).slice().reverse().find(t=>t.sym===x.sym && t.satis_tarih===todayTR() && t.lot && t.lot===x.lot && (t.alis!==x.cost || t.alis_tarih!==x.date)), y = hs.find(yt_); if (!y) return "";
+      const yt_ = x=>(A.islemler||[]).slice().reverse().find(t=>t.sym===x.sym && t.satis_tarih===todayTR() && t.lot && t.lot===x.lot && t.satis!==t.alis && (t.alis!==x.cost || t.alis_tarih!==x.date)), y = hs.find(yt_); if (!y) return "";
       return `<div class="satgeriUyari" style="margin:8px 0;padding:10px;border-radius:12px;border:1px solid #ffb547;background:#ffb54714;font-size:12.5px">⚠️ <b>${esc(y.sym)}</b> bugün satılmış yazılmış ama ${fmt(y.lot,0)} lotla elinde görünüyor. Satmadıysan zararı/kârı iki kez sayılıyor.
         <div style="margin-top:6px"><a href="https://t.me/BistIstanbulSinyal_bot?start=satgeri_${esc(y.sym)}_${Math.round(yt_(y).satis*100)}" target="_blank" style="display:inline-block;padding:7px 12px;border-radius:10px;background:#ffb547;color:#1a1206;font-weight:800;text-decoration:none">↩️ Satmadım, kaydı geri al</a></div>
         <div class="sub" style="font-size:11.5px;margin-top:4px">Bir kez basman yeterli. Seans dışında bot Telegram'ı saatte bir okur; cevap o zaman gelir.</div>
@@ -2434,8 +2439,8 @@ function hesapDeger(){          // toplam para: elindeki hisselerin o anki değe
   const t = portfoyDeger().toplam;
   try{ if (t > 1000) localStorage.setItem("bist_hk_son", String(Math.round(t))); return t || +(localStorage.getItem("bist_hk_son")||0) || 0; }catch(_){ return t || 0; }
 }
-function hedefKarti(top, cv){
-  top = hesapDeger() || top;
+// 🏁 gün kutuları (sağdaki takvim ve soldaki günlük hedef AYNI hesabı kullanır): fazla kazanç ertesi günün kutusuna taşınır
+function hkTakvim(top){
   let ay = 2; try{ ay = +(localStorage.getItem("bist_hk_ay")||2) || 2; }catch(_){}
   const deger = top || HK.bas;
   const bit = new Date(HK.ilk+"T12:00:00"); bit.setMonth(bit.getMonth()+ay); const bitT = bit.toISOString().slice(0,10);
@@ -2454,6 +2459,17 @@ function hedefKarti(top, cv){
   const N = G.length, bitT2 = G[N-1], r = Math.pow(HH/HB, 1/N) - 1;
   const ilerle = deger <= HB ? 0 : Math.min(N, Math.log(deger/HB)/Math.log(1+r));        // kaç günlük yol tamam
   const tam = Math.floor(ilerle + 1e-9), kesir = ilerle - tam;
+  return {ay, deger, bugun, TAS, ti, HB, HH, G, N, bitT2, r, ilerle, tam, kesir};
+}
+// soldaki kart: bugünün kutusu doldu mu, şu an hangi gün doluyor, o kutuya kaç TL kaldı
+function gunKutusu(top){
+  const T = hkTakvim(top), bi = T.G.indexOf(T.bugun); if (bi < 0 || !(top > 0)) return null;
+  const i = Math.min(T.tam, T.N-1), ad = k => new Date(k+"T12:00:00").toLocaleDateString("tr-TR",{weekday:"long"}).replace(/^./, c=>c.toLocaleUpperCase("tr-TR")) + ` ${k.slice(8)}.${k.slice(5,7)}`;
+  return {tamam: T.tam > bi, geride: T.tam < bi, bitti: T.tam >= T.N, gun: ad(T.G[i]), yuzde: Math.round((T.tam >= T.N ? 1 : T.kesir)*100), kalan: Math.max(0, T.HB*Math.pow(1+T.r, i+1) - T.deger)};
+}
+function hedefKarti(top, cv){
+  top = hesapDeger() || top;
+  const {ay, deger, bugun, TAS, ti, HB, HH, G, N, bitT2, r, ilerle, tam, kesir} = hkTakvim(top);
   const bugIdx = G.findIndex(k=>k>=bugun), gecen = bugIdx < 0 ? N : bugIdx + (G[bugIdx]===bugun ? 1 : 0);   // bugün dahil geçen gün
   const kalan = Math.max(1, N - Math.max(gecen, 0)), bitti = deger >= TAS[TAS.length-1];
   const gerek = bitti ? 0 : Math.pow(HH/deger, 1/Math.max(1, N - (G.includes(bugun) ? gecen - 1 : gecen))) - 1;
