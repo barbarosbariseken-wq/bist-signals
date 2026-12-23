@@ -76,7 +76,7 @@
   "bosluk_ort_%": 1.76,
   "ilk_tavan_saat_ortanca": "11:30",
   "sabah_10_11_%": 44,
-  "tavan_oncesi_hacim_x_ort": 5.26,
+  "tavan_oncesi_hacim_x_ort": 5.18,
   "tavan_oncesi_30dk_yukselis_ort_%": 5.33,
   "tavani_bozup_donen_%": 53
  },
@@ -224,7 +224,7 @@
     "s": "AKFIS",
     "bosluk_%": 0.0,
     "ilk_tavan_saat": "17:45",
-    "tavan_oncesi_hacim_x": 0.93,
+    "tavan_oncesi_hacim_x": 1.76,
     "tavan_oncesi_yukselis_%": 0.56,
     "acik_kalma": false,
     "dun_liste": [
@@ -295,7 +295,7 @@
     "s": "POLHO",
     "bosluk_%": 1.1,
     "ilk_tavan_saat": "10:35",
-    "tavan_oncesi_hacim_x": 3.5,
+    "tavan_oncesi_hacim_x": 2.7,
     "tavan_oncesi_yukselis_%": 8.96,
     "acik_kalma": true,
     "dun_liste": [
@@ -324,7 +324,7 @@
     "s": "TKNKA",
     "bosluk_%": 3.07,
     "ilk_tavan_saat": "17:30",
-    "tavan_oncesi_hacim_x": 5.51,
+    "tavan_oncesi_hacim_x": 2.66,
     "tavan_oncesi_yukselis_%": 7.57,
     "acik_kalma": false,
     "dun_liste": [
@@ -1095,5 +1095,5 @@
    }
   ]
  },
- "zaman": "2026-12-23T02:29+03:00"
+ "zaman": "2026-12-23T03:23+03:00"
 }
