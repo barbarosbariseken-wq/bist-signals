@@ -596,6 +596,11 @@ def run_command(text, hold, data, state, by):
                 f"🔁 {sym_}'i {SATILAN_GUN} işlem günü izliyorum: yeniden alım için koşullar oluşursa sitede ve burada haber veririm.")
         else:
             say(f"❓ {sym_} için kayıtlı satış bulamadım.")
+    elif cmd in ("/sus", "/sesac"):
+        g_ = str(now().date())
+        hold["sus_gun"], hold["ses_gun"] = (g_, None) if cmd == "/sus" else (None, g_)
+        el_ = ", ".join(h["sym"] for h in hold["hisseler"]) or "elinde hisse yok"
+        say(f"🔕 Bugün sadece elindeki hisselerin uyarıları gelecek ({el_}): stop, ÇIK, hedef. Açmak için: /sesac" if cmd == "/sus" else "🔔 Yeni alım uyarıları bugün açık. Kapatmak için: /sus")
     elif cmd == "/nakit":
         v = num(parts[1].replace(".", "") if len(parts) > 1 and "," in parts[1] or len(parts) > 1 and re.match(r"^\d{1,3}(\.\d{3})+$", parts[1]) else parts[1]) if len(parts) > 1 else None
         eski = nakit_hesap(hold)
@@ -742,7 +747,7 @@ def run_command(text, hold, data, state, by):
         say(status_text(hold, data) or "Şu an izlenen hisse yok. Yeni hisse: /gec SEMBOL")
     elif cmd in ("/yardim", "/yardım", "/start", "/help"):
         say("Komutlar:\n/gec PGSUS [fiyat] – o hisseye geçtim\n/sat [fiyat] – sattım, nakitteyim\n/maliyet 6,01 – maliyetimi düzelt\n"
-            "/tarih 16.12 – alış tarihimi düzelt\n/lot 9130 – kaç lotum var\n/portfoy – önerilen hisselerle portföy\n/ekle PGSUS 167,9 100 – portföye hisse ekle\n/yari SANFM [fiyat] – yarısını sattım\n/sat PGSUS [fiyat] – tek hisseyi sat\n/sermaye 100000 – lot hesabı için\n/risk 1 – işlem başına risk %\n/nakit 30466 – hesabımdaki nakit\n/satgeri SANFM – yanlış yazılan satışı geri al\n"
+            "/tarih 16.12 – alış tarihimi düzelt\n/lot 9130 – kaç lotum var\n/portfoy – önerilen hisselerle portföy\n/ekle PGSUS 167,9 100 – portföye hisse ekle\n/yari SANFM [fiyat] – yarısını sattım\n/sat PGSUS [fiyat] – tek hisseyi sat\n/sermaye 100000 – lot hesabı için\n/risk 1 – işlem başına risk %\n/nakit 30466 – hesabımdaki nakit\n/sus – bugün sadece elimdekiler yazsın (/sesac ile açılır)\n/satgeri SANFM – yanlış yazılan satışı geri al\n"
             "/durum – şu anki durum\n/veri – fiyat gerçek zamanlı mı?\n/karne – gerçek işlemlerim\n/gecikme – canlı veri bana ne kazandırırdı?")
 
 
@@ -2450,6 +2455,17 @@ def canli_yaz(hold, data):
     try:
         gun_kz = gunluk_kz(hold, data, out, today)
         hedef_g = gun_hedef_tl(hold, out, gun_kz)
+        top_, es_ = ((hafta_ or {}).get("hisse") or 0) + max(0, nakit_hesap(hold)), takvim_esik(hold, today)
+        if seans and mins >= 10 * 60 + 5 and es_ and top_ >= es_ and hold.get("takvim_haber") != today:
+            hold["takvim_haber"] = today
+            KIRLI[0] = True
+            tl_ = lambda v: f"{v:,.0f}".replace(",", ".")
+            if not hedef_sessiz({**hold, "takvim_haber": None}):
+                say(f"🏁✅ BUGÜNÜN KUTUSU DOLU: toplam {tl_(top_)} TL (gereken {tl_(es_)}).\n17:50'ye kadar sadece elindeki hisselerin uyarıları gelecek"
+                    + (": " + ", ".join(h["sym"] for h in hold["hisseler"]) if hold.get("hisseler") else "") + ".\nYeni alım uyarılarını bugün yine de istersen: /sesac")
+        if hold.get("gun_zarar_haber") == today and gun_kz is not None and gun_kz > -hedef_g and any(t.get("satis_tarih") == today and t.get("satis") == t.get("alis") for t in hold.get("islemler", [])):
+            hold["gun_zarar_haber"] = None              # zarar sınırı yanlış girilmiş (sonra düzeltilmiş) bir alıştan tetiklenmişti
+            KIRLI[0] = True
         zl_ = -hedef_g                                  # 🛑 günlük zarar sınırı = günlük hedef kadar (şimdi 2.500 TL)
         if seans and gun_kz is not None and gun_kz <= zl_ and hold.get("gun_zarar_haber") != today:
             hold["gun_zarar_haber"] = today
@@ -2531,7 +2547,7 @@ def canli_yaz(hold, data):
             gun_say = onceki.get("say", 0) if onceki.get("gun") == today else 0
             if onceki.get("karar") != "al" and gun_say < 2 and time.time() - onceki.get("t", 0) > 1800:
                 fark = x["satilan"]["fark"]
-                say(f"🔁 {x['sym']} — sattığın hisse için YENİDEN ALIM koşulları oluştu\n"
+                if not hedef_sessiz(hold): say(f"🔁 {x['sym']} — sattığın hisse için YENİDEN ALIM koşulları oluştu\n"
                     f"Şimdi {x['p']:.2f} TL · sen {z['fiyat']:.2f}'den sattın ({'%' + format(fark, '+.1f') + ' ' + ('altında' if fark < 0 else 'üstünde') if fark is not None else ''})\n"
                     + "\n".join("➕ " + w for w in a_.get("arti", [])) + ("\n" if a_.get("eksi") else "")
                     + "\n".join("➖ " + w for w in a_.get("eksi", []))
@@ -2831,9 +2847,26 @@ def seri_tavan_kontrol(hold, data, q_all):
         _HIZLI["seri"] = L[:15]
 
 
+def takvim_esik(hold, gun):
+    """🏁 Sitedeki 100 bin takvimiyle AYNI hesap (docs/index.html HK): bugünün kutusunun dolması için gereken toplam para; takvim dışıysa None."""
+    BAS, ILK, HEDEF, TATIL = 54452, datetime(2026, 12, 21), 100000, {"2027-01-01"}
+    ay = ILK.month - 1 + int(hold.get("takvim_ay") or 1)
+    bit = ILK.replace(year=ILK.year + ay // 12, month=ay % 12 + 1)
+    G = [str((ILK + timedelta(days=i)).date()) for i in range((bit - ILK).days + 1)]
+    G = [g for g in G if datetime.fromisoformat(g).weekday() < 5 and g not in TATIL]
+    return BAS * (HEDEF / BAS) ** ((G.index(gun) + 1) / len(G)) if gun in G else None
+
+
 def hedef_sessiz(hold):
-    """Günlük hedefe gelindiyse 17:50'ye kadar yeni alım uyarıları susar (o gün başka işlem yok)."""
+    """Bugünün hedefi tamamsa (2.500 TL ya da takvimdeki kutu) 17:50'ye kadar SADECE elindeki hisselerin uyarıları gelir.
+    /sus: bugün tamamen; /sesac: bugün susturma (zarar sınırı hariç)."""
     t_ = now()
+    if hold.get("sus_gun") == str(t_.date()):
+        return True
+    if hold.get("ses_gun") == str(t_.date()) and hold.get("gun_zarar_haber") != str(t_.date()):
+        return False
+    if hold.get("takvim_haber") == str(t_.date()) and t_.hour * 60 + t_.minute < 17 * 60 + 50:
+        return True
     if hold.get("gun_zarar_haber") == str(t_.date()):
         return True                                       # zarar sınırı: gün boyu (akşam adayı da yok)
     return hold.get("gun_hedef_haber") == str(t_.date()) and t_.hour * 60 + t_.minute < 17 * 60 + 50
@@ -3324,6 +3357,8 @@ def kuyruk_kontrol(hold, Q):
         if tepe and lot <= tepe * 0.6 and t_ - iz["son"] > 900 and tepe * q[1] >= 2e5:
             iz["son"] = t_
             el = any(h["sym"] == sym for h in hold.get("hisseler", []))
+            if not el and hedef_sessiz(hold):
+                continue
             if q[0] == "tavan":
                 say(f"⚠️🔓 {sym} TAVAN ÇÖZÜLÜYOR: tavanda bekleyen alıcı 2 dk'da {tepe:,.0f} → {lot:,.0f} lot (%{(lot / tepe - 1) * 100:.0f})\n".replace(",", ".")
                     + ("Elindeyse: tavan bozulursa kâr hızla erir; satışı düşün ya da stopu yukarı çek." if el else "Seri tavan ihtimali zayıflıyor; tavanı bozarsa girme.") + " Karar senin.")

@@ -592,6 +592,18 @@ def _(B):
         H.say, H.cur_price = eski
 
 
+@test("bildirim: bot takvimi siteyle aynı; kutu dolunca ve /sus ile sadece eldekiler")
+def _(B):
+    sys.path.insert(0, KOK)
+    import hisse_alarm as H
+    s = ac(B).hazir(); s.p.evaluate("localStorage.setItem('bist_hk_ay','1')")
+    G, bas, r = s.p.evaluate("(()=>{const t=hkTakvim(60000);return [t.G,t.HB,t.r]})()"); s.kapat()
+    for i, g in enumerate(G):
+        assert abs(H.takvim_esik({}, g) - bas * (1 + r) ** (i + 1)) < 1, g
+    gun = str(H.now().date())
+    esit([H.hedef_sessiz({}), H.hedef_sessiz({"sus_gun": gun}), H.hedef_sessiz({"takvim_haber": gun, "ses_gun": gun})], [False, True, False])
+
+
 @test("çıkış fiyatı fiyatla birlikte yukarı kaçmaz")
 def _(B):
     esit(len(cikis_sabit()), 1)
