@@ -23,7 +23,7 @@ import threading
 import time
 from collections import deque
 
-BAS, KOM, PENCERE = 100000.0, 0.0, 1200          # KOM: Midas BIST komisyonu 0 (destek sayfası, 15.12.2026); makas ve kayma aşağıda birer fiyat adımı olarak düşülür
+BAS, KOM, PENCERE = 100000.0, 0.0, 1200          # KOM 0: kullanıcı kararı (24.12.2026, komisyonu maliyete kendisi katıyor; Akbank tarifesi her yön %0,2 + BSMV). Makas ve kayma birer fiyat adımı olarak düşülür
 YER, PAY = 5, 0.19                 # aynı anda en çok 5 hisse, her birine paranın ~%19'u
 AC, SON_AL, KAPAT = 10 * 60 + 5, 17 * 60 + 25, 17 * 60 + 50
 GUN_ZARAR = -2.0                   # gün içinde %2 kayıpta (küçük lotla denerken %0,7) yeni alım durur
