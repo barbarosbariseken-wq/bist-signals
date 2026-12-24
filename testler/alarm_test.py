@@ -396,7 +396,10 @@ def t_kararlar_ayni():
                 donus.append(M.check_alerts(hold, V, state))
                 saat.t += 240
             sonuc.append(json.dumps([M.mesaj, hold, state, donus, sorted(M.SINIR)], ensure_ascii=False, sort_keys=True))
-        assert sonuc[0] == sonuc[1], f"tohum {tohum}: eski ve yeni karar farklı"
+        sonuc[1] = re.sub(r"🔒 (\w+) kârdasın, stopun maliyetin üstünde \(", r"🟠 \1 ÇIK'a yaklaşıyor (", sonuc[1])      # v2.1: sadece başlığın yazısı değişti
+        if sonuc[0] != sonuc[1]:
+            i = next(i for i, (x, y) in enumerate(zip(*sonuc)) if x != y)
+            raise AssertionError(f"tohum {tohum}: eski ve yeni karar farklı\n   eski …{sonuc[0][i-80:i+120]}\n   yeni …{sonuc[1][i-80:i+120]}")
         top["mesaj"] += len(H.mesaj); top["cik"] += sum("🚨 ÇIK" in m[0] for m in H.mesaj); top["kontrol"] += 130 * 4
     assert top["cik"] >= 10, f"test zayıf: {top}"
     print(f"   {top['kontrol']} hisse kontrolü, {top['mesaj']} mesaj, {top['cik']} ÇIK: eski sürümle birebir aynı")

@@ -23,15 +23,15 @@ def kademeli_stop(p, cost, stop0, atrp, peak, peak_canli=None):
         tiers.append((cost * 1.005, f"başabaş: gün içinde +%{(peak_canli / cost - 1) * 100:.0f} gördü, stop maliyetin üstüne çekildi"))
     if cost and peak_canli and peak_canli >= cost * 1.08:
         tiers.append((cost + (peak_canli - cost) * 0.35, f"kâr kilidi: gün içi zirve {peak_canli:.2f}, görülen kârın %35'i korunuyor"))
-    if stop0:
-        tiers.append((stop0, "başlangıç stopu"))
     pct = max(1.5 * (atrp or 4.0), 4.0)
     tiers.append((peak * (1 - pct / 100), f"izleyen: en yüksek kapanışın (%{pct:.0f}) altı"))
     if cost and peak >= cost * 1.03:
         tiers.append((cost * 1.005, "başabaş: stop maliyetin üstüne çekildi"))
     if cost and peak >= cost * 1.08:
         tiers.append((cost + (peak - cost) * 0.5, "kâr kilidi: görülen kârın yarısı korunuyor"))
-    tiers.sort(key=lambda t: -t[0])
+    if stop0:                       # en sona: eşitlikte asıl neden (başabaş, kâr kilidi…) yazsın
+        tiers.append((stop0, "başlangıç stopu" if not cost or stop0 < cost else "daha önce yukarı taşınan stop (aşağı inmez)"))
+    tiers.sort(key=lambda t: -round(t[0], 3))
     return tiers[0]
 
 

@@ -6,7 +6,7 @@ import os
 import subprocess
 import sys
 
-AKTAR = ("tut_karar", "portfoy", "ajanlar", "vurkac_robot", "hisse_alarm")
+AKTAR = ("devre", "test_muhendisi", "tut_karar", "portfoy", "ajanlar", "vurkac_robot", "hisse_alarm")
 DERLE = AKTAR + ("hareket",)          # hareket sadece derlenir
 SURE = 60
 ORTAM = ("PATH", "HOME", "LANG", "LC_ALL", "LD_LIBRARY_PATH", "TMPDIR", "SYSTEMROOT")     # başka hiçbir değişken (anahtar) geçmez

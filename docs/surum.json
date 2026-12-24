@@ -1,0 +1,15 @@
+{"surum": "2.1", "surumler": [
+ {"v": "2.1", "tarih": "2026-12-24", "ad": "Devre kesici ve test mühendisi",
+  "yeni": ["Devre kesen her hisse iki yönde de yakalanıyor (yaklaşık yarım dakikada); listeden tek dokunuşla Canlı'ya alınıyor, geri sayımı grafikte görünüyor",
+           "Canlı'ya sonradan eklediğin hissenin bugünkü grafiği baştan hazır geliyor, bugünkü devreleri grafikte ⚡ ile işaretli",
+           "🧪 Test mühendisi: seans boyunca canlı veriyi denetliyor, bulduğunu bu sekmeye yazıyor",
+           "Sürüm numarası, yenilikler listesi ve onayına sunulan öneriler"],
+  "duzeltilen": ["TAVAN etiketi artık tam tavan fiyatında çıkıyor (+%9,65 tavan sayılmıyor)",
+                 "Devre sınırı son 20 dakikaya değil, açılış fiyatına göre hesaplanıyor; süre 10 + 2 dakika",
+                 "Kârdayken stop maliyetin üstüne taşındıysa 'ÇIK'a yakın' yerine 'kâr korumada' yazıyor; stopun nedeni doğru görünüyor"]},
+ {"v": "2.0", "tarih": "2026-12-24", "ad": "Ajan ekibi paketi",
+  "yeni": ["⚡ Vur-Kaç: gün içi sürekli al-sat yapan, hatasından öğrenen sanal robot", "🔬 Hareket kaydı: sert yükseliş ve çakılmadan önce ne olduğunu ölçer", "Tek hisse uyarısı: kötü haftada kaç TL gidebilir", "Bot bozuk koda geçmez, fiyat kesilirse haber verir"],
+  "duzeltilen": ["'Güvenilirlik: yüksek' yerine gerçek test sonuçları yazıyor", "Eksik veri sitenin üstüne yazılmıyor"]},
+ {"v": "1.9", "tarih": "2026-12-23", "ad": "Hedef ve grafik",
+  "yeni": ["100 bin takvimi satışa göre ilerliyor", "Günlük hedef çubuğunda fiyat paneli"], "duzeltilen": ["AL/SAT okları gerçek işlem fiyatında"]}
+]}

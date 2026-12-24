@@ -283,6 +283,13 @@ def _(B):
             temiz(s, f"{g}px {t}")
 
 
+@test("telefonda geniş yazı tipiyle de yana taşma yok")
+def _(B):
+    s = ac(B, gen=390).hazir(); s.p.add_style_tag(content="*{font-family:'DejaVu Sans',Verdana,sans-serif!important}")
+    for t in ("trader", "canli", "vurkac", "hareket", "muhendis", "kanit", "tum"):
+        s.sekme(t); s.p.wait_for_timeout(600); w = s.p.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]"); assert w[0] <= w[1] + 1, (t, w)
+
+
 @test("liste: arama, sıralama, satır ayrıntısı, liste bağlantısı, başlık ipucu, gösterim sayısı")
 def _(B):
     s = ac(B).hazir(); p = s.p
@@ -325,7 +332,7 @@ def _(B):
     for g in GENLER:
         s = ac(B, gen=g).hazir(); p = s.p
         s.srv.anlik_ek = {"dip": [{"sym": "THYAO", "tip": "dip", "p": 340.0, "tepe": 350.0, "dip": 335.0, "dus": -4.3, "don": 1.5}], "seri": [["ADEL", 1, True, "düşük", 48, 2.1, 19.42]],
-                          "devre": [{"sym": "BRSAN", "p0": 690.0, "tepe": 730.0, "dus": -5.4, "t0": simdi() - 120}], "kuyruk": {"ADEL": ["tavan", 19.42, 1200000, 500]}, "tt": {"ADEL": 9.97}}
+                          "dk": {"a": [dict(sym="BRSAN", yon="asagi", ref=730.0, p0=694.0, tef=694.0, tef_var=False, t0=simdi() - 120, gor=simdi() - 95, toplama_bit=simdi() + 480, bitis=simdi() + 600)], "g": []}, "kuyruk": {"ADEL": ["tavan", 19.42, 1200000, 500]}, "tt": {"ADEL": 9.97}}
         s.srv.ek = {"gece": {"zaman": "17:45", "masraf": 0.4, "aday": [], "elde": [{"sym": "SANFM", "karar": "kal", "metin": "iyi", "oz": {"p": 6.4, "chg": 2.0}}]}}
         s.sekme("canli"); p.wait_for_selector("#clk_SANFM canvas"); p.wait_for_selector("#clk_OZYSR canvas")
         p.click("#cl_cz"); p.wait_for_timeout(700); esit(p.evaluate("CL_SERI.SANFM.mod"), "cizgi"); p.click("#cl_mum"); p.wait_for_timeout(700); esit(p.evaluate("CL_SERI.SANFM.mod"), "mum")
@@ -355,6 +362,87 @@ def _(B):
         s.srv.canli = degisik
         s.sekme("canli"); s.p.wait_for_selector("#clk_OZYSR .mzkart", timeout=8000); s.p.wait_for_selector("#clk_SANFM .dkgolge"); s.p.wait_for_timeout(1200)
         assert "Sattığın hisse" in s.metin("#karne"); assert "DEVRE" in s.metin("#pops"); temiz(s, f"{g} devre")
+
+
+def devre_kaydi(sym, yon="yukari", once=200, **k):
+    t0 = int(simdi()) - once
+    return dict({"sym": sym, "yon": yon, "t0": t0, "gor": t0 + 25, "ref": 10.0, "p0": 10.5 if yon == "yukari" else 9.5, "tef": 10.5, "tef_var": False, "toplama_bit": t0 + 600, "bitis": t0 + 720}, **k)
+
+
+@test("devre kesici: hangi hisse olursa olsun listede çıkar, 'Canlı'ya al' ile kartı gelir, geri sayım ve ⚡ işareti görünür; bitince eşleşme yazar")
+def _(B):
+    for g in GENLER:
+        s = ac(B, gen=g).hazir(); p = s.p; s.sekme("canli"); p.wait_for_selector("#clk_SANFM .mdsE")
+        yeni = next(x["s"] for x in DATA["stocks"] if x["s"] not in s.srv.adaylar + ["SANFM", "OZYSR"] and os.path.exists(os.path.join(DOCS, "grafik", x["s"] + ".json")))
+        k = devre_kaydi(yeni); s.srv.anlik_ek = {"dk": {"a": [k], "g": [k]}}
+        s.bekle(f"document.querySelector('#devrePanel')?.innerText.includes('{yeni}') && document.querySelector('#devrePanel')?.innerText.includes('emir toplama')", 5)
+        p.click(f"[data-dkekle='{yeni}']"); s.srv.adaylar.append(yeni)
+        s.bekle(f"document.querySelector('#clk_{yeni}')?.innerText.includes('DEVREDE') && !!document.querySelector('#clk_{yeni} .dkgolge')", 10); temiz(s, "devrede")
+        k_ = p.evaluate("y=>{const a=document.querySelector(`#clk_${y} .dkKutu`).getBoundingClientRect(), b=document.querySelector(`#clk_${y} .mdsg`).getBoundingClientRect(); return [a.left-b.left, b.right-a.right]}", yeni); assert min(k_) > -30, k_          # kutu grafikten taşıp kesilmez
+        k2 = devre_kaydi("SANFM", "asagi"); s.srv.anlik_ek = {"dk": {"a": [], "g": [dict(k, bitti=True, t1=int(simdi()), esles=10.7), dict(k2, bitti=True, t1=int(simdi()), esles=9.7)]}}
+        s.bekle(f"!document.querySelector('#clk_{yeni}').innerText.includes('DEVREDE') && document.querySelector('#clk_{yeni} .dkSatir').innerText.includes('10,50 → 10,70')", 8)
+        s.bekle("CL_SERI.SANFM.cs.markers().some(m=>m.text.startsWith('⚡'))", 6); temiz(s, "devre bitti"); s.kapat()
+
+
+@test("tavan etiketi tam fiyatta: 7,50 tavan değil, 7,52 tavan; kârdaki stop 'ÇIK'a yakın' sayılmaz")
+def _(B):
+    s = ac(B).hazir(); p = s.p
+    esit(p.evaluate("[sinirda(7.50,9.65),sinirda(7.52,9.94),sinirda(6.16,-9.94),sinirda(6.17,-9.8),sinirda(7.50,9.65,6.84),sinirda(5.58,-10)]"), [None, "tavan", "taban", None, None, "taban"])
+    sys.path.insert(0, KOK)
+    import devre
+    for baz in (0.4, 1.27, 6.84, 19.98, 20.5, 48.3, 99.9, 187.2, 340, 471, 905, 2300, 13410):          # site ve bot aynı sınırı hesaplar
+        t = p.evaluate("b=>{const t=tavanTaban(b);return [t.tavan,t.taban]}", baz); esit(tuple(t), devre.sinirlar(baz), baz)
+    esit(p.evaluate("[karStopu({tutulan:1,cost:7.21,stop:7.25,yakin:['stopa %3.4 kaldı (stop 7.25)']}),karStopu({tutulan:1,cost:7.4,stop:7.25,yakin:['stopa %3.4']}),karStopu({tutulan:1,cost:7.21,stop:7.25,yakin:['stopa %3','RSI 41']})]"), [True, False, False])
+
+
+@test("devre motoru: yavaş %5 (iki yön), 20 sn'lik tarama, tavan kilidi, sığ hisse, kaçan devre, yeniden başlama")
+def _(B):
+    import random
+    sys.path.insert(0, KOK)
+    import devre as D
+
+    def kos(yol, ara=1, ref=10.0, onc=10.0):
+        m = D.Devre(); m.yeni_gun("x"); v, L, r = 0, [], random.Random(1)
+        for t, (f, isl) in enumerate(yol):
+            v += 100 if isl and r.random() < .7 else 0
+            if t % ara == 0:
+                x = m.besle(1000 + t, "A", {"c": round(f, 2), "v": v, "o": ref, "chg": (f / onc - 1) * 100}); x and L.append((x[0], x[1]["yon"], x[1]["gor"] - x[1]["t0"]))
+        return L, m
+    yavas = [(10 + .5 * i / 3600, 1) for i in range(3600)] + [(10.49, 0)] * 720 + [(10.6, 1)] * 300
+    for ara, sinir in ((1, 30), (20, 60)):
+        L, m = kos(yavas, ara); esit([z[:2] for z in L], [("basladi", "yukari"), ("bitti", "yukari")], ara); assert L[0][2] <= sinir, L; esit(m.kayit[0]["esles"], 10.6); esit(m.ref("A"), 10.6)
+    esit([z[:2] for z in kos([(10 - .5 * i / 600, 1) for i in range(600)] + [(9.51, 0)] * 720 + [(9.4, 1)] * 60)[0]], [("basladi", "asagi"), ("bitti", "asagi")])
+    esit(kos([(10.99, 1)] * 200 + [(11.0, 1)] * 60 + [(11.0, 0)] * 900, 1, 10.5)[0], [], "tavanda işlem olmaması devre değil")
+    esit(kos([(10.45, i % 90 == 0) for i in range(1800)] + [(10.48, 0)] * 170)[0], [], "sığ hisse")
+    esit([z[0] for z in kos([(10 + .3 * i / 600, 1) for i in range(600)] + [(10.3, 0)] * 720 + [(10.6, 1)] * 120)[0]], ["gecmis"], "sınıra gelmeden donup üstten açılan")
+    _, m = kos(yavas[:3700]); assert m.aktif("A"); y = D.Devre(); y.yukle("x", json.loads(json.dumps({"gun": "x", **m.paket()}))); assert y.aktif("A")
+    esit(y.besle(9e5, "A", {"c": 10.7, "v": 1, "o": 10, "chg": 7})[0], "bitti")
+
+
+@test("test mühendisi: sorunları bulur, düzelince kapatır; sekme, onay düğmesi ve sürüm; herkese açık özet kişisel bilgi içermez")
+def _(B):
+    sys.path.insert(0, KOK)
+    import devre as D
+    import test_muhendisi as TM
+    from types import SimpleNamespace as N
+    t = 1e6; H = N(_HIZLI={"t": t - 2, "q": {"AAA": {"c": 10.0}}, "tum": {f"H{i}": {"c": 1, "chg": 0} for i in range(600)}, "tum_t": t - 9, "kart": (t - 2, {"AAA": {"p": 10.0, "stop": 9.5}}), "tt": {}}, DELAY_MIN=0, DEVRE=D.Devre(), izle_listesi=lambda: ["AAA"],
+                   now=lambda: datetime(2026, 12, 24, 11), _BY={})
+    df = TM.Defter(); hold = {"hisseler": [{"sym": "AAA", "cost": 9.0, "date": "x"}]}; bul = lambda: {k: s for k, a, s, y in TM.denetle(H, hold, t, df.S) if s and k != "vurkac"}
+    esit(bul(), {}); H.izle_listesi = lambda: ["AAA", "BBB"]; esit(bul(), {}); t += 70; H._HIZLI.update(t=t, tum_t=t, kart=(t, {"AAA": {"p": 10.0, "stop": 9.2}})); r = bul(); esit(sorted(r), ["ekle", "stop:AAA"])
+    H.DEVRE.yeni_gun("x"); H.DEVRE.S["AAA"] = {"A": {"sym": "AAA", "gor": t - 60, "t0": t - 90}}; assert "devre" in bul()
+    df.isle(t, TM.denetle(H, hold, t, df.S)); assert "AAA" not in json.dumps(df.ozet()) and df.ozet(); n = len(df.acik); H.DEVRE.S.clear(); df.isle(t + 20, TM.denetle(H, hold, t, df.S)); assert len(df.acik) < n and df.kapali
+
+    class S2(Sunucu):
+        def cevap(s, fn, a):
+            r = super().cevap(fn, a)
+            if fn == "bist_sunucu_oku": r["test"] = {"veri": {"t": simdi(), "tur": 12, "son": [{"kod": "fiyat", "ad": "Saniyelik fiyat", "sorun": None, "ay": "1 sn önce"}, {"kod": "devre", "ad": "Devre kesici kartta görünüyor", "sorun": "XYZ devrede ama kartında yazmıyor", "ay": ""}], "acik": [], "kapali": [{"ad": "Canlı kartlar", "m": "60 sn'dir yenilenmedi", "t0": simdi() - 900, "t1": simdi() - 700}]}, "guncel": "x"}
+            return r
+    for g in GENLER:
+        s = ac(B, gen=g, srv=S2()).hazir(); s.bekle("!!document.querySelector('#srmB')"); s.p.click("#srmB"); s.bekle("document.querySelector('#karne').innerText.includes('12. denetim')", 8); t_ = s.metin("#karne")
+        S_ = json.load(open(os.path.join(DOCS, "surum.json"), encoding="utf-8")); O = json.load(open(os.path.join(DOCS, "gelistirme.json"), encoding="utf-8"))["oneriler"]
+        assert "v" + S_["surum"] in t_ and "XYZ devrede" in t_; esit(S_["surum"], S_["surumler"][0]["v"], "sürüm")
+        bek = [o for o in O if o["durum"] == "bekliyor"]; esit(s.p.locator(".onr").count(), 2 * len(bek)); esit(len({o["id"] for o in O}), len(O)); assert all(re.fullmatch(r"[a-z0-9]{2,12}", o["id"]) for o in O)
+        temiz(s, "mühendis"); s.kapat()
 
 
 @test("Canlı: 1G–5Y düğmeleri, mum/çizgi, destek/direnç, tam ekran; stop ve çıkış çizgisi")
