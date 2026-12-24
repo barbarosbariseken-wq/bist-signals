@@ -801,7 +801,7 @@ def _(B):
             return r
     for g in GENLER:
         for icerik in ({}, R):
-            s = ac(B, gen=g, srv=S2()); s.cx.route("**/hareket.json*", lambda r, _i=icerik: r.fulfill(json=_i)); s.p.reload(); s.hazir(); s.sekme("hareket"); t = s.metin("#karne")
+            s = ac(B, gen=g, srv=S2()); s.cx.route("**/hareket.json*", partial(lambda i, r: r.fulfill(json=i), icerik)); s.p.reload(); s.hazir(); s.sekme("hareket"); t = s.metin("#karne")
             if icerik:
                 assert "Yönü ne belli ediyor" in t and "Üst fitil" in t and "✅ Sınamada masrafı geçti" in t and "SANFM 💼" in t, t[:900]
             else:
