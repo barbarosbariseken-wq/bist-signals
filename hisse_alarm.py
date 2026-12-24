@@ -138,7 +138,7 @@ def say(text, buttons=None):
 
 
 HIZLI_ACIK = False
-_HIZLI = {"t": 0, "q": {}}        # hızlı fiyat döngüsünün son verisi (aynı fiyatı TradingView'e iki kez sormamak için)
+_HIZLI = {"t": 0, "q": {}, "acele": threading.Event()}        # hızlı fiyat döngüsünün son verisi (aynı fiyatı TradingView'e iki kez sormamak için)
 
 
 _ISTENEN = {}     # sembol → son istenme zamanı: hızlı döngü bunları da çeker (TradingView'e TEK kapıdan, saniyede ~1 istek)
@@ -1050,12 +1050,9 @@ def check_alerts(hold, data, state):
             # TradingView tarayıcısı emir toplamada teorik fiyatı göndermeyebiliyor (21.12.2026 açılışında fiyat dünkü kapanışta dondu):
             # referansla birebir aynıysa "veri yok" sayılır — sahte "teorik eşleşme" gösterilmez, mesaj atılmaz
             # websocket: emir toplamada son fiyat (lp) değişiyorsa o; değilse alış ≥ satış (kesişen defter) ise ortası ≈ teorik eşleşme
-            W_ = _WS.get(sym) or {}
-            if abs(g["c"] - ref) < 1e-9 and time.time() - W_.get("t", 0) < 60:
-                if W_.get("lp") and abs(W_["lp"] - ref) > 1e-9:
-                    g = dict(g, c=float(W_["lp"]))
-                elif W_.get("bid") and W_.get("ask") and W_["bid"] >= W_["ask"]:
-                    g = dict(g, c=round((W_["bid"] + W_["ask"]) / 2, 2))
+            tef_, kay_ = tef_bul(sym, g, ref)
+            if tef_:
+                g, m_["kaynak"] = dict(g, c=tef_), kay_
             if abs(g["c"] - ref) < 1e-9 and not m_.get("veri"):
                 m_.update({"tef": None, "stop": st_, "asama": ASAMA})
                 lvl = prev.get("lvl") or "tut"
@@ -2262,6 +2259,12 @@ def canli_yaz(hold, data):
         if lb:
             son = bars[-1][0] if bars else bugun_ts - 1
             bars += [[t, *[round(v, 4) for v in lb[t][:4]], int(lb[t][4]) if len(lb[t]) > 4 else 0] for t in sorted(lb) if t > son]
+        # 🌅 09:55: teorik kart kalkar, bugünün boş grafiği açılış fiyatıyla başlar (sürekli işlem 10:00'da)
+        ac_yok = False
+        if seans and is_gunu() and mins >= 9 * 60 + 55 and (not bars or bars[-1][0] < bugun_ts):
+            a_ = ACILIS[sym][1] if (ACILIS.get(sym) or (None,))[0] == today else None
+            ac_yok, f_ = a_ is None, a_ or base["p"]
+            bars, idx = [[bugun_ts + 36000, f_, f_, f_, f_, 0]], pd.DatetimeIndex([pd.Timestamp(bugun_ts + 36000, unit="s", tz="UTC")])
         s_ = copy.deepcopy(base)
         bar_day = str(idx[-1].tz_convert(TZ).date())
         # seans kapandıysa resmi kapanışı kullan (5 dk mumlar bazen son dakikaları eksik veriyor: SANFM 6,22 yerine 6,11 gibi)
@@ -2311,7 +2314,7 @@ def canli_yaz(hold, data):
             k["dikkat"] = ["⏳ ÇIK sınırında: 5 dk mum stopun altında kapanırsa ÇIK"] + k.get("dikkat", [])
         cs_ = None if h else canli_skor(last, s_["d1"], bars, k["seviye"])
         out.append({"sym": sym, "tutulan": bool(h), "canli_skor": cs_ and cs_[0], "canli_etiket": cs_ and cs_[1], "alici": cs_ and cs_[2],
-                    "guven": (cand or {}).get("guven"), "bars": bars, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev, "sr": sr_canli(base.get("sr"), last, bars), "devre": ({k_: DK[sym].get(k_) for k_ in ("yon", "ref", "tef", "t0", "tef_var", "toplama_bit", "bitis")} if DK.get(sym, {}).get("aktif") else DEVRE.aktif(sym)), "muzayede": ({k_: MZ[sym].get(k_) for k_ in ("evre", "asama", "ref", "tef", "stop", "t0")} if MZ.get(sym) and MZ[sym].get("evre") == muzayede_evre()[0] and MZ[sym].get("gun") == str(now().date()) else None),
+                    "guven": (cand or {}).get("guven"), "bars": bars, "acilis_bekle": ac_yok, "kapanis": last if bar_day == today and mins >= 18 * 60 + 8 else None, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev, "sr": sr_canli(base.get("sr"), last, bars), "devre": ({k_: DK[sym].get(k_) for k_ in ("yon", "ref", "tef", "t0", "tef_var", "toplama_bit", "bitis")} if DK.get(sym, {}).get("aktif") else DEVRE.aktif(sym)), "muzayede": ({k_: MZ[sym].get(k_) for k_ in ("evre", "asama", "ref", "tef", "stop", "t0", "kaynak")} if MZ.get(sym) and MZ[sym].get("evre") == muzayede_evre()[0] and MZ[sym].get("gun") == str(now().date()) else None),
                     "hacim_normal": prof, "acilis": (ACILIS.get(sym) or (None, None))[1] if (ACILIS.get(sym) or (None,))[0] == bar_day else None, "tik": [z for z in LIVE_TIK.get(sym, []) if z[0] >= bugun_ts][-1500:] if (bar_day == today and h) else [], "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
                     "stop_neden": ("bugünkü seviye: açılış - günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k["stop_neden"]), "cik": k["cik"][:3], "kar": k["kar"][:3],
                     "dikkat": k["dikkat"][:3], "iyi": k["iyi"][:2], "yakin": k.get("yakin", [])[:4], "gorus": (ajan_gorus(sym, last, k.get("bugun_stop") or k["stop"], [b_ for b_ in bars if b_[0] >= bugun_ts], base, prev, yakin=bool(k.get("yakin")), seviye=k["seviye"]) if h and k["seviye"] != "cik" else None), "cost": h.get("cost") if h else None,
@@ -3142,11 +3145,55 @@ def devre_besle(q, kaynak_t):
                 continue
             r = DEVRE.besle(kaynak_t, sym, g)
             if r:
-                print("devre:", sym, r[0], r[1]["yon"], flush=True)
+                devre_haber(sym, r)
             ref_ = DEVRE.ref(sym)
             if DEVRE.aktif(sym) or (ref_ and abs(g.get("c", ref_) / ref_ - 1) >= 0.038):
                 _ISTENEN[sym] = time.time()
         _HIZLI["dk"] = DEVRE.paket()
+
+
+def devre_ws(sym, z, yeni):
+    """Canlı bağlantıdan gelen her işlem ve teklif anında devre motoruna gider (saniyelik taramayı beklemez)."""
+    if DELAY_MIN or sym == "XU100" or muzayede_evre()[0] or not DEVRE.S.get(sym):
+        return
+    t = time.time()
+    with DEVRE_KILIT:
+        r = None
+        if ("volume" in yeni or "lp" in yeni) and z.get("lp") and z.get("volume"):
+            r = DEVRE.besle(t, sym, {"c": float(z["lp"]), "v": float(z["volume"]), "chg": DEVRE.S[sym].get("chg")})
+        r = DEVRE.yokla(t, sym, (z.get("bid"), z.get("ask"))) or r
+    if r:
+        devre_haber(sym, r)
+
+
+def devre_haber(sym, r):
+    print("devre:", sym, r[0], r[1]["yon"], flush=True)
+    _HIZLI["dk"] = DEVRE.paket()
+    _HIZLI["acele"].set()                                        # siteye hemen yaz (1 sn'lik turu bekleme)
+
+
+def devre_saat(dur):
+    """Saniyede 4 kez: sınıra yakın hisselerde işlemler kesildi mi? (işlem kesilince yeni veri de gelmez, saat tutmak gerekir)"""
+    while not dur.wait(0.25):
+        try:
+            if DELAY_MIN or muzayede_evre()[0]:
+                continue
+            t, olay = time.time(), []
+            taze = t - max(_HIZLI["t"], max((z.get("t") or 0 for z in list(_WS.values())), default=0)) < 3      # veri akışı kesildiyse suskunluk devre değildir
+            if not taze:
+                continue
+            with DEVRE_KILIT:
+                for sym, z in list(DEVRE.S.items()):
+                    if z["A"] or (z.get("lp") and z["ref"] and abs(z["lp"] / z["ref"] - 1) >= 0.035):
+                        W_ = _WS.get(sym) or {}
+                        r = DEVRE.yokla(t, sym, (W_.get("bid"), W_.get("ask")) if t - W_.get("t", 0) < 60 else None)
+                        if r:
+                            olay.append((sym, r))
+            for sym, r in olay:
+                devre_haber(sym, r)
+        except Exception as e:
+            print("devre saati:", repr(e)[:120])
+            dur.wait(2)
 
 
 def genel_devre(hold, q_all):
@@ -3322,6 +3369,59 @@ def bant_dongu(data, dur, hold=None):
         dur.wait(bekle)
 
 
+def devre_yakin(hold):
+    """Sitedeki izleme saniyede ikiye çıksın mı: izlenen bir hisse devreye yakın ya da devrede."""
+    ilgi = {h["sym"] for h in hold["hisseler"]} | set(izle_listesi())
+    return int(any(DEVRE.aktif(s_) or ((DEVRE.S.get(s_) or {}).get("lp") and abs(DEVRE.S[s_]["lp"] / DEVRE.S[s_]["ref"] - 1) >= 0.035) for s_ in ilgi))
+
+
+def tef_bul(sym, g, ref):
+    """Emir toplamada teorik eşleşme: (fiyat, kaynak) ya da (None, None). TradingView tarayıcısı çoğu zaman eski fiyatta donar (21 ve 22.12 açılışı);
+    sıra: tarayıcı değiştiyse o · canlı bağlantının son fiyatı · kesişen defterin (alış ≥ satış) ortası (yaklaşık)."""
+    if g and g.get("c") and abs(g["c"] - ref) > 1e-9:
+        return g["c"], "fiyat"
+    W_ = _WS.get(sym) or {}
+    if time.time() - W_.get("t", 0) < 60:
+        if W_.get("lp") and abs(W_["lp"] - ref) > 1e-9:
+            return float(W_["lp"]), "fiyat"
+        if W_.get("bid") and W_.get("ask") and W_["bid"] >= W_["ask"]:
+            return devre.yuvarla((W_["bid"] + W_["ask"]) / 2, round), "teklif"
+    return None, None
+
+
+MZ0 = {}          # sabah emir toplama başındaki (açılış, hacim): 09:55'te bunlar değişince bugünün açılışı gelmiş demektir
+
+
+def muzayede_izle(hold, data, q):
+    """🌅🌇 Canlı'daki BÜTÜN hisselerin açılış / kapanış seansı (saniyede bir). Elindekilerin stop mesajları check_alerts'te kalır."""
+    evre, asama = muzayede_evre()
+    by, gun, elde = {x["s"]: x for x in data["stocks"]}, str(now().date()), {h["sym"] for h in hold["hisseler"]}
+    out = {}
+    for sym, g in q.items():
+        if sym == "XU100" or sym not in by or not g.get("c"):
+            continue
+        if evre == "acilis":
+            z0 = MZ0.get(sym)
+            if not z0 or z0[0] != gun:
+                z0 = MZ0[sym] = (gun, g.get("o"), g.get("v"))
+            if asama == "eslesti" and g.get("o") and (g["o"], g.get("v")) != z0[1:]:
+                ACILIS[sym] = (gun, g["o"])
+        ref = by[sym]["p"] if evre == "acilis" else MZ_REF.get(sym) or g["c"]
+        m = MZ.get(sym)
+        if not m or m.get("evre") != evre or m.get("gun") != gun:
+            m = MZ[sym] = {"evre": evre, "gun": gun, "t0": time.time(), "ref": ref, "taraf": None, "stop": None, "tef": None}
+        tef, kay = tef_bul(sym, g, ref)
+        if tef:
+            m["tef"], m["kaynak"] = tef, kay
+        m["asama"] = asama
+        out[sym] = {k_: m.get(k_) for k_ in ("evre", "asama", "ref", "tef", "stop", "t0", "kaynak")}
+        if evre == "acilis" and (ACILIS.get(sym) or (None,))[0] == gun:
+            out[sym]["acilis"] = ACILIS[sym][1]
+        if evre == "kapanis" and asama == "eslesti" and (tef or now().minute >= 7):     # 18:07'ye kadar değişmediyse kapanış = 18:00 fiyatı
+            out[sym]["kapanis"] = out[sym]["tef"] = g["c"] if not tef or kay == "teklif" and now().minute >= 7 else tef
+    return out
+
+
 def hizli_dongu(hold, data, dur):
     """Ayrı iş parçacığı: saniyede bir TradingView'den fiyat alır, 5 dk mumları/fiyat izini besler ve Supabase'e küçük
     'anlik' kaydını yazar (site saniyede bir okur). Takılmaya karşı: kısa zaman aşımı (4 sn), hata olursa kısa bekleme,
@@ -3357,9 +3457,12 @@ def hizli_dongu(hold, data, dur):
                         print("dip kontrol:", repr(e)[:120])
                     for k_, v_ in q.items():
                         SON_FIYAT[k_] = [v_.get("c"), v_.get("chg")]
+                        if now().hour < 18:
+                            MZ_REF[k_] = v_["c"]                 # kapanış seansının referansı: son sürekli işlem fiyatı
                     if secret:
+                        _HIZLI["acele"].clear()
                         sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "anlik",
-                                                   "p_veri": {"t": time.time(), "b": _HIZLI.get("b"), "g": _HIZLI.get("g"), "dip": _HIZLI.get("dip"), "devre": _HIZLI.get("devre"), "dk": _HIZLI.get("dk"), "kuyruk": (lambda Q_: (kuyruk_kontrol_g(hold, Q_), Q_)[1])(kuyruk_ozet()), "tt": _HIZLI.get("tt") or {}, "seri": _HIZLI.get("seri") or [],
+                                                   "p_veri": {"t": time.time(), "yk": devre_yakin(hold), "b": _HIZLI.get("b"), "g": _HIZLI.get("g"), "dip": _HIZLI.get("dip"), "devre": _HIZLI.get("devre"), "dk": _HIZLI.get("dk"), "kuyruk": (lambda Q_: (kuyruk_kontrol_g(hold, Q_), Q_)[1])(kuyruk_ozet()), "tt": _HIZLI.get("tt") or {}, "seri": _HIZLI.get("seri") or [],
                                                               "f": {k_: [v_.get("c"), v_.get("chg"), v_.get("v")] for k_, v_ in q.items()}}}, timeout=4)
                 else:
                     hata_n += 1
@@ -3368,10 +3471,19 @@ def hizli_dongu(hold, data, dur):
                         sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "anlik",
                                                    "p_veri": {"t": time.time(), "hata": f"fiyat kaynağı yanıt vermiyor ({hata_n}. deneme; {_HIZLI.get('son_hata') or 'boş yanıt'})", "son_ok": _HIZLI.get("t")}}, timeout=4)
                     dur.wait(min(10, 1.0 * hata_n))      # kaynak zorlanıyorsa üstüne gitme: giderek seyrekleş
+            elif data and muzayede_evre()[0]:            # 🌅🌇 09:40–10:00 ve 18:00–18:10: Canlı'daki bütün hisselerin teorik eşleşmesi
+                syms = list(dict.fromkeys([h["sym"] for h in hold["hisseler"]] + alt_semboller(data)))[:60]
+                q = quotes_tv(syms, timeout=8) if syms else {}
+                if q and not DELAY_MIN:
+                    _HIZLI["t"], _HIZLI["mz"] = time.time(), muzayede_izle(hold, data, q)
+                    if secret:
+                        sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "anlik", "p_veri": {
+                            "t": time.time(), "mz": _HIZLI["mz"], "g": _HIZLI.get("g"), "kuyruk": kuyruk_ozet(), "tt": _HIZLI.get("tt") or {}, "dk": _HIZLI.get("dk"),
+                            "f": {k_: [v_.get("c"), v_.get("chg"), v_.get("v")] for k_, v_ in q.items()}}}, timeout=4)
         except Exception as e:
             print("hızlı döngü:", repr(e)[:150])
             dur.wait(2)
-        dur.wait(max(0.1, HIZLI_SN - (time.time() - t0)))
+        _HIZLI["acele"].wait(max(0.1, HIZLI_SN - (time.time() - t0)))      # devre olayında tur beklenmez
 
 
 _WS = {}          # TradingView canlı bağlantıdan: sembol → {lp, bid, ask, bid_size, ask_size, t}
@@ -3408,7 +3520,7 @@ def ws_dongu(hold, data, dur):
                     son_kontrol = time.time()
                     tt_ = sorted(((k_, v_.get("chg") or 0) for k_, v_ in (_HIZLI.get("tum") or {}).items() if devre.kilit(v_.get("c"), v_.get("chg"))), key=lambda z: -abs(z[1]))[:60]
                     _HIZLI["tt"] = {k_: c_ for k_, c_ in tt_}
-                    ist = {h_["sym"] for h_ in hold.get("hisseler", [])} | set(_DVA) | set(alt_semboller(data)[:10]) | set(_SATILAN) | set(_HIZLI["tt"]) | set(izle_listesi()) | set(ozel_liste()) | {k for k, v in (hold.get("takas") or {}).items() if v.get("kilit")}
+                    ist = {h_["sym"] for h_ in hold.get("hisseler", [])} | set(_DVA) | set(alt_semboller(data)[:10]) | set(_SATILAN) | set(_HIZLI["tt"]) | set(izle_listesi()) | set(ozel_liste()) | {k_ for k_, t_i in list(_ISTENEN.items()) if time.time() - t_i < 60} | {k for k, v in (hold.get("takas") or {}).items() if v.get("kilit")}
                     yeni = [s_ for s_ in ist if s_ not in abone]
                     if yeni:
                         ws.send(pk("quote_add_symbols", [qs] + ["BIST:" + s_ for s_ in yeni]))
@@ -3432,6 +3544,10 @@ def ws_dongu(hold, data, dur):
                         z = _WS.setdefault(s_, {})
                         z.update({k: v for k, v in d.get("v", {}).items() if k in ("lp", "bid", "ask", "bid_size", "ask_size", "volume", "current_session")})
                         z["t"] = time.time()
+                        try:
+                            devre_ws(s_, z, d.get("v", {}))
+                        except Exception as e:
+                            print("devre (canlı bağlantı):", repr(e)[:100])
         except Exception as e:
             print("canlı bağlantı:", type(e).__name__, str(e)[:80])
             dur.wait(bekle)
@@ -3523,6 +3639,7 @@ def hizli_baslat(hold, data):
     threading.Thread(target=hizli_dongu, args=(hold, data, dur), daemon=True).start()
     threading.Thread(target=bant_dongu, args=(data, dur, hold), daemon=True).start()
     threading.Thread(target=ws_dongu, args=(hold, data, dur), daemon=True).start()
+    threading.Thread(target=devre_saat, args=(dur,), daemon=True).start()
     vurkac_baslat(data, dur)
     try:
         import test_muhendisi

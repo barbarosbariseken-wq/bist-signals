@@ -1,7 +1,8 @@
 {"surum": "2.1", "surumler": [
  {"v": "2.1", "tarih": "2026-12-24", "ad": "Devre kesici ve test mühendisi",
-  "yeni": ["Devre kesen her hisse iki yönde de yakalanıyor (yaklaşık yarım dakikada); listeden tek dokunuşla Canlı'ya alınıyor, geri sayımı grafikte görünüyor",
+  "yeni": ["Devre kesen her hisse iki yönde de birkaç saniyede görünüyor, bitince anlık fiyat geri geliyor; listeden tek dokunuşla Canlı'ya alınıyor, geri sayımı grafikte görünüyor",
            "Canlı'ya sonradan eklediğin hissenin bugünkü grafiği baştan hazır geliyor, bugünkü devreleri grafikte ⚡ ile işaretli",
+           "🌅 09:40'tan itibaren Canlı'daki bütün hisselerde teorik eşleşme ve geri sayım; 09:55'te kart kalkıyor, boş gün grafiği açılış fiyatıyla başlıyor. Kapanışta da 18:00'den itibaren aynısı",
            "🧪 Test mühendisi: seans boyunca canlı veriyi denetliyor, bulduğunu bu sekmeye yazıyor",
            "Sürüm numarası, yenilikler listesi ve onayına sunulan öneriler"],
   "duzeltilen": ["TAVAN etiketi artık tam tavan fiyatında çıkıyor (+%9,65 tavan sayılmıyor)",

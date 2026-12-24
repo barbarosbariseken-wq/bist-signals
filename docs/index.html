@@ -1396,7 +1396,7 @@ function showVurkac(){
     <div class="kt" style="margin-top:12px"><h4>📅 Günler ve geçmiş testi</h4><div id="vkG" style="font-size:12.5px"></div></div>
   </div>`;
   VK = {no:null, yer:[null,null,null,null,null], pc:[], para:null, son:0, iz:{}, gp:{}, sade:matchMedia("(prefers-reduced-motion:reduce)").matches};
-  if (!ANLIK_TIMER) ANLIK_TIMER = setInterval(anlikCek, 1000);
+  if (!ANLIK_TIMER) ANLIK_TIMER = setInterval(anlikCek, 500);
   if (!window.VK_TIMER) window.VK_TIMER = setInterval(async ()=>{ if (tab!=="vurkac" || document.hidden) return; await pullServer(); vkCiz(); }, 2500);
   if (SV===null) pullServer().then(()=>{ if (tab==="vurkac") vkCiz(); });
   vkCiz(); if (!window.VK_RAF) vkKare(0);
@@ -1637,11 +1637,11 @@ const dkTaze = d => Date.now()/1000 < d.bitis + 900;      // seans biterken aç�
 window.DKA = {}; window.DKG = []; let DK_SIG = null; const DK_POP = {};
 function devreAl(dk){
   if (!dk) return; const A = {}; (dk.a||[]).filter(dkTaze).forEach(d=>A[d.sym] = d); window.DKA = A; window.DKG = dk.g||[];
-  const sig = JSON.stringify([(dk.a||[]).map(d=>[d.sym,d.t0,d.tef,d.tef_var]), (dk.g||[]).length, (dk.g||[]).filter(d=>d.bitti).length]);
+  const sig = JSON.stringify([(dk.a||[]).map(d=>[d.sym,d.t0,d.tef,d.tef_var,d.olasi]), (dk.g||[]).length, (dk.g||[]).filter(d=>d.bitti).length]);
   const yeni = sig !== DK_SIG; DK_SIG = sig; devrePanel(); if (!yeni) return;
   let SEC = []; try { SEC = JSON.parse(localStorage.getItem("bist_cl_sec")||"[]") || []; } catch(_){}
   const elde = new Set(((SV&&SV.alarm&&SV.alarm.veri&&SV.alarm.veri.hisseler)||[]).map(x=>x.sym));
-  (dk.a||[]).forEach(d=>{ const k = d.sym+d.t0; if (DK_POP[k] || elde.has(d.sym) || !(SEC.includes(d.sym) || IZLE.includes(d.sym))) return; DK_POP[k] = 1; const u = d.yon==="yukari";
+  (dk.a||[]).forEach(d=>{ const k = d.sym+d.t0; if (d.olasi || DK_POP[k] || elde.has(d.sym) || !(SEC.includes(d.sym) || IZLE.includes(d.sym))) return; DK_POP[k] = 1; const u = d.yon==="yukari";
     if (typeof popGoster === "function") popGoster(u?"#22c7ff":"#ff4d6a", `⚡ ${esc(d.sym)} ${u?"YUKARI":"AŞAĞI"} DEVRE KESTİ`, `İşlem durdu: <b>${fmt(d.p0)} TL</b> (referans ${fmt(d.ref)}, ${pct((d.p0/d.ref-1)*100,1)}). Yaklaşık ${dkSaat(d.bitis)}'de tek fiyattan açılır.`, d.sym); });
   if (tab === "canli" && !document.querySelector(".islKutu")) showCanli();
 }
@@ -1649,7 +1649,7 @@ const dkSaat = t => new Date(t*1000).toLocaleTimeString("tr-TR",{timeZone:"Europ
 const dkKalan = d => { const n = Date.now()/1000, b = n < d.toplama_bit ? d.toplama_bit : d.bitis, k = Math.max(0, Math.round(b-n)); return `${n < d.toplama_bit ? "emir toplama" : n < d.bitis ? "eşleştirme" : "açılması bekleniyor"}${k?` ${Math.floor(k/60)}:${String(k%60).padStart(2,"0")}`:""}`; };
 function devreSatir(sym){          // kart başlığı: süren devre + bugünküler
   const a = DKA[sym], G = DKG.filter(d=>d.sym===sym && d.bitti); if (!a && !G.length) return "";
-  return `<div class="dkSatir" style="font-size:12.5px;margin-top:3px">${a?`<b style="display:inline-block;padding:3px 10px;border-radius:8px;border:1px solid ${a.yon==="yukari"?"#22c7ff":"#ff4d6a"};color:${a.yon==="yukari"?"#22c7ff":"#ff4d6a"};background:#0b1220">⚡ DEVREDE ${a.yon==="yukari"?"▲":"▼"} <span data-dkk="${esc(sym)}">${dkKalan(a)}</span></b> `:""}${G.length?`<span class="sub">⚡ bugün: ${G.map(d=>`${dkSaat(d.t0)} ${d.yon==="yukari"?"▲":"▼"} ${fmt(d.p0)} → ${fmt(d.esles)} (${pct((d.esles/d.p0-1)*100,1)})`).join(" · ")}</span>`:""}</div>`;
+  return `<div class="dkSatir" style="font-size:12.5px;margin-top:3px">${a?`<b style="display:inline-block;padding:3px 10px;border-radius:8px;border:1px solid ${a.yon==="yukari"?"#22c7ff":"#ff4d6a"};color:${a.yon==="yukari"?"#22c7ff":"#ff4d6a"};background:#0b1220">⚡ ${a.olasi?"DEVRE KESTİ GİBİ":"DEVREDE"} ${a.yon==="yukari"?"▲":"▼"} <span data-dkk="${esc(sym)}">${dkKalan(a)}</span></b> `:""}${G.length?`<span class="sub">⚡ bugün: ${G.map(d=>`${dkSaat(d.t0)} ${d.yon==="yukari"?"▲":"▼"} ${fmt(d.p0)} → ${fmt(d.esles)} (${pct((d.esles/d.p0-1)*100,1)})`).join(" · ")}</span>`:""}</div>`;
 }
 setInterval(()=>document.querySelectorAll("[data-dkk]").forEach(e=>{ const d = DKA[e.dataset.dkk]; if (d) e.textContent = dkKalan(d); }), 1000);
 function devrePanel(){
@@ -1659,12 +1659,12 @@ function devrePanel(){
   const A = Object.values(DKA).sort((a,b)=>b.t0-a.t0), G = DKG.filter(d=>d.bitti).slice().reverse();
   el.style.display = tab === "canli" && (A.length || G.length) ? "block" : "none"; if (el.style.display === "none"){ el.innerHTML = ""; el.dataset.im = ""; return; }
   let SEC = []; try { SEC = JSON.parse(localStorage.getItem("bist_cl_sec")||"[]") || []; } catch(_){}
-  const im = JSON.stringify([A.map(d=>[d.sym,d.t0,d.tef]), G.length, SEC]); if (el.dataset.im === im) return; el.dataset.im = im;
+  const im = JSON.stringify([A.map(d=>[d.sym,d.t0,d.tef,d.olasi]), G.length, SEC]); if (el.dataset.im === im) return; el.dataset.im = im;
   const ac = el.querySelector("details")?.open, elde = new Set(((SV&&SV.alarm&&SV.alarm.veri&&SV.alarm.veri.hisseler)||[]).map(x=>x.sym)), ekle = s => SEC.includes(s) || elde.has(s) ? `<span class="sub">Canlı'da ✓</span>` : `<button class="ghost" data-dkekle="${esc(s)}" style="font-size:11.5px;padding:2px 9px;border-radius:8px;border:1px solid #2ec5ff;background:#2ec5ff1a;color:#2ec5ff;cursor:pointer">＋ Canlı'ya al</button>`;
   const ad = d => `<a href="#" onclick="openChart('${esc(d.sym)}');return false"><b>${esc(d.sym)}</b></a>`, ok = d => d.yon==="yukari" ? `<b style="color:#22c7ff">▲</b>` : `<b style="color:#ff4d6a">▼</b>`;
   el.innerHTML = `<div style="margin:6px 0 10px;padding:9px 12px;border-radius:12px;border:1px solid #22c7ff66;background:#22c7ff0d;font-size:13px">
     <b>⚡ Şu an devrede: ${A.length}</b> <span class="sub" style="font-size:11px">bütün hisseler, iki yön · açılışa ya da son devre fiyatına göre %5</span>
-    ${A.map(d=>`<div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:5px">${ok(d)} ${ad(d)} <span>${fmt(d.p0)} TL ${pct((d.p0/d.ref-1)*100,1)}</span> <b style="color:#ffb547" data-dkk="${esc(d.sym)}">${dkKalan(d)}</b>${d.tef_var?` <span>teorik ${fmt(d.tef)}</span>`:""} ${ekle(d.sym)}</div>`).join("")}
+    ${A.map(d=>`<div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:5px">${ok(d)} ${ad(d)} <span>${fmt(d.p0)} TL ${pct((d.p0/d.ref-1)*100,1)}</span> <b style="color:#ffb547" data-dkk="${esc(d.sym)}">${dkKalan(d)}</b>${d.olasi?` <span class="sub">doğrulanıyor</span>`:""}${d.tef_var?` <span>teorik ${fmt(d.tef)}</span>`:""} ${ekle(d.sym)}</div>`).join("")}
     ${G.length?`<details style="margin-top:6px" ${ac?"open":""}><summary class="sub">Bugün devre kesip açılanlar (${G.length})</summary>${G.slice(0,40).map(d=>`<div style="margin-top:3px;font-size:12.5px">${dkSaat(d.t0)}–${dkSaat(d.t1)} ${ok(d)} ${ad(d)} ${fmt(d.p0)} → ${fmt(d.esles)} ${pct((d.esles/d.p0-1)*100,1)} ${ekle(d.sym)}</div>`).join("")}</details>`:""}</div>`;
   el.querySelectorAll("[data-dkekle]").forEach(b=>b.onclick=()=>{ izleDegis(b.dataset.dkekle, true); el.dataset.im = ""; devrePanel(); setTimeout(()=>document.getElementById("clk_"+b.dataset.dkekle)?.scrollIntoView({behavior:"smooth",block:"start"}), 900); });
 }
@@ -1708,8 +1708,23 @@ function dipPanel(L){
     if (typeof popGoster === "function") popGoster(z.tip==="zirve"?"#ff9f43":"#19e68c", z.tip==="kalkis"?`🚀 ${esc(z.sym)} tabandan güçlü kalkış`:z.tip==="dip"?`🎣 ${esc(z.sym)} sert düşüşten dönüyor`:`🔺 ${esc(z.sym)} zirveden dönüyor`,
       `<b>${fmt(z.p)} TL</b> · ${z.tip==="kalkis"?`Gün dibi %${fmt(z.dus,1)}, dipten %+${fmt(z.don,1)} döndü, hacim güçlü. Hedef nötr ${fmt(z.tepe)}, stop dibin altı.`:z.tip==="dip"?`${fmt(z.tepe)} → ${fmt(z.dip)} (%${fmt(z.dus,1)}), dipten %+${fmt(z.don,1)} döndü. Plan: stop dibin altı, hedef ${fmt(z.tepe)}.`:`${fmt(z.dip)} → ${fmt(z.tepe)} (%+${fmt(z.dus,1)}), tepeden %${fmt(z.don,1)} geri geldi.`}<div class="sub" style="margin-top:4px">Kural sınanmadı; dönüş sahte olabilir. Karar senin.</div>`, z.sym); });
 }
+let ANLIK_MESGUL = 0;
+// 🌅🌇 açılış / kapanış seansı: teorik eşleşme saniyede bir yerinde güncellenir; kartın türü değişince (veri geldi, eşleşti) yeniden çizilir
+window.MZA = {}; let MZ_SIG = "";
+function muzayedeAl(mz){
+  const eskiM = MZA; window.MZA = mz || {}; const L = (SV && SV.canli && SV.canli.veri && SV.canli.veri.hisseler) || [];
+  L.forEach(x=>{ const m = MZA[x.sym]; if (m) x.muzayede = Object.assign(x.muzayede || {}, m, m.stop==null && x.muzayede && x.muzayede.stop ? {stop:x.muzayede.stop} : {}); else if (eskiM[x.sym]) x.muzayede = null; });
+  const sig = JSON.stringify(Object.entries(MZA).map(([s,m])=>[s, m.evre, m.asama, m.tef==null, m.acilis||m.kapanis||0]));
+  if (sig !== MZ_SIG){ MZ_SIG = sig; if (tab === "canli" && !document.querySelector(".islKutu")) showCanli(); }
+}
 async function anlikCek(){
   if (!SB_TOK || document.hidden) return;
+  // Canlı'da izlediğin hisse devreye yakınken saniyede 2, değilse saniyede 1
+  window.ANLIK_TIK = (window.ANLIK_TIK||0) + 1; if (ANLIK_TIK % 2 && !(window.ANLIK_HIZLI && tab === "canli")) return;
+  if (ANLIK_MESGUL && Date.now() - ANLIK_MESGUL < 4000) return;
+  ANLIK_MESGUL = Date.now(); try { await anlikOku(); } finally { ANLIK_MESGUL = 0; }
+}
+async function anlikOku(){
   if (tab !== "canli" && tab !== "vurkac" && (window.ANLIK_SAY = (window.ANLIK_SAY||0) + 1) % 2) return;   // diğer sekmelerde 2 sn'de bir (bant için)
   try {
     const r = await rpc("bist_sunucu_anlik", {p_token:SB_TOK});
@@ -1720,12 +1735,13 @@ async function anlikCek(){
     if (v.b && v.b.length && Date.now()/1000 - v.t < 30) bantCanli(v.b);
     if (Date.now()/1000 - v.t < 30) xuCanli(v);
     if (v.dip) try { dipPanel(v.dip); } catch(_){}
-    try { devreAl(v.dk); } catch(_){}
+    window.ANLIK_HIZLI = !!v.yk; try { devreAl(v.dk); } catch(_){} try { muzayedeAl(v.mz); } catch(_){}
     try { kuyrukPanel(v.kuyruk || {}); } catch(_){}
     window.ANLIK_F = v.f || {}; if (v.tt) window.TTM = v.tt;
     try { seriPanel(v.seri || []); } catch(_){}
     try { ttGuncelle(); } catch(_){}
     if (tab !== "canli"){ Object.entries(v.f||{}).forEach(([sym,a])=>{ if (a[0]) document.querySelectorAll(`[data-pf="${sym}"]`).forEach(e=>{ e.textContent = fmt(a[0]); }); const pk = document.querySelector(`#pops .pop[data-et="durum:${sym}"] .pb > b`); if (pk && a[0]) pk.textContent = `${fmt(a[0])} TL`; }); return; }
+    if (v.mz) return;            // emir toplamada gelen fiyat işlem değildir: grafiğe ve büyük fiyata yazılmaz
     const tNow = Math.floor(v.t) + 3*3600;
     Object.entries(v.f).forEach(([sym, a])=>{
       const p = a[0], d1 = a[1]; if (!p) return;
@@ -1827,7 +1843,7 @@ function showCanli(){
   $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
   try { tavanAjanPanel(); } catch(_){}
   if (!CL_TIMER) CL_TIMER = setInterval(async ()=>{ if (tab!=="canli") return; await pullServer(); const v = SV && SV.canli; const sig = v && v.guncel; try { gecePanel(); tutarlilikPanel(); } catch(_){} if (sig !== CL_SIG && !document.querySelector(".islKutu")) showCanli(); }, 3000);   // büyük kayıt (karar, grafik) 3 sn
-  if (!ANLIK_TIMER) ANLIK_TIMER = setInterval(anlikCek, 1000);                                                                    // ⚡ anlık fiyat 1 sn
+  if (!ANLIK_TIMER) ANLIK_TIMER = setInterval(anlikCek, 500);                                                                    // ⚡ anlık fiyat 1 sn
   const v = SV && SV.canli && SV.canli.veri;
   // pırpırlanmasın: yeni görünüm arkada çizilir, hazır olunca eskisiyle yer değiştirir (çift tampon)
   const TOK = (window.CL_TOK = (window.CL_TOK||0) + 1);
@@ -1866,7 +1882,7 @@ function showCanli(){
       tutulan:false, canli_etiket: seansSimdi() ? "⏳ eklendi · canlı veri birkaç sn içinde gelir" : "🌙 son günün grafiği", yerel:true});
   });
   if (v.dk) { if (!Object.keys(DKA).length && !DKG.length) { (v.dk.a||[]).filter(dkTaze).forEach(q=>DKA[q.sym]=q); DKG = v.dk.g||[]; } }
-  TUM.forEach(x=>{ if (DKA[x.sym] && !x.devre) x.devre = DKA[x.sym]; });
+  TUM.forEach(x=>{ if (DKA[x.sym]) x.devre = Object.assign(x.devre||{}, DKA[x.sym]); else if (x.devre && (!x.tutulan || DKG.some(d=>d.sym===x.sym && d.bitti && Math.abs(d.t0-x.devre.t0) < 180))) x.devre = null; if (MZA[x.sym] && !x.muzayede) x.muzayede = MZA[x.sym]; });
   TUM.forEach(x=>{ if (!x.tutulan && !x.alim && SEC.includes(x.sym)) x.alim = yerelGorus((DATA && DATA.stocks || []).find(z=>z.s===x.sym) || {}, x); });
   const HS = TUM.filter(x=>SEC.includes(x.sym));
   let CLM = "mum"; try { CLM = localStorage.getItem("bist_clmode") || "mum"; } catch(_){}
@@ -1891,7 +1907,7 @@ function showCanli(){
       <div data-damga="${esc(x.sym)}">${damgaHtml(x.sym)}</div>
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
         <div><div><b style="font-size:17px">${symLink(x.sym)}</b> <span data-tt="${esc(x.sym)}">${ttRozet(x.sym)}</span> ${x.tutulan?`<span class="sub">· elinde${x.lot?` ${fmt(x.lot,0)} lot`:""}</span>`:`<span class="sub">· aday${x.guven==="yuksek"?" · 🟢 testli seçim":""}</span> ${x.canli_etiket?`<b style="font-size:12.5px;color:${/🟢/.test(x.canli_etiket)?"#19e68c":/🔴/.test(x.canli_etiket)?"#ff4d6a":"#ffb547"}">${esc(x.canli_etiket)}</b>`:""}`}</div>
-        <b style="color:${L[1]}">${L[0]}${x.seviye!=="cik"&&x.yakin&&x.yakin.length?karStopu(x)?` <span style="color:#19e68c">· 🔒 kâr korumada</span>`:` <span style="color:#ff9f43">· 🟠 ÇIK'a yakın</span>`:""}</b>${devreSatir(x.sym)}</div>
+        <b style="color:${L[1]}">${L[0]}${x.seviye!=="cik"&&x.yakin&&x.yakin.length?karStopu(x)?` <span style="color:#19e68c">· 🔒 kâr korumada</span>`:` <span style="color:#ff9f43">· 🟠 ÇIK'a yakın</span>`:""}</b>${devreSatir(x.sym)}${x.acilis_bekle?`<div class="sub" style="font-size:12.5px;margin-top:3px">🌅 açılış fiyatı bekleniyor · işlemler 10:00'da başlar</div>`:""}${x.kapanis?`<div style="font-size:12.5px;margin-top:3px">🔔 kapanış fiyatı <b>${fmt(x.kapanis)}</b></div>`:""}</div>
         ${(()=>{ const yon = (x.d1||0) > 0 ? "#19e68c" : (x.d1||0) < 0 ? "#ff4d6a" : "#e6edf6";
           window.CL_SONF = window.CL_SONF || {}; const once = window.CL_SONF[x.sym]; window.CL_SONF[x.sym] = x.p;
           const fl = once != null && once !== x.p ? (x.p > once ? "fiyatYukari" : "fiyatAsagi") : "";
@@ -2053,7 +2069,7 @@ function showCanli(){
       { const Gm = CLM === "cizgi" ? 30 : 900, L = DKG.filter(q=>q.sym===x.sym); // ⚡ bugünkü devreler grafikte işaretli
         if (L.length) try { cs.setMarkers(L.map(q=>({time: Math.floor((q.t0+3*3600)/Gm)*Gm, position: q.yon==="yukari"?"aboveBar":"belowBar", color: q.yon==="yukari"?"#22c7ff":"#ff4d6a", shape:"square", text:`⚡ ${dkSaat(q.t0)}`})).sort((a,b)=>a.time-b.time)); } catch(_){} }
       if (CLM !== "cizgi") mdsHacim(ch, mumGrup(x.bars, 900), r=>r[0]);
-      const cizgi = [[x.onceki, "dünkü kapanış", MDS.notr, 2], [x.stop, x.tutulan?"stop":"alırsan stop", "#ff6b6b", 2], [x.cost, "maliyet", "#4ac8ff", 2], [x.gun_sat && x.gun_sat.fiyat, "çıkış", "#ffd54a", 0], [x.plan_hedef, "hedef", "#ffd54a", 2]].filter(z=>z[0]);
+      const cizgi = [[x.onceki, "dünkü kapanış", MDS.notr, 2], [x.acilis && !x.acilis_bekle && x.bars.length <= 3 && x.acilis, "açılış", "#e6edf6", 2], [x.stop, x.tutulan?"stop":"alırsan stop", "#ff6b6b", 2], [x.cost, "maliyet", "#4ac8ff", 2], [x.gun_sat && x.gun_sat.fiyat, "çıkış", "#ffd54a", 0], [x.plan_hedef, "hedef", "#ffd54a", 2]].filter(z=>z[0]);
       cizgi.forEach(([f,,c,st])=>cs.createPriceLine({price:f, color:c, lineWidth:c===MDS.notr?2:1, lineStyle:st, axisLabelVisible:false, title:""}));
       mdsEtiket(cs, el, cizgi);
       try {
@@ -2061,7 +2077,8 @@ function showCanli(){
       // 🌅🌇 açılış / kapanış seansı: grafik kararır, teorik eşleşme fiyatı nabız gibi atan çizgi + ortada canlı kart + geri sayım
       const trD_ = new Date(Date.now()+3*36e5), dk_ = trD_.getUTCHours()*60 + trD_.getUTCMinutes();
       // teorik fiyat gelmiyorsa kart emir toplama bitince (açılış 09:55 / kapanış 18:05) kalkar; grafik açılış fiyatıyla temiz başlar
-      if (x.muzayede && x.muzayede.tef == null && !((x.muzayede.evre === "acilis" && dk_ >= 9*60+55) || (x.muzayede.evre !== "acilis" && dk_ >= 18*60+5))){
+      if (x.muzayede && x.muzayede.evre === "acilis" && (dk_ >= 9*60+55 && dk_ < 18*60 || x.muzayede.acilis)) {}      // 09:55: teorik kart biter, bugünün boş grafiği açılış fiyatıyla kalır
+      else if (x.muzayede && x.muzayede.tef == null && !((x.muzayede.evre === "acilis" && dk_ >= 9*60+55) || (x.muzayede.evre !== "acilis" && dk_ >= 18*60+5))){
         // TradingView emir toplamada teorik fiyat göndermiyorsa: sahte fiyat gösterme, durumu söyle
         const M = x.muzayede, ac = M.evre === "acilis";
         el.style.position = "relative"; el.style.setProperty("--mzr", "rgb(133,148,168)");
@@ -2069,32 +2086,34 @@ function showCanli(){
         const kart = document.createElement("div"); kart.className = "mzkart"; el.appendChild(kart);
         kart.innerHTML = `<div style="font-size:12px;font-weight:700;letter-spacing:.06em;color:#8594a8">${ac?"🌅 AÇILIŞ SEANSI":"🌇 KAPANIŞ SEANSI"} · ${M.asama==="toplama"?"emir toplama":"eşleşme oldu"}</div>
           <div style="font-size:15px;font-weight:700;margin-top:6px">⏳ Teorik eşleşme verisi gelmiyor</div>
-          <div class="sub" style="font-size:12px;margin-top:4px;max-width:260px">TradingView bu sırada fiyatı ${ac?"dünkü kapanışta":"18:00 fiyatında"} tutuyor. ${ac?"Açılış fiyatı 10:00'da":"Kapanış fiyatı 18:05'ten sonra"} gelir. Teorik fiyatı aracı kurumunun ekranından izle.</div>`;
-      } else if (x.muzayede){
-        const M = x.muzayede, ac = M.evre === "acilis", alti = M.tef <= M.stop;
+          <div style="font-size:13px;margin-top:4px">eşleşmeye <b data-mzk style="font-size:18px;color:#ffb547"></b></div><div class="sub" style="font-size:12px;margin-top:4px;max-width:260px">Veri kaynağı bu sırada fiyatı ${ac?"dünkü kapanışta":"18:00 fiyatında"} tutuyor. Gelir gelmez burada çıkar; o zamana kadar Akbank ekranından izle.</div>`;
+        const say = ()=>{ const d = new Date(Date.now()+3*3600e3), k = Math.max(0, (ac?9*3600+55*60:18*3600+5*60) - (d.getUTCHours()*3600+d.getUTCMinutes()*60+d.getUTCSeconds())), e = kart.querySelector("[data-mzk]"); if (e) e.textContent = `${Math.floor(k/60)}:${String(k%60).padStart(2,"0")}`; }; say();
+        const sa = setInterval(()=>{ if (!el.isConnected) return clearInterval(sa); say(); }, 1000);
+      } else if (x.muzayede && x.muzayede.tef != null){
+        const M = x.muzayede, ac = M.evre === "acilis", alti = M.stop ? M.tef <= M.stop : M.tef < M.ref;
         const renk = alti ? "255,77,106" : "25,230,140";
         el.style.position = "relative"; el.style.setProperty("--mzr", `rgb(${renk})`);
         cs.createPriceLine({price:M.tef, color:`rgba(${renk},.35)`, lineWidth:1, lineStyle:2, axisLabelVisible:true, title:(ac?"🌅":"🌇")+" teorik eşleşme"});
         const veil = document.createElement("div"); veil.className = "mzveil"; el.appendChild(veil);
         const kart = document.createElement("div"); kart.className = "mzkart"; el.appendChild(kart);
         window.MZ_ONCE = window.MZ_ONCE || {};
-        const degisti = window.MZ_ONCE[x.sym] != null && window.MZ_ONCE[x.sym] !== M.tef; window.MZ_ONCE[x.sym] = M.tef;
         const hedefDk = ac ? 9*60+55 : 18*60+5, basDk = ac ? 9*60+40 : 18*60+1;
         const ciz = () => {
           const d = new Date(Date.now() + 3*3600e3), dk = d.getUTCHours()*60 + d.getUTCMinutes() + d.getUTCSeconds()/60;
           const kalan = Math.max(0, hedefDk - dk), oran = Math.min(1, Math.max(0, (dk - basDk) / (hedefDk - basDk)));
           const toplama = M.asama === "toplama" && kalan > 0;
+          const oncekiT = +kart.dataset.tef || M.tef, degisti = oncekiT !== M.tef; kart.dataset.tef = M.tef;
           kart.innerHTML = `<div style="font-size:12px;font-weight:700;letter-spacing:.06em;color:rgb(${renk})">${ac?"🌅 AÇILIŞ SEANSI":"🌇 KAPANIŞ SEANSI"} · ${toplama?"emir toplama":"eşleşme oldu"}</div>
             <div style="margin-top:4px"><span class="tef${degisti?" flas":""}" style="color:rgb(${renk})">${fmt(M.tef)}</span> <span class="sub">TL</span></div>
-            <div style="font-size:12px">teorik eşleşme · ${ac?"dünkü kapanışa":"18:00 fiyatına"} göre <b style="color:rgb(${renk})">${pct((M.tef/M.ref-1)*100,2)}</b></div>
-            <div style="font-size:12.5px;margin-top:4px;font-weight:700;color:rgb(${renk})">${alti?`🔻 stopun (${fmt(M.stop)}) ALTINDA`:`✅ stopun (${fmt(M.stop)}) üstünde`}</div>
+            <div style="font-size:12px">${!toplama && !ac ? "🔔 kapanış fiyatı" : `teorik eşleşme${M.kaynak==="teklif"?" (tekliflerden, yaklaşık)":""}`} · ${ac?"dünkü kapanışa":"18:00 fiyatına"} göre <b style="color:rgb(${renk})">${pct((M.tef/M.ref-1)*100,2)}</b></div>
+            <div style="font-size:12.5px;margin-top:4px;font-weight:700;color:rgb(${renk})">${!M.stop?"":alti?`🔻 stopun (${fmt(M.stop)}) ALTINDA`:`✅ stopun (${fmt(M.stop)}) üstünde`}</div>
             <div class="sub" style="font-size:11.5px;margin-top:2px">${toplama&&kalan<=20?`eşleşmeye ~${Math.floor(kalan)}:${String(Math.floor((kalan%1)*60)).padStart(2,"0")} · emir verip iptal edebilirsin`:toplama?"emir toplama sürüyor · emir verip iptal edebilirsin":(ac?"10:00'da sürekli işlem başlıyor":"18:08-18:10 kapanış fiyatından işlem")}</div>
             <div class="mzbar"><i style="width:${(oran*100).toFixed(1)}%"></i></div>`;
         };
         setTimeout(ciz, 60); ch.timeScale().subscribeVisibleTimeRangeChange(ciz);
         clearInterval(window.MZ_SAYAC); window.MZ_SAYAC = setInterval(()=>{ if (!el.isConnected){ clearInterval(window.MZ_SAYAC); return; } ciz(); }, 1000);
         // eşleşme fiyatı çizgisi grafikte görünsün
-        cs.applyOptions({autoscaleInfoProvider: orig => { const r = orig(); if (!r) return r; return {priceRange:{minValue:Math.min(r.priceRange.minValue, M.tef, M.stop), maxValue:Math.max(r.priceRange.maxValue, M.tef)}, margins:r.margins}; }});
+        cs.applyOptions({autoscaleInfoProvider: orig => { const r = orig(); if (!r) return r; return {priceRange:{minValue:Math.min(r.priceRange.minValue, M.tef, M.stop||M.tef), maxValue:Math.max(r.priceRange.maxValue, M.tef)}, margins:r.margins}; }});
       }
       if (x.devre){
         const dn = x.devre.yon === "asagi", renk = dn ? "255,77,106" : "34,199,255";
@@ -2111,11 +2130,11 @@ function showCanli(){
           if (!g){ g = document.createElement("div"); g.className = "dkgolge"; el.style.position = "relative"; el.appendChild(g); }
           g.style.cssText = `position:absolute;top:0;bottom:24px;left:${Math.max(0,xs)}px;width:${Math.max(10, xe - Math.max(0,xs))}px;background:repeating-linear-gradient(135deg,rgba(${renk},.16) 0 8px,rgba(${renk},.07) 8px 16px);border-left:2px solid rgb(${renk});pointer-events:none;z-index:3;display:flex;align-items:flex-start;justify-content:center`;
           const kw = Math.min(310, el.clientWidth - 8);
-          g.innerHTML = `<div class="dkKutu" style="position:absolute;top:8px;width:${kw}px;left:${Math.min(Math.max(4, xs > el.clientWidth*0.45 ? xs - kw - 8 : xs + 8), el.clientWidth - kw - 4) - Math.max(0, xs)}px;background:rgba(11,18,32,.9);border:1px solid rgb(${renk});border-radius:8px;padding:4px 8px;font-size:12px;color:#fff;text-align:center">⚡ DEVRE KESİCİ DEVREDE (${dn?"aşağı":"yukarı"})<br>${(()=>{ const D = x.devre, n = Date.now()/1000; if (!D.bitis) return "";
+          g.innerHTML = `<div class="dkKutu" style="position:absolute;top:8px;width:${kw}px;left:${Math.min(Math.max(4, xs > el.clientWidth*0.45 ? xs - kw - 8 : xs + 8), el.clientWidth - kw - 4) - Math.max(0, xs)}px;background:rgba(11,18,32,.9);border:1px solid rgb(${renk});border-radius:8px;padding:4px 8px;font-size:12px;color:#fff;text-align:center">⚡ ${x.devre.olasi?"DEVRE KESTİ GİBİ · doğrulanıyor":`DEVRE KESİCİ DEVREDE`} (${dn?"aşağı":"yukarı"})<br>${(()=>{ const D = x.devre, n = Date.now()/1000; if (!D.bitis) return "";
             const sure = z => { const k = Math.max(0, Math.round(z - n)); return `${Math.floor(k/60)}:${String(k%60).padStart(2,"0")}`; };
             const evre = n < D.toplama_bit ? `emir toplama · bitişe <b style="font-size:15px;color:#ffb547">${sure(D.toplama_bit)}</b>` : n < D.bitis ? `eşleştirme · işlemlere <b style="font-size:15px;color:#19e68c">${sure(D.bitis)}</b>` : `işlemlerin başlaması bekleniyor`;
             const oran = Math.min(1, Math.max(0, (n - D.t0) / (D.bitis - D.t0)));
-            return `⏱ ${evre}<div style="height:4px;border-radius:3px;background:rgba(255,255,255,.1);margin:4px 0 3px;overflow:hidden"><i style="display:block;height:100%;width:${(oran*100).toFixed(1)}%;background:rgb(${renk})"></i></div><span style="color:#8594a8;font-size:10.5px">10 dk emir toplama + 2 dk eşleştirme; işlem başlayınca biter</span><br>`; })()}${tefVar?`teorik eşleşme <b>${fmt(x.devre.tef)}</b>${x.stop?` · stop ${fmt(x.stop)} ${x.devre.tef<=x.stop?"🔻 altında":"🔺 üstünde"}`:""}`:`⏳ teorik eşleşme verisi gelmiyor<br><span style="color:#8594a8">fiyat durmadan önceki son işlemde; TEF'i aracı kurumundan izle</span>`}</div>`;
+            return `⏱ ${evre}<div style="height:4px;border-radius:3px;background:rgba(255,255,255,.1);margin:4px 0 3px;overflow:hidden"><i style="display:block;height:100%;width:${(oran*100).toFixed(1)}%;background:rgb(${renk})"></i></div><span style="color:#8594a8;font-size:10.5px">10 dk emir toplama + 2 dk eşleştirme; işlem başlayınca biter</span><br>`; })()}${tefVar?`teorik eşleşme <b>${fmt(x.devre.tef)}</b>${x.devre.yakl?" (yaklaşık)":""}${x.stop?` · stop ${fmt(x.stop)} ${x.devre.tef<=x.stop?"🔻 altında":"🔺 üstünde"}`:""}`:`⏳ teorik eşleşme verisi gelmiyor<br><span style="color:#8594a8">fiyat durmadan önceki son işlemde; TEF'i aracı kurumundan izle</span>`}</div>`;
         };
         setTimeout(yer, 50); ch.timeScale().subscribeVisibleTimeRangeChange(yer);
         const dkSayac = setInterval(()=>{ if (!el.isConnected){ clearInterval(dkSayac); return; } yer(); }, 1000);   // ⏱ geri sayım
@@ -2130,7 +2149,7 @@ function showCanli(){
         const pz = x.p || (x.bars.length ? x.bars[x.bars.length-1][4] : 0);
         if (SVY) kisa.forEach(z=>cs.createPriceLine({price:z.f, color: z.f > pz ? "#ffb547aa" : "#a78bfaaa", lineWidth:1, lineStyle:1, axisLabelVisible:true, title: z.f > pz ? "kısa direnç" : "kısa destek"}));
         // ölçek günün hareketine göre (mumlar ezilmesin); stop / maliyet / çıkış yakınsa ekrana dahil, uzaksa kartta yazar
-        const ek = [...cizgi.map(z=>z[0]), ...(SVY ? kisa.map(z=>z.f) : [])], mz = x.muzayede && x.muzayede.tef != null ? [x.muzayede.tef, x.muzayede.stop] : [];
+        const ek = [...cizgi.map(z=>z[0]), ...(SVY ? kisa.map(z=>z.f) : [])], mz = x.muzayede && x.muzayede.tef != null ? [x.muzayede.tef, x.muzayede.stop].filter(z=>z) : [];
         cs.applyOptions({autoscaleInfoProvider: orig => { const r = orig(); if (!r) return r;
           const a0 = Math.min(r.priceRange.minValue, x.onceki||1e9, ...mz), b0 = Math.max(r.priceRange.maxValue, x.onceki||0, ...mz), pay = Math.max((b0-a0)*0.45, pz*0.006);
           const yk = ek.filter(f=>f >= a0-pay && f <= b0+pay);
@@ -3598,7 +3617,7 @@ fetch("gunici.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ GI=j; i
 const giToday = () => GI && GI.gun === new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Istanbul"}) ? GI : null;
 const gi = s => { const g = giToday(); return g ? g.hisseler[s.s] : null; };
 function startApp(u, loaded){
-  if (!ANLIK_TIMER) ANLIK_TIMER = setInterval(anlikCek, 1000);   // ⚡ kayan bant da canlı (her sekmede)
+  if (!ANLIK_TIMER) ANLIK_TIMER = setInterval(anlikCek, 500);   // ⚡ kayan bant da canlı (her sekmede)
   if (!loaded) loadUserState(u);
 fetch("data.json?t="+Date.now()).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(d=>{
   DATA=d;

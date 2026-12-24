@@ -92,11 +92,22 @@ class Defter:
 D = [None, None]          # gün, Defter
 
 
+def muzayede_denetle(H):
+    """Açılış / kapanış seansı: Canlı'daki hisselerin kaçında teorik fiyat geliyor, hangi yoldan?"""
+    mz, evre = H._HIZLI.get("mz") or {}, H.muzayede_evre()
+    if not evre[0] or not mz:
+        return None
+    kay = [z.get("kaynak") for z in mz.values() if z.get("tef")]
+    ad = "Açılış seansı teorik fiyatı" if evre[0] == "acilis" else "Kapanış seansı teorik fiyatı"
+    return [("tef_" + evre[0], ad, f"{len(mz)} hissenin {len(mz) - len(kay)} tanesinde kaynak teorik fiyat göndermiyor" if len(kay) < len(mz) else None,
+             f"{len(kay)}/{len(mz)} hissede var ({kay.count('teklif')} tanesi tekliflerden yaklaşık)")]
+
+
 def dongu(H, hold, data, dur):
     import hashlib
     import hmac
     sir = {"p_secret": hmac.new(H.KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest(), "p_u": H.SAHIP, "p_anahtar": "test"} if H.KEY else None
-    dur.wait(60)                                      # açılış ısınması
+    dur.wait(40)                                      # açılış ısınması
     son = 0
     while not dur.is_set():
         try:
@@ -107,7 +118,10 @@ def dongu(H, hold, data, dur):
             seans = H.is_gunu() and 602 <= dk < 1080 and not H.muzayede_evre()[0]
             if seans:
                 D[1].isle(t, denetle(H, hold, t, D[1].S))
-            if seans and sir and t - son >= 20:
+            mz = muzayede_denetle(H) if H.is_gunu() and H.muzayede_evre()[1] == "toplama" else None
+            if mz:
+                D[1].isle(t, mz)
+            if (seans or mz) and sir and t - son >= 20:
                 son = t
                 H.sb_rpc("bist_sunucu_yaz", {**sir, "p_veri": {"t": round(t), "tur": D[1].tur, "son": D[1].son, "acik": list(D[1].acik.values()), "kapali": D[1].kapali[-25:]}}, timeout=5)
             if H.is_gunu() and dk >= 1088 and D[1].tur > 30:

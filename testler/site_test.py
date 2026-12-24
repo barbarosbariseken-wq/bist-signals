@@ -364,6 +364,41 @@ def _(B):
         assert "Sattığın hisse" in s.metin("#karne"); assert "DEVRE" in s.metin("#pops"); temiz(s, f"{g} devre")
 
 
+@test("açılış ve kapanış seansı: 09:40 teorik fiyat saniyede bir, elde olmayanda da; 09:55'te kart kalkar, boş gün grafiği; 18:00 teorik, sonra kapanış fiyatı")
+def _(B):
+    global KAYMA
+    asil_k, gun0 = KAYMA, int(SANAL.replace(hour=0, minute=0).timestamp())
+    def saat(h, m, sn=0):
+        global KAYMA
+        KAYMA = SANAL.replace(hour=h, minute=m, second=sn).timestamp() - time.time()
+    try:
+        for g in GENLER:
+            srv = Sunucu(); asil = srv.canli; diger = srv.adaylar[0]; ek = {}; D_ = {"bist_cl_sec": ["SANFM", diger]}
+            srv.canli = lambda: (lambda v: [z.update(ek.get(z["sym"], {})) for z in v["hisseler"]] and v)(asil())
+            mz = lambda evre, tef, **k: {"mz": {"SANFM": dict({"evre": evre, "asama": "toplama", "ref": 6.3, "tef": tef, "stop": 5.9, "t0": simdi(), "kaynak": "fiyat"}, **k), diger: dict({"evre": evre, "asama": "toplama", "ref": 6.3, "tef": tef, "stop": None, "t0": simdi(), "kaynak": "teklif"}, **k)}}
+            saat(9, 48); srv.anlik_ek = mz("acilis", None)
+            s = ac(B, gen=g, srv=srv, depo=D_).hazir(); p = s.p; s.sekme("canli"); kart = lambda y: f"(document.querySelector('#clk_{y} .mzkart')||{{innerText:''}}).innerText"
+            s.bekle(f"{kart(diger)}.includes('gelmiyor') && {kart('SANFM')}.includes('eşleşmeye')", 8); once = p.evaluate("(document.querySelector('#karne [data-anlik=SANFM] .fiyatBuyuk')||{}).textContent")
+            srv.anlik_ek = mz("acilis", 6.4); s.bekle(f"{kart(diger)}.includes('6,40') && {kart(diger)}.includes('yaklaşık') && !{kart(diger)}.includes('stopun') && {kart('SANFM')}.includes('stopun')", 5)
+            srv.anlik_ek = mz("acilis", 6.45)
+            s.bekle(f"{kart('SANFM')}.includes('6,45')", 4); esit(p.evaluate("(document.querySelector('#karne [data-anlik=SANFM] .fiyatBuyuk')||{}).textContent"), once); temiz(s, f"{g} açılış"); cek(p, f"a{g}"); s.kapat()
+            saat(9, 56); bos = lambda f: {"bars": [[gun0 + 36000, f, f, f, f, 0]], "p": f, "acilis": f, "tik": [], "isaret": []}
+            ek.update({"SANFM": bos(6.45), diger: dict(bos(6.45), acilis_bekle=True)}); srv.anlik_ek = mz("acilis", 6.45, asama="eslesti", acilis=6.45)
+            s = ac(B, gen=g, srv=srv, depo=D_).hazir(); p = s.p; s.sekme("canli"); s.bekle(f"!!document.querySelector('#clk_SANFM .mdsE') && document.querySelector('#clk_{diger}').innerText.includes('açılış fiyatı bekleniyor')", 8); p.wait_for_timeout(1500)
+            esit(p.locator(".mzkart").count(), 0); assert "6,45" in s.metin("#clk_SANFM"); temiz(s, f"{g} boş gün"); cek(p, f"b{g}"); s.kapat()
+            ek.clear(); saat(18, 3); srv.anlik_ek = mz("kapanis", 6.5); s = ac(B, gen=g, srv=srv, depo=D_).hazir(); p = s.p; s.sekme("canli"); s.bekle(f"{kart(diger)}.includes('KAPANIŞ') && {kart(diger)}.includes('6,50')", 8); temiz(s, f"{g} kapanış"); cek(p, f"k{g}")
+            saat(18, 12); srv.anlik_ek = {}; ek["SANFM"] = {"kapanis": 6.5, "p": 6.5}; s.p.evaluate("k=>{const R=Date.now; Date.now=()=>R()+k}", 9 * 60000)
+            s.bekle("!document.querySelector('.mzkart')", 8); s.kapat(); s = ac(B, gen=g, srv=srv, depo=D_).hazir(); s.sekme("canli"); s.bekle("document.querySelector('#clk_SANFM')?.innerText.includes('kapanış fiyatı 6,50')", 8); temiz(s, f"{g} kapandı"); s.kapat()
+    finally:
+        KAYMA = asil_k
+
+
+def cek(p, ad):
+    """EKRAN klasörü verilirse gözle bakmak için resim"""
+    if os.environ.get("EKRAN"):
+        p.evaluate("document.querySelector('#clk_SANFM').scrollIntoView()"); p.wait_for_timeout(900); p.screenshot(path=f"{os.environ['EKRAN']}/{ad}.png")
+
+
 def devre_kaydi(sym, yon="yukari", once=200, **k):
     t0 = int(simdi()) - once
     return dict({"sym": sym, "yon": yon, "t0": t0, "gor": t0 + 25, "ref": 10.0, "p0": 10.5 if yon == "yukari" else 9.5, "tef": 10.5, "tef_var": False, "toplama_bit": t0 + 600, "bitis": t0 + 720}, **k)
@@ -406,7 +441,7 @@ def _(B):
         for t, (f, isl) in enumerate(yol):
             v += 100 if isl and r.random() < .7 else 0
             if t % ara == 0:
-                x = m.besle(1000 + t, "A", {"c": round(f, 2), "v": v, "o": ref, "chg": (f / onc - 1) * 100}); x and L.append((x[0], x[1]["yon"], x[1]["gor"] - x[1]["t0"]))
+                x = m.besle(1000 + t, "A", {"c": round(f, 2), "v": v, "o": ref, "chg": (f / onc - 1) * 100}); x and x[0] != "kesin" and L.append((x[0], x[1]["yon"], x[1]["gor"] - x[1]["t0"]))
         return L, m
     yavas = [(10 + .5 * i / 3600, 1) for i in range(3600)] + [(10.49, 0)] * 720 + [(10.6, 1)] * 300
     for ara, sinir in ((1, 30), (20, 60)):
@@ -417,6 +452,17 @@ def _(B):
     esit([z[0] for z in kos([(10 + .3 * i / 600, 1) for i in range(600)] + [(10.3, 0)] * 720 + [(10.6, 1)] * 120)[0]], ["gecmis"], "sınıra gelmeden donup üstten açılan")
     _, m = kos(yavas[:3700]); assert m.aktif("A"); y = D.Devre(); y.yukle("x", json.loads(json.dumps({"gun": "x", **m.paket()}))); assert y.aktif("A")
     esit(y.besle(9e5, "A", {"c": 10.7, "v": 1, "o": 10, "chg": 7})[0], "bitti")
+    # hızlı yakalama: 1 sn'lik akışta son işlemden sonra en geç 15 sn; işlem hemen sürerse 'iptal', kayıtta iz kalmaz
+    def olay(yol):
+        m = D.Devre(); m.yeni_gun("x"); v, L, r = 0, [], random.Random(1)
+        for t, (f, isl) in enumerate(yol):
+            v += 100 if isl and r.random() < .7 else 0
+            x = m.besle(1000 + t, "A", {"c": round(f, 2), "v": v, "o": 10.0, "chg": (f / 10 - 1) * 100}); x and L.append((t, x[0]))
+        return L, m
+    L, _ = olay(yavas); assert L[0][1] == "basladi" and L[0][0] - 3600 <= 15, L
+    L, m = olay(yavas[:3600] + [(10.49, 0)] * 10 + [(10.49, 1)] * 200)
+    if L: esit([z[1] for z in L], ["basladi", "iptal"]); esit(m.kayit, [], "iptal edilen devre kayda geçmez")
+    m = olay(yavas[:3601])[1]; x = m.yokla(1000 + 3603, "A", (10.6, 10.5)); assert (x and x[0] in ("basladi", "kesin")) or m.aktif("A"), "kesişen defter anında yakalanmalı"
 
 
 @test("test mühendisi: sorunları bulur, düzelince kapatır; sekme, onay düğmesi ve sürüm; herkese açık özet kişisel bilgi içermez")

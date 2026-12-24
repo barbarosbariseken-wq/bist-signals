@@ -3,7 +3,9 @@
 Kural (Borsa İstanbul): referans = en son TEK FİYATLA oluşan fiyat (açılış; gün içinde devre kestiyse o seansın eşleşme fiyatı).
 Fiyat referanstan ±%5 uzaklaşınca işlem durur: ~10 dk emir toplama + 2 dk eşleştirme. (Yukarı yön 1 Aralık 2026'dan beri.)
 Veride "durdu" bilgisi yok; anlaşılması: fiyat sınıra dayanmış + az önce canlı işlem varken hacim donmuş.
-  sınıra çok yakın (≥ %4,7): 25 sn donma yeter  ·  yakın (≥ %4,2): 60 sn
+  alış teklifi ≥ satış teklifi (kesişen defter, sadece emir toplamada olur): ANINDA
+  sınıra çok yakın (≥ %4,6) ve işlemler aniden kesildi (olağan aralığın 4 katı, en az 2 sn): "olası" olarak hemen gösterilir, 15 sn sürerse kesinleşir
+  yavaş taramadan (20 sn): ≥ %4,7'de 25 sn, ≥ %4,2'de 60 sn donma
 Kaçan devre: fiyat referanstan %5,3'ten fazla uzaksa arada bir devre olmuştur; izdeki en uzun donma geriye dönük kaydedilir.
 
   python devre.py   → kendi örneklerini çalıştırır"""
@@ -69,14 +71,18 @@ class Devre:
         p, v, o = g.get("c"), g.get("v"), g.get("o")
         if not p or v is None:
             return None
-        z = self.S.setdefault(sym, {"ref": None, "iz": [], "son": t, "A": None})
+        z = self.S.setdefault(sym, {"ref": None, "iz": [], "son": t, "A": None, "vm": 0})
         if z["ref"] is None:
             z["ref"] = o or p
         iz = z["iz"]
-        if iz and t <= iz[-1][0]:
+        if iz and t < iz[-1][0]:
             return None                                          # iki kaynaktan geç gelen eski veri
-        islem = not iz or v > iz[-1][2]                          # hacim arttı: işlem oldu
+        islem = v > z.get("vm", 0)                               # hacim şimdiye kadarki en yükseği aştı: işlem oldu (yavaş kaynak geriden gelse de yanılmaz)
+        z["chg"] = g.get("chg")
+        if not islem and z.get("vm", 0) > v and z["A"] is None:
+            p, v = z.get("lp", p), z["vm"]                       # geriden gelen kaynağın eski fiyatı sayılmaz
         if islem:
+            z["vm"] = v
             z["son"], z["lp"] = t, p                             # son işlemin zamanı ve fiyatı
         A = z["A"]
         if A:
@@ -86,32 +92,72 @@ class Devre:
                 return "bitti", A
             if islem:                                            # 1 dk dolmadan işlem: devre değilmiş
                 z["A"] = None; self.kayit.remove(A); iz.append((t, p, v))
-                return None
+                return "iptal", A
             if t - A["t0"] > TOPLAMA + ESLESME + 600:            # çok uzadı: sığ hisse, devre sayma
                 z["A"] = None; A.update(t1=int(t), belirsiz=True)
                 return None
+            if v < z.get("vm", 0) or A.get("yakl"):
+                return self._kesin(t, z, A)                      # geriden gelen kaynak teorik fiyatı bozmasın
             if abs(p - A["p0"]) > 1e-9:
                 A["tef_var"] = True                              # durma sırasında değişen fiyat = teorik eşleşme
             A["tef"] = p
-            return None
+            return self._kesin(t, z, A)
         iz.append((t, p, v))
         while t - iz[0][0] > 2400:
             iz.pop(0)
         f = (p / z["ref"] - 1) * 100
         if abs(f) > ORAN + 0.3 and islem:                        # sınırı işlem görerek aştı: arada devre olmuş ama görülmemiş
             return self._gecmis(t, sym, z, p)
-        don, p = t - z["son"], z.get("lp", p)                    # durma fiyatı = son İŞLEM fiyatı (işlemsiz değişen fiyat teorik olabilir)
-        f = (p / z["ref"] - 1) * 100
-        if abs(f) < 4.2 or don < (25 if abs(f) >= 4.7 else 60):
+        return self._bak(t, sym, z, g["c"])
+
+    def _kesin(self, t, z, A):
+        if A.get("olasi") and t - A["t0"] >= 15:
+            A.pop("olasi"); A["gor2"] = int(t)
+            return "kesin", A
+        return None
+
+    def yokla(self, t, sym, defter=None):
+        """Yeni fiyat gelmeden de çağrılır (saniyede birkaç kez): işlemler kesildi mi? defter: (alış, satış) en iyi teklifler."""
+        z = self.S.get(sym)
+        if not z or not z["iz"] and not z["A"]:
             return None
-        if kilit(p, g.get("chg")):                               # tavanda/tabanda işlem olmaması devre değildir
+        A = z["A"]
+        kesisti = bool(defter and defter[0] and defter[1] and defter[0] >= defter[1])
+        if A:
+            if kesisti:                                          # emir toplamada kesişen defterin ortası ≈ teorik eşleşme
+                a = adim(A["p0"]); te = round(round((defter[0] + defter[1]) / 2 / a) * a, 2)
+                if abs(te / A["p0"] - 1) < 0.12:
+                    A["tef"], A["tef_var"], A["yakl"] = te, True, True
+                if A.pop("olasi", None):
+                    A["gor2"] = int(t)
+                    return "kesin", A
+            return self._kesin(t, z, A)
+        return self._bak(t, sym, z, z.get("lp"), kesisti)
+
+    def _bak(self, t, sym, z, c, kesisti=False):
+        don, p = t - z["son"], z.get("lp")                       # durma fiyatı = son İŞLEM fiyatı (işlemsiz değişen fiyat teorik olabilir)
+        if not p:
             return None
-        once = [x for x in iz if z["son"] - 300 <= x[0] <= z["son"]]
+        f = abs(p / z["ref"] - 1) * 100
+        if f < (3.5 if kesisti else 4.2) or don < 1.5 or kilit(p, z.get("chg")):      # tavanda/tabanda işlem olmaması devre değildir
+            return None
+        once = [x for x in z["iz"] if z["son"] - 300 <= x[0] <= z["son"]]
         isl = [b[0] for a, b in zip(once[:-1], once[1:]) if b[2] > a[2]]
-        if len(isl) < 3 or don < 2 * max(b - a for a, b in zip(isl[:-1], isl[1:])):
+        if len(isl) < 3:
             return None                                          # zaten seyrek işlem gören hisse: suskunluk olağan
-        A = z["A"] = {"sym": sym, "yon": "yukari" if f > 0 else "asagi", "t0": int(z["son"]), "gor": int(t), "ref": z["ref"], "p0": p, "tef": g["c"], "tef_var": abs(g["c"] - p) > 1e-9,
+        ara = sorted(b - a for a, b in zip(isl[:-1], isl[1:]))
+        olasi = False
+        if not kesisti:
+            if don >= (25 if f >= 4.7 else 60) and don >= 2 * ara[-1]:
+                pass
+            elif f >= 4.6 and len(isl) >= 20 and don >= max(2.0, 4 * ara[int(len(ara) * .9)]):
+                olasi = True
+            else:
+                return None
+        A = z["A"] = {"sym": sym, "yon": "yukari" if p > z["ref"] else "asagi", "t0": int(z["son"]), "gor": int(t), "ref": z["ref"], "p0": p, "tef": c or p, "tef_var": bool(c) and abs(c - p) > 1e-9,
                       "toplama_bit": int(z["son"]) + TOPLAMA, "bitis": int(z["son"]) + TOPLAMA + ESLESME}
+        if olasi:
+            A["olasi"] = True
         self.kayit.append(A)
         return "basladi", A
 
@@ -142,7 +188,7 @@ class Devre:
             self.yeni_gun(gun)
             self.kayit = [d for d in v.get("g", [])]
             for d in self.kayit:
-                z = self.S.setdefault(d["sym"], {"ref": d["ref"], "iz": [], "son": d["t0"], "A": None})
+                z = self.S.setdefault(d["sym"], {"ref": d["ref"], "iz": [], "son": d["t0"], "A": None, "vm": d.get("v") or 0})
                 if d.get("esles"):
                     z["ref"] = d["esles"]
                 elif not d.get("belirsiz"):

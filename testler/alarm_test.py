@@ -16,7 +16,7 @@ import threading
 import time
 import traceback
 import types
-from datetime import datetime
+from datetime import datetime, timedelta
 
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ESKI = "c98e84c"                     # stop kararları bu sürümle birebir aynı olmalı
@@ -345,6 +345,59 @@ def t_token():
         assert "ConnectionError" in b.getvalue() and "SAHTE" not in b.getvalue() and "api.telegram" not in b.getvalue(), b.getvalue()
     finally:
         H.requests = asil
+
+
+def t_acilis_kapanis():
+    """09:40 teorik fiyat (elde olan + Canlı'ya eklenen) → 09:55 boş gün grafiği + açılış → 18:00 teorik → 18:10 kapanış."""
+    import pandas as pd
+    depo()
+    M, eski = H, {k: getattr(H, k) for k in ("KEY", "sb_rpc", "izle_listesi", "alt_semboller", "quotes_tv", "_YF")}
+    yf_eski = sys.modules.get("yfinance")
+    for z_ in (M.MZ, M.MZ0, M.ACILIS, M.MZ_REF, M._WS, M.LIVE_BARS, M.LIVE_TIK):
+        z_.clear()
+    V = json.load(open(os.path.join(KOK, "docs", "data.json"), encoding="utf-8"))
+    x, y = [z for z in V["stocks"] if z.get("p") and z["p"] > 5 and z.get("atrp") and z.get("o")][:2]
+    A, B = x["s"], y["s"]
+    ref = datetime.fromisoformat(V["referans_gun"])
+    gun = next(g for i in range(1, 9) if (g := str((ref + timedelta(days=i)).date())) and (ref + timedelta(days=i)).weekday() < 5 and g != "2027-01-01")
+    saat.kur(gun + "T09:41")
+    dun = pd.date_range(f"{ref.date()} 10:00", periods=90, freq="5min", tz="Europe/Istanbul")
+    kol = pd.MultiIndex.from_product([[A + ".IS", B + ".IS"], ["Open", "High", "Low", "Close", "Volume"]])
+    df = pd.DataFrame([[z["p"]] * 4 + [100] + [y["p"]] * 4 + [100] for z in [x] * 90], index=dun, columns=kol)
+    sys.modules["yfinance"] = types.SimpleNamespace(download=lambda *a, **k: df)
+    yaz = {}
+    M.KEY = M.KEY or "k"
+    M.sb_rpc = lambda fn, a, timeout=0: yaz.__setitem__(a.get("p_anahtar"), json.loads(json.dumps(a.get("p_veri")))) or True
+    M.izle_listesi = lambda: [B]
+    M.alt_semboller = lambda d: [B]
+    M.quotes_tv = lambda *a, **k: {}
+    M._BY.update({z["s"]: z for z in V["stocks"]})
+    hold = {"hisseler": [{"sym": A, "cost": x["p"], "date": str(ref.date()), "stop": x["p"] * .95, "target": x["p"] * 1.1, "lot": 10, "peak": x["p"]}], "islemler": []}
+    q = lambda fa, fb, v=5.0, o=None: {A: {"c": fa, "chg": 0.0, "o": o and o[0] or x["o"], "v": v, "h": fa, "l": fa}, B: {"c": fb, "chg": 0.0, "o": o and o[1] or y["o"], "v": v, "h": fb, "l": fb}}
+    kart = lambda: (M.canli_yaz(hold, V), {k["sym"]: k for k in yaz["canli"]["hisseler"]})[1]
+    mz = M.muzayede_izle(hold, V, q(x["p"], y["p"]))
+    assert mz[A]["tef"] is None and mz[B]["tef"] is None and mz[B]["evre"] == "acilis"            # kaynak dünkü fiyatta donuk: sahte teorik yok
+    M._WS[B] = {"bid": round(y["p"] * 1.03, 2), "ask": round(y["p"] * 1.02, 2), "t": saat.t}
+    mz = M.muzayede_izle(hold, V, q(round(x["p"] * 1.01, 2), y["p"]))
+    assert mz[A]["kaynak"] == "fiyat" and mz[B]["kaynak"] == "teklif" and mz[B]["tef"] > y["p"], mz
+    k = kart(); assert k[B]["muzayede"]["tef"] == mz[B]["tef"] and k[A]["muzayede"]["evre"] == "acilis" and k[B]["gun"] == str(ref.date())
+    saat.kur(gun + "T09:56"); M._YF = None
+    M.muzayede_izle(hold, V, q(x["p"], y["p"])); k = kart(); assert k[B]["acilis_bekle"] and k[B]["gun"] == gun and len(k[B]["bars"]) == 1
+    oA, oB = round(x["p"] * 1.02, 2), round(y["p"] * 0.98, 2)
+    mz = M.muzayede_izle(hold, V, q(oA, oB, 9.0, (oA, oB))); k = kart()
+    assert mz[B]["acilis"] == oB and k[B]["bars"][0][4] == oB == k[B]["p"] and not k[B]["acilis_bekle"] and k[A]["p"] == oA and k[B]["onceki"] == y["p"], k[B]["p"]
+    saat.kur(gun + "T17:59"); M.canli_mum(q(oA, oB, 50.0, (oA, oB))); M.MZ_REF.update({A: oA, B: oB})
+    saat.kur(gun + "T18:02"); M._WS.clear(); mz = M.muzayede_izle(hold, V, q(oA, oB)); assert mz[B]["evre"] == "kapanis" and mz[B]["tef"] is None
+    kp = round(oB * 1.01, 2); saat.kur(gun + "T18:06"); mz = M.muzayede_izle(hold, V, q(oA, kp)); assert mz[B]["kapanis"] == kp
+    saat.kur(gun + "T18:12"); M.canli_mum(q(oA, kp, 60.0, (oA, oB))); k = kart()
+    assert k[B]["kapanis"] == kp and k[B]["muzayede"] is None and k[B]["bars"][-1][4] == kp, k[B]["bars"][-2:]
+    for k_, v_ in eski.items():
+        setattr(M, k_, v_)
+    for z_ in (M.MZ, M.MZ0, M.ACILIS, M.MZ_REF, M._WS, M.LIVE_BARS, M.LIVE_TIK):
+        z_.clear()
+    sys.modules.pop("yfinance", None)
+    if yf_eski:
+        sys.modules["yfinance"] = yf_eski
 
 
 def t_kararlar_ayni():
