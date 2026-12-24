@@ -5,28 +5,32 @@
    "tur": "fazla",
    "baslik": "Vur-Kaç'ta beş 'dipten topla' yöntemini parasız moda al",
    "neden": "60 günlük denemede beşi de rastgele alımdan kötü çıktı. Gölgede denenmeye devam ederler, biri rastgeleyi geçerse para yeniden açılır. Bedeli: robot çok daha az al-sat yapar.",
-   "durum": "bekliyor"
+   "durum": "reddedildi",
+   "karar_t": "2026-12-24 19:59"
   },
   {
    "id": "dipkalkis",
    "tur": "fazla",
    "baslik": "'Dipten kalkış' listesini kaldır ya da 'uzak dur' diye işaretle",
    "neden": "47 haftada borsa ortalamasından haftada 1,8 puan kötü. Alım listesi gibi durması yanıltıyor.",
-   "durum": "bekliyor"
+   "durum": "reddedildi",
+   "karar_t": "2026-12-24 19:59"
   },
   {
    "id": "arsiv",
    "tur": "fazla",
    "baslik": "Arşivdeki dört listeyi menüden kaldır",
    "neden": "Al adayları, Dipte yatay, Trade ve 4 haftalık sepet testlerde işe yaramadı; menüyü kalabalıklaştırıyor. Ölçümleri arkada sürer.",
-   "durum": "bekliyor"
+   "durum": "onaylandı",
+   "karar_t": "2026-12-24 19:59"
   },
   {
    "id": "endeks",
    "tur": "eksik",
    "baslik": "İşlemlerimin yanında 'aynı günlerde BIST 100 ne yaptı?' kıyası",
    "neden": "Kazancın piyasadan mı seçimden mi geldiğini gösterir.",
-   "durum": "bekliyor"
+   "durum": "onaylandı",
+   "karar_t": "2026-12-24 19:58"
   },
   {
    "id": "fren",
