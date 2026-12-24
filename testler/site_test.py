@@ -613,22 +613,61 @@ def _(B):
     temiz(s, "satış kutusu")
 
 
-@test("günlük hedef çubuğu: fareyle / dokununca fiyat paneli; kart yenilenince çalışmaya devam eder, çıkınca kapanır")
+@test("günlük hedef çubuğu: tek hissede tek, iki / üç hissede hepsi için hesap; satınca kutu o kadar dolar; dokunma ve yenilenme")
+def _(B):
+    uc = {"sym": "NETGL", "cost": 19.0, "stop": 18.0, "stop_kilit": None, "stop_el": None, "hedef_el": None, "target": 21.0, "guncel_stop": 18.4, "stop_neden": "x", "yakin": [], "date": BUGUN, "peak": 19.5, "gun": 0, "lot": 300, "sure": 10, "durum": "tut", "son_fiyat": BY["NETGL"]["p"]}
+    for g in GENLER:
+        for n in (1, 2, 3):
+            sv = Sunucu(); sv.hisseler = (sv.hisseler + [uc])[:n]; sv.fiyat["NETGL"] = 19.4
+            s = ac(B, gen=g, srv=sv).hazir(); p = s.p
+            for kz in (-6811, 2600):
+                sv.gun_kz = kz; s.bekle("(document.querySelector('#gunBar')?.dataset.kutu==='1')===%s" % ("true" if kz < 0 else "false"), 8)
+                for _i in range(2 if n == 2 else 1):          # ikinci tur: kart yeniden çizildikten sonra
+                    p.evaluate("document.querySelector('#gunBar').scrollIntoView({block:'center'})"); p.wait_for_timeout(200); k = p.locator("#gunBar").bounding_box()
+                    p.mouse.move(k["x"] + k["width"] * .3, k["y"] + k["height"] / 2); p.mouse.move(k["x"] + k["width"] * .5, k["y"] + k["height"] / 2)
+                    assert p.locator("#gunPanel").is_visible(), (g, n, kz); t = s.metin("#gunPanel"); assert "NaN" not in t and "+−" not in t and ("hepsi" in t.lower() or kz > 0), t
+                    assert all((h["sym"] in t) for h in sv.hisseler), (n, t); q = p.locator("#gunPanel").bounding_box(); assert q["x"] >= 0 and q["x"] + q["width"] <= g and q["y"] >= 0, q
+                    if kz < 0 and not _i:              # panelin fiyatlarından hepsi satılınca kutu gerçekten yarım dolar
+                        F = re.findall(r"([A-Z]{4,6})\s+([\d.,]+)\s+şu an", t) if n > 1 else [(sv.hisseler[0]["sym"], re.search(r"([\d.,]+) TL", t)[1])]; esit(len(F), n, t); F = {a_: float(b_.replace(".", "").replace(",", ".")) for a_, b_ in F}
+                        y = p.evaluate("F=>{const v=portfoyDeger(); return hkTakvim(v.satis+SV.alarm.veri.hisseler.reduce((t,e)=>t+e.lot*(F[e.sym]-e.cost),0)).kesir}", F); assert abs(y - .5) < .06, (F, y)
+                    if n == 2: cek(p, f"bar{g}{'k' if kz < 0 else ''}", None)
+                    p.mouse.move(k["x"] + 20, 5); assert not p.locator("#gunPanel").is_visible(); n == 2 and not _i and p.wait_for_timeout(5500)
+            temiz(s, "çubuk"); s.kapat()
+
+
+@test("işlem günlüğü: sol üstte sadece bugün, hafta çubukları, tek yerde grafikli geçmiş; kendiliğinden kayar, dokununca durur; hedef tarihi")
 def _(B):
     for g in GENLER:
-        s = ac(B, gen=g).hazir(); p = s.p
-        for kz, bek in ((-6811, "hepsini şu fiyattan satarsan"), (2600, "şu fiyata gelirse")):
-            s.srv.gun_kz = kz; s.bekle("(document.querySelector('#gunBar')?.dataset.kutu==='1')===%s" % ("true" if kz < 0 else "false"), 8)
-            for _i in range(2):          # ikinci tur: sunucudan yeni veri gelip kart yeniden çizildikten sonra
-                p.evaluate("document.querySelector('#gunBar').scrollIntoView({block:'center'})"); p.wait_for_timeout(200); k = p.locator("#gunBar").bounding_box()
-                p.mouse.move(k["x"] + k["width"] * .3, k["y"] + k["height"] / 2); p.mouse.move(k["x"] + k["width"] * .5, k["y"] + k["height"] / 2)
-                assert p.locator("#gunPanel").is_visible(), (g, kz, _i); t = s.metin("#gunPanel"); assert bek in t and "NaN" not in t and "+−" not in t, t
-                q = p.locator("#gunPanel").bounding_box(); assert q["x"] >= 0 and q["x"] + q["width"] <= g and q["y"] >= 0, q
-                if kz < 0 and not _i:          # panelin fiyatından satınca kutu gerçekten yarım dolar
-                    fy = p.evaluate("nz(document.querySelector('#gunPanel').innerText.match(/([\\d.,]+) TL/)[1])")
-                    y = p.evaluate("fy=>{const v=portfoyDeger(), e=SV.alarm.veri.hisseler.slice().sort((a,b)=>b.lot*livePrice(b.sym)-a.lot*livePrice(a.sym))[0], T=hkTakvim(v.satis+e.lot*(fy-e.cost)); return T.kesir}", fy); assert abs(y - .5) < .03, (fy, y)
-                p.mouse.move(k["x"] + 20, 5); assert not p.locator("#gunPanel").is_visible(); p.wait_for_timeout(5500)
-        temiz(s, "çubuk"); s.kapat()
+        sv = Sunucu(); hafta = [str((_g - timedelta(days=i)).date()) for i in range(0, 9)]
+        for i in range(18):
+            sv.islemler.append({"sym": ["SANFM", "OZYSR", "NETGL", "MERKO"][i % 4], "alis": 10.0, "alis_tarih": hafta[min(8, 8 - i // 2 + 1)], "satis": 10 + (i % 5 - 1.7) * .3, "satis_tarih": hafta[8 - i // 2 if i < 16 else 0], "net": round((i % 5 - 1.7) * 3, 2), "nasil": "satış",
+                                "lot": 100, "satis_saat": f"1{i % 8}:3{i % 6}", "satis_durum": ["tut", "cik"][i % 2], "alis_durum": ["al", "alma"][i % 2], "alis_saat": "10:15"})
+        ht = {"gun": "2027-01-27", "is_gunu": 23, "erken": "2027-01-06", "iht10": 31, "iht20": 47, "hiz": "yukarı", "ilk": "2027-01-20", "durum": "bekliyor"}
+        asil = sv.canli; sv.canli = lambda: (lambda v: [z.update(hedef_tarih=ht) for z in v["hisseler"] if z["tutulan"]] and v)(asil())
+        sv.ek = {"hedef_karne": {"n": 4, "bekleyen": 2, "olculen": 2, "vaktinde": 1, "gec": 1, "sapma": 3.0, "d20": None, "son": []}, "aylik_kayit": [{"ay": "2026-11", "islem": 12, "kazanan": 5, "ort_kazanc": 3.0, "ort_kayip": -2.0, "tl": -900, "hedef": {"n": 3, "olculen": 2, "vaktinde": 1, "gec": 0}}]}
+        s = ac(B, gen=g, srv=sv).hazir(); p = s.p; s.bekle("document.querySelectorAll('#hold [data-akis=hepsi] .st').length===20", 8); b = s.metin("#hedef [data-akis=bugun]")
+        assert "OZYSR" in b and "AL" in b and "MERKO" not in b.split("ELDE")[0] and p.locator("#hedef [data-akis=bugun] .st").count() < 9, b
+        esit(p.locator("[data-akis=hepsi]").count(), 1); assert not p.locator("#karneW").is_visible() and "satış +" not in s.metin("#hedef"); esit(p.locator("#hedef .haf>div").count(), 5)
+        t = s.metin("#hold"); assert "KAZANAN" in t and "BÜTÜN İŞLEMLER" in t and "27.01" in t and "%47" in t and "Aylık raporlar" in t and "1 tanesi zamanında" in t, t[-900:]
+        top = p.evaluate("SV.alarm.veri.islemler.reduce((a,t)=>a+t.lot*(t.satis-t.alis),0)"); assert f"{abs(round(top)):,}".replace(",", ".") in t
+        p.evaluate("document.querySelector('[data-akis=hepsi]').scrollIntoView({block:'center'})"); y0 = p.evaluate("ISL.ak.hepsi.y"); p.wait_for_timeout(5000); y1 = p.evaluate("ISL.ak.hepsi.y"); assert y1 > y0, "kendiliğinden kaymıyor"
+        cek(p, f"i{g}", "#hold .islG"); temiz(s, f"{g} günlük")
+        p.evaluate("document.querySelector('[data-akis=hepsi]').dispatchEvent(new WheelEvent('wheel',{deltaY:1}))"); y1 = p.evaluate("ISL.ak.hepsi.y"); p.wait_for_timeout(1500); assert abs(p.evaluate("ISL.ak.hepsi.y") - y1) < 1, "dokununca durmalı"
+        p.evaluate("document.querySelector('.islC [data-isl=alma]').click()"); s.bekle("document.querySelector('.islD')?.innerText.includes('almazdım')", 4); cek(p, f"h{g}", "#hedef .isl"); temiz(s, f"{g} ayrıntı"); s.kapat()
+
+
+@test("hedef tarihi: hesap, kayıt değişmez, zamanında/geç/gelmedi, tatil ve aylık rapor")
+def _(B):
+    sys.path.insert(0, KOK)
+    import hedef_tarih as H
+    T = H.tahmin(8.08, 8.9, 6.0, "2026-12-24", {"2027-01-01"}, 7); esit((T["gun"], T["is_gunu"], T["hiz"]), ("2027-01-27", 23, "yukarı")); assert H.tahmin(8, 8.2, 6, "2026-12-24")["is_gunu"] < 5 and H.tahmin(9, 8.9, 6, "x") is None and H.tahmin(8, 12, 3, "2026-12-24")["gun"] is None
+    esit(H.is_gunu_ekle("2026-12-31", 1, {"2027-01-01"}), "2027-01-04"); esit(H.is_gunu_say("2026-12-31", "2027-01-05", {"2027-01-01"}), 2)
+    L = []; assert H.kaydet(L, "2026-12-24", "A", 8.08, 8.9, T, "x") and not H.kaydet(L, "2026-12-28", "A", 8.5, 8.9, H.tahmin(8.5, 8.9, 6, "2026-12-28"), "x"); esit(len(L), 1); esit(L[0]["gun"], "2027-01-27")
+    H.kaydet(L, "2026-12-24", "B", 8.0, 8.2, H.tahmin(8, 8.2, 6, "2026-12-24"), "x"); H.kaydet(L, "2026-12-24", "C", 8.0, 9.5, H.tahmin(8, 8.3, 6, "2026-12-24"), "x")
+    assert not H.izle(L, "2026-12-25", {"A": 8.7}.get); assert H.izle(L, "2027-01-05", {"A": 8.95}.get); H.izle(L, "2027-01-20", {"B": 8.3}.get)
+    k = H.karne(L, "2027-02-01"); esit((k["n"], k["olculen"], k["vaktinde"], k["gec"], k["bekleyen"]), (3, 3, 1, 1, 1)); H.izle(L, "2027-04-01", {}.get); esit(L[2]["durum"], "gelmedi")
+    r = H.aylik({"islemler": [{"satis_tarih": "2027-01-05", "net": 3, "lot": 10, "alis": 10, "satis": 10.3}, {"satis_tarih": "2027-01-06", "net": -2, "lot": 10, "alis": 10, "satis": 9.8}, {"satis_tarih": "2026-12-30", "net": 9}], "hedef_log": L}, "2027-01", "2027-01-31"); esit((r["islem"], r["kazanan"], r["tl"], r["hedef"]["vaktinde"]), (2, 1, 1, 1))
+    H.kaydet(L, "2027-01-05", "C", 8.0, 9.0, T, "x")
 
 
 @test("grafikte AL oku gerçek alış fiyatında durur; gelmeyen veri aralığı gri")

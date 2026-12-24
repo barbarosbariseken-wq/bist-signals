@@ -341,6 +341,7 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
 <div class="sub" style="margin-top:4px">Sistem otomatik satmaz; karar senin.</div></details></div><div id="sanal"></div></aside></div>
   <footer>Veri: listeler Yahoo Finance kapanışlarıyla her akşam yenilenir; seans içi canlı fiyat ve portföyün sadece senin hesabında görünür. Grafikler: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a></footer>
 </div>
+<script src="islem.js?v=2.3"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -1914,7 +1915,7 @@ function showCanli(){
           return `<div style="text-align:right;line-height:1.05" data-anlik="${esc(x.sym)}"><div class="fiyatBuyuk ${fl}" style="color:${yon}">${fmt(x.p)}<span style="font-size:16px;opacity:.75"> TL</span></div>
             <div style="font-size:14px;font-weight:700;color:${yon}">${(x.d1||0)>0?"▲":(x.d1||0)<0?"▼":"■"} ${pct(x.d1,2)}</div>${x.onceki?`<div style="font-size:11.5px;color:#8594a8;margin-top:1px">dünkü kapanış ${fmt(x.onceki)}</div>`:""}</div>`; })()}
       </div>
-      ${`<div class="sub">🛑 stop ${fmt(x.stop)}${x.stop_neden?` (${esc(x.stop_neden)})`:""}${x.cost?` · maliyet ${fmt(x.cost)} ${pct(kz,1)}${x.lot?` · ${fmt(x.lot*(x.p-x.cost),0)} TL`:""}`:""}${x.target?` · 🎯 ${fmt(x.target)}`:x.plan_hedef?` · 🎯 hedef ${fmt(x.plan_hedef)}`:""}</div>`}
+      ${`<div class="sub">🛑 stop ${fmt(x.stop)}${x.stop_neden?` (${esc(x.stop_neden)})`:""}${x.cost?` · maliyet ${fmt(x.cost)} ${pct(kz,1)}${x.lot?` · ${fmt(x.lot*(x.p-x.cost),0)} TL`:""}`:""}${x.target?` · 🎯 ${fmt(x.target)}${hedefTarihi(x.hedef_tarih)}`:x.plan_hedef?` · 🎯 hedef ${fmt(x.plan_hedef)}`:""}</div>`}
       <div class="mdsk${window.CL_TAM===x.sym?" tam":""}"><div id="cl_${i}" class="mdsg"></div>
         <div class="mdsr">${MDS.R.map(([k,a])=>`<button data-rng="${k}" data-s="${esc(x.sym)}" class="${k===((window.CL_RNG||{})[x.sym]||"1g")?"on":""}">${a}</button>`).join("")}<span style="flex:1"></span>
           <button data-svy class="${SVY?"on":""}" title="Destek ve direnç çizgileri">🧱</button><button data-mod title="Mum / çizgi">${CLM==="mum"?"📈":"🕯"}</button><button data-tam="${esc(x.sym)}" title="Tam ekran">${window.CL_TAM===x.sym?"✕":"⤢"}</button></div></div>
@@ -2556,11 +2557,10 @@ function renderHedef(){
           <div id="gunBar" data-kutu="1" style="cursor:crosshair;padding:7px 0">${bar(K.yuzde, K.tamam?"#4ad9ff":"linear-gradient(90deg,#ffb547,#19e68c)")}</div>
           <div class="sub" style="font-size:12px">Bugünkü kazancın: ${gkT} · Telegram "hedefe geldin" uyarısı ${fmt(gh,0)} TL'de</div>` : "";
         return `${ust || `<div style="margin:6px 0 2px;font-size:13px">💵 Günlük hedef: <b class="${gk>=0?"up":"down"}">${gk>=0?"+":"−"}${fmt(Math.abs(gk),0)}${gy!=null?` (%${gy>=0?"+":""}${fmt(gy,2)})`:""}</b> / ${fmt(gh,0)} TL${hy!=null?` (%${fmt(hy,1)})`:""} ${ok?`<b style="color:#19e68c">🎯 GELDİN: kârı koru</b>${(cv.hedef_gece&&cv.hedef_gece.elde||[]).map(e=>`<div style="font-size:12px;margin-top:2px">${e.karar==="kal"?"🟢 YARINA KAL":e.karar==="cik"?"🔴 BUGÜN ÇIK":"🟡 NÖTR"} — <b>${esc(e.sym)}</b>: ${esc(e.metin)}</div>`).join("")}`:`<span class="sub">(kalan ${fmt(Math.max(0,gh-gk),0)} TL)</span>`}</div><div id="gunBar" style="cursor:crosshair;padding:7px 0">${bar(w, ok?"#19e68c":"linear-gradient(90deg,#ffb547,#19e68c)")}</div>`}
-          ${cv.hafta?`<div style="margin-top:6px;font-size:13px">📅 Bu hafta: <b class="${cv.hafta.kz>=0?"up":"down"}">${cv.hafta.kz>=0?"+":"−"}${fmt(Math.abs(cv.hafta.kz),0)} TL</b> <span class="sub" style="font-size:11px">${esc((cv.hafta.det||[]).join(" · "))}</span></div>`:""}
+          ${bugunAkis()}${cv.hafta?haftaCubuk(cv):""}
           ${(cv.hafta_kayit||[]).length?`<details style="margin-top:2px"><summary class="sub" style="font-size:12px">📅 Haftadan haftaya kazancım (${cv.hafta_kayit.length} hafta)</summary>
             ${cv.hafta_kayit.slice().reverse().map(k=>`<div style="margin:4px 0;font-size:12px"><b>${esc(k.hafta.split("-").reverse().join("."))} haftası: <span class="${k.kz>=0?"up":"down"}">${k.kz>=0?"+":"−"}${fmt(Math.abs(k.kz),0)} TL</span></b> · ${k.islem} işlem
               ${(k.neden||[]).length?`<div class="sub" style="font-size:11px">Sistemde değişenler: ${esc(k.neden.join(" · "))}</div>`:""}</div>`).join("")}</details>`:""}
-          ${(cv.gun_detay||[]).length?`<div class="sub" style="font-size:12px">${cv.gun_detay.map(d=>`${esc(d[0])} <b class="${d[1]>=0?"up":"down"}">${d[1]>=0?"+":"−"}${fmt(Math.abs(d[1]),0)}</b> <span style="font-size:11px">${esc(d[2])}</span>`).join(" · ")}</div>`:""}
           <div class="sub" style="font-size:11px">Elindeki + bugün kapattıkların (alış maliyetine göre). Yüzde, günün başındaki paraya göre. Hedefe gelince Telegram'a yazar (stop kilidi + varsa geçiş adayı). Değiştir: Telegram'da /gunhedef 3000 (ya da /gunhedef %2)</div>`; })()}
     <div class="sub">Yolun <b>%${fmt(lg,1)}</b>'i (dip ${fmt(H.dip,0)} → hedef, çarpan olarak)</div>${bar(lg,"linear-gradient(90deg,var(--accent),var(--up))")}
     <div style="margin-top:6px">Kalan: <b>${fmt(Math.max(0,H.hedef-now),0)} TL</b> · <b>${fmt(kat,1)} kat</b> · sıradaki taş: <b>${(()=>{ const m = ms.find(x=>x>now); return m ? (m>=1e6?fmt(m/1e6,m%1e6?1:0)+" M":fmt(m/1e3,0)+" bin") : "✔"; })()}</b></div>
@@ -2650,7 +2650,7 @@ function renderPortfoy(){
         <div style="text-align:right"><div style="font-size:18px;font-weight:800" data-pf="${esc(x.sym)}">${fmt(p)}</div>
           <div style="font-size:12px" class="${k>=0?"up":"down"}">${pct((p/x.cost-1)*100,1)}${x.lot?` · ${k>=0?"+":"−"}${fmt(Math.abs(k),0)} TL`:""}</div></div></div>
       ${x.target&&st&&p ? rangeBar(st, x.cost, p, x.target) : ""}
-      <div class="sub" style="font-size:11.5px">🛑 stop ${fmt(st)} (%${fmt((st/p-1)*100,1)})${x.target?` · 🎯 ${fmt(x.target)}`:""}${x.lot&&st?` · stopta ≈ ${fmt(x.lot*(p-st),0)} TL risk`:""}</div>
+      <div class="sub" style="font-size:11.5px">🛑 stop ${fmt(st)} (%${fmt((st/p-1)*100,1)})${x.target?` · 🎯 ${fmt(x.target)}${hedefTarihi(((((SV&&SV.canli&&SV.canli.veri)||{}).hisseler||[]).find(z=>z.sym===x.sym&&z.tutulan)||{}).hedef_tarih)}`:""}${x.lot&&st?` · stopta ≈ ${fmt(x.lot*(p-st),0)} TL risk`:""}</div>
       <div style="display:flex;gap:6px;margin-top:8px">
         <button class="pfSat" data-s="${esc(x.sym)}" data-l="${x.lot||""}" data-p="${p}" style="flex:1;background:linear-gradient(90deg,#ff4d6a,#ff7a59);font-weight:800">🔴 Sattım</button>
         <button class="ghost pfHedef" data-s="${esc(x.sym)}">🎯</button>
@@ -2772,42 +2772,6 @@ function hedefKarti(top, cv){
       <div>🎯 Kalan günlere göre: <b style="color:#ffb547">%${fmt(gerek*100,2)}</b>/gün</div></div>
     <div class="sub" style="font-size:11px;margin-top:6px">Her kutu bir işlem günü: paranın %${fmt(r*100,2)}'i, altındaki sayı o kutunun TL karşılığı (para büyüdükçe artar). Tikler sadece SATINCA değişir: elindeki hissenin henüz satılmamış kârı ya da zararı sayılmaz. Fazla kazançla sattığında artan kısım ertesi güne taşınır (mavi dolum); zararla satarsan tikler geri gider. Turuncu: tarihi geçmiş ama henüz dolmamış gün. Her taşa ulaşınca kart yeniden kurulur: sıradaki taş (250 bin, 500 bin, 1 M, 1,3 M) için seçili sürede (1/2 ay) yeni günlük % ve yeni kutular. Günlük TL hedef de büyür: 100 bine kadar 2.500, sonra 5.000, 250 binde 10.000, 500 binde 20.000. Öndeyken risk alma, tikleri koru.</div>`}
   </div>`;
-}
-// 📒 İşlemlerim: yaptığın her al-sat + ne doğru gidiyor / neye dikkat (1 ay sonunda alışkanlıkların netleşir)
-function islemlerim(A){
-  const T = ((A && A.islemler) || []).slice().reverse();
-  if (!T.length) return `<div class="sub" style="margin-top:10px;font-size:12px">📒 İşlemlerin burada listelenecek (Sattım/aldım kayıtları).</div>`;
-  const tl = (t)=> t.lot ? t.lot*(t.satis - t.alis) : null;
-  const gun = (t)=> t.alis_tarih && t.satis_tarih ? Math.max(0, Math.round((new Date(t.satis_tarih) - new Date(t.alis_tarih))/864e5)) : null;
-  const sonra = (t)=>{ const p = livePrice(t.sym); return p && t.satis ? (p/t.satis-1)*100 : null; };
-  const kaz = T.filter(t=>t.net>0), kay = T.filter(t=>t.net<=0);
-  const ort = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : null;
-  const topTL = T.reduce((x,t)=>x+(tl(t)||0),0);
-  const okTxt = [], dkTxt = [];
-  const ok = ort(kaz.map(t=>t.net)), ky = ort(kay.map(t=>t.net));
-  if (kaz.length) okTxt.push(`${kaz.length}/${T.length} işlem kârlı kapandı (ort. ${pct(ok,1)})`);
-  if (ok!=null && ky!=null){ (Math.abs(ok) > Math.abs(ky) ? okTxt : dkTxt).push(`ortalama kazanç ${pct(ok,1)} · ortalama kayıp ${pct(ky,1)} ${Math.abs(ok) > Math.abs(ky) ? "(kazançlar kayıplardan büyük: iyi)" : "(kayıplar kazançlardan büyük: stopa daha sadık kal)"}`); }
-  const erken = T.filter(t=>t.net>0 && (sonra(t)||0) >= 5);
-  if (erken.length) dkTxt.push(`${erken.length} kazananı erken satmışsın: sattıktan sonra %5+ yükseldi (${erken.map(t=>t.sym).join(", ")}) — sistem TUT diyorsa satış planına sadık kal`);
-  const kurtar = T.filter(t=>(sonra(t)||0) <= -5);
-  if (kurtar.length) okTxt.push(`${kurtar.length} satışın doğru zamanda: sattıktan sonra %5+ düştü (${kurtar.map(t=>t.sym).join(", ")})`);
-  const tutDeSat = T.filter(t=>t.satis_durum==="tut");
-  if (tutDeSat.length) dkTxt.push(`${tutDeSat.length} satışı sistem TUT derken yaptın; sonuçları: ${tutDeSat.map(t=>`${t.sym} ${pct(sonra(t),1)}`).join(", ")} (sattıktan sonra)`);
-  const almaAl = T.filter(t=>t.alis_durum==="alma");
-  if (almaAl.length) dkTxt.push(`${almaAl.length} alımı sistem "almazdım" derken yaptın: ort. ${pct(ort(almaAl.map(t=>t.net)),1)}`);
-  const buyuk = kay.filter(t=>t.net <= -7);
-  if (buyuk.length) dkTxt.push(`${buyuk.length} işlemde %7'den fazla kaybettin (${buyuk.map(t=>t.sym).join(", ")}): stopa erken uy`);
-  const gK = ort(kaz.map(gun).filter(v=>v!=null)), gY = ort(kay.map(gun).filter(v=>v!=null));
-  if (gK!=null && gY!=null && gY > gK) dkTxt.push(`kaybedenleri (${fmt(gY,1)} gün) kazananlardan (${fmt(gK,1)} gün) uzun tutuyorsun: tersi daha iyi`);
-  const dur = d => ({tut:"✅ TUT", dikkat:"⚠️ DİKKAT", cik:"🚨 ÇIK", kar:"💰 KÂR AL", al:"🛒 alırdım", alma:"🚫 almazdım", kararsiz:"🤔 kararsız", izlenmiyordu:"izlenmiyordu"})[d] || "–";
-  return `<div style="margin-top:12px"><div class="row2"><h3 style="margin:0">📒 İşlemlerim</h3><span class="sub" style="font-size:12px">${T.length} işlem · <b class="${topTL>=0?"up":"down"}">${topTL>=0?"+":"−"}${fmt(Math.abs(topTL),0)} TL</b></span></div>
-    ${okTxt.length?`<div style="font-size:12px;margin-top:4px">${okTxt.map(x=>`<div>✅ ${x}</div>`).join("")}</div>`:""}
-    ${dkTxt.length?`<div style="font-size:12px;margin-top:2px">${dkTxt.map(x=>`<div>⚠️ ${x}</div>`).join("")}</div>`:""}
-    <div style="margin-top:6px">${T.slice(0,40).map((t,i)=>{ const v = tl(t), so = sonra(t), g = gun(t);
-      return `<div style="padding:6px 0;border-top:1px solid #1f2d3d;font-size:12px">
-        <div style="display:flex;justify-content:space-between"><b>${esc(t.sym)}</b><b class="${t.net>=0?"up":"down"}">${pct(t.net,1)}${v!=null?` · ${v>=0?"+":"−"}${fmt(Math.abs(v),0)} TL`:""}</b></div>
-        <div class="sub">${fmt(t.alis)} → ${fmt(t.satis)}${t.lot?` · ${fmt(t.lot,0)} lot`:""} · ${esc((t.alis_tarih||"").split("-").reverse().join("."))}${t.alis_saat?" "+esc(t.alis_saat):""} → ${esc((t.satis_tarih||"").split("-").reverse().join("."))}${t.satis_saat?" "+esc(t.satis_saat):""}${g!=null?` (${g} gün)`:""}</div>
-        <div class="sub">sistem: alırken ${dur(t.alis_durum)} · satarken ${dur(t.satis_durum)}${so!=null?` · sattıktan sonra <span class="${so>=0?"up":"down"}">${pct(so,1)}</span>`:""}${T.findIndex(z=>z.sym===t.sym)===i && i<5?` · <a href="https://t.me/BistIstanbulSinyal_bot?start=satgeri_${esc(t.sym)}_${Math.round(t.satis*100)}" target="_blank" onclick="return confirm('${esc(t.sym)} satış kaydı silinip hisse eski haliyle elindekilere dönecek. Bu satış yanlış mı yazıldı?')" class="sub">↩️ yanlış kayıt, geri al</a>`:""}</div></div>`; }).join("")}</div></div>`;
 }
 // 🔁 geçiş penceresi: tarama animasyonu → (sattığın hisse) → adaylar + alım yeri → fiyat/lot → Telegram
 function gecisAc(sym, lot, p, yeni){
@@ -3040,23 +3004,7 @@ function renderRalli(){
     <div class="sub" style="margin-top:4px">${esc(R.kural||"")} Kapanışa göre, her akşam güncellenir. Başlayınca ve bitince Telegram'a yazar.</div></div>`;
   el.onclick = () => { el.classList.toggle("acik"); };
 }
-function renderKarneW(){
-  const el = $("karneW"); if (!el) return;
-  if (!isOwner()){ el.style.display = "none"; return; }
-  el.style.display = "";
-  const sinir = new Date(Date.now() - 7*864e5).toISOString().slice(0,10);
-  const ben = ((SV && SV.alarm && SV.alarm.veri && SV.alarm.veri.islemler) || []).filter(t => (t.satis_tarih||"") >= sinir);
-  const rob = ((SR && SR.son_islemler) || []).filter(t => (t.c||"") >= sinir);
-  const oz = a => a.length ? {n:a.length, ort:a.reduce((x,y)=>x+y,0)/a.length, k:a.filter(x=>x>0).length} : null;
-  const B = oz(ben.map(t=>t.net)), R = oz(rob.map(t=>t.net));
-  const row = (ad, o) => `<b>${ad}</b><span>${o?`${o.n} işlem · kazanan ${o.k}`:"işlem yok"}</span><span>${o?pct(o.ort,1):"–"}</span>`;
-  let h = `<div class="row2"><h3>📒 Haftalık karne</h3><span class="sub">son 7 gün</span></div>
-    <div class="kr">${row("Sen", B)}${row("Site robotu", R)}</div>`;
-  if (B && R) h += `<div class="sub" style="margin-top:6px">${B.ort >= R.ort ? "✅ Bu hafta robottan iyisin." : `Robot işlem başına ${fmt(R.ort-B.ort,1)} puan önde: kuralların dışına çıktığın bir işlem var mı?`}</div>`;
-  else h += `<div class="sub" style="margin-top:6px">Kapanan işlemler (Telegram /sat, /yari, /gec ya da sitedeki satış düğmeleri) buraya gelir; her cuma robotla kıyasla.</div>`;
-  if (ben.length) h += `<details><summary class="sub">İşlemlerin</summary><ul style="margin:4px 0 0 16px;font-size:12.5px">${ben.slice().reverse().map(t=>`<li>${esc(t.sym)}${t.nasil==="yarısı"?" (yarısı)":""} ${fmt(t.alis)} → ${fmt(t.satis)} ${pct(t.net,1)}</li>`).join("")}</ul></details>`;
-  el.innerHTML = h;
-}
+function renderKarneW(){ const el = $("karneW"); if (el) el.style.display = "none"; }      // haftalık karne İşlemlerim'e taşındı (işlemler tek yerde)
 // ⚡ Alternatiflerin canlı durumu (sunucu her 2 sn'de bir yazar; sadece senin hesabına)
 function CA(sym){ const v = SV && SV.canli && SV.canli.veri; return v && (v.hisseler||[]).find(x=>!x.tutulan && x.sym===sym) || null; }
 function canliSirala(arr, sk){
@@ -3534,7 +3482,7 @@ let GB_BAG = false;
 function gunBarBagla(){          // dinleyici belgede bir kez durur: kart her saniye yeniden çizilse de çalışır, panel ekranda asılı kalmaz
   if (GB_BAG) return; GB_BAG = true;
   const pan = document.createElement("div"); pan.id = "gunPanel"; document.body.appendChild(pan);
-  pan.style.cssText = "position:fixed;z-index:60;display:none;pointer-events:none;width:240px;padding:10px 12px;border-radius:12px;background:#0d1622;border:1px solid #2a3a4a;box-shadow:0 10px 30px #000b;font-size:13px";
+  pan.style.cssText = "position:fixed;z-index:60;display:none;pointer-events:none;width:264px;box-sizing:border-box;padding:10px 12px;border-radius:12px;background:#0d1622;border:1px solid #2a3a4a;box-shadow:0 10px 30px #000b;font-size:13px";
   const kap = ()=>{ pan.style.display = "none"; };
   const tlF = z => `<b class="${z>=0?"up":"down"}" style="font-size:16px">${z>=0?"+":"−"}${fmt(Math.abs(z),0)} TL</b>`;
   const ciz = (b, X)=>{
@@ -3543,18 +3491,22 @@ function gunBarBagla(){          // dinleyici belgede bir kez durur: kart her sa
     const fy = (sym, fiyat, simdi, lot, bas) => { const y = (fiyat/simdi-1)*100; return `<div class="sub" style="font-size:11px">${bas}</div>
       <div style="font-size:22px;font-weight:800">${fmt(fiyat)} TL <span style="font-size:13px" class="${y>=0?"up":"down"}">${y>=0?"▲":"▼"} %${fmt(Math.abs(y),1)}</span></div>
       <div class="sub" style="font-size:11px;margin-bottom:6px">şu an ${fmt(simdi)} · ${fmt(lot,0)} lot${y>10?" · bir günde gelmez (sınır %10)":""}</div>`; };
+    // elindeki BÜTÜN hisseler aynı yüzde kadar hareket ederse: hisse başına fiyat ve kâr; tek hissede tek hesap. H: [{sym,p,lot,ref}], gerek: hepsinin toplam kârı (ref'e göre)
+    const hepsi = (H, gerek, bas1, basN) => { const dg = H.reduce((t,h)=>t+h.lot*h.p,0), y = (gerek + H.reduce((t,h)=>t+h.lot*h.ref,0))/dg - 1;
+      if (H.length === 1) return fy(H[0].sym, H[0].p*(1+y), H[0].p, H[0].lot, bas1(H[0]));
+      return `<div class="sub" style="font-size:11px">${basN}</div><div style="font-size:19px;font-weight:800" class="${y>=0?"up":"down"}">${y>=0?"▲":"▼"} %${fmt(Math.abs(y)*100,1)} <span class="sub" style="font-size:11px;font-weight:400">${H.length} hissenin hepsi</span></div>
+        <div style="display:grid;grid-template-columns:auto 1fr auto;gap:3px 9px;margin:5px 0 6px;align-items:baseline">${H.map(h=>{ const f_ = h.p*(1+y), k = h.lot*(f_-h.ref); return `<b>${esc(h.sym)}</b><span><b style="font-size:15px">${fmt(f_)}</b> <span class="sub" style="font-size:11px">şu an ${fmt(h.p)}</span></span><b class="${k>=0?"up":"down"}" style="text-align:right">${k>=0?"+":"−"}${fmt(Math.abs(k),0)}</b>`; }).join("")}</div>${y>.1?`<div class="sub" style="font-size:11px">bir günde gelmez (sınır %10)</div>`:""}`; };
     if (b.dataset.kutu){                                    // gün kutusu: bu kadar dolması için elindekini kaçtan satmalısın
       const v = portfoyDeger(), T = hkTakvim(v.satis), i = Math.min(T.tam, T.N-1), a0 = T.HB*Math.pow(1+T.r, i), para = a0 + f*a0*T.r;
-      const A = (SV.alarm&&SV.alarm.veri&&SV.alarm.veri.hisseler||[]).filter(x=>x.lot).map(x=>({...x, p: livePrice(x.sym)||x.son_fiyat||x.cost})).sort((x,y)=>y.lot*y.p-x.lot*x.p), e = A[0];
+      const A = (SV.alarm&&SV.alarm.veri&&SV.alarm.veri.hisseler||[]).filter(x=>x.lot).map(x=>({...x, p: livePrice(x.sym)||x.son_fiyat||x.cost})).sort((x,y)=>y.lot*y.p-x.lot*x.p).map(x=>({sym:x.sym, p:x.p, lot:x.lot, ref:x.cost})), top_ = para - v.satis;
       const alt = `<div class="sub" style="font-size:11px">${T.G[i].slice(8)}.${T.G[i].slice(5,7)} kutusu %${fmt(f*100,0)} dolar</div>`;
-      if (e){ const fiyat = e.cost + (para - v.satis)/e.lot;
-        pan.innerHTML = fy(e.sym, fiyat, e.p, e.lot, `${esc(e.sym)} hepsini şu fiyattan satarsan`) + `<div>Bu satışın kârı: ${tlF(e.lot*(fiyat-e.cost))}</div>` + alt; }
+      if (A.length) pan.innerHTML = hepsi(A, top_, e=>`${esc(e.sym)} hepsini şu fiyattan satarsan`, "Hepsini şu fiyatlardan satarsan") + `<div>${A.length>1?"Toplam kâr":"Bu satışın kârı"}: ${tlF(top_)}</div>` + alt;
       else pan.innerHTML = `<div>Gereken satış kârı: ${tlF(para - v.satis)}</div>` + alt + `<div class="sub" style="font-size:11px">elinde hisse yok</div>`;
     } else {
-      const el = (cv.gun_detay||[]).find(d=>d[3] && d[4]), gh = cv.gun_hedef || 2500, hedefKz = f*gh;
-      if (el){ const [sym, v, , lot, ref] = el, diger = cv.gun_kz - v, simdi = livePrice(sym) || (ref + v/lot);
-        pan.innerHTML = fy(sym, ref + (hedefKz - diger)/lot, simdi, lot, `${esc(sym)} şu fiyata gelirse`) + `<div>Bugünkü kazancın: ${tlF(hedefKz)}</div>
-          <div class="sub" style="font-size:11px">hedefin %${fmt(f*100,0)}'i${diger?` · diğer işlemler ${diger>=0?"+":"−"}${fmt(Math.abs(diger),0)} TL dahil`:""}</div>`; }
+      const E = (cv.gun_detay||[]).filter(d=>d[3] && d[4]), gh = cv.gun_hedef || 2500, hedefKz = f*gh;
+      if (E.length){ const diger = cv.gun_kz - E.reduce((t,d)=>t+d[1],0), H = E.map(([sym, v, , lot, ref])=>({sym, lot, ref, p: livePrice(sym) || (ref + v/lot)})).sort((x,y)=>y.lot*y.p-x.lot*x.p);
+        pan.innerHTML = hepsi(H, hedefKz - diger, e=>`${esc(e.sym)} şu fiyata gelirse`, "Hisselerin şu fiyatlara gelirse") + `<div>Bugünkü kazancın: ${tlF(hedefKz)}</div>
+          <div class="sub" style="font-size:11px">hedefin %${fmt(f*100,0)}'i${diger?` · bugün sattıkların ${diger>=0?"+":"−"}${fmt(Math.abs(diger),0)} TL dahil`:""}</div>`; }
       else pan.innerHTML = `<div>Bugünkü kazancın: ${tlF(hedefKz)}</div><div class="sub" style="font-size:11px">hedefin %${fmt(f*100,0)}'i</div>`;
     }
     pan.style.display = "block";

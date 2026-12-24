@@ -1,4 +1,9 @@
-{"surum": "2.2", "surumler": [
+{"surum": "2.3", "surumler": [
+ {"v": "2.3", "tarih": "2026-12-24", "ad": "İşlem günlüğü ve hedef tarihi",
+  "yeni": ["📒 İşlemlerin tek yerde: kâr eğrisi, kazanma oranı, işlem işlem sonuçlar ve kendiliğinden kayan günlük. Sol üstte sadece bugünkü işlemlerin akıyor",
+           "📅 Hedef fiyatına tahmini tarih ve 20 iş gününde gelme ihtimali. İlk tahmin kayda geçiyor, tutup tutmadığı aylık raporda yazıyor",
+           "🗓 Aylık rapor: ayın son iş günü kapanıştan sonra Telegram'a ve İşlemlerim'e"],
+  "duzeltilen": ["Günlük hedef çubuğu bütün hisselerini birlikte hesaplıyor: iki hissen varsa ikisi için de fiyat ve kâr yazıyor", "Aynı işlem listesi üç ayrı yerde tekrar etmiyor"]},
  {"v": "2.2", "tarih": "2026-12-24", "ad": "Pusula",
   "yeni": ["🧭 Pusula: sitede gezen yol arkadaşın. Hisselerine, günlük kârına, 100 bin planına ve geçmiş işlemlerine bakıp yorum yapıyor; aynı şeyi tekrar etmiyor, konuştuğu yere yürüyüp gösteriyor",
            "Pusula'ya dokununca son yorumları açılıyor; daha az konuşmasını isteyebilir ya da gizleyebilirsin"],

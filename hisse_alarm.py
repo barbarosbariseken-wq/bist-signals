@@ -2194,6 +2194,43 @@ def gun_hedef_mesaj(hold, out, kz, hedef_g):
     return "\n".join(m)
 
 
+def hedef_tarihi(hold, h, sym, p, base, today):
+    """📅 Hedefe tahmini tarih; ilk tahmin kayda geçer (karnesi aylık raporda)."""
+    import hedef_tarih
+    is_gunu()                                                  # tatil listesi yüklensin
+    T = hedef_tarih.tahmin(p, h.get("target"), base.get("atrp"), today, _TATIL["gun"], base.get("d5"))
+    L = hold.setdefault("hedef_log", [])
+    if T and h.get("lot") and hedef_tarih.kaydet(L, today, sym, p, h["target"], T, h.get("date")):
+        KIRLI[0] = True
+    ilk = next((z for z in reversed(L) if z["sym"] == sym and z["durum"] in ("bekliyor", "geldi") and z.get("alis") == h.get("date")), None)
+    return dict(T or {}, ilk=ilk and ilk["gun"], durum=ilk and ilk["durum"]) if T or ilk else None
+
+
+def hedef_karne_(hold, today):
+    import hedef_tarih
+    L = hold.get("hedef_log") or []
+    return dict(hedef_tarih.karne(L, today, tatil=_TATIL["gun"]), son=[{k_: z.get(k_) for k_ in ("sym", "t0", "hedef", "gun", "durum", "gelis")} for z in L if z["durum"] != "degisti"][-8:])
+
+
+def hedef_izle(hold, today, mins):
+    """Her gün: hedefi gelen tahminler işaretlenir. Ayın son iş günü kapanıştan sonra aylık rapor (kaçarsa ertesi ayın ilk çalışmasında)."""
+    import hedef_tarih
+    L, tum = hold.get("hedef_log") or [], _HIZLI.get("tum") or {}
+    if is_gunu() and 10 * 60 <= mins <= 18 * 60 + 30 and hedef_tarih.izle(L, today, lambda s_: (tum.get(s_) or {}).get("h"), _TATIL["gun"]):
+        KIRLI[0] = True
+    son_gun = is_gunu() and mins >= 18 * 60 + 12 and hedef_tarih.is_gunu_ekle(today, 1, _TATIL["gun"])[:7] != today[:7]
+    ay = today[:7] if son_gun else str(now().date().replace(day=1) - timedelta(days=1))[:7]
+    if any(k["ay"] == ay for k in hold.get("aylik_kayit", [])) or not any((t.get("satis_tarih") or "")[:7] == ay for t in hold.get("islemler", [])):
+        return
+    R = hedef_tarih.aylik(hold, ay, today, _TATIL["gun"])
+    hold["aylik_kayit"] = (hold.get("aylik_kayit", []) + [R])[-36:]
+    KIRLI[0] = True
+    K, yz = R["hedef"], lambda v: "–" if v is None else f"%{abs(v):.1f}".replace(".", ",")
+    say(f"🗓 AYLIK RAPOR ({ay[5:]}.{ay[:4]}): {R['tl']:+,.0f} TL\n".replace(",", ".") + f"{R['islem']} kapanan işlem, {R['kazanan']} tanesi kârlı · ortalama kazanç {yz(R['ort_kazanc'])}, ortalama kayıp {yz(R['ort_kayip'])}\n"
+        + (f"📅 Hedef tarihleri: günü dolan {K['olculen']} tahminden {K['vaktinde']} tanesi zamanında geldi, {K['gec']} tanesi geç geldi" + (f", ortalama sapma {K['sapma']} iş günü".replace(".", ",") if K["sapma"] is not None else "")
+           + ". İyi ayarlı bir tahminde yaklaşık yarısı zamanında gelir." if K["olculen"] else f"📅 Hedef tarihleri: {K['n']} tahmin kayıtta, günü dolan henüz yok."))
+
+
 def canli_yaz(hold, data):
     """Elindeki hisseler + ilk 3 geçiş adayı için bugünün 5 dk mumlarını ve kararı Supabase'e (sadece senin hesabına) yazar.
     Seans içinde her çalışmada; seans dışında günde bir kez (son seansın grafiği kalsın diye)."""
@@ -2313,7 +2350,8 @@ def canli_yaz(hold, data):
             k["seviye"] = "dikkat"
             k["dikkat"] = ["⏳ ÇIK sınırında: 5 dk mum stopun altında kapanırsa ÇIK"] + k.get("dikkat", [])
         cs_ = None if h else canli_skor(last, s_["d1"], bars, k["seviye"])
-        out.append({"sym": sym, "tutulan": bool(h), "canli_skor": cs_ and cs_[0], "canli_etiket": cs_ and cs_[1], "alici": cs_ and cs_[2],
+        ht_ = _guvenli(hedef_tarihi, hold, h, sym, last, base, today) if h else None
+        out.append({"sym": sym, "tutulan": bool(h), "hedef_tarih": ht_, "canli_skor": cs_ and cs_[0], "canli_etiket": cs_ and cs_[1], "alici": cs_ and cs_[2],
                     "guven": (cand or {}).get("guven"), "bars": bars, "acilis_bekle": ac_yok, "kapanis": last if bar_day == today and mins >= 18 * 60 + 8 else None, "gun": bar_day, "p": last, "d1": s_["d1"], "onceki": prev, "sr": sr_canli(base.get("sr"), last, bars), "devre": ({k_: DK[sym].get(k_) for k_ in ("yon", "ref", "tef", "t0", "tef_var", "toplama_bit", "bitis")} if DK.get(sym, {}).get("aktif") else DEVRE.aktif(sym)), "muzayede": ({k_: MZ[sym].get(k_) for k_ in ("evre", "asama", "ref", "tef", "stop", "t0", "kaynak")} if MZ.get(sym) and MZ[sym].get("evre") == muzayede_evre()[0] and MZ[sym].get("gun") == str(now().date()) else None),
                     "hacim_normal": prof, "acilis": (ACILIS.get(sym) or (None, None))[1] if (ACILIS.get(sym) or (None,))[0] == bar_day else None, "tik": [z for z in LIVE_TIK.get(sym, []) if z[0] >= bugun_ts][-1500:] if (bar_day == today and h) else [], "seviye": k["seviye"], "stop": k.get("bugun_stop") or k["stop"], "kademeli": k["stop"],
                     "stop_neden": ("bugünkü seviye: açılış - günlük hareket payı" if k.get("gunluk_stop") and k["gunluk_stop"] > k["stop"] else k["stop_neden"]), "cik": k["cik"][:3], "kar": k["kar"][:3],
@@ -2465,6 +2503,7 @@ def canli_yaz(hold, data):
             hold["gorus_log"] = hold.get("gorus_log", [])[-4000:]
         except Exception as e:
             print("görüş kaydı:", repr(e)[:120])
+    _guvenli(hedef_izle, hold, today, mins)
     # 📅 haftalık kazanç: canlı hesap; cuma kapanıştan sonra (18:05+) haftanın kaydı düşülür, Telegram'a özet
     hafta_ = None
     try:
@@ -2620,7 +2659,7 @@ def canli_yaz(hold, data):
     try:
         _HIZLI["kart"] = (time.time(), {z_["sym"]: {k_: z_.get(k_) for k_ in ("p", "stop", "tutulan", "cost", "devre", "onceki", "gun")} | {"mum": len(z_.get("bars") or [])} for z_ in out})
         ok = sb_rpc("bist_sunucu_yaz", {"p_secret": secret, "p_u": SAHIP, "p_anahtar": "canli",
-                                        "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "dk": {"gun": DEVRE.gun, **DEVRE.paket()}, "gun_kz": gun_kz, "gun_detay": GUN_DETAY, "gorus_analiz": hold.get("gorus_analiz"), "hafta": hafta_, "hafta_kayit": (hold.get("hafta_kayit") or [])[-12:], "gece": (hold.get("gece_son") if (hold.get("gece_son") or {}).get("gun") == today else None),
+                                        "p_veri": {"zaman": now().isoformat(timespec="minutes"), "seans": seans, "dk": {"gun": DEVRE.gun, **DEVRE.paket()}, "gun_kz": gun_kz, "gun_detay": GUN_DETAY, "gorus_analiz": hold.get("gorus_analiz"), "hafta": hafta_, "hedef_karne": _guvenli(hedef_karne_, hold, today), "aylik_kayit": (hold.get("aylik_kayit") or [])[-12:], "hafta_kayit": (hold.get("hafta_kayit") or [])[-12:], "gece": (hold.get("gece_son") if (hold.get("gece_son") or {}).get("gun") == today else None),
                                                   "hedef_gece": (hold.get("hedef_gece") if (hold.get("hedef_gece") or {}).get("gun") == today else None),
                                                   "gun_hedef": gun_hedef_tl(hold, out, gun_kz), "gun_zarar": hold.get("gun_zarar_haber") == today, "takas": {k: {z: v.get(z) for z in ("top1", "top5", "en_toplayan", "en_fark", "toplama_%", "kilit", "gun")} for k, v in (hold.get("takas") or {}).items()}, "kuyruk_son": hold.get("kuyruk_son"), "gun_hedef_yuzde": hold.get("gun_hedef_yuzde"), "gecikme_dk": DELAY_MIN, "hisseler": out, "firsat": firsat,
                                                   "fiyatlar": {k_: v_ for k_, v_ in SON_FIYAT.items() if k_ in robot_semboller() and seans}}})
