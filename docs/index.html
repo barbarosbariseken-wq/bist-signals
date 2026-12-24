@@ -445,6 +445,7 @@ const TABS = [
    desc:"Üstte robotun dört listeyi kendi kendine denediği sanal hesaplar ve hangisinin daha tutarlı olduğu; altta senin kendi denemelerin. Kendi işlemlerinde satış fiyatını boş bırakırsan işlem açık kalır ve anlık kâr/zararı görünür."},
   {id:"ajanlar", special:true, label:"🤖 Ajanlar", desc:"Her ajan bir alım stratejisi: kendi 100.000 TL sanal parasıyla canlıda işlem yapar (sinyal kapanışta, alış ertesi gün gerçek açılıştan, çıkış sitenin kurallarıyla). Strateji laboratuvarı her cumartesi hepsini rastgele girişe karşı sınar.", filter:()=>false},
   {id:"canli", special:true, label:"🔴 Canlı", desc:"Seans içinde elindeki hisselerin 5 dakikalık grafiği (mum ya da çizgi), oluştukça çizilir (gerçek zamanlı fiyatla; seans içinde sistem sürekli izler, bu sayfa dakikada bir kendini yeniler). Her kartta o anki fiyata göre TUT / DİKKAT / KÂR AL / ÇIK kararı, stop ve nedenleri var. Seans dışında son seansın grafiği görünür.", descLite:"Seans içinde hisselerinin canlı grafiği ve anlık kararı."},
+  {id:"vurkac", special:true, label:"⚡ Vur-Kaç", desc:"Gün boyu düşeni dipten toplayıp yükselince satan sanal robot. 100.000 TL sanal parayla oynar, gerçek emir vermez. Aynı anda 5 yöntemi gölgede dener, parasını ölçülen en iyi yönteme verir; her satıştan sonra 20 dakika bakıp hatasını not eder ve kurallarını kendisi değiştirir. Masraf dahildir: alışta ve satışta birer fiyat adımı ile işlem başına %0,1."},
   {id:"kanit", label:"Kanıt", special:true,
    desc:"Her liste geçmişte gerçekten işe yaradı mı? Listedeki hisseler, aynı dönemde borsadaki ortalama hisseden iyi mi gitti, buna bakar. Sistem her cumartesi bunu yeniden ölçer ve son dönemde tutarlı olan listelere güvenir."},
   {id:"hf", descLite:"Her pazar seçilen ve 4 hafta takip edilen hisseler.", label:"4 haftalık sepet", scoreLabel:"Puan",
@@ -863,7 +864,7 @@ function render(){
     else if (t.id==="haftalik") $("desc").innerHTML = haftalikDesc();
     else { const ilk = (tx||"").split(/(?<=[.:])\s/)[0]; const kalan = (tx||"").slice(ilk.length).trim();
       $("desc").innerHTML = kalan ? `<details><summary>${esc(ilk)} <span class="sub">ayrıntı</span></summary><div style="margin-top:6px">${esc(kalan)}</div></details>` : esc(tx||""); } }
-  if (t.special){ $("tradebox").style.display="none"; if (t.id==="sanalim") return showDefter(); if (t.id==="canli") return showCanli(); if (t.id==="ajanlar") return showAjanlar(); if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
+  if (t.special){ $("tradebox").style.display="none"; if (t.id==="sanalim") return showDefter(); if (t.id==="canli") return showCanli(); if (t.id==="ajanlar") return showAjanlar(); if (t.id==="vurkac") return showVurkac(); if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
   $("karne").style.display="none"; $("tools").style.display=""; $("tablebox").style.display="";
   if (t.id==="hf" && isOwner()){ $("tradebox").style.display="block"; showKarne("tradebox", true); }
   else if (t.id==="trade" && isOwner()){ $("tradebox").style.display="block"; $("tradebox").innerHTML = tradePanel(); bindTrade(); } else $("tradebox").style.display="none";
@@ -1305,6 +1306,141 @@ function showAjanlar(){
   h += `</div><div class="sub" style="margin-top:10px">Sanal işlemler; gerçek emir verilmez. Yatırım tavsiyesi değildir.</div>`;
   $("karne").innerHTML = h;
 }
+// ⚡ Vur-Kaç penceresi: sanal gün içi robotu. Kartlar bir kez kurulur, sonra yerinde güncellenir (yanıp sönmez); çizim requestAnimationFrame ile akar.
+let VKT = null, VK = null; fetch("vurkac_test.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ VKT = j; if (tab==="vurkac") vkCiz(); }).catch(()=>{});
+const VK_NEDEN = {hedef:"🎯 hedef geldi", stop:"🛑 stop", iz:"🔒 kârı kilitledi", sure:"⏱ süre doldu", gun_sonu:"🌙 gün sonu"};
+const vkSaat = t => new Date(t*1000).toLocaleTimeString("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit"});
+const vkTL = (v,d=0) => `${v>=0?"+":"−"}${fmt(Math.abs(v),d)}`;
+function showVurkac(){
+  $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
+  if (!SB_TOK){ $("karne").innerHTML = `<div class="wk" style="padding:14px">Vur-Kaç robotunu canlı izlemek için hesabınla giriş yapman gerekiyor. Robot gün boyu düşen hisseleri dipten toplayıp yükselince satar; 100.000 TL sanal parayla oynar, gerçek emir vermez. Her satıştan sonra hatasını not eder, kurallarını kendisi değiştirir.</div>`; return; }
+  $("karne").innerHTML = `<style>
+    #vk{position:relative;border-radius:18px;padding:14px;border:1px solid #22c7ff44;background:radial-gradient(700px 300px at 15% 0,#22c7ff14,transparent),radial-gradient(600px 300px at 90% 100%,#7c5cff18,transparent),#0a111c;overflow:hidden}
+    #vk .row2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}#vk .kasa{display:flex;flex-direction:column;justify-content:center}
+    #vk .ust{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between}
+    #vk .para{font-size:32px;font-weight:900;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+    #vk .hap{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;border:1px solid currentColor}
+    #vk .hap i{width:7px;height:7px;border-radius:50%;background:currentColor;animation:vkn 1.2s infinite}
+    #vk .say{display:flex;gap:18px;flex-wrap:wrap}#vk .say div{font-size:11.5px;color:var(--mute)}#vk .say b{display:block;font-size:18px;color:var(--ink);font-variant-numeric:tabular-nums}
+    #vk .alan{display:grid;grid-template-columns:260px minmax(0,1fr);gap:12px;margin-top:12px}
+    #vk .kasa{border-radius:14px;border:1px solid #1c2f45;background:#08101a;padding:10px;text-align:center}
+    #vk canvas{display:block;width:100%}
+    #vk .yer{position:relative;height:74px;border-radius:12px;border:1px solid #1c2738;background:#08101a;margin-bottom:8px;overflow:hidden;transition:border-color .5s,box-shadow .5s}
+    #vk .yer.dolu.ka{border-color:#19e68c77;box-shadow:0 0 18px #19e68c1f}#vk .yer.dolu.za{border-color:#ff4d6a77;box-shadow:0 0 18px #ff4d6a1f}
+    #vk .yer.al{animation:vka .9s}#vk .yer.satK{animation:vkk 1s}#vk .yer.satZ{animation:vkz 1s}
+    #vk .yer canvas{position:absolute;inset:0;height:74px}
+    #vk .yer .yz{position:absolute;left:10px;top:6px;font-size:12px;pointer-events:none;text-shadow:0 1px 4px #000}#vk .yer .yz b{font-size:15px}
+    #vk .yer .kz{position:absolute;right:10px;top:6px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000;pointer-events:none}
+    #vk .bos{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#46586f;font-size:12px}
+    #vkP{position:absolute!important;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+    #vk .akis{max-height:310px;overflow:auto;font-size:12.5px}#vk .akis>div{padding:6px 8px;border-left:3px solid var(--r);background:#0d1622;border-radius:0 8px 8px 0;margin-bottom:5px}#vk .akis>div.yeni{animation:vkg .6s both}
+    #vk .iki{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}#vk .kt{border:1px solid #1c2738;border-radius:14px;background:#0a121d;padding:10px;min-width:0}
+    #vk .kt h4{margin:0 0 8px;font-size:14px}#vk .ks{height:8px;border-radius:5px;background:#16202f;position:relative;overflow:hidden}#vk .ks i{position:absolute;top:0;bottom:0;border-radius:5px;transition:all 1s}
+    @keyframes vkn{50%{opacity:.25}}@keyframes vkg{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
+    @keyframes vka{0%{transform:scale(.96);box-shadow:0 0 0 #22c7ff}40%{box-shadow:0 0 36px #22c7ff}100%{transform:none}}@keyframes vkk{30%{background:#19e68c44;box-shadow:0 0 40px #19e68c}}@keyframes vkz{30%{background:#ff4d6a33;box-shadow:0 0 30px #ff4d6a}}
+    @media(max-width:760px){#vk .alan,#vk .iki{grid-template-columns:minmax(0,1fr)}#vk .para{font-size:26px}}
+    @media(prefers-reduced-motion:reduce){#vk *{animation:none!important;transition:none!important}}</style>
+  <div id="vk"><canvas id="vkP"></canvas>
+    <div class="ust"><div><div id="vkDur"></div><div class="para" id="vkPara">–</div><div class="sub" id="vkAlt">sanal para · gerçek emir vermez</div></div><div class="say" id="vkSay"></div></div>
+    <div class="alan"><div class="kasa"><canvas id="vkR" style="height:220px"></canvas><div class="sub" id="vkRt" style="font-size:11.5px;min-height:34px"></div></div><div id="vkYer">${[0,1,2,3,4].map(i=>`<div class="yer" data-i="${i}"><canvas></canvas><div class="bos">boş yer · av arıyor</div><div class="yz"></div><div class="kz"></div></div>`).join("")}</div></div>
+    <div class="kt" style="margin-top:4px"><h4>📈 Bugünkü para</h4><canvas id="vkE" style="height:90px"></canvas></div>
+    <div class="iki"><div class="kt"><h4>⚡ Al-sat akışı</h4><div class="akis" id="vkA"></div></div><div class="kt"><h4>🧠 Hata defteri ve dersler</h4><div class="akis" id="vkD"></div></div></div>
+    <div class="iki"><div class="kt"><h4>🥊 Yöntemler yarışıyor</h4><div id="vkK"></div></div><div class="kt"><h4>🚧 Kendi koyduğu kurallar</h4><div id="vkU" style="font-size:12.5px"></div></div></div>
+    <div class="kt" style="margin-top:12px"><h4>📅 Günler ve geçmiş testi</h4><div id="vkG" style="font-size:12.5px"></div></div>
+  </div>`;
+  VK = {no:null, yer:[null,null,null,null,null], pc:[], para:null, son:0, iz:{}, gp:{}, sade:matchMedia("(prefers-reduced-motion:reduce)").matches};
+  if (!ANLIK_TIMER) ANLIK_TIMER = setInterval(anlikCek, 1000);
+  if (!window.VK_TIMER) window.VK_TIMER = setInterval(async ()=>{ if (tab!=="vurkac" || document.hidden) return; await pullServer(); vkCiz(); }, 2500);
+  if (SV===null) pullServer().then(()=>{ if (tab==="vurkac") vkCiz(); });
+  vkCiz(); if (!window.VK_RAF) vkKare(0);
+}
+const vkVeri = () => SV && SV.vurkac && SV.vurkac.veri && SV.vurkac.veri.durum ? SV.vurkac.veri : null;
+const vkFiyat = (v,s) => { const a = window.ANLIK_F && ANLIK_F[s]; return (a && a[0]) || (v.f||{})[s]; };
+function vkCiz(){
+  if (!$("vk") || !VK) return;
+  const v = vkVeri(), S = v && v.durum, yas = v ? Date.now()/1000 - v.t : 1e9, canli = yas < 40;
+  const durum = !v ? ["#ffb547","İlk seansını bekliyor"] : S.gun_durdu && canli ? ["#ff9f43","Bugünlük fren: yeni alım yok"] : canli ? ["#19e68c","CANLI · avda"] : ["#8594a8","Seans dışı"];
+  $("vkDur").innerHTML = `<span class="hap" style="color:${durum[0]}"><i></i>${durum[1]}</span>${canli && v.doz<1 ? ` <span class="hap" style="color:#ffb547" title="Yöntemler henüz kazandırdığını kanıtlamadı; robot küçük tutarla deniyor">küçük lot %${fmt(v.doz*100,0)}</span>` : ""}`;
+  const t0 = VKT && VKT.islem ? `<div>🧪 <b>Geçmiş testi</b> (${VKT.hisse} hisse, son ${VKT.gun} işlem günü): ${VKT.islem} işlem, kazanan %${VKT.kazanan}, 100.000 TL → <b class="${VKT.getiri>=0?"up":"down"}">${fmt(VKT.deger,0)} TL (${pct(VKT.getiri,1)})</b>. İlk yarı ${pct(VKT.ilk_yari,1)}, ikinci yarı ${pct(VKT.ikinci_yari,1)}.</div>` : `<div class="sub">🧪 Geçmiş testi henüz çalışmadı.</div>`;
+  if (!v){ $("vkPara").textContent = "100.000 TL"; $("vkSay").innerHTML = ""; $("vkA").innerHTML = `<span class="sub">İlk işlem seansta, 10:05'ten sonra burada akacak.</span>`; $("vkD").innerHTML = `<span class="sub">Her satıştan sonra 20 dakika bakıp hatasını buraya yazacak.</span>`;
+    $("vkK").innerHTML = $("vkU").innerHTML = `<span class="sub">Seans açılınca dolacak.</span>`; $("vkG").innerHTML = t0; return; }
+  const deg = S.nakit + S.acik.reduce((t,z)=>t+z.lot*(vkFiyat(v,z.s)||z.g),0), gk = deg - S.gun_bas; VK.hedefPara = deg;
+  if (VK.para==null || VK.sade) VK.para = deg;
+  $("vkAlt").innerHTML = `sanal para · ${v.durum.gun===todayTR()?"bugün":fd(S.gun)} <b class="${gk>=0?"up":"down"}">${vkTL(gk)} TL</b> · başından beri <b class="${deg>=100000?"up":"down"}">${pct((deg/100000-1)*100,2)}</b>`;
+  $("vkSay").innerHTML = [["bugün işlem",S.gun_n],["bugün kazanan",S.gun_n?`%${fmt(S.gun_kaz/S.gun_n*100,0)}`:"–"],["toplam işlem",S.n],["gölge deneme",fmt(S.golge_n,0)]].map(z=>`<div><b>${z[1]}</b>${z[0]}</div>`).join("");
+  // olaylar: yeni gelenler canlandırılır
+  const ilk = VK.no===null, yeni = ilk ? [] : S.olay.filter(o=>o.id>VK.no); VK.no = Math.max(0, ...S.olay.map(o=>o.id));
+  const eskiYer = VK.yer.slice(); VK.yer = VK.yer.map(z=>z && S.acik.find(a=>a.s===z.s && a.t===z.t) || null);
+  S.acik.forEach(a=>{ if (!VK.yer.includes(a)){ const b = VK.yer.indexOf(null); if (b>=0) VK.yer[b] = a; } });
+  document.querySelectorAll("#vkYer .yer").forEach((el,i)=>{ const z = VK.yer[i], p = z && (vkFiyat(v,z.s)||z.g), k = z && (p/z.g-1)*100;
+    el.classList.toggle("dolu",!!z); el.classList.toggle("ka",!!z&&k>=0); el.classList.toggle("za",!!z&&k<0); el.querySelector(".bos").style.display = z?"none":"";
+    el.querySelector(".bos").textContent = canli ? "boş yer · av arıyor" : "boş yer";
+    el.querySelector(".yz").innerHTML = z ? `<b>${esc(z.s)}</b> <span class="sub" style="font-size:11px">${fmt(z.lot,0)} lot · ${fmt(z.g)} · ${esc((v.kollar.find(q=>q[0]===z.k)||[])[1]||"")}</span>` : "";
+    el.querySelector(".kz").innerHTML = z ? `<span class="${k>=0?"up":"down"}">${vkTL(z.lot*(p-z.g))} TL</span><div style="font-size:11px" class="${k>=0?"up":"down"}">${pct(k,2)} · ${fmt(p)}</div>` : ""; });
+  yeni.forEach((o,j)=>setTimeout(()=>{ if (!$("vk")) return; let i = o.tip==="al" ? VK.yer.findIndex(z=>z&&z.s===o.s) : o.tip==="sat" ? eskiYer.findIndex(z=>z&&z.s===o.s) : -1; if (i<0) { if (o.tip==="ders") return; i = 0; }
+    const el = document.querySelectorAll("#vkYer .yer")[i], c = o.tip==="al"?"al":o.tl>=0?"satK":"satZ"; el.classList.remove("al","satK","satZ"); void el.offsetWidth; el.classList.add(c); vkUcur(el, o); }, j*350));
+  const satir = o => o.tip==="al" ? `<div style="--r:#22c7ff" class="${yeni.includes(o)?"yeni":""}"><span class="sub">${vkSaat(o.t)}</span> 🛒 <b>${esc(o.s)}</b> aldı · ${fmt(o.lot,0)} × ${fmt(o.p)}<div class="sub" style="font-size:11px">${esc(o.m||"")} · stop ${fmt(o.st)} · hedef ${fmt(o.hd)}</div></div>`
+    : `<div style="--r:${o.tl>=0?"#19e68c":"#ff4d6a"}" class="${yeni.includes(o)?"yeni":""}"><span class="sub">${vkSaat(o.t)}</span> 💰 <b>${esc(o.s)}</b> sattı · ${fmt(o.p)} · <b class="${o.tl>=0?"up":"down"}">${vkTL(o.tl)} TL (${pct(o.net,2)})</b><div class="sub" style="font-size:11px">${VK_NEDEN[o.neden]||""}</div></div>`;
+  const akis = S.olay.filter(o=>o.tip!=="ders").slice().reverse(), im = VK.no+"|"+S.ders.length;
+  if (im !== VK.im){ VK.im = im;
+    $("vkA").innerHTML = akis.map(satir).join("") || `<span class="sub">Henüz işlem yok: sert düşüp dönmeye başlayan hisse bekliyor.</span>`;
+    const R = {hata:["#ff4d6a","❌"], dogru:["#19e68c","✅"], kural:["#ffb547","🚧"], ayar:["#7c5cff","🔧"], fren:["#ff9f43","🛑"]}, yd = yeni.filter(o=>o.tip==="ders").length;
+    $("vkD").innerHTML = S.ders.slice().reverse().map((d,i)=>`<div style="--r:${(R[d.tip]||R.ayar)[0]}" class="${i<yd?"yeni":""}"><span class="sub">${vkSaat(d.t)}</span> ${(R[d.tip]||R.ayar)[1]} ${esc(d.m)}</div>`).join("") || `<span class="sub">Henüz ders yok.</span>`; }
+  const mx = Math.max(.5, ...v.kollar.map(k=>Math.abs(k[3])));
+  $("vkK").innerHTML = v.kollar.slice().sort((a,b)=>b[4]-a[4]).map(k=>{ const sec = v.secili.includes(k[0]), w = Math.abs(k[3])/mx*50;
+    return `<div style="margin-bottom:9px;font-size:12.5px;opacity:${sec?1:.6}"><div class="row2"><span>${sec?"💵":"👻"} <b>${esc(k[1])}</b> <span class="sub" style="font-size:11px">%${fmt(k[5],1)} düşüş, %${fmt(k[6],2)} dönüş · ${fmt(k[2],0)} deneme</span></span><b class="${k[3]>=0?"up":"down"}">${pct(k[3],2)}</b></div><div class="ks"><i style="${k[3]>=0?"left:50%":`left:${50-w}%`};width:${w}%;background:${k[3]>=0?"#19e68c":"#ff4d6a"}"></i></div></div>`; }).join("")
+    + `<div class="sub" style="font-size:11px">Yüzde: işlem başına ortalama, masraf düşülmüş. 💵 parayla oynanan, 👻 sadece gölgede denenen yöntem.</div>`;
+  const A = S.ayar, dy = S.deney;
+  $("vkU").innerHTML = (v.kurallar.length ? v.kurallar.map(k=>`<div style="margin-bottom:6px">🚫 <b>${esc(k[1])}</b> alma <span class="sub">(ortalama ${pct(k[2],2)})</span></div>`).join("") : `<div class="sub" style="margin-bottom:6px">Şu an yasak yok. Bir durumda belirgin kaybederse yasağı kendisi koyar, düzelirse kendisi kaldırır.</div>`)
+    + `<div style="margin-top:8px">🔧 stop mesafesi ×${fmt(A.stop_k,2)} · hedef ×${fmt(A.hedef_k,2)} · kâr %${fmt(A.koru,2)} olunca stop alışın üstüne</div>${dy?`<div class="sub" style="margin-top:4px">🧪 Son değişikliği deniyor: ${dy.n}/60 gölge işlem</div>`:""}`;
+  const G = (S.gunler||[]).slice(-14).reverse();
+  $("vkG").innerHTML = (G.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${G.map(g=>`<div style="border:1px solid #1c2738;border-radius:8px;padding:4px 8px"><span class="sub">${fd(g[0])}</span> <b class="${g[2]>=0?"up":"down"}">${vkTL(g[2])}</b> <span class="sub" style="font-size:11px">${g[3]} işlem</span></div>`).join("")}</div>`:"") + t0;
+  $("vkRt").innerHTML = canli && v.radar.length ? `düşenler radarda: ${v.radar.slice(0,3).map(r=>`<b>${esc(r[0])}</b> %${fmt(r[2],1)}`).join(" · ")}` : canli ? "sert düşen hisse yok, tarıyor…" : "robot 10:05–17:25 arası alır, 17:50'de hepsini kapatır";
+  vkEgri(S);
+}
+function vkHaz(c, h){ const w = c.clientWidth, k = Math.min(2, devicePixelRatio||1); if (c.width !== Math.round(w*k) || c.height !== Math.round(h*k)){ c.width = Math.round(w*k); c.height = Math.round(h*k); } const x = c.getContext("2d"); x.setTransform(k,0,0,k,0,0); x.clearRect(0,0,w,h); return [x,w]; }
+function vkEgri(S){
+  const c = $("vkE"); if (!c) return; const H = 90, [x,w] = vkHaz(c,H), E = S.egri || []; if (E.length < 2){ x.fillStyle="#46586f"; x.font="12px system-ui"; x.fillText("seans başlayınca çizilecek", 8, 48); return; }
+  const V = E.map(e=>e[1]).concat(S.gun_bas), a = Math.min(...V), b = Math.max(...V), ar = Math.max(b-a, 60), y = z => 8 + (H-16)*(1-(z-a-(b-a-ar)/2)/ar), X = i => i/(E.length-1)*(w-8)+4, son = E[E.length-1][1], r = son>=S.gun_bas ? "#19e68c" : "#ff4d6a";
+  x.setLineDash([4,4]); x.strokeStyle="#46586f"; x.beginPath(); x.moveTo(0,y(S.gun_bas)); x.lineTo(w,y(S.gun_bas)); x.stroke(); x.setLineDash([]);
+  x.beginPath(); E.forEach((e,i)=>i?x.lineTo(X(i),y(e[1])):x.moveTo(X(i),y(e[1]))); x.strokeStyle=r; x.lineWidth=2; x.stroke(); x.lineTo(X(E.length-1),H); x.lineTo(X(0),H); const g=x.createLinearGradient(0,0,0,H); g.addColorStop(0,r+"44"); g.addColorStop(1,r+"00"); x.fillStyle=g; x.fill();
+}
+function vkUcur(el, o){            // paralar: alışta kasadan hisseye, satışta hisseden kasaya uçar
+  if (VK.sade) return; const K = $("vk").getBoundingClientRect(), a = $("vkR").getBoundingClientRect(), b = el.getBoundingClientRect();
+  const A = [a.left+a.width/2-K.left, a.top+a.height/2-K.top], B = [b.left+Math.min(b.width/2,200)-K.left, b.top+b.height/2-K.top], al = o.tip==="al", [s,e] = al ? [A,B] : [B,A], r = al ? "#22c7ff" : o.tl>=0 ? "#19e68c" : "#ff4d6a";
+  for (let i=0;i<16;i++) VK.pc.push({s,e,r,t:-i*.045,h:(Math.random()-.5)*130,b:3+Math.random()*3});
+  if (!al) VK.pc.push({yazi:`${vkTL(o.tl)} TL`, s:B, r, t:0});
+}
+function vkKare(ts){
+  if (tab!=="vurkac" || !$("vk")){ window.VK_RAF = null; return; }
+  window.VK_RAF = requestAnimationFrame(vkKare);
+  const dt = Math.min(.05, (ts-(VK.son||ts))/1000); if (VK.sade && ts-VK.son < 900) return; VK.son = ts;
+  if (document.hidden) return;
+  const v = vkVeri(), canli = v && Date.now()/1000 - v.t < 40;
+  if (VK.hedefPara!=null){ VK.para += (VK.hedefPara-VK.para)*Math.min(1,dt*4); $("vkPara").textContent = fmt(VK.para,0)+" TL"; }
+  { // 📡 radar: merkeze yaklaşan nokta = dipten dönüşü güçlenen hisse
+    const H = 220, [x,w] = vkHaz($("vkR"),H), cx = w/2, cy = H/2, R = Math.min(w,H)/2-6, ac = VK.sade ? 0 : ts/1000*1.6;
+    x.strokeStyle="#1d3a55"; x.lineWidth=1; [1,.66,.33].forEach(k=>{ x.beginPath(); x.arc(cx,cy,R*k,0,7); x.stroke(); }); x.beginPath(); x.moveTo(cx-R,cy); x.lineTo(cx+R,cy); x.moveTo(cx,cy-R); x.lineTo(cx,cy+R); x.stroke();
+    if (!VK.sade) for (let i=0;i<26;i++){ x.beginPath(); x.moveTo(cx,cy); x.arc(cx,cy,R,ac-i*.035-.04,ac-i*.035); x.closePath(); x.fillStyle=`rgba(${canli?"25,230,140":"133,148,168"},${.2*(1-i/26)})`; x.fill(); }
+    ((canli && v.radar)||[]).forEach(r=>{ let h=0; for (const c of r[0]) h = (h*31+c.charCodeAt(0))%628; const a = h/100, d = R*(.9-Math.min(.65,r[3]*.6)), k = ((ac-a)%6.283+6.283)%6.283, pr = VK.sade?.9:Math.max(.35,1-k/6.283), X = cx+Math.cos(a)*d, Y = cy+Math.sin(a)*d, rk = r[3]>=.35?"#19e68c":"#ffb547";
+      x.globalAlpha=pr; x.fillStyle=rk; x.shadowColor=rk; x.shadowBlur=12*pr; x.beginPath(); x.arc(X,Y,2.5+Math.min(4,-r[2]*.7),0,7); x.fill(); x.shadowBlur=0; x.font="600 10px system-ui"; x.textAlign = X>cx?"right":"left"; x.fillText(r[0],X+(X>cx?-9:9),Y+3); x.globalAlpha=1; });
+    x.textAlign="center"; x.font="20px system-ui"; x.fillText("🤖",cx,cy+7); x.textAlign="left";
+  }
+  document.querySelectorAll("#vkYer .yer").forEach((el,i)=>{ // fiyat izi: stop (kırmızı) – alış (kesikli) – hedef (yeşil)
+    const H = 74, [x,w] = vkHaz(el.querySelector("canvas"),H), z = VK.yer[i];
+    if (!z){ if (canli && !VK.sade){ const X = (ts/14+i*90)%(w+160)-80, g = x.createLinearGradient(X-80,0,X+80,0); g.addColorStop(0,"#22c7ff00"); g.addColorStop(.5,"#22c7ff14"); g.addColorStop(1,"#22c7ff00"); x.fillStyle=g; x.fillRect(0,0,w,H); } return; }
+    const an = z.s+z.t, hp = vkFiyat(v,z.s)||z.g; let gp = VK.gp[an] ?? hp; gp += (hp-gp)*(VK.sade?1:Math.min(1,dt*5)); VK.gp[an] = gp;
+    const L = VK.iz[an] = VK.iz[an] || z.iz.map(q=>[q[0],q[1]]), sn = Date.now()/1000; if (!L.length || (canli && sn-L[L.length-1][0] > 2)) L.push([sn,hp]); if (L.length > 400) L.shift();
+    const T0 = L[0][0], T1 = Math.max(sn && canli ? sn : L[L.length-1][0], T0+60), P = L.map(q=>q[1]), a = Math.min(z.st,...P), b = Math.max(Math.min(z.hd,z.g*1.025),...P), y = p => 28+(H-34)*(1-(p-a)/((b-a)||1)), X = t => (t-T0)/(T1-T0)*(w-70)+8, r = gp>=z.g?"#19e68c":"#ff4d6a";
+    const cz = (p,c,d)=>{ x.strokeStyle=c; x.setLineDash(d); x.beginPath(); x.moveTo(0,y(p)); x.lineTo(w,y(p)); x.stroke(); x.setLineDash([]); }; x.lineWidth=1; cz(z.st,"#ff4d6a88",[]); cz(z.g,"#8594a888",[4,4]); if (z.hd<=b) cz(z.hd,"#19e68c88",[]);
+    x.beginPath(); L.forEach((q,j)=>j?x.lineTo(X(q[0]),y(q[1])):x.moveTo(X(q[0]),y(q[1]))); const ex = X(T1); x.lineTo(ex,y(gp)); x.strokeStyle=r; x.lineWidth=2; x.stroke(); x.lineTo(ex,y(z.g)); x.lineTo(X(T0),y(z.g)); x.fillStyle=r+"1c"; x.fill();
+    const n = VK.sade?.5:(Math.sin(ts/220)+1)/2; x.fillStyle=r; x.shadowColor=r; x.shadowBlur=14; x.beginPath(); x.arc(ex,y(gp),3.5,0,7); x.fill(); x.shadowBlur=0; x.globalAlpha=.5*(1-n); x.beginPath(); x.arc(ex,y(gp),4+n*9,0,7); x.fill(); x.globalAlpha=1; });
+  const pc = $("vkP"); if (VK.pc.length || VK.pcv){ const [x] = vkHaz(pc, pc.clientHeight); VK.pcv = VK.pc.length>0;
+    VK.pc = VK.pc.filter(q=>{ q.t += dt*(q.yazi?.55:1.15); if (q.t<0) return true; if (q.t>=1) return false; const u = q.t*q.t*(3-2*q.t);
+      if (q.yazi){ x.globalAlpha=1-q.t*q.t; x.fillStyle=q.r; x.font="900 22px system-ui"; x.textAlign="center"; x.shadowColor=q.r; x.shadowBlur=16; x.fillText(q.yazi,q.s[0]+60,q.s[1]-q.t*46); }
+      else { const X = q.s[0]+(q.e[0]-q.s[0])*u, Y = q.s[1]+(q.e[1]-q.s[1])*u-Math.sin(q.t*3.1416)*(40+q.h*.5); x.globalAlpha=1-Math.pow(q.t,6); x.fillStyle=q.r; x.shadowColor=q.r; x.shadowBlur=10; x.beginPath(); x.arc(X,Y,q.b,0,7); x.fill(); }
+      x.shadowBlur=0; x.globalAlpha=1; return true; }); }
+}
 // ⚡ Anlık fiyat: saniyede bir küçük kayıt okunur; büyük fiyat ve grafiğin ucu yeniden çizmeden güncellenir (eş zamanlı)
 let ANLIK_T = 0, ANLIK_TIMER = null;
 // 🩺 canlı veri sağlığı: fiyat 10 sn'den eskiyse ekranın altında neden ve ne kadar süredir olduğunu göster
@@ -1467,7 +1603,7 @@ function dipPanel(L){
 }
 async function anlikCek(){
   if (!SB_TOK || document.hidden) return;
-  if (tab !== "canli" && (window.ANLIK_SAY = (window.ANLIK_SAY||0) + 1) % 2) return;   // diğer sekmelerde 2 sn'de bir (bant için)
+  if (tab !== "canli" && tab !== "vurkac" && (window.ANLIK_SAY = (window.ANLIK_SAY||0) + 1) % 2) return;   // diğer sekmelerde 2 sn'de bir (bant için)
   try {
     const r = await rpc("bist_sunucu_anlik", {p_token:SB_TOK});
     const v = r && r.veri;
@@ -1933,7 +2069,7 @@ function showKarne(cid, inline){
 
 function renderTabs(){
   // sade menü: kanıtı olan listeler önde; testte şu an çalışmayan/belirsiz olanlar "Arşiv"de (kapalı)
-  const G = {"sanalim": "Benim", "canli": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler", "ajanlar": "Öneriler", "azlot": "Öneriler", "liste": "Benim", "deger": "Öneriler", "defter": "Öneriler",
+  const G = {"sanalim": "Benim", "canli": "Benim", "vurkac": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler", "ajanlar": "Öneriler", "azlot": "Öneriler", "liste": "Benim", "deger": "Öneriler", "defter": "Öneriler",
              "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer", "kanit": "Diğer",
              "tir": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta",
              "al": "Arşiv", "yatay": "Arşiv", "trade": "Arşiv", "hf": "Arşiv"};

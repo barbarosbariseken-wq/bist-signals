@@ -3397,11 +3397,26 @@ def kuyruk_ozet():
     return out
 
 
+def vurkac_baslat(data, dur):
+    """⚡ Vur-Kaç: sanal gün içi robotu ayrı iş parçacığında; hata verirse sadece kendisi durur. Kaydı Supabase'de (sadece sahibe)."""
+    if not KEY:
+        return
+    try:
+        import vurkac_robot
+        ort_ = {"p_secret": hmac.new(KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest(), "p_u": SAHIP, "p_anahtar": "vurkac"}
+        threading.Thread(target=vurkac_robot.dongu, daemon=True, args=(
+            _HIZLI, _ISTENEN, data, dur, lambda: sb_rpc("bist_sunucu_kendi", ort_), lambda v: sb_rpc("bist_sunucu_yaz", {**ort_, "p_veri": v}, timeout=4),
+            now, lambda: DELAY_MIN, muzayede_evre)).start()
+    except Exception as e:
+        print("vur-kaç başlatılamadı:", repr(e)[:200])
+
+
 def hizli_baslat(hold, data):
     dur = threading.Event()
     threading.Thread(target=hizli_dongu, args=(hold, data, dur), daemon=True).start()
     threading.Thread(target=bant_dongu, args=(data, dur, hold), daemon=True).start()
     threading.Thread(target=ws_dongu, args=(hold, data, dur), daemon=True).start()
+    vurkac_baslat(data, dur)
     _HIZLI["nabiz"] = time.time()
     return dur
 

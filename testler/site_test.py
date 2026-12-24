@@ -661,6 +661,89 @@ def _(B):
     esit(len(cikis_sabit()), 1)
 
 
+def vurkac_ornek(B=None):
+    """Motoru yapay fiyatlarla gerçekten çalıştırıp siteye giden kaydı üretir."""
+    import random
+    sys.path.insert(0, KOK)
+    import vurkac_robot as V
+    r, M, g = random.Random(5), V.Motor(), BUGUN
+    P = {s: r.uniform(8, 60) for s in ["SANFM", "THYAO", "TOASO", "ENERY", "BALSU", "NETGL", "PGSUS", "ASELS"]}
+    b0 = P.copy(); t0 = int(SANAL.replace(hour=10, minute=0, second=0).timestamp()); bit = int(simdi())
+    cek = {s: 0 for s in P}
+    M.gun_basla(g)
+    for t in range(max(t0, bit - 5 * 3600), bit, 15):
+        dk = 600 + (t - t0) / 60
+        for s in P:
+            if r.random() < .004: cek[s] = .035
+            x = r.gauss(0, .001) - (.006 if cek[s] > .012 else 0) + (.0022 if 0 < cek[s] <= .012 else 0)
+            cek[s] = cek[s] - .006 if cek[s] > .012 else max(0, cek[s] - .0004); P[s] *= 1 + x; M.fiyat(t, s, round(P[s], 2), (P[s] / b0[s] - 1) * 100)
+        M.fiyat(t, "XU100", 11000 + (t - t0) / 100, 0.5); M.adim(t, min(dk, 1000), g, list(P))
+    return V, M
+
+
+@test("Vur-Kaç motoru: para hesabı tutar, kapanışta elde kalmaz, kural koyar/kaldırır, ayarı geri alır, yeniden başlatınca devam eder")
+def _(B):
+    V, M = vurkac_ornek(); S = M.S
+    assert S["n"] >= 3 and S["golge_n"] > S["n"], (S["n"], S["golge_n"])
+    m = lambda: S["nakit"] + sum(z["lot"] * z["g"] * (1 + V.KOM) for z in S["acik"]) - V.BAS - S["kz"]
+    assert abs(m()) < .02 * (S["n"] + 5), m()
+    assert all(z["lot"] * z["g"] <= 21000 for z in S["islem"]) and len(S["acik"]) <= V.YER
+    M2 = V.Motor(json.loads(json.dumps(M.paket(1)))["durum"]); esit((M2.S["nakit"], M2.S["n"], M2.S["kol"]), (S["nakit"], S["n"], S["kol"]), "yeniden başlatma")
+    for z in list(S["acik"]) + S["golge"]: M.son[z["s"]] = (9e9, M.son[z["s"]][1])
+    M.adim(9e9, V.KAPAT, BUGUN, []); esit((len(S["acik"]), len(S["golge"])), (0, 0), "gün sonu")
+    K = V.Motor()
+    for i in range(80): K.ogren(i, {"k": "hizli", "et": ["e-"]}, -1.5 + i % 3 * .2); K.ogren(i, {"k": "iz", "et": ["e+"]}, .8 + i % 3 * .2)
+    assert "e-" in K.S["kural"] and "e+" not in K.S["kural"] and "iz" in K.secili() and "hizli" not in K.secili(), (K.S["kural"], K.secili())
+    for i in range(400): K.ogren(i, {"k": "hizli", "et": ["e-"]}, 1.4 + i % 3 * .2)
+    assert "e-" not in K.S["kural"]
+    for _i in range(4): K.hata_say(1, "erken_stop")
+    esit(K.S["ayar"]["stop_k"], 1.12)
+    for i in range(60): K.ogren(i, {"k": "sakin", "et": []}, -2)
+    esit((K.S["ayar"]["stop_k"], K.S["deney"]), (1.0, None), "işe yaramayan ayar geri alınır")
+    K = V.Motor(); K.fiyat(1, "A", 10.0); K.fiyat(5, "A", 5.0); esit(K.son["A"][1], 10.0, "tek bozuk fiyat sayılmaz")
+    K.S["acik"] = [{"s": "A", "k": "iz", "g": 11.0, "lot": 10, "t": 0, "st": 10.5, "hd": 12, "mx": 11, "mn": 11, "et": [], "iz": [[0, 11]]}]; K.S["gun"] = "x"; K.chg["A"] = -10
+    K.adim(6, 700, "x", []); esit(len(K.S["acik"]), 1, "tabanda satılamaz")
+
+
+@test("Vur-Kaç iş parçacığı: eski kayıt okunmadan yazmaz, gecikmeli veride işlem yapmaz, durdurulunca biter")
+def _(B):
+    import threading
+    sys.path.insert(0, KOK)
+    import vurkac_robot as V
+    V.MOTOR[0] = None; yazilan, okuma, gec, dur = [], [], [15], threading.Event()
+    def oku():
+        okuma.append(1)
+        if len(okuma) == 1: raise OSError("bağlantı yok")
+        return {"durum": dict(V.yeni_durum(), nakit=98765.0, n=7), "f": {}}
+    class DT: weekday = staticmethod(lambda: 1); hour, minute = 11, 0; date = staticmethod(lambda: BUGUN)
+    H = {"tum": {"A": {"c": 10.0, "chg": 1}}, "tum_t": time.time(), "q": {}, "t": 0}
+    th = threading.Thread(target=V.dongu, args=(H, {}, {"stocks": [{"s": "A", "p": 10, "hacim": 500}]}, dur, oku, lambda v: yazilan.append(v) or True, lambda: DT, lambda: gec[0], lambda: (None, None)), daemon=True)
+    th.start(); time.sleep(2); esit(yazilan, []); time.sleep(3); esit(yazilan, [], "gecikmeli veri")
+    gec[0] = 0; time.sleep(2.5); assert yazilan and yazilan[0]["durum"]["nakit"] == 98765.0 and yazilan[0]["durum"]["n"] == 7
+    dur.set(); th.join(3); assert not th.is_alive(); V.MOTOR[0] = None
+
+
+@test("Vur-Kaç penceresi: boş hali, canlı akış, yeni alış/satış canlanır, telefonda taşmaz")
+def _(B):
+    V, M = vurkac_ornek()
+    class S2(Sunucu):
+        vk = None
+        def cevap(s, fn, a):
+            r = super().cevap(fn, a)
+            if fn == "bist_sunucu_oku" and s.vk: r["vurkac"] = {"veri": dict(s.vk, t=simdi()), "guncel": "x"}
+            return r
+    for g in GENLER:
+        s = ac(B, gen=g, srv=S2()).hazir(); p = s.p; s.sekme("vurkac"); assert "İlk seansını bekliyor" in s.metin("#vk"); temiz(s, "boş")
+        pk = json.loads(json.dumps(M.paket(simdi()))); D = pk["durum"]; al = {"s": "THYAO", "k": "iz", "g": 340.0, "lot": 55, "t": int(simdi()) - 300, "st": 335.0, "hd": 352.0, "mx": 343, "mn": 339, "et": [], "iz": [[int(simdi()) - 300 + i * 10, 340 + i % 7 * .3] for i in range(30)]}
+        D["acik"] = []; s.srv.vk = pk; s.bekle("document.querySelector('#vkDur').innerText.includes('CANLI') && document.querySelectorAll('#vkA>div').length>3", 8); temiz(s, "canlı")
+        D["acik"] = [al]; D["nakit"] -= 18700; D["olay"] = D["olay"][-39:] + [{"id": D["no"] + 1, "t": int(simdi()), "tip": "al", "s": "THYAO", "p": 340.0, "lot": 55, "k": "iz", "st": 335.0, "hd": 352.0, "m": "deneme"}]; pk["f"] = {"THYAO": 343.0}
+        s.bekle("document.querySelector('#vkYer .yer.dolu.ka') && document.querySelector('#vkA .yeni')?.innerText.includes('THYAO') && document.querySelector('#vkYer .yer').innerText.includes('+165')", 8); s.bekle("VK.pc.length>0", 3)
+        D["acik"] = []; D["nakit"] += 18850; D["olay"] = D["olay"][-39:] + [{"id": D["no"] + 2, "t": int(simdi()), "tip": "sat", "s": "THYAO", "p": 343.0, "lot": 55, "k": "iz", "net": .7, "tl": 130, "neden": "hedef"}]
+        s.bekle("!document.querySelector('#vkYer .dolu') && document.querySelector('#vkA .yeni')?.innerText.includes('+130 TL')", 8)
+        s.sekme("trader"); p.wait_for_timeout(300); assert p.evaluate("!window.VK_RAF"), "sekme kapanınca çizim durur"
+        temiz(s, "vur-kaç"); s.kapat()
+
+
 @test("bot: sitenin kurduğu bağlantılar hisse_alarm.py'de doğru hisseye işlenir")
 def _(B):
     kod = r'''
