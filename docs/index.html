@@ -2748,7 +2748,9 @@ function hedefKarti(top, cv){
   const tr_ = new Date(Date.now()+3*36e5), dkG = tr_.getUTCHours()*60 + tr_.getUTCMinutes();
   const bugunBitti = !G.includes(bugun) || dkG >= 18*60+10;                                      // bugünün kutusu seans bitince "beklenen" olur
   const beklenen = G.includes(bugun) && !bugunBitti ? gecen - 1 : gecen;
-  const fark = ilerle - beklenen;                                                                     // + önde, − geride (gün)
+  const gunDen = v => v > 0 ? Math.log(v/HB)/Math.log(1+r) : 0, fark = (deger < HB ? gunDen(deger) : ilerle) - beklenen;      // başlangıcın altına inince de gerçek açık yazar
+  const farkA = tp > 0 && Math.abs(tp/deger - 1) > .002 ? gunDen(tp) - beklenen : null;      // elindekinin satılmamış kâr/zararıyla
+  //                                                                     // + önde, − geride (gün)
   const kutu = (k, i) => {
     const ok = i < tam, yarim = i === tam && kesir > 0.01, gecmis = k < bugun, bu = k === bugun;
     const renk = ok ? "#19e68c" : yarim ? "#4ad9ff" : (gecmis || (bu && bugunBitti)) ? "#ffb547" : bu ? "#4ad9ff" : "#2a3a4f";
@@ -2762,7 +2764,7 @@ function hedefKarti(top, cv){
       <span>${[1,2].map(a=>`<button class="${a===ay?"":"ghost"} hkSure" data-a="${a}" style="font-size:11px;padding:3px 9px">${a} ay</button>`).join(" ")}</span></div>
     <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;flex-wrap:wrap;gap:4px"><span style="font-size:22px;font-weight:800">${fmt(top,0)} <span style="font-size:13px;color:#8aa">/ ${fmt(HH,0)} TL</span></span>
       <span class="sub" style="font-size:12px">her gün <b>%${fmt(r*100,2)}</b> · son gün ${bitT2.split("-").reverse().join(".")}</span></div>
-    <div style="margin:8px 0 4px;font-size:13px">✅ <b style="color:#19e68c">${fmt(ilerle,1)}</b> / ${N} gün tamam <span class="sub" style="font-size:11px">(satışlarına göre)</span> ${bitti?"":fark>=0.05?`· <b class="up">${fmt(fark,1)} gün öndesin</b>`:fark<=-0.05?`· <b class="down">${fmt(-fark,1)} gün gerideysin</b>`:"· tam planda"}</div>
+    <div style="margin:8px 0 4px;font-size:13px">✅ <b style="color:#19e68c">${fmt(ilerle,1)}</b> / ${N} gün tamam <span class="sub" style="font-size:11px">(satışlarına göre)</span> ${bitti?"":fark>=0.05?`· <b class="up">${fmt(fark,1)} gün öndesin</b>`:fark<=-0.05?`· <b class="down">${fmt(-fark,1)} gün gerideysin</b>`:"· tam planda"}${!bitti && farkA != null ? `<div class="sub" style="font-size:12px">şu an hepsini satsan: <b class="${farkA>=0?"up":"down"}">${fmt(Math.abs(farkA),1)} gün ${farkA>=0?"önde":"geride"}</b></div>` : ""}</div>
     <div style="display:flex;flex-wrap:wrap;gap:5px">${G.map(kutu).join("")}</div>
     ${bitti ? `<div style="color:#19e68c;font-weight:800;margin-top:8px">🎉 Hedefe ulaştın! Kârını koru, yeni hedefi birlikte belirleyelim.</div>` : `
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12.5px;margin-top:8px">
@@ -3770,5 +3772,6 @@ function placePanels(){
 }
 placePanels(); addEventListener("resize", placePanels);
 </script>
+<script src="pusula.js?v=2.2"></script>
 </body>
 </html>

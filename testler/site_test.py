@@ -393,10 +393,30 @@ def _(B):
         KAYMA = asil_k
 
 
-def cek(p, ad):
+@test("Pusula: durumuna göre konuşur, tekrar etmez, sayılar doğru, panel/sustur/gizle, telefonda taşmaz; girişsiz görünmez")
+def _(B):
+    for g in GENLER:
+        srv = Sunucu(); s = ac(B, gen=g, srv=srv).hazir(); p = s.p; s.bekle("document.querySelector('#pslB.ac .mt')?.innerText.length > 15", 14); p.wait_for_timeout(1500); temiz(s, f"{g} ilk yorum"); cek(p, f"p{g}", None)
+        k = p.evaluate("(()=>{const D=pslDurum();return [D.top, D.gk, D.hs.length, D.acik]})()"); assert k[2] == 2 and k[1] == 1865 and k[0] > 25000 and k[3] > 0, k
+        # 40 yorum: ard arda aynı cümle yok, konu çeşitli, bozuk sayı yok
+        y = p.evaluate("(()=>{localStorage.removeItem('bist_pusula'); const o=[]; for(let i=0;i<40;i++){ if(!pslSoyle(i%2===1)) break; o.push(pslHaf().log[0].m);} return o})()")
+        assert len(y) >= 15, len(y); assert all(a != b for a, b in zip(y, y[1:])), "arka arkaya aynı cümle"; assert len(set(y[:15])) == 15, "ilk 15 yorum farklı olmalı"; assert not re.search(r"undefined|NaN|null|Infinity|–", " ".join(y)), [z for z in y if re.search(r"undefined|NaN|null|Infinity|–", z)]
+        # senaryolar: her durumda doğru konu
+        kos = lambda js: p.evaluate("js=>{const D=pslDurum(); (new Function('D',js))(D); const L=pslYorumlar(D); return Object.fromEntries(L.map(y=>[y.k,y.m.join(' | ')]))}", js)
+        z = kos("D.seans=true;D.isg=true;D.hs=[{sym:'AAA',p:9.4,d1:-3,stop:9.5,cost:10,lot:100,tutar:940,kz:-6,stopa:-1,seviye:'tut'}];D.gk=-2600;D.gh=2500"); assert "saAAA" in z and "zr" in z and "tk" in z and "hd" not in z, list(z)
+        z = kos("D.seans=true;D.isg=true;D.gk=2700;D.gh=2500;D.hs=[{sym:'AAA',p:11,d1:3,stop:10.5,cost:10,lot:100,tutar:1100,kz:10,stopa:4.7,seviye:'tut'},{sym:'BBB',p:11,d1:3,stop:10,cost:10.8,lot:100,tutar:1100,kz:2,stopa:10,seviye:'tut'}]"); assert "hd" in z and "kkAAA" in z and "dg" in z and "zr" not in z, list(z)
+        z = kos("D.isl=[1,2,3].map(i=>({sym:'C'+i,alis:10,satis:9,net:-10,satis_tarih:'2026-12-2'+i}))"); assert "us" in z and "bkC32026-12-23" in z, list(z)
+        # panel, sustur, gizle, geri getir
+        p.evaluate("pslKapat()"); p.evaluate("document.querySelector('#psl').click()"); assert "Pusula" in s.metin("#pslB") and "bugün +1.865 TL" in s.metin("#pslB"), s.metin("#pslB"); p.wait_for_timeout(500); temiz(s, f"{g} panel"); cek(p, f"q{g}", None)
+        p.click("#pslM"); esit(p.evaluate("pslHaf().mod"), "sakin"); p.click("#pslS"); assert not p.locator("#psl").is_visible(); p.reload(); s.hazir(); s.bekle("!!document.querySelector('#pslG')", 8); assert not p.locator("#psl").is_visible(); p.click("#pslG"); assert p.locator("#psl").is_visible()
+        k = p.evaluate("(()=>{const o=[];for(const x of [-50,innerWidth+200,innerWidth/2]){pslYer(x,null,0);const r=document.querySelector('#psl').getBoundingClientRect();o.push(PSL.x>=0&&PSL.x+58<=innerWidth&&PSL.y+66<=innerHeight)}return o})()"); esit(k, [True] * 3, "ekran dışına çıkmaz"); s.kapat()
+    s = ac(B, oturum=None); s.p.wait_for_timeout(5000); esit(s.p.locator("#psl").count(), 0, "girişsiz")
+
+
+def cek(p, ad, sec="#clk_SANFM"):
     """EKRAN klasörü verilirse gözle bakmak için resim"""
     if os.environ.get("EKRAN"):
-        p.evaluate("document.querySelector('#clk_SANFM').scrollIntoView()"); p.wait_for_timeout(900); p.screenshot(path=f"{os.environ['EKRAN']}/{ad}.png")
+        sec and p.evaluate("s=>document.querySelector(s).scrollIntoView()", sec); p.wait_for_timeout(900); p.screenshot(path=f"{os.environ['EKRAN']}/{ad}.png")
 
 
 def devre_kaydi(sym, yon="yukari", once=200, **k):

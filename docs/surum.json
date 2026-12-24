@@ -1,4 +1,8 @@
-{"surum": "2.1", "surumler": [
+{"surum": "2.2", "surumler": [
+ {"v": "2.2", "tarih": "2026-12-24", "ad": "Pusula",
+  "yeni": ["🧭 Pusula: sitede gezen yol arkadaşın. Hisselerine, günlük kârına, 100 bin planına ve geçmiş işlemlerine bakıp yorum yapıyor; aynı şeyi tekrar etmiyor, konuştuğu yere yürüyüp gösteriyor",
+           "Pusula'ya dokununca son yorumları açılıyor; daha az konuşmasını isteyebilir ya da gizleyebilirsin"],
+  "duzeltilen": ["100 bin kartındaki 'gün gerideysin' başlangıç tutarının altında takılmıyor, gerçek açığı yazıyor; elindekini satsan kaç gün olacağı da görünüyor"]},
  {"v": "2.1", "tarih": "2026-12-24", "ad": "Devre kesici ve test mühendisi",
   "yeni": ["Devre kesen her hisse iki yönde de birkaç saniyede görünüyor, bitince anlık fiyat geri geliyor; listeden tek dokunuşla Canlı'ya alınıyor, geri sayımı grafikte görünüyor",
            "Canlı'ya sonradan eklediğin hissenin bugünkü grafiği baştan hazır geliyor, bugünkü devreleri grafikte ⚡ ile işaretli",
