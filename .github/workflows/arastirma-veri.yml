@@ -3,7 +3,7 @@ on:
   push:
     branches: [arastirma]
 permissions:
-  contents: read
+  contents: write
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -15,8 +15,8 @@ jobs:
           python-version: "3.12"
       - run: pip install -q yfinance pandas numpy requests
       - run: python arastirma_indir.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gunluk
-          path: gunluk.npz
-          retention-days: 5
+      - name: Sakla (ayrı dal, siteye dokunmaz)
+        run: |
+          git config user.name "bist-bot"; git config user.email "bist-bot@users.noreply.github.com"
+          cp gunluk.npz /tmp/; git checkout -q --orphan arastirma-veri; git rm -rfq .; cp /tmp/gunluk.npz .
+          git add gunluk.npz; git commit -qm "günlük veri"; git push -f origin HEAD:refs/heads/arastirma-veri
