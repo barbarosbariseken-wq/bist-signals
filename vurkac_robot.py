@@ -31,10 +31,13 @@ KOLLAR = {
     "derin":   {"ad": "Derin dip", "dus": 3.0, "don": 0.6, "hedef": 2.0, "stop": 1.6, "sure": 60},
     "tepe":    {"ad": "Yarı yol", "dus": 2.0, "don": 0.4, "hedef": None, "stop": 1.2, "sure": 45},      # hedef: düşüşün %60'ını geri alması
     "iz":      {"ad": "Kovalayan", "dus": 2.0, "don": 0.5, "hedef": 6.0, "stop": 1.2, "sure": 120, "iz": 0.9},   # stop kârı arkadan izler
+    "model":   {"ad": "Örüntü", "dus": 0, "don": 0, "hedef": 2.5, "stop": 1.3, "sure": 40, "iz": 0.9, "tip": "model"},   # hareket.py: yükselişten önceki ortak özellikler görülünce
 }
+DIP_KOL = [k for k in KOLLAR if not KOLLAR[k].get("tip")]
 ETIKET = {"e-": "endeks düşerken", "e0": "endeks yatayken", "e+": "endeks yükselirken", "s1": "10:00–11:00 arası", "s2": "11:00–14:00 arası", "s3": "14:00–16:30 arası", "s4": "16:30 sonrası",
           "g-": "gün içinde %4'ten çok düşmüş hissede", "g0": "günü hafif ekside hissede", "g+": "günü artıda hissede", "h1": "5 dakikadan hızlı düşüşte", "h2": "yavaş düşüşte",
-          "a1": "fiyat adımı küçük hissede", "a2": "fiyat adımı kaba hissede"}
+          "a1": "fiyat adımı küçük hissede", "a2": "fiyat adımı kaba hissede",
+          "c+": "çakılma puanı yüksek hissede", "c0": "çakılma puanı normal hissede", "y+": "yükseliş puanı yüksek hissede", "y0": "yükseliş puanı normal hissede"}
 AYAR = {"stop_k": 1.0, "hedef_k": 1.0, "koru": 1.3}
 AYAR_AD = {"stop_k": "stop mesafesi", "hedef_k": "kâr hedefi", "koru": "kârı koruma eşiği"}
 
@@ -87,6 +90,7 @@ class Motor:
         for k in KOLLAR:
             self.S["kol"].setdefault(k, [0.0, 0.0, 0.0]); self.S["kol_n"].setdefault(k, 0)
         self.iz, self.son, self.chg, self.bekle, self.supheli, self.radar = {}, {}, {}, {}, {}, []
+        self.H, self.mum, self.g, self.tahmin, self.son_bar = None, {}, {}, {}, None
 
     # ---------- kayıt ----------
     def olay(self, t, tip, **k):
@@ -106,16 +110,20 @@ class Motor:
         z = self.S["kol"][k]
         return z[1] / (z[0] + 15)                       # az veride sıfıra çekilir
 
+    def en_iyi(self):
+        return max([self.puan(k) for k in KOLLAR if self.S["kol"][k][0] >= 12] or [0.0])
+
     def secili(self):
         """Paranın gideceği kollar: henüz yeterince denenmemişler + en iyiye yakın olanlar."""
-        en = max(self.puan(k) for k in KOLLAR)
-        return [k for k in KOLLAR if self.S["kol"][k][0] < 12 or self.puan(k) >= en - 0.06]
+        en = self.en_iyi()
+        model_ok = ((((self.H or {}).get("sinama") or {}).get("al") or {}).get("net") or -1) > 0       # sınamada masrafı geçemeyen model önce gölgede kanıtlasın
+        return [k for k in KOLLAR if (self.S["kol"][k][0] < 12 and (k != "model" or model_ok)) or (self.S["kol"][k][0] >= 12 and self.puan(k) >= en - 0.06)]
 
     def doz(self):
         """İşlem büyüklüğü çarpanı: hiçbir kol kazandırmıyorsa küçük tutarla dener (öğrenmeye devam eder, parayı eritmez)."""
-        if not all(self.S["kol"][k][0] >= 25 for k in KOLLAR):
+        if not all(self.S["kol"][k][0] >= 25 for k in DIP_KOL):
             return 0.5
-        en = max(self.puan(k) for k in KOLLAR)
+        en = self.en_iyi()
         return 1.0 if en > 0.03 else 0.5 if en > -0.1 else 0.2
 
     def ogren(self, t, z, n):
@@ -193,7 +201,7 @@ class Motor:
             return "sure"
         return "gun_sonu" if dk >= KAPAT else None
 
-    def al(self, t, sym, k, p, dip, tepe, et, dus):
+    def al(self, t, sym, k, p, dip, tepe, et, neden):
         S = self.S
         g, st, hd = self.plan(k, p, dip, tepe)
         butce = min(self.deger() * PAY * self.doz(), S["nakit"] / (1 + KOM))
@@ -202,7 +210,7 @@ class Motor:
             return False
         S["nakit"] = round(S["nakit"] - lot * g * (1 + KOM), 2)
         S["acik"].append({"s": sym, "k": k, "g": g, "lot": lot, "t": int(t), "st": st, "hd": hd, "mx": p, "mn": p, "et": et, "dip": dip, "tepe": tepe, "iz": [[int(t), p]]})
-        self.olay(t, "al", s=sym, p=g, lot=lot, k=k, st=st, hd=hd, m=f"tepeden %{dus:.1f} düştü, dipten %{(p / dip - 1) * 100:.1f} döndü".replace(".", ","))
+        self.olay(t, "al", s=sym, p=g, lot=lot, k=k, st=st, hd=hd, m=neden.replace(".", ","))
         return True
 
     def sat(self, t, z, p, neden):
@@ -278,6 +286,9 @@ class Motor:
             et.append("g-" if c < -4 else "g0" if c < 0 else "g+")
         et.append("h1" if t_dip - t_tepe < 300 else "h2")
         et.append("a2" if adim(p) / p > 0.002 else "a1")
+        T = self.tahmin.get(sym)
+        if T:
+            et += ["c+" if T[1] >= self.H["model"]["risk"] else "c0", "y+" if T[0] >= self.H["model"]["umut"] else "y0"]
         return et
 
     def gun_basla(self, gun):
@@ -288,8 +299,59 @@ class Motor:
             S["gunler"] = (S["gunler"] + [[S["gun"], round(self.deger()), round(self.deger() - S["gun_bas"]), S["gun_n"], S["gun_kaz"]]])[-90:]
         S.update({"gun": gun, "gun_n": 0, "gun_kaz": 0, "gun_durdu": False, "egri": [], "golge": [], "takip": []})
         self.iz, self.bekle, self.supheli, self.radar = {}, {}, {}, []
+        self.mum, self.g, self.tahmin, self.son_bar = {}, {}, {}, None
         self.son = {z["s"]: self.son.get(z["s"], (0, z["g"])) for z in S["acik"]}
         S["gun_bas"] = round(self.deger(), 2)
+
+    def mumla(self, dk, sym, g):
+        """Canlı fiyattan 5 dakikalık mum (hareket.py özellikleri için). g: {c, chg, o, h, l, v} · v: günün toplam hacmi."""
+        p, i = g.get("c"), int((dk - 600) // 5)
+        if not p or i < 0:
+            return
+        self.g[sym] = g
+        B = self.mum.setdefault(sym, [])
+        if B and B[-1][0] == i:
+            z = B[-1]; z[2], z[3], z[4], z[5] = max(z[2], p), min(z[3], p), p, g.get("v") or z[5]
+        else:
+            B.append([i, B[-1][4] if B else p, p, p, p, g.get("v")])
+            del B[:-15]
+
+    def oruntu(self, i):
+        """Biten mumla (i-1) bütün hisselerin yükseliş / çakılma olasılığı: arşivdekiyle aynı fonksiyon."""
+        import numpy as np
+        import hareket as HK
+        W, son = HK.W, i - 1
+        s = [k for k in self.H["bilgi"] if k in self.mum and self.mum[k][0][0] <= son - 6 and self.mum[k][-1][0] >= son - 3 and self.g[k].get("o")]
+        if len(s) < 5 or son < 6 or son >= HK.BAR:
+            return {}
+        A = np.full((len(s), W, 5), np.nan)
+        for j, k in enumerate(s):
+            M, onc = {z[0]: z for z in self.mum[k]}, None
+            for q in range(son - 15, son + 1):
+                z, w = M.get(q), q - son + W - 1
+                if w >= 0:
+                    if z:
+                        A[j, w] = [z[1], z[2], z[3], z[4], max(0, z[5] - onc[5]) if onc and z[5] and onc[5] else np.nan]
+                    elif onc:
+                        A[j, w] = [onc[4]] * 4 + [0]
+                onc = z or onc
+        X, xg = {z[0]: z[4] for z in self.mum.get("XU100", [])}, self.g.get("XU100") or {}
+        al = lambda f: np.array([f(k) if f(k) is not None else np.nan for k in s], float)
+        G = {"ac": al(lambda k: self.g[k]["o"]), "tepe": al(lambda k: self.g[k].get("h")), "dip": al(lambda k: self.g[k].get("l")), "kum": al(lambda k: self.g[k].get("v")),
+             "onc": al(lambda k: self.g[k]["c"] / (1 + self.g[k]["chg"] / 100) if self.g[k].get("chg") is not None else None), "ort": al(lambda k: self.H["bilgi"][k][0]), "r5g": al(lambda k: self.H["bilgi"][k][1]),
+             "pay": self.H["pay"][son], "x15": (X[son] / X[son - 3] - 1) * 100 if son in X and son - 3 in X else None, "xg": xg.get("chg"), "saat": 10 + i / 12}
+        pu, pd = HK.olasilik(self.H["model"], HK.ozellikler(*(A[:, :, j] for j in range(5)), G))
+        return {k: (float(pu[j]), float(pd[j])) for j, k in enumerate(s) if np.isfinite(pu[j]) and np.isfinite(pd[j])}
+
+    def dene(self, t, sym, k, p, dip, tepe, et, neden, secili):
+        """Sinyal: gölgede her zaman, kol seçiliyse ve kurallar izin veriyorsa parayla da."""
+        S = self.S
+        self.bekle[sym, k] = t + 1200
+        g, st, hd = self.plan(k, p, dip, tepe)
+        S["golge"].append({"s": sym, "k": k, "g": g, "t": int(t), "st": st, "hd": hd, "mx": p, "et": et})
+        if (k in secili and not S["gun_durdu"] and len(S["acik"]) < YER and not any(z["s"] == sym for z in S["acik"]) and t >= self.bekle.get((sym, "al"), 0)
+                and not any(e in S["kural"] for e in et)):
+            self.al(t, sym, k, p, dip, tepe, et, neden)
 
     def adim(self, t, dk, gun, semboller):
         """Fiyatlar self.fiyat ile girildikten sonra: çıkışlar → gölgeler → yeni sinyaller."""
@@ -329,8 +391,18 @@ class Motor:
             self.radar = []
             return
         secili, radar = self.secili(), []
-        acik = {z["s"] for z in S["acik"]}
         golge = {(z["s"], z["k"]) for z in S["golge"]}
+        i = int((dk - 600) // 5)
+        if self.H and i != self.son_bar:                              # yeni 5 dk mumu: örüntü puanları
+            self.son_bar, m = i, self.H["model"]
+            self.tahmin = self.oruntu(i)
+            for sym in sorted(semboller, key=lambda z: self.tahmin.get(z, (0, 1))[1] - self.tahmin.get(z, (0, 1))[0]):
+                T, c = self.tahmin.get(sym), self.chg.get(sym) or 0
+                if not T or T[0] - T[1] < m["al"] or not taze(sym) or not (-9 < c < 8.5) or (sym, "model") in golge or t < self.bekle.get((sym, "model"), 0):
+                    continue
+                p = self.son[sym][1]
+                if adim(p) / p <= 0.004:
+                    self.dene(t, sym, "model", p, min(z[3] for z in self.mum[sym][-4:]), p, self.etiketler(t, dk, sym, p, t, t), f"yükseliş öncesi örüntü: 30 dk içinde %3 yükseliş ihtimali %{T[0] * 100:.0f}, çakılma %{T[1] * 100:.0f}", secili)
         for sym in semboller:
             D = self.iz.get(sym)
             if sym == "XU100" or not D or len(D) < 6 or D[-1][0] - D[0][0] < 240 or not taze(sym):
@@ -348,17 +420,12 @@ class Motor:
             if not (-9 < c < 8.5) or t - t_dip > 600 or p >= tepe * 0.996 or p - dip < 2 * adim(p) - 1e-9 or adim(p) / p > 0.004:
                 continue
             et = None
-            for k in sorted(KOLLAR, key=lambda k_: -self.puan(k_)):
+            for k in sorted(DIP_KOL, key=lambda k_: -self.puan(k_)):
                 K = KOLLAR[k]
                 if -dus < K["dus"] or not (K["don"] <= don <= K["don"] + 0.8) or (sym, k) in golge or t < self.bekle.get((sym, k), 0):
                     continue
                 et = et or self.etiketler(t, dk, sym, p, D[i][0], t_dip)
-                self.bekle[sym, k] = t + 1200
-                g, st, hd = self.plan(k, p, dip, tepe)
-                S["golge"].append({"s": sym, "k": k, "g": g, "t": int(t), "st": st, "hd": hd, "mx": p, "et": et})
-                if (k in secili and not S["gun_durdu"] and len(S["acik"]) < YER and sym not in acik and t >= self.bekle.get((sym, "al"), 0)
-                        and not any(e in S["kural"] for e in et) and self.al(t, sym, k, p, dip, tepe, et, -dus)):
-                    acik.add(sym)
+                self.dene(t, sym, k, p, dip, tepe, et, f"tepeden %{-dus:.1f} düştü, dipten %{don:.1f} döndü", secili)
         self.radar = sorted(radar, key=lambda z: z[2])[:12]
 
     # ---------- dışarı ----------
@@ -381,6 +448,8 @@ class Motor:
         S = copy.deepcopy(self.S)
         S["golge"] = S["golge"][-60:]
         return {"t": round(t, 1), "durum": S, "deger": round(self.deger(), 1), "radar": self.radar, "secili": self.secili(), "doz": self.doz(),
+                "tahmin": [[k, round(self.tahmin[k][0] * 100, 1), round(self.tahmin[k][1] * 100, 1)] for k in dict.fromkeys(
+                    sorted(self.tahmin, key=lambda z: self.tahmin[z][1] - self.tahmin[z][0])[:8] + sorted(self.tahmin, key=lambda z: -self.tahmin[z][1])[:8] + [z["s"] for z in self.S["acik"] if z["s"] in self.tahmin])],
                 "f": {z["s"]: self.son[z["s"]][1] for z in S["acik"] if z["s"] in self.son},
                 "kollar": [[k, KOLLAR[k]["ad"], S["kol_n"][k], round(ort(S["kol"][k]), 2), round(self.puan(k), 3), KOLLAR[k]["dus"], KOLLAR[k]["don"]] for k in KOLLAR],
                 "kurallar": [[e, ETIKET[e], round(ort(S["et"][e]), 2)] for e in S["kural"] if e in S["et"]]}
@@ -409,7 +478,7 @@ def dongu(H, istenen, data, dur, oku, yaz, now, gecikme, evre):
         except Exception as e:
             print("vur-kaç kaydı okunamadı:", repr(e)[:120])
             dur.wait(bekle); bekle = min(60, bekle * 2)
-    tum_t, son_yaz, son_no, q_t = 0, 0, -1, 0
+    tum_t, son_yaz, son_no, q_t, h_gun, hep = 0, 0, -1, 0, None, []
     while not dur.is_set():
         t0 = time.time()
         try:
@@ -420,17 +489,30 @@ def dongu(H, istenen, data, dur, oku, yaz, now, gecikme, evre):
                         break
                     M = MOTOR[0]
                     M.gun_basla(str(n_.date()))
+                    if h_gun != str(n_.date()):                       # günlük hareket ölçümü (dün akşamki model)
+                        h_gun = str(n_.date())
+                        try:
+                            hj = json.load(open(os.path.join("docs", "hareket.json"), encoding="utf-8"))
+                            M.H = hj if hj.get("model") else None
+                        except Exception as e:
+                            M.H = None; print("vur-kaç hareket modeli yok:", repr(e)[:100])
+                        hep = list((M.H or {}).get("bilgi") or [])
                     if H.get("tum_t") and H["tum_t"] != tum_t:
                         tum_t = H["tum_t"]
                         for s in likit:
                             g = H["tum"].get(s)
                             if g:
                                 M.fiyat(tum_t, s, g.get("c"), g.get("chg"))
+                        for s in hep:
+                            if H["tum"].get(s):
+                                M.mumla(dk, s, H["tum"][s])
                     if H.get("t") and H["t"] != q_t:
                         q_t = H["t"]; lk = set(likit) | {"XU100"} | {z["s"] for z in M.S["acik"]}
                         for s, g in list(H["q"].items()):
                             if s in lk:
                                 M.fiyat(q_t, s, g.get("c"), g.get("chg"))
+                                if s == "XU100":
+                                    M.mumla(dk, s, g)
                     M.adim(t0, dk, str(n_.date()), likit)
                     # açık, izlenen ve dönmeye yakın hisseler saniyelik fiyata alınır
                     for s in [z["s"] for z in M.S["acik"]] + [z["s"] for z in M.S["takip"]] + [z[0] for z in M.radar[:10]]:

@@ -744,6 +744,71 @@ def _(B):
         temiz(s, "vur-kaç"); s.kapat()
 
 
+def pazar(S=60, G=24, etki=True, seed=1):
+    """Yapay piyasa: etki=True ise her sert hareketten önce hacim artar; düşüş öncesi üst fitil, yükseliş öncesi alt fitil uzar."""
+    import numpy as np
+    r=np.random.default_rng(seed); D={}; p=r.uniform(10,80,S); 
+    for g in range(G):
+        o=np.zeros((S,96,5)); q=p*(1+r.normal(0,.01,S)); yon=np.zeros(S); kal=np.zeros(S); xb=0
+        ix=11000*np.cumprod(1+r.normal(0,.0003,96)); vol=np.exp(r.normal(0,.4,(S,96)))*2e5
+        hz=np.zeros(S,int)
+        for i in range(96):
+            # önce hacim patlar (3 mum), sonra %70 yukarı / üst fitil+hacim → aşağı
+            yeni=(r.random(S)<.004)&(hz==0)&(kal==0); hz[yeni]=4; yn=np.where(r.random(S)<.5,1,-1); yon=np.where(yeni,yn,yon)
+            on=hz>1
+            vol[on,i]*=6 if etki else 1
+            kal[hz==1]=4; hz=np.maximum(0,hz-1)
+            x=r.normal(0,.0018,S)+np.where(kal>0,yon*.011,0); kal=np.maximum(0,kal-1)
+            c=q*(1+x); u=np.abs(r.normal(0,.0008,S)); u=np.where(on&(yon<0)&etki,.005,u); d=np.abs(r.normal(0,.0008,S)); d=np.where(on&(yon>0)&etki,.005,d)
+            o[:,i]=np.stack([q,np.maximum(q,c)*(1+u),np.minimum(q,c)*(1-d),c,vol[:,i]],1); q=c
+        p=q; D[f"2026-11-{g+1:02d}"]={**{f"H{j}":o[j] for j in range(S)},"XU100":np.stack([ix,ix,ix,ix,ix*0],1)}
+    return D
+
+
+@test("Hareket kaydı: ekilen örüntüyü bulur, örüntüsüz piyasada yön uydurmaz, geleceğe bakmaz; canlı puan arşivle aynı")
+def _(B):
+    import numpy as np
+    sys.path.insert(0, KOK)
+    import hareket as H
+    import vurkac_robot as V
+    D = pazar(); R = H.analiz(D); json.loads(json.dumps(R)); T = {z["k"]: z for z in R["tekil"]}
+    assert T["fitil"]["yon"] < .1 and T["hac15"]["yuk"]["auc"] > .85 and R["sinama"]["auc_yon"] > .9 and R["sinama"]["al"]["net"] > 1, R["sinama"]
+    assert abs({z["k"]: z for z in H.analiz(pazar(etki=False))["tekil"]}["fitil"]["yon"] - .5) < .06
+    son = sorted(D)[-1]; a = H.ornekle(D); E = copy.deepcopy(D)
+    for k in E[son]: E[son][k][50:, :4] *= 1.5
+    b = H.ornekle(E); m = [(z[4] == len(D) - 1) & (z[5][:, 1] < 44) for z in (a, b)]; su = [j for j, k in enumerate(H.KEYS) if k != "hac"]          # hac: gün içi hacim profili bütün günlerin ortalaması (mevsimsellik)
+    assert np.allclose(a[0][m[0]][:, su], b[0][m[1]][:, su], equal_nan=True, atol=1e-3), "gelecek sızıyor"
+    R = H.analiz({k: D[k] for k in sorted(D)[:-1]}); H.analiz(D); sira = H.SIRA[len(D) - 1]; M = V.Motor(); M.H = R; M.gun_basla("x"); G = D[son]; onc = {s: D[sorted(D)[-2]][s][-1, 3] for s in G}; fark = []
+    for i in range(60):
+        for s, Q in G.items():
+            o, h, l, c, v = Q[i]
+            for p in ((o, l, h, c) if c >= o else (o, h, l, c)):
+                M.mumla(600 + i * 5, s, {"c": p, "chg": (p / onc[s] - 1) * 100, "o": Q[0, 0], "h": Q[:i + 1, 1].max(), "l": Q[:i + 1, 2].min(), "v": Q[:i + 1, 4].sum() if p == c else Q[:i, 4].sum() or 1})
+        if i >= 8 and i % 7 == 0:
+            P = M.oruntu(i + 1)
+            fark += [abs(H.olasilik(R["model"], a[0][q:q + 1])[0][0] - P[sira[a[5][q, 0]]][0]) for q in np.where((a[4] == len(D) - 1) & (a[5][:, 1] == i))[0]]
+    assert len(fark) > 200 and np.mean(fark) < .002, (len(fark), np.mean(fark))
+    Sayfa.hr = R
+
+
+@test("Hareket kaydı sekmesi: boş hali, dolu hali, canlı puanlar; Vur-Kaç'ta Örüntü yöntemi; telefonda taşmaz")
+def _(B):
+    V, M = vurkac_ornek(); R = Sayfa.hr
+    class S2(Sunucu):
+        def cevap(s, fn, a):
+            r = super().cevap(fn, a)
+            if fn == "bist_sunucu_oku": r["vurkac"] = {"veri": dict(json.loads(json.dumps(M.paket(1))), t=simdi(), tahmin=[["SANFM", 31.0, 4.0], ["THYAO", 3.0, 28.0]]), "guncel": "x"}
+            return r
+    for g in GENLER:
+        for icerik in ({}, R):
+            s = ac(B, gen=g, srv=S2()); s.cx.route("**/hareket.json*", lambda r, _i=icerik: r.fulfill(json=_i)); s.p.reload(); s.hazir(); s.sekme("hareket"); t = s.metin("#karne")
+            if icerik:
+                assert "Yönü ne belli ediyor" in t and "Üst fitil" in t and "✅ Sınamada masrafı geçti" in t and "SANFM 💼" in t, t[:900]
+            else:
+                assert "İlk ölçüm bekleniyor" in t
+            temiz(s, "hareket"); s.sekme("vurkac"); s.bekle("document.querySelector('#vkK').innerText.includes('Örüntü')", 5); temiz(s, "vk"); s.kapat()
+
+
 @test("bot: sitenin kurduğu bağlantılar hisse_alarm.py'de doğru hisseye işlenir")
 def _(B):
     kod = r'''

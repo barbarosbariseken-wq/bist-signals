@@ -1,0 +1,39 @@
+name: bist-hareket
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "42 15 * * 1-5"      # 18:42: seans bitti, Yahoo'nun 15 dk gecikmesi geçti
+    - cron: "12 18 * * 1-5"      # GitHub ilkini atlarsa yedek (aynı günü ikinci kez yazmaz)
+permissions:
+  contents: write
+concurrency:
+  group: bist-hareket
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install yfinance pandas numpy requests
+      - name: Arşiv ('veri' dalı; ana dalı şişirmez)
+        run: |
+          git config --global user.name "bist-bot"
+          git config --global user.email "bist-bot@users.noreply.github.com"
+          if git ls-remote --exit-code origin veri >/dev/null; then
+            git fetch -q --depth 1 origin veri && git worktree add -q /tmp/arsiv FETCH_HEAD
+          else
+            git worktree add -q --detach /tmp/arsiv && cd /tmp/arsiv && git checkout -q --orphan veri && git rm -rfq . 
+          fi
+      - run: python hareket.py /tmp/arsiv
+      - name: Sakla
+        run: |
+          cd /tmp/arsiv && git add gun && (git diff --staged --quiet || (git commit -qm "hareket arşivi" && git push origin HEAD:refs/heads/veri))
+          cd "$GITHUB_WORKSPACE" && git add docs/hareket.json
+          if ! git diff --staged --quiet; then
+            git commit -m "hareket ölçümü"
+            for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+          fi
