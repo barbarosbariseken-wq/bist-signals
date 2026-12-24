@@ -1,6 +1,7 @@
 """⚙️ Güç sepeti motoru: günlük veriden piyasa genişliği, 'düzgün güç' puanı ve gerçekçi portföy benzetimi.
 Kural (2022–2024'te seçildi, 2025–2026'da sınandı): son 120 günde BIST 100'ü geçen, 50 günlük ortalamasının üstünde, yükselişi en DÜZGÜN (güç / oynaklık) 10 hisse;
-haftada bir yenilenir; yalnız likit hisselerin en az yarısı 50 günlük ortalamasının üstündeyken alınır, yoksa nakitte beklenir; stop 2×ATR (%3–12), kârı izler."""
+haftada bir yenilenir; yalnız likit hisselerin en az yarısı 50 günlük ortalamasının üstündeyken alınır, yoksa nakitte beklenir; stop 2×ATR (%3–12), kârı izler.
+Düşüş freni: sepet tepesinden %10 düştüyse yeni haftaya yarım parayla girilir (5 yıllık denemede en büyük düşüşü iki dönemde de azalttı; bedeli bir miktar getiri)."""
 import numpy as np
 
 try:
@@ -9,7 +10,8 @@ except ImportError:
     def njit(f):
         return f
 
-K, TUT, STOP, MASRAF, ESIK, PENCERE = 10, 2.0, 2.0, 0.003, 0.5, 120      # masraf: her yön %0,3 (komisyon + makas)
+K, TUT, STOP, MASRAF, ESIK, PENCERE = 10, 2.0, 2.0, 0.003, 0.5, 120
+FREN, YARIM = 0.10, 0.5      # masraf: her yön %0,3 (komisyon + makas)
 
 
 def yuvarlan(f, x, w):
@@ -57,11 +59,13 @@ def puan(D, w=PENCERE):
 
 
 @njit
-def sim(sc, ex, O, H, L, C, var, bad, ATR, son, K, tut, stopk, mal, t0, t1):
+def sim(sc, ex, O, H, L, C, var, bad, ATR, son, K, tut, stopk, mal, t0, t1, fren=0.0, yarim=0.5, faiz=0.0):
     """Haftanın son günü kapanışta seçim, ertesi gün açılışta işlem. Tavanda açılan alınamaz, tabanda açılan satılamaz.
     Döner: değer eğrisi, işlemlerin net getirisi, açık lot/maliyet/stop, sıradaki açılış için seçilenler."""
-    T, N = C.shape; nak = 1.0; lot = np.zeros(N); st = np.zeros(N); pk = np.zeros(N); gir = np.zeros(N); E = np.full(T, np.nan); hed = np.zeros(N, np.bool_); dege = False; net = [0.0]
+    T, N = C.shape; nak = 1.0; lot = np.zeros(N); st = np.zeros(N); pk = np.zeros(N); gir = np.zeros(N); E = np.full(T, np.nan); hed = np.zeros(N, np.bool_); dege = False; net = [0.0]; tepe = 1.0; son_d = 1.0
     for t in range(t0, t1):
+        if t > t0:
+            nak *= 1 + faiz / 250
         for s in range(N):
             if lot[s] > 0 and bad[t, s]:
                 nak += lot[s] * C[t - 1, s]; net.append(C[t - 1, s] / gir[s] - 1); lot[s] = 0
@@ -73,7 +77,7 @@ def sim(sc, ex, O, H, L, C, var, bad, ATR, son, K, tut, stopk, mal, t0, t1):
             for s in range(N):
                 if lot[s] > 0:
                     d += lot[s] * C[t - 1, s]
-            w = ex[t - 1] / K
+            w = ex[t - 1] / K * (yarim if fren > 0 and son_d < tepe * (1 - fren) else 1.0)
             for s in range(N):
                 if lot[s] > 0 and var[t, s] and lot[s] * C[t - 1, s] > d * w * 1.35 and O[t, s] > C[t - 1, s] * .905:
                     f = 1 - d * w / (lot[s] * C[t - 1, s]); nak += lot[s] * f * O[t, s] * (1 - mal); lot[s] *= 1 - f
@@ -96,7 +100,7 @@ def sim(sc, ex, O, H, L, C, var, bad, ATR, son, K, tut, stopk, mal, t0, t1):
         for s in range(N):
             if lot[s] > 0:
                 d += lot[s] * C[t, s]
-        E[t] = d
+        E[t] = d; son_d = d; tepe = max(tepe, d)
         if son[t]:
             x = np.where(np.isnan(sc[t]), -1e9, sc[t]); q = np.argsort(-x); hed[:] = False; n = 0
             for j in range(min(N, int(K * tut))):
@@ -111,8 +115,8 @@ def sim(sc, ex, O, H, L, C, var, bad, ATR, son, K, tut, stopk, mal, t0, t1):
     return E, np.array(net[1:]), lot, gir, st, hed, dege, nak
 
 
-def oyna(D, sc, ex, t0, t1=None, K=K, tut=TUT, stop=STOP, mal=MASRAF, son=None):
-    return sim(sc, ex.astype(float), D["O"], D["H"], D["L"], D["Cf"], D["var"], D["bad"], D["ATR"], D["son"] if son is None else son, K, float(tut), float(stop), float(mal), t0, t1 or len(D["gun"]))
+def oyna(D, sc, ex, t0, t1=None, K=K, tut=TUT, stop=STOP, mal=MASRAF, son=None, fren=FREN, faiz=0.0):
+    return sim(sc, ex.astype(float), D["O"], D["H"], D["L"], D["Cf"], D["var"], D["bad"], D["ATR"], D["son"] if son is None else son, K, float(tut), float(stop), float(mal), t0, t1 or len(D["gun"]), float(fren), YARIM, float(faiz))
 
 
 def ozet(E, a, b):

@@ -1,4 +1,9 @@
-{"surum": "2.5", "surumler": [
+{"surum": "2.6", "surumler": [
+ {"v": "2.6", "tarih": "2026-12-24", "ad": "Zarar frenleri",
+  "yeni": ["🛡 Alım penceresi: stop çalışırsa kaç TL gider ve paranın %1'i riskle en çok kaç lot alabilirsin; tek dokunuşla o lotu yazar",
+           "Alım öncesi en fazla üç tek satırlık uyarı: kırmızı ışık, az hisseye yüklenme, sert çıkan zayıf hisseyi kovalama",
+           "🧯 Senin frenin: toplam paran tepesinden %10 düşerse Pusula 'yarım lot' der, risk payı %0,5'e iner; %5'e toparlayınca kalkar",
+           "💪 Güç sepetine düşüş freni (5 yıllık denemede en büyük düşüş %33'ten %27'ye indi) ve boştaki paraya faiz"], "duzeltilen": []},
  {"v": "2.5", "tarih": "2026-12-24", "ad": "Yönetici, güç sepeti ve piyasa ışığı",
   "yeni": ["🚦 Piyasa ışığı: hisselerin yarısından azı yükselişteyken 'bekle' der. 5 yıllık veride düşüşleri en çok azaltan araç bu çıktı",
            "💪 Güç sepeti: haftada bir en güçlü ve en düzgün yükselen 10 hisse, ışık yeşil değilse nakit. 100.000 TL sanal parayla canlıda başladı",

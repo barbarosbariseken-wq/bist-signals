@@ -63,6 +63,10 @@ function pslYorumlar(D){
   if (D.hs.length){ const t = D.hs.reduce((q,h)=>q+h.tutar,0), b = D.hs.slice().sort((p,q)=>q.tutar-p.tutar)[0], pay = b.tutar/t*100;
     if (D.hs.length === 1 || pay >= 65) ek("tk", 48, 8*60, "dikkat", [`Hissedeki paranın %${fmt(pay,0)}'i ${esc(b.sym)} üzerinde. Taban olursa ${pslTL(b.tutar*.1)} gider; bunu kaldırabiliyorsan sorun yok.`, `Yumurtalar aynı sepette: ${esc(b.sym)} (%${fmt(pay,0)}). Sıradaki alımı başka hisseden yapmak seni rahatlatır.`], kart(b.sym));
     else if (D.hs.length >= 2) ek("dg", 34, 12*60, "iyi", [`Paran ${D.hs.length} hisseye dağılmış. Biri kötü gün geçirince öbürü seni tutabilir.`], "#hold"); }
+  // — kendi düşüş frenin
+  const FR = D.top > 0 && typeof frenDurum === "function" ? frenDurum(D.top) : null; if (FR){ const y = `%${fmt(-FR.dus,0)}`;
+    if (FR.aktif) ek("fr", 76, 4*60, "dikkat", [`🧯 Toplam paran tepesinden ${y} aşağıda (${pslTL(FR.tepe)} idi). Fren zamanı: yeni alımlarda yarım lot. %5'e toparlayınca kaldırırız.`, `Fren açık (tepeden ${y}). Yarım lotla kaybetmek yavaş, toparlanmak kolay. Büyük lotla çıkarmaya çalışmak tam tersi.`, `Tepeden ${y} düştün. Testte bu noktada parayı yarıya indirmek, bir yılda büyük düşüş ihtimalini yarıdan aza indirdi.`]);
+    else if (FR.dus <= -6) ek("fy", 47, 8*60, "notr", [`Toplam paran tepesinden ${y} aşağıda. %10'da yarım lot freni devreye girer; oraya varmadan stoplara sadık kalalım.`]); }
   // — piyasa ışığı (guc_sepeti.py)
   const IS = typeof GS !== "undefined" && GS && GS.isik; if (IS){ const g = `%${fmt(IS.genislik,0)}`;
     if (IS.renk === "kirmizi") ek("is1", 55, 8*60, "dikkat", [`Piyasa ışığı kırmızı: hisselerin yalnız ${g}'i yükselişte. 5 yıllık sınavı geçen tek sepetimiz şu an nakitte bekliyor.`, `Rüzgâr karşıdan esiyor (${g}). Böyle dönemde yeni alımı küçük tut, stopa sadık kal.`, `Bekleyen de kazanır: en sağlam yöntemimiz zamanın yarısını nakitte geçirdi ve düşüşleri böyle atlattı.`]);

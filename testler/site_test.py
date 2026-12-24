@@ -991,6 +991,22 @@ def _(B):
         s.p.evaluate("document.querySelector('#yn').scrollIntoView()"); cek(s.p, f"y{g}", "#yn"); s.p.locator("#yn").screenshot(path=f"{os.environ['EKRAN']}/Y{g}.png") if os.environ.get("EKRAN") else None; s.kapat()
 
 
+@test("alım öncesi kontrol: %1 risk lotu, uyarılar, tek dokunuşla lot; düşüş freni tepe / açılma / kapanma")
+def _(B):
+    for g in GENLER:
+        s = ac(B, gen=g).hazir(); p = s.p; s.bekle("!!GS", 6); y = p.evaluate("DATA.stocks.find(z=>z.p>5&&z.p<100&&z.atrp&&GS.sira[z.s]!=null&&!['SANFM','OZYSR'].includes(z.s)).s")
+        top = p.evaluate("portfoyDeger().toplam"); p.evaluate("t=>localStorage.setItem('bist_zirve',JSON.stringify({v:t,c:null,a:false}))", top)
+        k = p.evaluate("y=>{GS.isik.renk='kirmizi';GS.sira[y]=20;window.ANLIK_F=Object.assign({},window.ANLIK_F,{[y]:[10,8.2,1]});const k=alimKontrol(y,10,1500,null);return k}", y)
+        assert abs(k["en"] * (10 - k["stop"]) - top * .01) <= 10 - k["stop"] and .85 <= k["stop"] / 10 < .99, k; esit(len(k["uyari"]), 3); assert "alt yarıda" in k["uyari"][1] and "2 hisselik" in k["uyari"][2] and "3 hissen" in k["uyari"][2], k["uyari"]
+        k = p.evaluate("y=>{GS.isik.renk='yesil';GS.sira[y]=95;return alimKontrol(y,10,100,null)}", y); esit(k["uyari"], [], "her şey yolundaysa uyarı yok")
+        f = lambda t, ek=0: p.evaluate("([t,ek])=>{const R=Date.now;Date.now=()=>R()+ek;try{return frenDurum(t)}finally{Date.now=R}}", [t, ek]); p.evaluate("localStorage.setItem('bist_zirve',JSON.stringify({v:60000,c:null,a:false}))")
+        assert not f(56000)["aktif"] and f(53900)["aktif"] and f(56000)["aktif"] and not f(57100)["aktif"], "10'da açılır, 5'te kapanır"; esit(f(90000)["tepe"], 60000, "anlık hata tepe yapmaz"); f(61000); esit(f(62000, 7e5)["tepe"], 61000)
+        p.evaluate("localStorage.setItem('bist_zirve',JSON.stringify({v:portfoyDeger().toplam*1.2,c:null,a:false}))"); k2 = p.evaluate("y=>alimKontrol(y,10,100,null)", y); assert abs(k2["oran"] - .5) < 1e-9 and "yarım lot" in k2["uyari"][0]
+        p.evaluate("y=>{SV.canli.veri.hisseler=SV.canli.veri.hisseler.filter(z=>z.sym!==y);GS.isik.renk='kirmizi';gecisAc(null,0,0,y)}", y); p.wait_for_selector("#gcKontrol", state="attached", timeout=6000); p.fill("#gcYp", "10,00"); p.fill("#gcYl", "5000"); s.bekle("document.querySelector('#gcKontrol').innerText.includes('riskle en çok')", 4)
+        temiz(s, "kontrol"); p.locator("#gcModal .gk").screenshot(path=f"{os.environ['EKRAN']}/g{g}.png") if os.environ.get("EKRAN") else None
+        p.evaluate("document.querySelector('#gcRisk').click()"); assert int(p.input_value("#gcYl")) < 200 and p.locator("#gcRisk").count() == 0; assert "Fren açık" in p.evaluate("pslYorumlar(pslDurum()).map(y=>y.m.join(' ')).join(' ')"); s.kapat()
+
+
 @test("BofA izi: liste okunur, işaret koyar, akşam puanlar, sonraki günleri izler; sekme boş ve dolu, telefonda taşmaz")
 def _(B):
     sys.path.insert(0, KOK)
