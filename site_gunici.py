@@ -87,6 +87,9 @@ def run():
                                       "son": df.index[-1].strftime("%H:%M") if hasattr(df.index[-1], "strftime") else ""}
             except Exception as e:
                 print("gün içi hata", s, repr(e))
+    if len(out["hisseler"]) * 2 < len(syms) or not syms:      # tatil, seans öncesi ya da Yahoo kesintisi: eldeki dosya kalsın
+        print(f"{OUT} yazılmadı: {len(out['hisseler'])}/{len(syms)} hisse geldi (en az yarısı gerekli)")
+        return
     try:      # BIST 100 endeksi (gün içi)
         e = dj.get("piyasa", {}).get("endeks") or {}
         ix = yf.download("XU100.IS", period="1d", interval="5m", auto_adjust=False, progress=False)

@@ -29,5 +29,5 @@ jobs:
           git add -f docs/uyari_test.json docs/sr_test.json docs/kurallar.json
           if ! git diff --staged --quiet; then
             git commit -m "haftalık kural denetimi"
-            for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+            bash araclar/kaydet.sh
           fi

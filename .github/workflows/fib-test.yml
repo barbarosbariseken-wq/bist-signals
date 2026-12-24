@@ -29,5 +29,5 @@ jobs:
           git add -f docs/fib_test.json
           if ! git diff --staged --quiet; then
             git commit -m "fib testi [skip ci]"
-            for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+            bash araclar/kaydet.sh
           fi

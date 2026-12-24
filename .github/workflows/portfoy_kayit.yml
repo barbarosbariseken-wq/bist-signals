@@ -35,7 +35,6 @@ jobs:
             git add portfoy_defter.enc
             if ! git diff --staged --quiet; then
               git commit -m "defter"
-              git pull --rebase
-              git push
+              bash araclar/kaydet.sh
             fi
           fi
