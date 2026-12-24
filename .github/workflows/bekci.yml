@@ -1,0 +1,54 @@
+name: bist-bekci
+run-name: ${{ github.event_name == 'workflow_run' && format('uyarı {0}', github.event.workflow_run.id) || 'akşam taraması' }}   # bekci.py hangi hatanın bildirildiğini bu addan okur
+on:
+  workflow_run:          # adlar işlerin 'name:' satırıyla birebir aynı olmalı (testler/bekci_test.py denetler)
+    types: [completed]
+    workflows:
+      - hisse-alarm
+      - bist-site
+      - bist-gunici
+      - bist-hareket
+      - bist-denetim
+      - ajan-ekibi
+      - bist-abd-robotlar
+      - bist-portfoy-kayit
+      - bist-haftalik
+      - bist-kanit
+      - bist-kazanc-lab
+      - bist-strateji-lab
+      - bist-kural-denetim
+      - bist-sanal-gecmis
+      - bist-karsilastir
+      - bist-temel
+      - bist-erken-test
+      - bist-fib-test
+      - bist-gece-test
+      - bist-kalkis-test
+      - bist-tavan-ajan-test
+      - bist-tavan-ihtimal
+      - bist-tavan-seri
+      - bist-zirve-test
+  schedule:
+    - cron: "45 18 * * 1-5"   # 21:45 TRT: günün taraması
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  run:
+    # başarılı/iptal işlerde makine hiç açılmaz; dışarıdan gelen PR'ların testi haber edilmez
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (contains(fromJSON('["failure","timed_out","startup_failure"]'), github.event.workflow_run.conclusion) &&
+      github.event.workflow_run.event != 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 bekci.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

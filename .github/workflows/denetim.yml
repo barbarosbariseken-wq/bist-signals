@@ -1,0 +1,50 @@
+name: bist-denetim
+# Kod değişince: derleme, kod denetimi, alarm/bekçi testleri, site testi. Gizli anahtar kullanmaz, hiçbir şey yazmaz.
+# Botun veri kayıtları (json/enc/csv) süzgece takılmaz, yani burayı çalıştırmaz.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "*.py"
+      - "docs/*.html"
+      - "testler/**"
+      - ".github/workflows/**"
+  pull_request:
+    paths:
+      - "*.py"
+      - "docs/*.html"
+      - "testler/**"
+      - ".github/workflows/**"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bist-denetim-${{ github.ref }}
+  cancel-in-progress: true       # yeni kod gelince eskisinin testi boşuna sürmesin (yalnız bu iş)
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests cryptography pandas numpy yfinance websocket-client pillow playwright
+      - name: Derleme
+        run: python -m py_compile *.py testler/*.py
+      - name: Kod denetimi
+        run: if [ -f kod_denetim.py ]; then python kod_denetim.py .; else echo "kod_denetim.py yok, atlandı"; fi
+      - name: Alarm testi
+        run: if [ -f testler/alarm_test.py ]; then python testler/alarm_test.py; else echo "alarm_test.py yok, atlandı"; fi
+      - name: Bekçi testi
+        if: ${{ !cancelled() }}
+        run: python testler/bekci_test.py
+      - name: Chrome (ubuntu-latest'te hazır gelir; bir gün kalkarsa kurulur)
+        if: ${{ !cancelled() }}
+        run: test -x /usr/bin/google-chrome || python -m playwright install --with-deps chrome
+      - name: Site testi
+        if: ${{ !cancelled() }}
+        run: python testler/site_test.py
