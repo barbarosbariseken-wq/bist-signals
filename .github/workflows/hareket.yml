@@ -35,5 +35,5 @@ jobs:
           cd "$GITHUB_WORKSPACE" && git add docs/hareket.json
           if ! git diff --staged --quiet; then
             git commit -m "hareket ölçümü"
-            for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+            ok=""; for i in 1 2 3 4; do git pull --rebase && git push && ok=1 && break; git rebase --abort 2>/dev/null || true; sleep 8; done; [ -n "$ok" ]
           fi

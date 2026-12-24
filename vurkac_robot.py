@@ -7,20 +7,23 @@ robotun parası ölçülen ortalaması en iyi kollara gider. Öğrenme üç yerd
                   gölgede denenmeye devam eder, düzelirse kural kendiliğinden kalkar
   3) hatalar    : satıştan sonra 20 dk izlenir (erken stop / erken satış / kârı geri verme); tekrarlayan hatada tek ayar değişir, 60 gölge işlem sonra
                   sonuç kötüleştiyse geri alınır
-Masraf: alışta 1 adım yukarıdan, satışta 1 adım aşağıdan + her işlemde %0,1.
+Masraf: alışta 1 adım yukarıdan, satışta 1 adım aşağıdan. Hedefte en çok hedef fiyatından satılmış sayılır.
+Kontrol: her sinyalle aynı anda RASTGELE bir hisse aynı planla gölgede alınır; yöntemler bunu geçemiyorsa beceri yok demektir.
 
   python vurkac_robot.py test [N]   → son ~60 günün 5 dk verisiyle dener, docs/vurkac_test.json yazar (robotun başlangıç tecrübesi)"""
 import copy
 import json
 import math
 import os
+import pickle
+import random
 import re
 import sys
 import threading
 import time
 from collections import deque
 
-BAS, KOM, PENCERE = 100000.0, 0.001, 1200
+BAS, KOM, PENCERE = 100000.0, 0.0, 1200          # KOM: Midas BIST komisyonu 0 (destek sayfası, 15.12.2026); makas ve kayma aşağıda birer fiyat adımı olarak düşülür
 YER, PAY = 5, 0.19                 # aynı anda en çok 5 hisse, her birine paranın ~%19'u
 AC, SON_AL, KAPAT = 10 * 60 + 5, 17 * 60 + 25, 17 * 60 + 50
 GUN_ZARAR = -2.0                   # gün içinde %2 kayıpta (küçük lotla denerken %0,7) yeni alım durur
@@ -78,7 +81,7 @@ def sapma(z):
 def yeni_durum():
     return {"surum": 1, "nakit": BAS, "acik": [], "islem": [], "olay": [], "ders": [], "no": 0, "gun": None, "gun_bas": BAS, "gun_n": 0, "gun_kaz": 0, "gun_durdu": False,
             "gunler": [], "egri": [], "n": 0, "kaz": 0, "kz": 0.0, "kol": {k: [0.0, 0.0, 0.0] for k in KOLLAR}, "kol_n": {k: 0 for k in KOLLAR}, "genel": [0.0, 0.0, 0.0],
-            "et": {}, "kural": {}, "ayar": dict(AYAR), "deney": None, "hata": {}, "takip": [], "golge": [], "golge_n": 0, "tohum": False}
+            "et": {}, "kural": {}, "ayar": dict(AYAR), "deney": None, "hata": {}, "takip": [], "golge": [], "golge_n": 0, "tohum": False, "kontrol": [0.0, 0.0, 0.0], "kontrol_n": 0}
 
 
 class Motor:
@@ -91,6 +94,7 @@ class Motor:
             self.S["kol"].setdefault(k, [0.0, 0.0, 0.0]); self.S["kol_n"].setdefault(k, 0)
         self.iz, self.son, self.chg, self.bekle, self.supheli, self.radar = {}, {}, {}, {}, {}, []
         self.H, self.mum, self.g, self.tahmin, self.son_bar = None, {}, {}, {}, None
+        self.surekli, self.sem, self.zar = False, [], random.Random(7)
 
     # ---------- kayıt ----------
     def olay(self, t, tip, **k):
@@ -129,6 +133,8 @@ class Motor:
     def ogren(self, t, z, n):
         """Gölge işlem kapandı: kol, etiket ve (varsa) ayar deneyi güncellenir."""
         S = self.S
+        if z.get("r"):
+            S["kontrol_n"] += 1; ekle(S["kontrol"], n); return
         S["golge_n"] += 1; S["kol_n"][z["k"]] += 1
         ekle(S["kol"][z["k"]], n); ekle(S["genel"], n, 0.25)
         for e in z["et"]:                                # aynı fırsatı 5 kol birden denediği için çeyrek ağırlık
@@ -201,6 +207,14 @@ class Motor:
             return "sure"
         return "gun_sonu" if dk >= KAPAT else None
 
+    def cikis(self, z, p, neden):
+        """Satış fiyatı: hedefte en çok hedef; stopta gerçek fiyat (geçmiş testinde mum içi kesintisiz harekette stop fiyatı); hepsi bir adım aşağıdan."""
+        if neden == "hedef":
+            p = min(p, z["hd"])
+        elif neden in ("stop", "iz") and self.surekli:
+            p = max(p, z["st"])
+        return round(p - adim(p - 1e-9), 2)
+
     def al(self, t, sym, k, p, dip, tepe, et, neden):
         S = self.S
         g, st, hd = self.plan(k, p, dip, tepe)
@@ -215,7 +229,7 @@ class Motor:
 
     def sat(self, t, z, p, neden):
         S = self.S
-        c = round(p - adim(p - 1e-9), 2)
+        c = self.cikis(z, p, neden)
         n = net(z["g"], c)
         tl = z["lot"] * (c * (1 - KOM) - z["g"] * (1 + KOM))
         S["nakit"] = round(S["nakit"] + z["lot"] * c * (1 - KOM), 2)
@@ -349,6 +363,10 @@ class Motor:
         self.bekle[sym, k] = t + 1200
         g, st, hd = self.plan(k, p, dip, tepe)
         S["golge"].append({"s": sym, "k": k, "g": g, "t": int(t), "st": st, "hd": hd, "mx": p, "et": et})
+        aday = [x for x in self.sem if x != sym and x in self.son and t - self.son[x][0] <= 90 and -9 < (self.chg.get(x) or 0) < 8.5]
+        if aday:                                             # kontrol: aynı an, aynı plan, rastgele hisse
+            x = self.zar.choice(aday); q = self.son[x][1]; g, st, hd = self.plan(k, q, q * dip / p, q * tepe / p)
+            S["golge"].append({"s": x, "k": k, "g": g, "t": int(t), "st": st, "hd": hd, "mx": q, "et": [], "r": 1})
         if (k in secili and not S["gun_durdu"] and len(S["acik"]) < YER and not any(z["s"] == sym for z in S["acik"]) and t >= self.bekle.get((sym, "al"), 0)
                 and not any(e in S["kural"] for e in et)):
             self.al(t, sym, k, p, dip, tepe, et, neden)
@@ -356,6 +374,7 @@ class Motor:
     def adim(self, t, dk, gun, semboller):
         """Fiyatlar self.fiyat ile girildikten sonra: çıkışlar → gölgeler → yeni sinyaller."""
         self.gun_basla(gun)
+        self.sem = [x for x in semboller if x != "XU100"]
         S = self.S
         taze = lambda s: s in self.son and t - self.son[s][0] <= 90
         for z in list(S["acik"]):
@@ -375,8 +394,9 @@ class Motor:
                     kalan.append(z)
                 continue
             p = self.son[z["s"]][1]
-            if self.cik_mi(z, p, t, dk) and (self.chg.get(z["s"]) or 0) > -9.85:
-                self.ogren(t, z, max(-8.0, min(8.0, net(z["g"], round(p - adim(p - 1e-9), 2)))))
+            neden = self.cik_mi(z, p, t, dk)
+            if neden and (self.chg.get(z["s"]) or 0) > -9.85:
+                self.ogren(t, z, max(-8.0, min(8.0, net(z["g"], self.cikis(z, p, neden)))))
             else:
                 kalan.append(z)
         S["golge"] = kalan
@@ -391,7 +411,7 @@ class Motor:
             self.radar = []
             return
         secili, radar = self.secili(), []
-        golge = {(z["s"], z["k"]) for z in S["golge"]}
+        golge = {(z["s"], z["k"]) for z in S["golge"] if not z.get("r")}
         i = int((dk - 600) // 5)
         if self.H and i != self.son_bar:                              # yeni 5 dk mumu: örüntü puanları
             self.son_bar, m = i, self.H["model"]
@@ -447,7 +467,7 @@ class Motor:
         """Siteye ve kalıcı kayda giden tek kayıt: durum + ekranda lazım olan hesaplar."""
         S = copy.deepcopy(self.S)
         S["golge"] = S["golge"][-60:]
-        return {"t": round(t, 1), "durum": S, "deger": round(self.deger(), 1), "radar": self.radar, "secili": self.secili(), "doz": self.doz(),
+        return {"t": round(t, 1), "durum": S, "deger": round(self.deger(), 1), "radar": self.radar, "secili": self.secili(), "doz": self.doz(), "kontrol": [self.S["kontrol_n"], round(ort(self.S["kontrol"]), 2)],
                 "tahmin": [[k, round(self.tahmin[k][0] * 100, 1), round(self.tahmin[k][1] * 100, 1)] for k in dict.fromkeys(
                     sorted(self.tahmin, key=lambda z: self.tahmin[z][1] - self.tahmin[z][0])[:8] + sorted(self.tahmin, key=lambda z: -self.tahmin[z][1])[:8] + [z["s"] for z in self.S["acik"] if z["s"] in self.tahmin])],
                 "f": {z["s"]: self.son[z["s"]][1] for z in S["acik"] if z["s"] in self.son},
@@ -457,6 +477,7 @@ class Motor:
 
 # ---------- canlı (hisse_alarm.py içinde ayrı iş parçacığı) ----------
 MOTOR, KILIT = [None], threading.Lock()
+HAFIZA, KISA = "/tmp/vurkac_hafiza.pkl", ("iz", "son", "chg", "bekle", "mum", "g", "tahmin", "son_bar")
 
 
 def dongu(H, istenen, data, dur, oku, yaz, now, gecikme, evre):
@@ -479,6 +500,15 @@ def dongu(H, istenen, data, dur, oku, yaz, now, gecikme, evre):
             print("vur-kaç kaydı okunamadı:", repr(e)[:120])
             dur.wait(bekle); bekle = min(60, bekle * 2)
     tum_t, son_yaz, son_no, q_t, h_gun, hep = 0, 0, -1, 0, None, []
+    try:                                                      # aynı makinede yeniden başlama (kod güncellemesi): fiyat izi ve bekleme süreleri kalsın
+        with open(HAFIZA, "rb") as f:
+            z = pickle.load(f)
+        if time.time() - z["t"] < 600 and z["gun"] == str(now().date()) and MOTOR[0].S["gun"] == z["gun"] and not MOTOR[0].iz:
+            for k in KISA:
+                setattr(MOTOR[0], k, z[k])
+    except Exception:
+        pass
+    son_haf = time.time()
     while not dur.is_set():
         t0 = time.time()
         try:
@@ -493,7 +523,8 @@ def dongu(H, istenen, data, dur, oku, yaz, now, gecikme, evre):
                         h_gun = str(n_.date())
                         try:
                             hj = json.load(open(os.path.join("docs", "hareket.json"), encoding="utf-8"))
-                            M.H = hj if hj.get("model") else None
+                            yas = (n_.date() - n_.date().fromisoformat(hj["son"])).days if hj.get("model") else 99
+                            M.H = hj if yas <= 6 else None            # akşam ölçümü günlerdir yenilenmediyse eski modelle oynama
                         except Exception as e:
                             M.H = None; print("vur-kaç hareket modeli yok:", repr(e)[:100])
                         hep = list((M.H or {}).get("bilgi") or [])
@@ -517,6 +548,11 @@ def dongu(H, istenen, data, dur, oku, yaz, now, gecikme, evre):
                     # açık, izlenen ve dönmeye yakın hisseler saniyelik fiyata alınır
                     for s in [z["s"] for z in M.S["acik"]] + [z["s"] for z in M.S["takip"]] + [z[0] for z in M.radar[:10]]:
                         istenen[s] = t0
+                    if t0 - son_haf > 20:
+                        son_haf = t0
+                        with open(HAFIZA + ".y", "wb") as f:
+                            pickle.dump({"t": t0, "gun": M.S["gun"], **{k: getattr(M, k) for k in KISA}}, f)
+                        os.replace(HAFIZA + ".y", HAFIZA)
                     yeni = M.S["no"] != son_no
                     pk = M.paket(t0) if (yeni and t0 - son_yaz >= 1) or t0 - son_yaz >= 5 else None
                 if pk:
@@ -544,6 +580,7 @@ def gecmis(barlar, endeks=None, sinif=Motor):
         for (dk, j) in sorted(T):
             t = gi * 86400 + dk * 60 + j * 75
             M.gun_basla(gun)
+            M.surekli = j > 0                                 # mum açılışı boşluklu olabilir: stop o fiyattan; mum içinde stop fiyatından
             for s, p in T[dk, j]:
                 M.fiyat(t, s, p, (p / kap[s] - 1) * 100 if s in kap else None)
             M.adim(t, dk + j * 1.25, gun, barlar)
@@ -585,6 +622,7 @@ def test(n=120):
     r = {"zaman": datetime.now().isoformat(timespec="minutes"), "hisse": len(barlar), "gun": len(S["gunler"]), "deger": round(M.deger()), "getiri": round((M.deger() / BAS - 1) * 100, 2),
          "islem": S["n"], "kazanan": round(S["kaz"] / max(1, S["n"]) * 100), "ilk_yari": round((S["gunler"][Y - 1][1] / BAS - 1) * 100, 2) if Y else None,
          "ikinci_yari": round((M.deger() / S["gunler"][Y - 1][1] - 1) * 100, 2) if Y else None, "golge": S["golge_n"], "gunler": S["gunler"],
+         "kontrol": {"n": S["kontrol_n"], "son_ort": round(ort(S["kontrol"]), 3)},
          "kollar": {k: {"n": S["kol_n"][k], "son_ort": round(ort(S["kol"][k]), 3)} for k in KOLLAR}, "kural": {ETIKET[e]: v["ort"] for e, v in S["kural"].items()}, "ayar": S["ayar"],
          "tohum": {"kol": S["kol"], "et": S["et"], "genel": S["genel"]}}
     json.dump(r, open(os.path.join("docs", "vurkac_test.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)

@@ -700,6 +700,9 @@ def _(B):
     esit(K.S["ayar"]["stop_k"], 1.12)
     for i in range(60): K.ogren(i, {"k": "sakin", "et": []}, -2)
     esit((K.S["ayar"]["stop_k"], K.S["deney"]), (1.0, None), "işe yaramayan ayar geri alınır")
+    K = V.Motor(); z = {"s": "A", "k": "iz", "g": 100.0, "lot": 1, "t": 0, "st": 99.0, "hd": 101.0, "mx": 100, "mn": 100, "et": [], "iz": [[0, 100]]}
+    esit(K.cikis(z, 103.5, "hedef"), 100.9, "hedefin üstünden satılmış sayılmaz"); esit(K.cikis(z, 97.0, "stop"), 96.95, "canlıda stop gerçek fiyattan")
+    K.surekli = True; esit(K.cikis(z, 97.0, "stop"), 98.95, "mum içinde stop fiyatından"); assert M.S["kontrol_n"] > 0
     K = V.Motor(); K.fiyat(1, "A", 10.0); K.fiyat(5, "A", 5.0); esit(K.son["A"][1], 10.0, "tek bozuk fiyat sayılmaz")
     K.S["acik"] = [{"s": "A", "k": "iz", "g": 11.0, "lot": 10, "t": 0, "st": 10.5, "hd": 12, "mx": 11, "mn": 11, "et": [], "iz": [[0, 11]]}]; K.S["gun"] = "x"; K.chg["A"] = -10
     K.adim(6, 700, "x", []); esit(len(K.S["acik"]), 1, "tabanda satılamaz")
@@ -710,7 +713,7 @@ def _(B):
     import threading
     sys.path.insert(0, KOK)
     import vurkac_robot as V
-    V.MOTOR[0] = None; yazilan, okuma, gec, dur = [], [], [15], threading.Event()
+    V.MOTOR[0] = None; V.HAFIZA = os.path.join(tempfile.mkdtemp(), "h.pkl"); yazilan, okuma, gec, dur = [], [], [15], threading.Event()
     def oku():
         okuma.append(1)
         if len(okuma) == 1: raise OSError("bağlantı yok")
@@ -793,7 +796,9 @@ def _(B):
 
 @test("Hareket kaydı sekmesi: boş hali, dolu hali, canlı puanlar; Vur-Kaç'ta Örüntü yöntemi; telefonda taşmaz")
 def _(B):
-    V, M = vurkac_ornek(); R = Sayfa.hr
+    V, M = vurkac_ornek()
+    import hareket
+    R = getattr(Sayfa, "hr", None) or hareket.analiz(pazar())
     class S2(Sunucu):
         def cevap(s, fn, a):
             r = super().cevap(fn, a)
