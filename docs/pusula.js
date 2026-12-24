@@ -63,6 +63,11 @@ function pslYorumlar(D){
   if (D.hs.length){ const t = D.hs.reduce((q,h)=>q+h.tutar,0), b = D.hs.slice().sort((p,q)=>q.tutar-p.tutar)[0], pay = b.tutar/t*100;
     if (D.hs.length === 1 || pay >= 65) ek("tk", 48, 8*60, "dikkat", [`Hissedeki paranın %${fmt(pay,0)}'i ${esc(b.sym)} üzerinde. Taban olursa ${pslTL(b.tutar*.1)} gider; bunu kaldırabiliyorsan sorun yok.`, `Yumurtalar aynı sepette: ${esc(b.sym)} (%${fmt(pay,0)}). Sıradaki alımı başka hisseden yapmak seni rahatlatır.`], kart(b.sym));
     else if (D.hs.length >= 2) ek("dg", 34, 12*60, "iyi", [`Paran ${D.hs.length} hisseye dağılmış. Biri kötü gün geçirince öbürü seni tutabilir.`], "#hold"); }
+  // — piyasa ışığı (guc_sepeti.py)
+  const IS = typeof GS !== "undefined" && GS && GS.isik; if (IS){ const g = `%${fmt(IS.genislik,0)}`;
+    if (IS.renk === "kirmizi") ek("is1", 55, 8*60, "dikkat", [`Piyasa ışığı kırmızı: hisselerin yalnız ${g}'i yükselişte. 5 yıllık sınavı geçen tek sepetimiz şu an nakitte bekliyor.`, `Rüzgâr karşıdan esiyor (${g}). Böyle dönemde yeni alımı küçük tut, stopa sadık kal.`, `Bekleyen de kazanır: en sağlam yöntemimiz zamanın yarısını nakitte geçirdi ve düşüşleri böyle atlattı.`]);
+    else if (IS.renk === "yesil") ek("is2", 52, 10*60, "iyi", [`Piyasa ışığı yeşil: hisselerin ${g}'i yükselişte. Güç sepetinin listesine Yönetici sekmesinden bakabilirsin.`, `Rüzgâr arkandan esiyor (${g}). Yine de stop aynı stop.`]);
+    else ek("is3", 44, 10*60, "notr", [`Piyasa ışığı sarı (${g}). Yeşile dönmesi için hisselerin yarısı yükselişe geçmeli.`]); }
   // — BofA izi (bofa_ajan.py)
   const BF = typeof bofaVeri === "function" && bofaVeri(); if (BF){ const L = BF.son && BF.durum.liste[BF.son], iz = BF.durum.gun === D.bugun ? BF.durum.iz : [];
     D.hs.forEach(h=>{ const s = `<b>${esc(h.sym)}</b>`; if (iz.some(z=>z.s===h.sym)) ek("bi"+h.sym, 57, 6*60, "notr", [`${s} bugün BofA alışına benziyor. İpucu, kanıt değil; akşam gerçek listeyle karşılaştıracağım.`]);

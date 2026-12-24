@@ -447,6 +447,7 @@ const TABS = [
    desc:"Üstte robotun dört listeyi kendi kendine denediği sanal hesaplar ve hangisinin daha tutarlı olduğu; altta senin kendi denemelerin. Kendi işlemlerinde satış fiyatını boş bırakırsan işlem açık kalır ve anlık kâr/zararı görünür."},
   {id:"ajanlar", special:true, label:"🤖 Ajanlar", desc:"Her ajan bir alım stratejisi: kendi 100.000 TL sanal parasıyla canlıda işlem yapar (sinyal kapanışta, alış ertesi gün gerçek açılıştan, çıkış sitenin kurallarıyla). Strateji laboratuvarı her cumartesi hepsini rastgele girişe karşı sınar.", filter:()=>false},
   {id:"canli", special:true, label:"🔴 Canlı", desc:"Seans içinde elindeki hisselerin 5 dakikalık grafiği (mum ya da çizgi), oluştukça çizilir (gerçek zamanlı fiyatla; seans içinde sistem sürekli izler, bu sayfa dakikada bir kendini yeniler). Her kartta o anki fiyata göre TUT / DİKKAT / KÂR AL / ÇIK kararı, stop ve nedenleri var. Seans dışında son seansın grafiği görünür.", descLite:"Seans içinde hisselerinin canlı grafiği ve anlık kararı."},
+  {id:"yonetim", special:true, label:"🎛 Yönetici", desc:"Piyasa ışığı, 5 yıllık sınavı geçen güç sepeti ve bütün sanal robotların karnesi. Parayı şansa değil kanıta göre dağıtır (sanal)."},
   {id:"bofa", special:true, label:"🏦 BofA izi", desc:"Bank of America üzerinden gelen alımın izini gün içinde arar, akşam gerçek listeyle kendini puanlar. İpucudur, kanıt değildir."},
   {id:"vurkac", special:true, label:"⚡ Vur-Kaç", desc:"Gün boyu düşeni dipten toplayıp yükselince satan sanal robot. 100.000 TL sanal parayla oynar, gerçek emir vermez. Aynı anda 5 yöntemi gölgede dener, parasını ölçülen en iyi yönteme verir; her satıştan sonra 20 dakika bakıp hatasını not eder ve kurallarını kendisi değiştirir. Makas dahildir: alışta bir adım yukarıdan, satışta bir adım aşağıdan. Aracı kurum komisyonu dahil değildir."},
   {id:"hareket", special:true, label:"🔬 Hareket kaydı", desc:"Bütün hisselerin 5 dakikalık hareketi her akşam kaydedilir. Yarım saatte %3 ve üstü yükselen ya da çakılan hisselerin hemen öncesi, sıradan anlarla karşılaştırılır: hacim, oynaklık, fitil, endeks ve diğerleri. Bulgular dönemin ikinci yarısında sınanır; Vur-Kaç robotu sonucu kullanır."},
@@ -869,7 +870,7 @@ function render(){
     else if (t.id==="haftalik") $("desc").innerHTML = haftalikDesc();
     else { const ilk = (tx||"").split(/(?<=[.:])\s/)[0]; const kalan = (tx||"").slice(ilk.length).trim();
       $("desc").innerHTML = kalan ? `<details><summary>${esc(ilk)} <span class="sub">ayrıntı</span></summary><div style="margin-top:6px">${esc(kalan)}</div></details>` : esc(tx||""); } }
-  if (t.special){ $("tradebox").style.display="none"; if (t.id==="sanalim") return showDefter(); if (t.id==="canli") return showCanli(); if (t.id==="ajanlar") return showAjanlar(); if (t.id==="vurkac") return showVurkac(); if (t.id==="bofa") return showBofa(); if (t.id==="hareket") return showHareket(); if (t.id==="muhendis") return showMuhendis(); if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
+  if (t.special){ $("tradebox").style.display="none"; if (t.id==="sanalim") return showDefter(); if (t.id==="canli") return showCanli(); if (t.id==="ajanlar") return showAjanlar(); if (t.id==="vurkac") return showVurkac(); if (t.id==="bofa") return showBofa(); if (t.id==="yonetim") return showYonetim(); if (t.id==="hareket") return showHareket(); if (t.id==="muhendis") return showMuhendis(); if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
   $("karne").style.display="none"; $("tools").style.display=""; $("tablebox").style.display="";
   if (t.id==="hf" && isOwner()){ $("tradebox").style.display="block"; showKarne("tradebox", true); }
   else if (t.id==="trade" && isOwner()){ $("tradebox").style.display="block"; $("tradebox").innerHTML = tradePanel(); bindTrade(); } else $("tradebox").style.display="none";
@@ -1360,6 +1361,36 @@ let VKT = null, VK = null; fetch("vurkac_test.json?t="+Date.now()).then(r=>r.ok?
 const VK_NEDEN = {hedef:"🎯 hedef geldi", stop:"🛑 stop", iz:"🔒 kârı kilitledi", sure:"⏱ süre doldu", gun_sonu:"🌙 gün sonu"};
 const vkSaat = t => new Date(t*1000).toLocaleTimeString("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit"});
 const vkTL = (v,d=0) => `${v>=0?"+":"−"}${fmt(Math.abs(v),d)}`;
+// 🎛 Yönetici: piyasa ışığı + güç sepeti + bozucu sınav + robot karneleri (docs/guc_sepeti.json, docs/yonetici.json)
+let GS = null, YN = null;
+function yonetimYukle(){ const al = (u, f) => fetch(u+"?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ if (j) f(j); if (tab==="yonetim") showYonetim(); try { renderRejim(); } catch(_){} }).catch(()=>{}); al("guc_sepeti.json", j=>GS=j); al("yonetici.json", j=>YN=j); }
+yonetimYukle(); setInterval(yonetimYukle, 30*60000);
+const ISIK = {yesil:["#19e68c","YEŞİL","Hisselerin çoğu yükselişte. Güç sepeti alım yapabilir."], sari:["#ffb547","SARI","Yarıya yakını yükselişte ama yeterli değil. Güç sepeti bekliyor."], kirmizi:["#ff4d6a","KIRMIZI","Hisselerin çoğu düşüşte. Güç sepeti nakitte bekliyor."]};
+function ynEgri(D, renk, W, Hh, log){ const U = D.flatMap(d=>d.slice(1)).filter(v=>v!=null), f = v => log ? Math.log(v) : v, lo = Math.min(...U.map(f)), hi = Math.max(...U.map(f)), X = i => i/(D.length-1)*W, Y = v => 6 + (hi-f(v))/(hi-lo||1)*(Hh-12);
+  return `<svg viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" style="width:100%;height:${Hh}px;display:block" aria-hidden="true">${renk.map((r,k)=>`<path d="${D.map((d,i)=>`${i?"L":"M"}${X(i).toFixed(1)} ${Y(d[k+1]).toFixed(1)}`).join("")}" fill="none" stroke="${r}" stroke-width="2" vector-effect="non-scaling-stroke"/>`).join("")}</svg>`; }
+function showYonetim(){
+  $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
+  const I = GS && GS.isik, B = GS && GS.boz, P = GS && GS.sepet; if (!I){ $("karne").innerHTML = `<div class="wk" style="padding:14px">Yükleniyor…</div>`; return; }
+  const [c, ad, soz] = ISIK[I.renk], y = (v,d=0) => pct(v,d), acik = [...document.querySelectorAll("#yn details")].map(d=>d.open), K = {kanitli:["#19e68c","✅ kanıtlı"], olculuyor:["#8aa0b8","⏳ ölçülüyor"], durdur:["#ff4d6a","⛔ durdur"], kontrol:["#7c5cff","🎲 kıyas"]};
+  $("karne").innerHTML = `<style>#yn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#yn .b{border:1px solid #1c2f45;border-radius:14px;background:linear-gradient(180deg,#0c1624,#08101a);padding:12px;min-width:0;font-size:13px;line-height:1.5}#yn h4{margin:0 0 6px;font-size:14.5px}#yn .g{grid-column:1/-1}#yn .tb{display:grid;gap:4px 12px;align-items:baseline;font-variant-numeric:tabular-nums}#yn .tb .sub{font-size:11.5px}#yn .lm{width:54px;height:54px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#fff8,${c} 45%,${c}88);box-shadow:0 0 26px ${c}88}@media(max-width:760px){#yn{grid-template-columns:minmax(0,1fr)}}</style><div id="yn">
+    <div class="b g"><div style="display:flex;gap:14px;align-items:center"><div class="lm"></div><div><div style="font-size:19px;font-weight:800">Piyasa ışığı: <span style="color:${c}">${ad}</span></div><div>Alınıp satılabilen hisselerin <b>%${fmt(I.genislik,0)}</b>'i 50 günlük ortalamasının üstünde (yeşil için %${fmt(I.esik,0)} gerekir). ${soz}</div></div></div>
+      <div style="position:relative;margin-top:8px">${ynEgri(I.seri.map(s=>[s[0], s[1]]).concat([]), [c], 600, 74)}</div><div class="sub" style="font-size:11.5px;display:flex;justify-content:space-between"><span>${fd(I.seri[0][0])}</span><span>son 6 ayda genişlik</span><span>${fd(I.seri[I.seri.length-1][0])}</span></div></div>
+    ${B?`<div class="b g"><h4>💪 Güç sepeti: ${B.askida?`<span class="down">askıda</span>`:`<span class="up">bozma sınavını geçti</span>`}</h4>
+      <div>Haftada bir, yükselişi en güçlü ve en düzgün 10 hisse. Işık yeşil değilse nakit. Her cumartesi Bozucu ajan kuralı ${B.gec.degisik} ayrı şekilde değiştirip yıkmaya çalışır.</div>
+      <div style="margin-top:8px">${ynEgri(B.egri, ["#19e68c","#6b8199"], 600, 130, true)}</div><div class="sub" style="font-size:11.5px"><span style="color:#19e68c">━ sepet</span> · <span>━ BIST 100</span> · ${B.egri[0][0].slice(0,4)}–${B.egri[B.egri.length-1][0].slice(0,4)}, masraf düşülmüş</div>
+      <div class="tb" style="grid-template-columns:minmax(0,1.5fr) auto auto auto;margin-top:8px"><span class="sub">dönem</span><span class="sub">sepet</span><span class="sub">BIST 100</span><span class="sub">en büyük düşüş</span>${B.donem.map(d=>`<span>${esc(d.ad)}</span><b>${y(d.sepet.getiri)}</b><span>${y(d.xu.getiri)}</span><span>${fmt(d.sepet.dusus,0)}% <span class="sub">/ ${fmt(d.xu.dusus,0)}%</span></span>`).join("")}</div>
+      <div style="margin-top:8px">🔨 ${B.gec.degisik} değişikliğin <b>${B.gec.degisik_son_arti}</b>'i son iki yılda artıda kaldı. Aynı kuralla rastgele hisse alan ${B.gec.rast} sepetin <b>${B.gec.rast_gecilen_tum}</b>'ini geçti (ortancaları ${y(B.rast_ort[0])}).</div>
+      <div style="margin-top:4px">📆 ${B.ay.n} ayın %${B.ay.arti}'i artıda · ortalama ay ${y(B.ay.ort,1)} · en kötü ${y(B.ay.kotu,1)} · en iyi ${y(B.ay.iyi,1)} · zamanın %${B.nakit}'inde nakit · işlemlerin %${B.kazanan}'i kârlı</div>
+      <details style="margin-top:6px"><summary class="sub">Bütün değişiklikler</summary><div class="tb" style="grid-template-columns:1fr auto auto;margin-top:6px"><span class="sub">değişiklik</span><span class="sub">tüm dönem</span><span class="sub">son 2 yıl</span>${B.degisik.map(r=>`<span>${esc(r.ad)}</span><span>${y(r.tum)}</span><span>${y(r.son)}</span>`).join("")}</div></details>
+      <div class="sub" style="font-size:11.5px;margin-top:6px">Dikkat: 2022–2024'te BIST 100'ün gerisinde kaldı, yolda %${fmt(Math.abs(B.tum.dusus),0)} düştü. Borsadan çıkan hisseler veride yok, sonuç olduğundan biraz iyi görünür. Asıl sınav bugünden sonrası. Yatırım tavsiyesi değildir.</div></div>`:""}
+    <div class="b"><h4>🧺 Sanal sepet <span class="sub" style="font-size:12px">${fd(P.bas)}'dan beri canlı</span></h4><div style="font-size:21px;font-weight:800">${fmt(P.deger,0)} TL <span style="font-size:13px">${y((P.deger/100000-1)*100,1)}</span> <span class="sub" style="font-size:12px">BIST 100 ${y(P.xu,1)}</span></div>
+      ${P.acik.length?P.acik.map(a=>`<div style="display:flex;justify-content:space-between;border-top:1px solid #16263a;padding:4px 0"><b>${esc(a.s)}</b><span class="sub">${fmt(a.maliyet)} → ${fmt(a.p)} · stop ${fmt(a.stop)}</span>${y(a.kz,1)}</div>`).join(""):`<div style="margin-top:4px">Tamamı nakitte, ışığın yeşile dönmesini bekliyor.</div>`}${(P.yarin||[]).length?`<div style="margin-top:6px">🛒 Sıradaki açılışta: <b>${P.yarin.map(esc).join(", ")}</b></div>`:""}</div>
+    <div class="b"><h4>📋 Işık yeşil olsaydı alınacaklar</h4>${GS.aday.map((a,i)=>`<div style="display:grid;grid-template-columns:20px 1fr auto auto;gap:8px;border-top:1px solid #16263a;padding:4px 0"><span class="sub">${i+1}</span><a href="#" onclick="openChart('${esc(a.s)}');return false"><b>${esc(a.s)}</b></a><span>${fmt(a.p)}</span><span class="sub" title="son 120 günde BIST 100'den fazlası">endeksten ${y(a.guc)}</span></div>`).join("")}</div>
+    ${YN?`<div class="b g"><h4>🎛 Sanal kasa nasıl dağıtılıyor?</h4><div style="display:flex;height:26px;border-radius:8px;overflow:hidden">${YN.pay.map((p,i)=>`<div style="width:${p.yuzde}%;background:${/Nakit/.test(p.ad)?"#23405e":["#19e68c","#22c7ff","#7c5cff","#ffb547"][i%4]};color:${/Nakit/.test(p.ad)?"#e6edf6":"#04121d"};font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;white-space:nowrap">%${p.yuzde}</div>`).join("")}</div>${YN.pay.map(p=>`<div style="margin-top:4px"><b>${esc(p.ad)}</b> %${p.yuzde} <span class="sub">${esc(p.neden)}</span></div>`).join("")}</div>
+    <div class="b g"><h4>🤖 Robotların karnesi</h4><div class="sub" style="font-size:12px;margin-bottom:6px">Kanıtlı sayılmak için en az ${YN.sart.n} işlem, ${YN.sart.gun} gün ve rastgele alımı açık farkla geçmek gerekir.</div>${YN.robot.map(r=>`<div style="border-top:1px solid #16263a;padding:6px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px"><span><b>${esc(r.ad)}</b> <span style="color:${K[r.karar][0]};font-size:12px">${K[r.karar][1]}</span></span><span>${r.ort==null?`<span class="sub">işlem yok</span>`:`işlem başına ${y(r.ort,2)}`}</span><span class="sub" style="font-size:12px">${esc(r.neden)}</span>${r.karar==="kontrol"?"<span></span>":`<span class="sub" style="font-size:12px">${r.n} işlem</span>`}</div>`).join("")}
+      ${(YN.gunluk||[]).length?`<details style="margin-top:6px"><summary class="sub">Yöneticinin karar günlüğü</summary>${YN.gunluk.slice().reverse().map(g=>`<div style="margin-top:4px"><span class="sub">${fd(g.gun)}</span> ${esc(g.m)}</div>`).join("")}</details>`:""}</div>`:""}</div>`;
+  document.querySelectorAll("#yn details").forEach((d,i)=>{ if (acik[i]) d.open = true; });
+}
 // 🏦 BofA izi: gün içinde BofA alışına benzeyen hisseler, akşam gerçek liste, karne ve ölçülen alışkanlıklar
 function bofaVeri(){ return SV && SV.bofa && SV.bofa.veri && SV.bofa.veri.durum ? SV.bofa.veri : null; }
 const BOFA_N = ["açılıştan beri endeksten güçlü","açılışı endeksten güçlü","günün ortalama fiyatının üstünde kalıyor","hacmin çoğu yükselen mumlarda","hacmi olağandan yüksek","son günlerde endeksten güçlü","son yarım saatte hızlanıyor"];
@@ -2233,7 +2264,7 @@ function showKarne(cid, inline){
 
 function renderTabs(){
   // sade menü: kanıtı olan listeler önde; testte şu an çalışmayan/belirsiz olanlar "Arşiv"de (kapalı)
-  const G = {"sanalim": "Benim", "canli": "Benim", "vurkac": "Benim", "bofa": "Benim", "hareket": "Benim", "muhendis": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler", "ajanlar": "Öneriler", "azlot": "Öneriler", "liste": "Benim", "deger": "Öneriler", "defter": "Öneriler",
+  const G = {"sanalim": "Benim", "canli": "Benim", "vurkac": "Benim", "bofa": "Benim", "yonetim": "Benim", "hareket": "Benim", "muhendis": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler", "ajanlar": "Öneriler", "azlot": "Öneriler", "liste": "Benim", "deger": "Öneriler", "defter": "Öneriler",
              "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer", "kanit": "Diğer",
              "tir": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta",
              "al": "Arşiv", "yatay": "Arşiv", "trade": "Arşiv", "hf": "Arşiv"};
@@ -2969,8 +3000,9 @@ const piyasaZayif = () => { const e = DATA && DATA.piyasa && DATA.piyasa.endeks;
 function renderRejim(){
   const el = $("rejim"); if (!el || !DATA) return;
   const e = DATA.piyasa && DATA.piyasa.endeks;
-  if (!piyasaZayif()){ el.innerHTML = ""; return; }
-  el.innerHTML = `📉 <b>Piyasa zayıf:</b> BIST 100, 50 günlük ortalamasının %${fmt((1-e.deger/e.sma50)*100,1)} altında. Testlerde bu dönemlerde listeler zayıfladı: <b>yeni girişte yarım risk</b> (lot önerileri otomatik yarım), az ve seçici al.`;
+  const I = GS && GS.isik, ek = I && I.renk !== "yesil" ? `<div style="margin-top:4px">🚦 <b>Piyasa ışığı ${ISIK[I.renk][1].toLocaleLowerCase("tr")}:</b> hisselerin yalnız %${fmt(I.genislik,0)}'i yükselişte. 5 yıllık sınavı geçen güç sepeti şu an nakitte. <a href="#" onclick="goTab('yonetim');return false">Ayrıntı</a></div>` : "";
+  if (!piyasaZayif()){ el.innerHTML = ek; return; }
+  el.innerHTML = `📉 <b>Piyasa zayıf:</b> BIST 100, 50 günlük ortalamasının %${fmt((1-e.deger/e.sma50)*100,1)} altında. Testlerde bu dönemlerde listeler zayıfladı: <b>yeni girişte yarım risk</b> (lot önerileri otomatik yarım), az ve seçici al.${ek}`;
 }
 // 📐 zorunlu pozisyon büyüklüğü: stop çalışırsa toplam paranın en fazla %risk'i kaybedilsin (zayıf piyasada yarısı)
 function toplamPara(nakit){
@@ -3756,6 +3788,6 @@ function placePanels(){
 }
 placePanels(); addEventListener("resize", placePanels);
 </script>
-<script src="pusula.js?v=2.4"></script>
+<script src="pusula.js?v=2.5"></script>
 </body>
 </html>

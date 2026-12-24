@@ -1,4 +1,9 @@
-{"surum": "2.4", "surumler": [
+{"surum": "2.5", "surumler": [
+ {"v": "2.5", "tarih": "2026-12-24", "ad": "Yönetici, güç sepeti ve piyasa ışığı",
+  "yeni": ["🚦 Piyasa ışığı: hisselerin yarısından azı yükselişteyken 'bekle' der. 5 yıllık veride düşüşleri en çok azaltan araç bu çıktı",
+           "💪 Güç sepeti: haftada bir en güçlü ve en düzgün yükselen 10 hisse, ışık yeşil değilse nakit. 100.000 TL sanal parayla canlıda başladı",
+           "🔨 Bozucu ajan: her cumartesi sepetin kuralını 19 ayrı şekilde değiştirip yıkmaya çalışır; dayanmazsa sepeti askıya alır",
+           "🎛 Yönetici ajan: her akşam bütün robotlara karne verir, sanal kasayı şansa değil kanıta göre dağıtır"], "duzeltilen": []},
  {"v": "2.4", "tarih": "2026-12-24", "ad": "Vur-Kaç okula gidiyor, BofA izi",
   "yeni": ["🎓 Akşam okulu: 7 usta yöntemi (açılış kırılımı, VWAP, bayrak, Fibonacci, tuzak kırılım, dünkü tepe, boşluk) her akşam bütün arşivde yeniden sınanıyor; robot bunları canlıda gölgede deniyor",
            "🔍 Vur-Kaç her zararının nedenini buluyor (piyasa, erken giriş, geri verilen kâr, masraf…), günün sonunda ders çıkarıp ayarını deniyor",

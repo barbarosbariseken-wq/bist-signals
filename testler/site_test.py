@@ -963,6 +963,34 @@ def _(B):
     assert not any(z["izin"] for z in okul.calis(piyasa(False), g, S)["yontem"])
 
 
+@test("güç sepeti: geleceğe bakmaz, ışık kırmızıyken nakitte kalır, güçlüyü seçer, bölünmede sahte kâr yazmaz; yönetici az işlemle kanıt demez")
+def _(B):
+    sys.path.insert(0, KOK)
+    import numpy as np
+    import guc_motor as G
+    import guc_sepeti as P
+    import yonetici as Y
+    r = np.random.default_rng(3); T, N = 330, 60; gun, d = [], datetime(2025, 1, 6)
+    while len(gun) < T:
+        if d.weekday() < 5: gun.append(str(d.date()))
+        d += timedelta(days=1)
+    x = r.normal(0, .012, (T, N)); x[:, :10] += .004; x[250:] -= .012; C = 20 * np.exp(np.cumsum(x, 0)); O = np.vstack([C[:1], C[:-1]]) * (1 + r.normal(0, .002, (T, N))); H, L, V = np.maximum(O, C) * 1.004, np.minimum(O, C) * .996, np.full((T, N), 5e6)
+    xu = 1e4 * np.exp(np.cumsum(x[:, 10:].mean(1)))
+    def oyna(C_, O_=O, k=T):
+        D = G.hazirla(O_[:k], np.maximum(H, C_)[:k], np.minimum(L, C_)[:k], C_[:k].copy(), V[:k], xu[:k], gun[:k], k < T); s_ = G.puan(D); return D, s_, G.oyna(D, s_, D["gen"] > .5, 140)
+    D, s_, R = oyna(C); E = R[0]; assert np.nanargmax(s_[240]) < 10 and np.mean(np.argsort(-np.nan_to_num(s_[240], nan=-9))[:8] < 10) >= .8, "güçlüler seçilmeli"
+    E2 = oyna(C, k=231)[2][0]; assert np.allclose(E[140:230], E2[140:230]), "gelecek veri geçmişi değiştirmemeli"
+    assert D["gen"][-1] < .3 and R[2].sum() == 0 and abs(E[-1] - E[-20]) < 1e-9, "zayıf piyasada nakit"; assert E[245] > 1.05
+    C3, O3 = C.copy(), O.copy(); C3[200:, 0] /= 5; O3[200:, 0] /= 5; E3 = oyna(C3, O3)[2][0]; assert abs(E3[201] / E3[198] - 1) < .06, "bölünme"
+    esit([P.hafta_sonu_mu(g) for g in ("2026-12-24", "2026-12-25", "2026-12-31")], [False, True, True], "yılbaşı tatili haftanın sonu")
+    esit([Y.karar(v, rs, g)[0] for v, rs, g in (([5.0] * 10, [-1.0, 1.0] * 20, 40), ([2.0, 1.0, 3.0] * 15, [-1.0, 1.0] * 20, 40), ([2.0, 1.0, 3.0] * 15, [-1.0, 1.0] * 20, 5), ([-4.0, -3.0] * 20, [-1.0, 1.0] * 20, 40), ([9.0] * 20 + [-1.0] * 20, [-1.0, 1.0] * 20, 40))],
+         ["olculuyor", "kanitli", "olculuyor", "durdur", "olculuyor"], "karar")
+    for g in GENLER:
+        s = ac(B, gen=g).hazir(); s.bekle("!!GS && !!YN", 6); s.sekme("yonetim"); s.bekle("document.querySelector('#yn')?.innerText.includes('Robotların karnesi')", 6); t = s.metin("#karne"); J = json.load(open(os.path.join(DOCS, "guc_sepeti.json"), encoding="utf-8"))
+        assert {"yesil": "YEŞİL", "sari": "SARI", "kirmizi": "KIRMIZI"}[J["isik"]["renk"]] in t and J["aday"][0]["s"] in t and "Rastgele" in t.replace("rastgele", "Rastgele"), t[:300]; temiz(s, "yönetim")
+        s.p.evaluate("document.querySelector('#yn').scrollIntoView()"); cek(s.p, f"y{g}", "#yn"); s.p.locator("#yn").screenshot(path=f"{os.environ['EKRAN']}/Y{g}.png") if os.environ.get("EKRAN") else None; s.kapat()
+
+
 @test("BofA izi: liste okunur, işaret koyar, akşam puanlar, sonraki günleri izler; sekme boş ve dolu, telefonda taşmaz")
 def _(B):
     sys.path.insert(0, KOK)

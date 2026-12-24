@@ -63,6 +63,12 @@ jobs:
       - name: Site robotu (trader gibi, sitenin söylediklerini uygular)
         run: python site_robot.py
         continue-on-error: true
+      - name: Güç sepeti (piyasa ışığı, haftanın 10 hissesi, sanal sepet)
+        run: python guc_sepeti.py aksam
+        continue-on-error: true
+      - name: Yönetici ajan (bütün robotların karnesi, kanıta göre pay)
+        run: python yonetici.py
+        continue-on-error: true
       - name: Site verisini sakla
         run: |
           if [ -f docs/data.json ]; then
@@ -76,6 +82,8 @@ jobs:
             [ -f docs/oneri_takip.json ] && git add docs/oneri_takip.json
             [ -f docs/sanal.json ] && git add docs/sanal.json
             [ -f docs/site_robot.json ] && git add docs/site_robot.json
+            [ -f docs/guc_sepeti.json ] && git add docs/guc_sepeti.json
+            [ -f docs/yonetici.json ] && git add docs/yonetici.json
             [ -d docs/grafik ] && git add docs/grafik
             [ -d docs/tavan_ajan ] && git add docs/tavan_ajan docs/tavan_ajan.json || true
             if ! git diff --staged --quiet; then

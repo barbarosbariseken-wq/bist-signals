@@ -15,15 +15,18 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install yfinance pandas numpy requests
+      - run: pip install yfinance pandas numpy requests numba
       - run: python az_lot.py
         continue-on-error: true
       - run: python -u kazanc_lab.py
+      - name: Bozucu ajan (güç sepetini ~5 yıllık veride bozmaya çalışır; dayanmazsa sepet askıya alınır)
+        continue-on-error: true
+        run: python -u guc_sepeti.py boz && python yonetici.py
       - name: Sakla
         run: |
           git config user.name "bist-bot"
           git config user.email "bist-bot@users.noreply.github.com"
-          git add -f docs/kazanc_lab.json docs/az_lot.json
+          git add -f docs/kazanc_lab.json docs/az_lot.json docs/guc_sepeti.json docs/yonetici.json
           if ! git diff --staged --quiet; then
             git commit -m "kazanç laboratuvarı"
             bash araclar/kaydet.sh
