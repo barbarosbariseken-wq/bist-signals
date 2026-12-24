@@ -29,11 +29,41 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install requests cryptography pandas yfinance websocket-client pillow
+      - name: Sağlam kod (son sürüm açılmıyorsa önceki sağlam sürüm çalışır)
+        continue-on-error: true
+        run: |
+          [ -f kod_denetim.py ] || exit 0
+          cp kod_denetim.py /tmp/denetim.py
+          python /tmp/denetim.py . && exit 0
+          echo "::warning::son kod bozuk, önceki sağlam sürüm aranıyor"
+          # ayrı kopya: çalışma klasörü temiz kalsın (kayıtlar oradan gönderiliyor). Sadece kodu değiştiren son 50 commit; bot kayıtları sayılmaz
+          git clone -q --filter=blob:none --no-checkout "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" /tmp/gecmis
+          for s in $(git -C /tmp/gecmis log --skip=1 -50 --format=%H "$(git rev-parse HEAD)" -- '*.py' docs/kurallar.json); do
+            [ $SECONDS -lt 300 ] || break                            # izleme en çok ~5 dk gecikir
+            rm -rf /tmp/saglam && mkdir /tmp/saglam
+            git -C /tmp/gecmis --work-tree=/tmp/saglam checkout -q "$s" -- '*.py' docs/kurallar.json || continue
+            if python /tmp/denetim.py /tmp/saglam; then
+              echo "::warning::sağlam sürüm: $s"
+              echo "KOD=/tmp/saglam" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          done
+          echo "::warning::sağlam sürüm bulunamadı, son kodla devam"
+      - name: Tetik (GitHub'ın atladığı gün içi / akşam işlerini arkada başlatır)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: nohup setsid bash araclar/tetik.sh > /tmp/tetik.log 2>&1 < /dev/null &
       - name: Hisse alarmı + Telegram komutları (seansta sürekli izleme)
         run: |
           git config user.name "bist-bot"
           git config user.email "bist-bot@users.noreply.github.com"
-          python -u hisse_alarm.py
+          if [ -n "$KOD" ]; then      # kod sağlam kopyadan, veriler buradan; kendini yeniden başlatırsa buradaki (çekilmiş) kodu açar
+            python -u -c 'import sys; k = sys.path[0] = sys.argv[1]; sys.argv = ["hisse_alarm.py"]; __file__ = k + "/hisse_alarm.py"; exec(compile(open(__file__, encoding="utf-8").read(), __file__, "exec"))' "$KOD"
+          else
+            python -u hisse_alarm.py
+          fi
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -51,13 +81,17 @@ jobs:
           [ -f docs/ajanlar.json ] && git add docs/ajanlar.json || true
           if ! git diff --staged --quiet; then
             git commit -m "hisse alarmı [skip ci]"
-            for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+          fi
+          if [ "$(git rev-list --count origin/main..HEAD)" -gt 0 ]; then      # izlemenin gönderemediği kayıt da burada gider
+            ok=""; for i in 1 2 3 4 5 6; do git pull --rebase && git push && ok=1 && break; git rebase --abort 2>/dev/null || true; sleep 5; done; [ -n "$ok" ]
           fi
       - name: Zincir (GitHub zamanlanmış işleri atlıyor; izleme kendi devamını başlatır)
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          cat /tmp/tetik.log 2>/dev/null || true
+          if grep -qs "^$(TZ=TRT-3 date +%F)" tatil.txt; then echo "borsa tatil → zincir yok"; exit 0; fi
           D=$(date -u +%u); H=$(date -u +%H%M)
           [ "${{ job.status }}" = "success" ] || sleep 120          # hata varsa peş peşe yeniden başlatma
           if [ "$D" -le 5 ] && [ "$H" -ge 0600 ] && [ "$H" -lt 2045 ]; then      # 23:45 TSİ'ye kadar (seans + gece izleme)

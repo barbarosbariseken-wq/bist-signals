@@ -27,6 +27,5 @@ jobs:
           git add docs/gunici.json
           if ! git diff --staged --quiet; then
             git commit -m "gün içi"
-            git pull --rebase
-            git push
+            ok=""; for i in 1 2 3 4 5 6; do git pull --rebase && git push && ok=1 && break; git rebase --abort 2>/dev/null || true; sleep 5; done; [ -n "$ok" ]
           fi
