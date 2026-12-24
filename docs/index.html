@@ -341,7 +341,7 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
 <div class="sub" style="margin-top:4px">Sistem otomatik satmaz; karar senin.</div></details></div><div id="sanal"></div></aside></div>
   <footer>Veri: listeler Yahoo Finance kapanışlarıyla her akşam yenilenir; seans içi canlı fiyat ve portföyün sadece senin hesabında görünür. Grafikler: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a></footer>
 </div>
-<script src="islem.js?v=2.3"></script>
+<script src="islem.js?v=2.4"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -447,6 +447,7 @@ const TABS = [
    desc:"Üstte robotun dört listeyi kendi kendine denediği sanal hesaplar ve hangisinin daha tutarlı olduğu; altta senin kendi denemelerin. Kendi işlemlerinde satış fiyatını boş bırakırsan işlem açık kalır ve anlık kâr/zararı görünür."},
   {id:"ajanlar", special:true, label:"🤖 Ajanlar", desc:"Her ajan bir alım stratejisi: kendi 100.000 TL sanal parasıyla canlıda işlem yapar (sinyal kapanışta, alış ertesi gün gerçek açılıştan, çıkış sitenin kurallarıyla). Strateji laboratuvarı her cumartesi hepsini rastgele girişe karşı sınar.", filter:()=>false},
   {id:"canli", special:true, label:"🔴 Canlı", desc:"Seans içinde elindeki hisselerin 5 dakikalık grafiği (mum ya da çizgi), oluştukça çizilir (gerçek zamanlı fiyatla; seans içinde sistem sürekli izler, bu sayfa dakikada bir kendini yeniler). Her kartta o anki fiyata göre TUT / DİKKAT / KÂR AL / ÇIK kararı, stop ve nedenleri var. Seans dışında son seansın grafiği görünür.", descLite:"Seans içinde hisselerinin canlı grafiği ve anlık kararı."},
+  {id:"bofa", special:true, label:"🏦 BofA izi", desc:"Bank of America üzerinden gelen alımın izini gün içinde arar, akşam gerçek listeyle kendini puanlar. İpucudur, kanıt değildir."},
   {id:"vurkac", special:true, label:"⚡ Vur-Kaç", desc:"Gün boyu düşeni dipten toplayıp yükselince satan sanal robot. 100.000 TL sanal parayla oynar, gerçek emir vermez. Aynı anda 5 yöntemi gölgede dener, parasını ölçülen en iyi yönteme verir; her satıştan sonra 20 dakika bakıp hatasını not eder ve kurallarını kendisi değiştirir. Makas dahildir: alışta bir adım yukarıdan, satışta bir adım aşağıdan. Aracı kurum komisyonu dahil değildir."},
   {id:"hareket", special:true, label:"🔬 Hareket kaydı", desc:"Bütün hisselerin 5 dakikalık hareketi her akşam kaydedilir. Yarım saatte %3 ve üstü yükselen ya da çakılan hisselerin hemen öncesi, sıradan anlarla karşılaştırılır: hacim, oynaklık, fitil, endeks ve diğerleri. Bulgular dönemin ikinci yarısında sınanır; Vur-Kaç robotu sonucu kullanır."},
   {id:"muhendis", special:true, label:"🧪 Test ve sürümler", desc:"Test mühendisi seans boyunca canlı veriyi denetler. Sitede eksik ya da fazla görülenler burada onayına sunulur; her yenilik sürüm numarasıyla yazılır."},
@@ -868,7 +869,7 @@ function render(){
     else if (t.id==="haftalik") $("desc").innerHTML = haftalikDesc();
     else { const ilk = (tx||"").split(/(?<=[.:])\s/)[0]; const kalan = (tx||"").slice(ilk.length).trim();
       $("desc").innerHTML = kalan ? `<details><summary>${esc(ilk)} <span class="sub">ayrıntı</span></summary><div style="margin-top:6px">${esc(kalan)}</div></details>` : esc(tx||""); } }
-  if (t.special){ $("tradebox").style.display="none"; if (t.id==="sanalim") return showDefter(); if (t.id==="canli") return showCanli(); if (t.id==="ajanlar") return showAjanlar(); if (t.id==="vurkac") return showVurkac(); if (t.id==="hareket") return showHareket(); if (t.id==="muhendis") return showMuhendis(); if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
+  if (t.special){ $("tradebox").style.display="none"; if (t.id==="sanalim") return showDefter(); if (t.id==="canli") return showCanli(); if (t.id==="ajanlar") return showAjanlar(); if (t.id==="vurkac") return showVurkac(); if (t.id==="bofa") return showBofa(); if (t.id==="hareket") return showHareket(); if (t.id==="muhendis") return showMuhendis(); if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
   $("karne").style.display="none"; $("tools").style.display=""; $("tablebox").style.display="";
   if (t.id==="hf" && isOwner()){ $("tradebox").style.display="block"; showKarne("tradebox", true); }
   else if (t.id==="trade" && isOwner()){ $("tradebox").style.display="block"; $("tradebox").innerHTML = tradePanel(); bindTrade(); } else $("tradebox").style.display="none";
@@ -1359,6 +1360,27 @@ let VKT = null, VK = null; fetch("vurkac_test.json?t="+Date.now()).then(r=>r.ok?
 const VK_NEDEN = {hedef:"🎯 hedef geldi", stop:"🛑 stop", iz:"🔒 kârı kilitledi", sure:"⏱ süre doldu", gun_sonu:"🌙 gün sonu"};
 const vkSaat = t => new Date(t*1000).toLocaleTimeString("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit"});
 const vkTL = (v,d=0) => `${v>=0?"+":"−"}${fmt(Math.abs(v),d)}`;
+// 🏦 BofA izi: gün içinde BofA alışına benzeyen hisseler, akşam gerçek liste, karne ve ölçülen alışkanlıklar
+function bofaVeri(){ return SV && SV.bofa && SV.bofa.veri && SV.bofa.veri.durum ? SV.bofa.veri : null; }
+const BOFA_N = ["açılıştan beri endeksten güçlü","açılışı endeksten güçlü","günün ortalama fiyatının üstünde kalıyor","hacmin çoğu yükselen mumlarda","hacmi olağandan yüksek","son günlerde endeksten güçlü","son yarım saatte hızlanıyor"];
+function showBofa(){
+  $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
+  if (!SB_TOK){ $("karne").innerHTML = `<div class="wk" style="padding:14px">BofA izini görmek için hesabınla giriş yapman gerekiyor.</div>`; return; }
+  if (SV===null) pullServer().then(()=>{ if (tab==="bofa") showBofa(); });
+  if (!window.BOFA_TIMER) window.BOFA_TIMER = setInterval(async ()=>{ if (tab!=="bofa" || document.hidden) return; await pullServer(); const k = JSON.stringify([bofaVeri() && bofaVeri().t]); if (k !== window.BOFA_K){ window.BOFA_K = k; showBofa(); } }, 5000);
+  const v = bofaVeri(), D = v && v.durum, bg = todayTR(), iz = D && D.gun===bg ? D.iz : [], P = D && D.gun===bg ? D.puan : [], L = D && v.son && D.liste[v.son], K = v && v.karne, tl = x => Math.abs(x)>=1000 ? fmt(Math.abs(x)/1000,2)+" mr" : fmt(Math.abs(x),0)+" mn";
+  const el = new Set(((SV&&SV.alarm&&SV.alarm.veri&&SV.alarm.veri.hisseler)||[]).map(x=>x.sym)), ad = s => `<a href="#" onclick="openChart('${esc(s)}');return false"><b>${esc(s)}</b></a>${el.has(s)?` <span class="hap2">elinde</span>`:""}`;
+  const mx = L ? Math.max(...Object.values(L.al), ...Object.values(L.sat).map(Math.abs)) : 1, cub = (O, r) => Object.entries(O).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,8).map(([s,x])=>`<div style="display:grid;grid-template-columns:78px 1fr 62px;gap:8px;align-items:center;margin:4px 0">${ad(s).replace(' <span class="hap2">elinde</span>',"")}<div style="height:9px;border-radius:5px;background:#15253a"><div style="height:100%;border-radius:5px;width:${Math.max(3,Math.abs(x)/mx*100)}%;background:${r}"></div></div><span style="text-align:right;font-size:12px">${tl(x)}</span></div>`).join("");
+  $("karne").innerHTML = `<style>#bf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#bf .b{border:1px solid #1c2f45;border-radius:14px;background:linear-gradient(180deg,#0c1624,#08101a);padding:12px;min-width:0}#bf h4{margin:0 0 6px;font-size:14.5px}#bf .g{grid-column:1/-1}#bf .hap2{font-size:10.5px;border:1px solid #ffb547;color:#ffb547;border-radius:6px;padding:0 5px}#bf .iz{border:1px solid #1c3046;border-radius:12px;padding:9px 11px;background:#0a1420}#bf .izl{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:8px}@media(max-width:760px){#bf{grid-template-columns:minmax(0,1fr)}}</style><div id="bf">
+    <div class="b g"><h4>📡 Şu an BofA alışına benzeyenler</h4><div class="sub" style="font-size:12.5px">Canlı veride emri hangi kurumun verdiği yazmaz. Ajan sadece ize bakar: işaretlediği 5 hisseden yaklaşık 1'i gerçekten BofA'nın listesinden çıkıyor (rastgele seçimin iki katı). Tek başına alım nedeni değil.</div>
+      <div class="izl">${iz.length ? iz.map(z=>{ const p = livePrice(z.s), n = P.find(q=>q[0]===z.s); return `<div class="iz"><div style="display:flex;justify-content:space-between"><span>${ad(z.s)}</span><span class="sub">${vkSaat(z.t)}</span></div><div style="font-size:12.5px;margin-top:3px">ihtimal %${n?n[3]:z.y} <span class="sub">(olağan %${D.taban||12})</span></div><div style="font-size:12.5px">${fmt(z.p)} iken fark etti${p?`, şimdi ${fmt(p)} ${pct((p/z.p-1)*100,1)}`:""}</div><div class="sub" style="font-size:11.5px;margin-top:3px">${z.n.map(i=>BOFA_N[i]).join(" · ")}</div></div>`; }).join("") : `<div class="sub" style="font-size:13px">${seansSimdi()?"Şu an belirgin bir iz yok. İlk bakış 11:00'de, sonra 5 dakikada bir.":"Seans kapalı. İlk bakış iş günü 11:00'de."}</div>`}</div></div>
+    <div class="b"><h4>🟢 En çok aldıkları ${v&&v.son?`<span class="sub" style="font-size:12px">${fd(v.son)}, TL</span>`:""}</h4>${L?cub(L.al,"#19e68c"):`<div class="sub" style="font-size:13px">İlk akşam listesi bekleniyor (18:30'dan sonra).</div>`}</div>
+    <div class="b"><h4>🔴 En çok sattıkları ${v&&v.son?`<span class="sub" style="font-size:12px">${fd(v.son)}, TL</span>`:""}</h4>${L?cub(L.sat,"#ff4d6a"):`<div class="sub" style="font-size:13px">–</div>`}</div>
+    ${v&&(v.biriken||[]).length?`<div class="b g"><h4>🧲 Son 5 listede biriktirdikleri ve boşalttıkları</h4><div style="display:flex;flex-wrap:wrap;gap:6px">${[...new Map(v.biriken.map(z=>[z[0],z])).values()].sort((a,b)=>b[3]-a[3]).map(z=>`<span style="border:1px solid ${z[3]>=0?"#19e68c55":"#ff4d6a55"};border-radius:9px;padding:4px 9px;font-size:12.5px">${ad(z[0])} <b class="${z[3]>=0?"up":"down"}">${z[3]>=0?"+":"−"}${tl(z[3])}</b> <span class="sub">${z[1]} alış, ${z[2]} satış günü</span></span>`).join("")}</div></div>`:""}
+    <div class="b"><h4>🔬 Neye göre alıp satıyor?</h4><div style="font-size:13px;line-height:1.5"><div>• <b>Düşende alıyor, yükselende satıyor:</b> aldıkları önceki 5 günde endeksin %1,5 gerisinde, sattıkları %0,9 önünde (ortanca).</div><div>• <b>Aldığı gün hisse güçlü:</b> o gün hisse endeksi ortalama 1,6 puan geçiyor, 100 seferin 74'ünde önde. Sattığı gün 2,3 puan geride.</div><div>• <b>Sonrası yazı turaya yakın:</b> ertesi gün %51, 3 gün sonra %53 ihtimalle endeksten iyi. Akşam listesini görüp ertesi gün almak tek başına üstünlük vermiyor.</div><div>• <b>Yönünü koruyor:</b> üst üste iki gün listeye giren hissede 37 seferin 23'ünde aynı yönde.</div></div><div class="sub" style="font-size:11.5px;margin-top:6px">1 Ekim–24 Aralık 2026 arasında bulunabilen 17 günün listesi, 165 kayıt. Az veri; her akşam artıyor.</div></div>
+    <div class="b"><h4>🧪 Ajanın karnesi</h4>${K&&K.n?`<div style="font-size:13px;line-height:1.6">${K.gun} gün, ${K.n} işaret<br>BofA'nın alış listesinde çıkan: <b>${K.al}</b> (%${fmt(K.al/K.n*100,0)})<br>satış listesinde çıkan: <b>${K.sat}</b><br>işaretten sonra: gün sonu ${pct(K.d0,2)} · ertesi gün ${pct(K.d1,2)} · 3 gün ${pct(K.d3,2)}</div>${K.gun<20?`<div class="sub" style="font-size:12px;margin-top:4px">20 gün dolmadan sonuç şans olabilir.</div>`:""}`:`<div class="sub" style="font-size:13px">İlk işaretler seansta, ilk puan aynı akşam. Buraya kaçının gerçekten BofA çıktığı ve sonrasında fiyatın ne yaptığı yazılacak.</div>`}</div>
+    <div class="sub g" style="font-size:11.5px">Akşam listesi piyasadetay.com haber beslemesinden alınır. BofA işlemleri çoğunlukla müşterileri adınadır; bankanın kendi görüşü sayılmaz. Yatırım tavsiyesi değildir.</div></div>`;
+}
 function showVurkac(){
   $("tools").style.display="none"; $("tablebox").style.display="none"; $("karne").style.display="block";
   if (!SB_TOK){ $("karne").innerHTML = `<div class="wk" style="padding:14px">Vur-Kaç robotunu canlı izlemek için hesabınla giriş yapman gerekiyor. Robot gün boyu düşen hisseleri dipten toplayıp yükselince satar; 100.000 TL sanal parayla oynar, gerçek emir vermez. Her satıştan sonra hatasını not eder, kurallarını kendisi değiştirir.</div>`; return; }
@@ -1394,6 +1416,7 @@ function showVurkac(){
     <div class="kt" style="margin-top:4px"><h4>📈 Bugünkü para</h4><canvas id="vkE" style="height:90px"></canvas></div>
     <div class="iki"><div class="kt"><h4>⚡ Al-sat akışı</h4><div class="akis" id="vkA"></div></div><div class="kt"><h4>🧠 Hata defteri ve dersler</h4><div class="akis" id="vkD"></div></div></div>
     <div class="iki"><div class="kt"><h4>🥊 Yöntemler yarışıyor</h4><div id="vkK"></div></div><div class="kt"><h4>🚧 Kendi koyduğu kurallar</h4><div id="vkU" style="font-size:12.5px"></div></div></div>
+    <div class="iki"><div class="kt"><h4>🔍 Neden kaybediyorum?</h4><div id="vkO" style="font-size:12.5px"></div></div><div class="kt"><h4>🎓 Akşam okulu: usta yöntemleri</h4><div id="vkOk" style="font-size:12.5px"></div></div></div>
     <div class="kt" style="margin-top:12px"><h4>📅 Günler ve geçmiş testi</h4><div id="vkG" style="font-size:12.5px"></div></div>
   </div>`;
   VK = {no:null, yer:[null,null,null,null,null], pc:[], para:null, son:0, iz:{}, gp:{}, sade:matchMedia("(prefers-reduced-motion:reduce)").matches};
@@ -1404,14 +1427,21 @@ function showVurkac(){
 }
 const vkVeri = () => SV && SV.vurkac && SV.vurkac.veri && SV.vurkac.veri.durum ? SV.vurkac.veri : null;
 const vkFiyat = (v,s) => { const a = window.ANLIK_F && ANLIK_F[s]; return (a && a[0]) || (v.f||{})[s]; };
+let OKUL = null; fetch("okul.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ OKUL = j; if (tab==="vurkac") vkCiz(); }).catch(()=>{});
+function vkOkul(){ if (!OKUL) return `<span class="sub">İlk ders bu akşam.</span>`; const f = OKUL.fib;
+  return `<div class="sub" style="font-size:11.5px;margin-bottom:6px">${fd(OKUL.ilk)} – ${fd(OKUL.son)}, ${OKUL.gun} gün, ${OKUL.hisse} hisse. Ayarı ilk yarıda seçer, görmediği ikinci yarıda sınar.</div>`
+    + `<div style="display:grid;grid-template-columns:1fr auto auto;gap:4px 10px;align-items:baseline"><span class="sub" style="font-size:11px">yöntem</span><span class="sub" style="font-size:11px">işlem başına</span><span class="sub" style="font-size:11px">rastgele</span>${OKUL.yontem.map(y=>`<span title="${esc(y.anlat)}">${y.izin?"✅":"❌"} ${esc(y.ad)}</span>${y.yok?`<span class="sub">az örnek</span><span></span>`:`<b>${pct(y.son.net,2)}</b><span class="sub">${fmt(y.son.rast,2)}%</span>`}`).join("")}</div>`
+    + (f && f.fib!=null ? `<div style="margin-top:7px">📐 Fibonacci seviyeleri ${fmt(f.fib,2)}%, sıradan seviyeler ${fmt(f.siradan,2)}%: ${f.fib - f.siradan > .05 ? "Fibonacci önde." : "fark yok."}</div>` : "")
+    + `<div class="sub" style="font-size:11px;margin-top:6px">Her akşam yeni günle yeniden sınanır. ✅ alan yöntem ertesi gün tam tutarla oynar.</div>`; }
 function vkCiz(){
   if (!$("vk") || !VK) return;
+  $("vkOk").innerHTML = vkOkul();
   const v = vkVeri(), S = v && v.durum, yas = v ? Date.now()/1000 - v.t : 1e9, canli = yas < 40;
   const durum = !v ? ["#ffb547","İlk seansını bekliyor"] : S.gun_durdu && canli ? ["#ff9f43","Bugünlük fren: yeni alım yok"] : canli ? ["#19e68c","CANLI · avda"] : ["#8594a8","Seans dışı"];
-  $("vkDur").innerHTML = `<span class="hap" style="color:${durum[0]}"><i></i>${durum[1]}</span>${canli && v.doz<1 ? ` <span class="hap" style="color:#ffb547" title="Yöntemler henüz kazandırdığını kanıtlamadı; robot küçük tutarla deniyor">küçük lot %${fmt(v.doz*100,0)}</span>` : ""}`;
+  $("vkDur").innerHTML = `<span class="hap" style="color:${durum[0]}"><i></i>${durum[1]}</span>${v && v.deneme ? (v.kanit||[]).length ? ` <span class="hap" style="color:#19e68c">✅ kanıtlı yöntemle, tam tutar</span>` : ` <span class="hap" style="color:#ffb547" title="Hiçbir yöntem henüz kazandırdığını kanıtlamadı. Kanıtlanana kadar küçük tutarla öğrenir.">🎓 öğreniyor: işlem başına en çok ${fmt(v.deneme[0],0)} TL · ${v.deneme[1]}/${v.deneme[2]}</span>` : ""}`;
   const t0 = VKT && VKT.islem ? `<div>🧪 <b>Geçmiş testi</b> (${VKT.hisse} hisse, son ${VKT.gun} işlem günü): ${VKT.islem} işlem, kazanan %${VKT.kazanan}, ${VKT.kontrol?`rastgele alım ortalaması ${pct(VKT.kontrol.son_ort,2)}, `:""}100.000 TL → <b class="${VKT.getiri>=0?"up":"down"}">${fmt(VKT.deger,0)} TL (${pct(VKT.getiri,1)})</b>. İlk yarı ${pct(VKT.ilk_yari,1)}, ikinci yarı ${pct(VKT.ikinci_yari,1)}.</div>` : `<div class="sub">🧪 Geçmiş testi henüz çalışmadı.</div>`;
   if (!v){ $("vkPara").textContent = "100.000 TL"; $("vkSay").innerHTML = ""; $("vkA").innerHTML = `<span class="sub">İlk işlem seansta, 10:05'ten sonra burada akacak.</span>`; $("vkD").innerHTML = `<span class="sub">Her satıştan sonra 20 dakika bakıp hatasını buraya yazacak.</span>`;
-    $("vkK").innerHTML = $("vkU").innerHTML = `<span class="sub">Seans açılınca dolacak.</span>`; $("vkG").innerHTML = t0; return; }
+    $("vkO").innerHTML = $("vkK").innerHTML = $("vkU").innerHTML = `<span class="sub">Seans açılınca dolacak.</span>`; $("vkG").innerHTML = t0; return; }
   const deg = S.nakit + S.acik.reduce((t,z)=>t+z.lot*(vkFiyat(v,z.s)||z.g),0), gk = deg - S.gun_bas; VK.hedefPara = deg;
   if (VK.para==null || VK.sade) VK.para = deg;
   $("vkAlt").innerHTML = `sanal para · ${v.durum.gun===todayTR()?"bugün":fd(S.gun)} <b class="${gk>=0?"up":"down"}">${vkTL(gk)} TL</b> · başından beri <b class="${deg>=100000?"up":"down"}">${pct((deg/100000-1)*100,2)}</b>`;
@@ -1436,12 +1466,14 @@ function vkCiz(){
     $("vkD").innerHTML = S.ders.slice().reverse().map((d,i)=>`<div style="--r:${(R[d.tip]||R.ayar)[0]}" class="${i<yd?"yeni":""}"><span class="sub">${vkSaat(d.t)}</span> ${(R[d.tip]||R.ayar)[1]} ${esc(d.m)}</div>`).join("") || `<span class="sub">Henüz ders yok.</span>`; }
   const mx = Math.max(.5, ...v.kollar.map(k=>Math.abs(k[3])));
   $("vkK").innerHTML = v.kollar.slice().sort((a,b)=>b[4]-a[4]).map(k=>{ const sec = v.secili.includes(k[0]), w = Math.abs(k[3])/mx*50;
-    return `<div style="margin-bottom:9px;font-size:12.5px;opacity:${sec?1:.6}"><div class="row2"><span>${sec?"💵":"👻"} <b>${esc(k[1])}</b> <span class="sub" style="font-size:11px">${k[0]==="model"?"yükseliş öncesi örüntü":`%${fmt(k[5],1)} düşüş, %${fmt(k[6],2)} dönüş`} · ${fmt(k[2],0)} deneme</span></span><b class="${k[3]>=0?"up":"down"}">${pct(k[3],2)}</b></div><div class="ks"><i style="${k[3]>=0?"left:50%":`left:${50-w}%`};width:${w}%;background:${k[3]>=0?"#19e68c":"#ff4d6a"}"></i></div></div>`; }).join("")
+    return `<div style="margin-bottom:9px;font-size:12.5px;opacity:${sec?1:.6}"><div class="row2"><span>${sec?"💵":"👻"} <b>${esc(k[1])}</b> <span class="sub" style="font-size:11px">${k[8]==="usta"?`usta yöntemi${k[2]?` · rastgele ${fmt(k[7],2)}%`:""} · kanıt ${Math.min(10,k[9]||0)}/10 gün`:k[0]==="model"?"yükseliş öncesi örüntü":`%${fmt(k[5],1)} düşüş, %${fmt(k[6],2)} dönüş`} · ${fmt(k[2],0)} deneme</span></span>${k[2]?`<b class="${k[3]>=0?"up":"down"}">${pct(k[3],2)}</b>`:`<span class="sub">–</span>`}</div><div class="ks"><i style="${k[3]>=0?"left:50%":`left:${50-w}%`};width:${w}%;background:${k[3]>=0?"#19e68c":"#ff4d6a"}"></i></div></div>`; }).join("")
     + (v.kontrol ? `<div class="row2" style="font-size:12.5px;border-top:1px dashed #2a3a4f;padding-top:7px;margin-bottom:6px"><span>🎲 <b>Rastgele alım</b> <span class="sub" style="font-size:11px">kıyas · ${fmt(v.kontrol[0],0)} deneme</span></span><b>${pct(v.kontrol[1],2)}</b></div>` : "")
-    + `<div class="sub" style="font-size:11px">Rastgeleyi geçemeyen yöntemin becerisi yok demektir. Yüzde: işlem başına ortalama, masraf düşülmüş. 💵 parayla oynanan, 👻 sadece gölgede denenen yöntem.</div>`;
+    + `<div class="sub" style="font-size:11px">Rastgeleyi geçemeyen yöntemin becerisi yok demektir. Yüzde: işlem başına ortalama, masraf düşülmüş. 💵 parayla oynanan, 👻 sadece gölgede denenen yöntem. Büyük para için en az 10 ayrı günde rastgele alımı geçmesi gerekir.</div>`;
+  const O = v.oto || [], oN = O.reduce((t,z)=>t+z[2],0), oZ = O.reduce((t,z)=>t+z[3],0) || -1;
+  $("vkO").innerHTML = oN ? O.map(z=>`<div style="margin-bottom:8px"><div class="row2"><span>${esc(z[1])}</span><b>%${fmt(z[2]/oN*100,0)}</b></div><div class="ks"><i style="left:0;width:${z[3]/oZ*100}%;background:#ff4d6a"></i></div></div>`).join("") + `<div class="sub" style="font-size:11px">${fmt(oN,0)} zararlı denemenin otopsisi. Yüzde: kaç kez oldu, çubuk: toplam zarardaki payı. Her akşam buna göre tek bir ayarını dener, işe yaramazsa geri alır.</div>` : `<span class="sub">İlk seansta, zararla biten her denemenin nedenini burada toplayacak.</span>`;
   const A = S.ayar, dy = S.deney;
   $("vkU").innerHTML = (v.kurallar.length ? v.kurallar.map(k=>`<div style="margin-bottom:6px">🚫 <b>${esc(k[1])}</b> alma <span class="sub">(ortalama ${pct(k[2],2)})</span></div>`).join("") : `<div class="sub" style="margin-bottom:6px">Şu an yasak yok. Bir durumda belirgin kaybederse yasağı kendisi koyar, düzelirse kendisi kaldırır.</div>`)
-    + `<div style="margin-top:8px">🔧 stop mesafesi ×${fmt(A.stop_k,2)} · hedef ×${fmt(A.hedef_k,2)} · kâr %${fmt(A.koru,2)} olunca stop alışın üstüne</div>${dy?`<div class="sub" style="margin-top:4px">🧪 Son değişikliği deniyor: ${dy.n}/60 gölge işlem</div>`:""}`;
+    + `<div style="margin-top:8px">🔧 stop mesafesi ×${fmt(A.stop_k,2)} · hedef ×${fmt(A.hedef_k,2)} · kâr %${fmt(A.koru,2)} olunca stop alışın üstüne${A.teyit?` · dönüş teyidi +%${fmt(A.teyit,2)}`:""}</div>${dy?`<div class="sub" style="margin-top:4px">🧪 Son değişikliği deniyor: ${dy.n}/60 gölge işlem</div>`:""}`;
   const G = (S.gunler||[]).slice(-14).reverse();
   $("vkG").innerHTML = (G.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${G.map(g=>`<div style="border:1px solid #1c2738;border-radius:8px;padding:4px 8px"><span class="sub">${fd(g[0])}</span> <b class="${g[2]>=0?"up":"down"}">${vkTL(g[2])}</b> <span class="sub" style="font-size:11px">${g[3]} işlem</span></div>`).join("")}</div>`:"") + t0;
   $("vkRt").innerHTML = canli && v.radar.length ? `düşenler radarda: ${v.radar.slice(0,3).map(r=>`<b>${esc(r[0])}</b> %${fmt(r[2],1)}`).join(" · ")}` : canli ? "sert düşen hisse yok, tarıyor…" : "robot 10:05–17:25 arası alır, 17:50'de hepsini kapatır";
@@ -2201,7 +2233,7 @@ function showKarne(cid, inline){
 
 function renderTabs(){
   // sade menü: kanıtı olan listeler önde; testte şu an çalışmayan/belirsiz olanlar "Arşiv"de (kapalı)
-  const G = {"sanalim": "Benim", "canli": "Benim", "vurkac": "Benim", "hareket": "Benim", "muhendis": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler", "ajanlar": "Öneriler", "azlot": "Öneriler", "liste": "Benim", "deger": "Öneriler", "defter": "Öneriler",
+  const G = {"sanalim": "Benim", "canli": "Benim", "vurkac": "Benim", "bofa": "Benim", "hareket": "Benim", "muhendis": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler", "ajanlar": "Öneriler", "azlot": "Öneriler", "liste": "Benim", "deger": "Öneriler", "defter": "Öneriler",
              "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer", "kanit": "Diğer",
              "tir": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta",
              "al": "Arşiv", "yatay": "Arşiv", "trade": "Arşiv", "hf": "Arşiv"};
@@ -3724,6 +3756,6 @@ function placePanels(){
 }
 placePanels(); addEventListener("resize", placePanels);
 </script>
-<script src="pusula.js?v=2.2"></script>
+<script src="pusula.js?v=2.4"></script>
 </body>
 </html>

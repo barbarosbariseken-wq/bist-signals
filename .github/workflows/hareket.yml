@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install yfinance pandas numpy requests
+      - run: pip install yfinance pandas numpy requests numba
       - name: Arşiv ('veri' dalı; ana dalı şişirmez)
         run: |
           git config --global user.name "bist-bot"
@@ -29,10 +29,13 @@ jobs:
             git worktree add -q --detach /tmp/arsiv && cd /tmp/arsiv && git checkout -q --orphan veri && git rm -rfq . 
           fi
       - run: python hareket.py /tmp/arsiv
+      - name: Akşam okulu (usta yöntemleri yeniden sınanır)
+        continue-on-error: true
+        run: python okul.py /tmp/arsiv
       - name: Sakla
         run: |
           cd /tmp/arsiv && git add gun && (git diff --staged --quiet || (git commit -qm "hareket arşivi" && git push origin HEAD:refs/heads/veri))
-          cd "$GITHUB_WORKSPACE" && git add docs/hareket.json
+          cd "$GITHUB_WORKSPACE" && git add docs/hareket.json docs/okul.json
           if ! git diff --staged --quiet; then
             git commit -m "hareket ölçümü"
             ok=""; for i in 1 2 3 4; do git pull --rebase && git push && ok=1 && break; git rebase --abort 2>/dev/null || true; sleep 8; done; [ -n "$ok" ]

@@ -1,4 +1,10 @@
-{"surum": "2.3", "surumler": [
+{"surum": "2.4", "surumler": [
+ {"v": "2.4", "tarih": "2026-12-24", "ad": "Vur-Kaç okula gidiyor, BofA izi",
+  "yeni": ["🎓 Akşam okulu: 7 usta yöntemi (açılış kırılımı, VWAP, bayrak, Fibonacci, tuzak kırılım, dünkü tepe, boşluk) her akşam bütün arşivde yeniden sınanıyor; robot bunları canlıda gölgede deniyor",
+           "🔍 Vur-Kaç her zararının nedenini buluyor (piyasa, erken giriş, geri verilen kâr, masraf…), günün sonunda ders çıkarıp ayarını deniyor",
+           "Kanıt kapısı: bir yöntem en az 10 ayrı günde rastgele alımı geçmeden robot tam tutarla oynamıyor; o zamana kadar işlem başına en çok 1.500 TL, günde 12 deneme",
+           "🏦 BofA izi: gün içinde Bank of America alışına benzeyen hisseleri işaretliyor, akşam gerçek listeyle kendini puanlıyor"],
+  "duzeltilen": ["Vur-Kaç 60 günlük denemede 100.000 TL'yi eritiyordu: kanıtsız yönteme büyük para koymak kaldırıldı"]},
  {"v": "2.3", "tarih": "2026-12-24", "ad": "İşlem günlüğü ve hedef tarihi",
   "yeni": ["📒 İşlemlerin tek yerde: kâr eğrisi, kazanma oranı, işlem işlem sonuçlar ve kendiliğinden kayan günlük. Sol üstte sadece bugünkü işlemlerin akıyor",
            "📅 Hedef fiyatına tahmini tarih ve 20 iş gününde gelme ihtimali. İlk tahmin kayda geçiyor, tutup tutmadığı aylık raporda yazıyor",

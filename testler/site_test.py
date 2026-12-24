@@ -776,7 +776,7 @@ def _(B):
 @test("ajanlar, kanıt, robot, haftalık karne, gelişim, ralli bölümleri dolu")
 def _(B):
     s = ac(B).hazir(); s.bekle("document.querySelector('#srobot').innerText.includes('Site robotu')"); s.p.wait_for_timeout(500)
-    for sel, m in (("#srobot", "Site robotu"), ("#ajan", "Sabah notu"), ("#karneW", "2 işlem"), ("#gelisim", "Sistem ne öğrendi"), ("#ralli", "alli")):
+    for sel, m in (("#srobot", "Site robotu"), ("#ajan", "Sabah notu"), ("#hold", "2 işlem"), ("#gelisim", "Sistem ne öğrendi"), ("#ralli", "alli")):
         assert m in s.metin(sel), sel
     s.sekme("ajanlar"); assert s.p.locator("#karne .wk").count() > 5
     s.sekme("kanit")
@@ -892,18 +892,18 @@ def _(B):
     assert S["n"] >= 3 and S["golge_n"] > S["n"], (S["n"], S["golge_n"])
     m = lambda: S["nakit"] + sum(z["lot"] * z["g"] * (1 + V.KOM) for z in S["acik"]) - V.BAS - S["kz"]
     assert abs(m()) < .02 * (S["n"] + 5), m()
-    assert all(z["lot"] * z["g"] <= 21000 for z in S["islem"]) and len(S["acik"]) <= V.YER
+    assert all(z["lot"] * z["g"] <= V.DENEME_TL + 1 for z in S["islem"]) and S["deneme_n"] <= V.DENEME_N, "kanıt yokken küçük tutar"; assert all(z.get("oto") in V.NEDEN for z in S["islem"] if z["net"] < 0) and S["oto"] and len(S["acik"]) <= V.YER
     M2 = V.Motor(json.loads(json.dumps(M.paket(1)))["durum"]); esit((M2.S["nakit"], M2.S["n"], M2.S["kol"]), (S["nakit"], S["n"], S["kol"]), "yeniden başlatma")
     for z in list(S["acik"]) + S["golge"]: M.son[z["s"]] = (9e9, M.son[z["s"]][1])
     M.adim(9e9, V.KAPAT, BUGUN, []); esit((len(S["acik"]), len(S["golge"])), (0, 0), "gün sonu")
     K = V.Motor()
-    for i in range(80): K.ogren(i, {"k": "hizli", "et": ["e-"]}, -1.5 + i % 3 * .2); K.ogren(i, {"k": "iz", "et": ["e+"]}, .8 + i % 3 * .2)
+    for i in range(80): K.ogren(i, {"k": "hizli", "et": ["e-"], "g": 10.0, "mx": 10.05}, -1.5 + i % 3 * .2); K.ogren(i, {"k": "iz", "et": ["e+"], "g": 10.0, "mx": 10.05}, .8 + i % 3 * .2)
     assert "e-" in K.S["kural"] and "e+" not in K.S["kural"] and "iz" in K.secili() and "hizli" not in K.secili(), (K.S["kural"], K.secili())
-    for i in range(400): K.ogren(i, {"k": "hizli", "et": ["e-"]}, 1.4 + i % 3 * .2)
+    for i in range(400): K.ogren(i, {"k": "hizli", "et": ["e-"], "g": 10.0, "mx": 10.05}, 1.4 + i % 3 * .2)
     assert "e-" not in K.S["kural"]
     for _i in range(4): K.hata_say(1, "erken_stop")
     esit(K.S["ayar"]["stop_k"], 1.12)
-    for i in range(60): K.ogren(i, {"k": "sakin", "et": []}, -2)
+    for i in range(60): K.ogren(i, {"k": "sakin", "et": [], "g": 10.0, "mx": 10.05}, -2)
     esit((K.S["ayar"]["stop_k"], K.S["deney"]), (1.0, None), "işe yaramayan ayar geri alınır")
     K = V.Motor(); z = {"s": "A", "k": "iz", "g": 100.0, "lot": 1, "t": 0, "st": 99.0, "hd": 101.0, "mx": 100, "mn": 100, "et": [], "iz": [[0, 100]]}
     esit(K.cikis(z, 103.5, "hedef"), 100.9, "hedefin üstünden satılmış sayılmaz"); esit(K.cikis(z, 97.0, "stop"), 96.95, "canlıda stop gerçek fiyattan")
@@ -911,6 +911,87 @@ def _(B):
     K = V.Motor(); K.fiyat(1, "A", 10.0); K.fiyat(5, "A", 5.0); esit(K.son["A"][1], 10.0, "tek bozuk fiyat sayılmaz")
     K.S["acik"] = [{"s": "A", "k": "iz", "g": 11.0, "lot": 10, "t": 0, "st": 10.5, "hd": 12, "mx": 11, "mn": 11, "et": [], "iz": [[0, 11]]}]; K.S["gun"] = "x"; K.chg["A"] = -10
     K.adim(6, 700, "x", []); esit(len(K.S["acik"]), 1, "tabanda satılamaz")
+
+
+@test("Vur-Kaç: kanıt kapısı (tek şanslı gün yetmez), kayıp otopsisi, gün sonu dersi ve usta kalıpları")
+def _(B):
+    sys.path.insert(0, KOK)
+    import random
+    import ustalar as US
+    import vurkac_robot as V
+    def gunler(n, f, fr):
+        M, r = V.Motor(), random.Random(3)
+        for g in range(n):
+            M.gun_basla(f"g{g}")
+            for _i in range(30): M.ogren(1, {"k": "hizli", "et": [], "g": 10.0, "mx": 10.05}, f + r.gauss(0, .3)); M.ogren(1, {"k": "hizli", "et": [], "r": 1}, fr + r.gauss(0, .3))
+        M.gun_basla("son"); return M
+    M = gunler(1, 1.5, 0); assert not M.kanitli("hizli") and M.doz() == 0, "tek şanslı gün"
+    M = gunler(12, .5, 0); assert M.kanitli("hizli") and M.secili() == ["hizli"] and M.doz() == 1; assert not gunler(12, .5, .5).kanitli("hizli"), "piyasa yükseldiyse beceri değil"; assert not gunler(12, -.3, -.6).kanitli("hizli"), "zarar eden kanıtlı olamaz"
+    M = V.Motor(); M.U = {"yontem": [{"k": "orb", "izin": True}, {"k": "fib", "izin": False}]}; assert M.kanitli("orb") and not M.kanitli("fib"); M.S["kol"]["orb"] = [20.0, -5.0, 9.0]; assert not M.kanitli("orb"), "canlıda bozulan okul izni"
+    M = V.Motor(); M.son["XU100"] = (0, 99.0); o = lambda n, **k: M.otopsi(dict({"g": 100.0, "mx": 100.1, "xu": 99.0}, **k), n)
+    esit((o(-1, xu=100.0), o(-1, mx=101.5), o(-.1), o(-1), o(-1, mx=100.5, nd="sure"), o(-1, mx=100.5, nd="stop")), ("piyasa", "geri", "masraf", "gitmedi", "sure", "stop"))
+    M.S["gun"] = "x"; M.S["oto_gun"] = {"gitmedi": [12, -9.0], "stop": [8, -4.0]}; M.gun_sonucu(5); M.gun_sonucu(6); assert "otopsisi" in M.S["ders"][0]["m"] and M.S["ayar"]["teyit"] == .15 and M.S["deney"]["a"] == "teyit"; esit(len(M.S["ders"]), 2, "günde bir")
+    # kalıp: ilk 15 dk 10–10,1; sonra hacimle kırılım
+    c = [10.0, 10.05, 10.02, 10.03, 10.15]; o_ = [10.0, 10.0, 10.05, 10.02, 10.03]; h = [10.1, 10.08, 10.06, 10.05, 10.16]; l = [9.95, 9.99, 10.0, 10.0, 10.02]; v = [100.0] * 5
+    esit(round(US.sinyal(0, 3, 1.5, o_, h, l, c, v, 4, 9.9, 0, 200.0), 3), 10.025, "orta stop"); esit(US.sinyal(0, 3, 1.5, o_, h, l, c, v, 4, 9.9, 0, 400.0), 0.0, "hacim yetersiz"); esit(US.sinyal(0, 3, 1.5, o_, h, l, c, v, 3, 9.9, 0, 200.0), 0.0)
+    # robot aynı kalıbı canlı mumlardan yakalar, gölgede ve deneme tutarıyla alır; eski kayıt (yeni alanlar yok) açılır
+    M = V.Motor({"nakit": 1e5, "ayar": {"stop_k": 1, "hedef_k": 1, "koru": 1.3}, "kol": {"hizli": [1, 0, 0]}}); assert M.S["ayar"]["teyit"] == 0 and "orb" in M.S["kolk"]
+    M.okula_bak({"yontem": [{"k": "orb", "p": [3, 1.5], "cik": "1sa", "izin": False}], "bilgi": {"A": [1000, 11.0]}, "pay": [.2] * 96}); esit((V.KOLLAR["orb"]["sure"], V.KOLLAR["orb"]["r"]), (60, 0.0)); M.gun_basla("g")
+    M.mum["A"] = [[i, o_[i], h[i], l[i], c[i], 100.0 * (i + 1)] for i in range(5)]; M.g["A"] = {"c": 10.15, "o": 10.0, "chg": 2.5}; M.fiyat(1000, "A", 10.15, 2.5); M.adim(1000, 626, "g", ["A"])
+    assert any(z["k"] == "orb" for z in M.S["golge"]) and M.S["acik"][0]["lot"] * 10.16 <= 1500, M.S["golge"]; M.fiyat(1001, "A", 10.15, 2.5); M.adim(1001, 626, "g", ["A"]); esit(sum(z["k"] == "orb" for z in M.S["golge"]), 1, "günde bir")
+
+
+@test("akşam okulu: ekilen üstünlüğü bulur ve izin verir, rastgele piyasada kimseyi geçirmez")
+def _(B):
+    sys.path.insert(0, KOK)
+    try:
+        import numba  # noqa: F401
+        import numpy as np
+        import okul
+    except ImportError:
+        return print("       (numba yok, atlandı)")
+    def piyasa(etki, S=70, G=44):
+        r = np.random.default_rng(4); A = np.full((5, G, S, 96), np.nan); p = np.full(S, 15.0)
+        for g in range(G):
+            f = p * (1 + r.normal(0, .004, S)); x = r.normal(0, .0016, (S, 96)); w = r.uniform(.8, 1.2, (S, 96)) * 1e5
+            y = r.random(S) < .25
+            if etki: x[y, 5] += .02; x[y, 6:60] += .0006; w[y, :6] *= 5
+            c = f[:, None] * np.cumprod(1 + x, 1); o = np.c_[f, c[:, :-1]]; A[0, g], A[3, g], A[4, g] = o, c, w; A[1, g], A[2, g] = np.maximum(o, c) * 1.0005, np.minimum(o, c) * .9995; p = c[:, -1]
+        return A
+    g = [f"g{i:02d}" for i in range(44)]; S = [f"H{i}" for i in range(70)]
+    R = {z["k"]: z for z in okul.calis(piyasa(True), g, S)["yontem"]}; assert R["orb"]["izin"] and R["orb"]["son"]["net"] > .5, R["orb"]
+    assert not any(z["izin"] for z in okul.calis(piyasa(False), g, S)["yontem"])
+
+
+@test("BofA izi: liste okunur, işaret koyar, akşam puanlar, sonraki günleri izler; sekme boş ve dolu, telefonda taşmaz")
+def _(B):
+    sys.path.insert(0, KOK)
+    import bofa_ajan as F
+    tb = lambda bas, r: f"<h2>x</h2><table class='q'><tr><th>Hisse</th><th>{bas}</th></tr>" + "".join(f"<tr><td>{a}</td><td>{b}</td></tr>" for a, b in r) + "</table>"
+    xml = "<item><link>https://a/bofa-24-aralik-2026-alim/</link><content:encoded><![CDATA[" + tb("Net alım", [("ASELS", "404,5 milyon TL"), ("KTLEV", "1,2 milyar TL"), ("YOKYK", "9 milyon TL"), ("AKBNK", "+95,8")]) + tb("Net satış (milyon TL)", [("ISCTR", "-377,8"), ("TUPRS", "344,1 milyon TL"), ("KCHOL", "309,4")]) + "]]></content:encoded></item><item><link>https://a/fed-bofa/</link><content:encoded>yok</content:encoded></item>"
+    sem = {"ASELS", "KTLEV", "AKBNK", "ISCTR", "TUPRS", "KCHOL"}; L = F.ayikla(xml, sem); esit(L, {"2026-12-24": {"al": {"ASELS": 404.5, "KTLEV": 1200.0, "AKBNK": 95.8}, "sat": {"ISCTR": 377.8, "TUPRS": 344.1, "KCHOL": 309.4}}})
+    A = F.Ajan(); E = A.M["evren"]; U = {"bilgi": {s: [96000, 11] for s in E}, "pay": [(i + 1) / 96 for i in range(96)]}
+    mum, g = {"XU100": [[i, 100, 100, 100, 100, 0] for i in range(30)]}, {"XU100": {"c": 100.0, "o": 100.0, "chg": 0.0}}
+    for j, s in enumerate(E):
+        yuk = s == "ASELS"; mum[s] = [[i, 10 + i * .02 * yuk, 10 + (i + 1) * .02 * yuk + .01, 10 + i * .02 * yuk - .01, 10 + (i + 1) * .02 * yuk + (0 if yuk else .005 * (-1) ** (i + j)), (i + 1) * (3000 if yuk else 1000)] for i in range(30)]; g[s] = {"c": mum[s][-1][4], "o": 10.0, "chg": (mum[s][-1][4] / 9.99 - 1) * 100}
+    assert not A.bak(1, "2026-12-24", 5, mum, g, U, {}), "11:00'den önce puan yok"; assert A.bak(1, "2026-12-24", 29, mum, g, U, {}); esit(A.S["puan"][0][0], "ASELS"); esit([z["s"] for z in A.S["iz"]], ["ASELS"])
+    n = [0]
+    def istek(u): n[0] += 1; return xml
+    assert not F.liste_al(A, "2026-12-24", 900, True, istek, sem) or n[0] == 1; A.S["bak"] = 0; A.S["liste"] = {}; A.S["kap"] = ["2026-12-24", {"ASELS": 11.0}]; assert F.liste_al(A, "2026-12-24", 1115, True, istek, sem); m = n[0]; assert not F.liste_al(A, "2026-12-24", 1200, True, istek, sem) and n[0] == m, "liste gelince durur"
+    z = A.S["kayit"]; esit((len(z), z[0]["kim"], z[0]["k0"]), (1, "al", 11.0))
+    for i in range(25, 29): A.sonraki(f"2026-12-{i}", {"ASELS": 11 + (i - 24) * .1}); A.sonraki(f"2026-12-{i}", {"ASELS": 99})
+    esit((z[0]["k1"], z[0]["k3"]), (11.1, 11.3)); pk = json.loads(json.dumps(A.paket(5))); esit((pk["karne"]["al"], pk["karne"]["n"], pk["son"]), (1, 1, "2026-12-24")); assert F.Ajan(pk["durum"]).S["kayit"] == z
+
+    class S2(Sunucu):
+        bf = None
+        def cevap(s, fn, a):
+            r = super().cevap(fn, a)
+            if fn == "bist_sunucu_oku" and s.bf: r["bofa"] = {"veri": s.bf, "guncel": "x"}
+            return r
+    pk["durum"].update(gun=BUGUN, iz=[{"s": "ASELS", "t": int(simdi()) - 900, "p": 10.6, "chg": 3, "y": 31, "n": [2, 3, 4]}, {"s": "SANFM", "t": int(simdi()) - 300, "p": 6.3, "chg": 3, "y": 22, "n": [0, 1, 2]}], puan=[["ASELS", 10.6, 3, 33, [2, 3, 4]]])
+    for gen in GENLER:
+        sv = S2(); s = ac(B, gen=gen, srv=sv).hazir(); s.sekme("bofa"); assert "ilk puan aynı akşam" in s.metin("#karne"); temiz(s, "boş"); sv.bf = pk; s.bekle("document.querySelector('#bf').innerText.includes('ASELS')", 12); t = s.metin("#karne")
+        assert "%33" in t and "elinde" in t and "377,8" not in t and "378 mn" in t and "1 gün, 1 işaret" in t, t; temiz(s, "dolu"); cek(s.p, f"bf{gen}", "#bf"); s.kapat()
 
 
 @test("Vur-Kaç iş parçacığı: eski kayıt okunmadan yazmaz, gecikmeli veride işlem yapmaz, durdurulunca biter")

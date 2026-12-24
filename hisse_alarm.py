@@ -3673,6 +3673,47 @@ def vurkac_baslat(data, dur):
         print("vur-kaç başlatılamadı:", repr(e)[:200])
 
 
+def _bofa_yol():
+    ort_ = {"p_secret": hmac.new(KEY.encode(), b"supabase-sunucu", hashlib.sha256).hexdigest(), "p_u": SAHIP, "p_anahtar": "bofa"}
+    return (lambda: sb_rpc("bist_sunucu_kendi", ort_), lambda v: sb_rpc("bist_sunucu_yaz", {**ort_, "p_veri": v}, timeout=6))
+
+
+def _istek_metin(url):
+    r = requests.get(url, timeout=20, headers={"User-Agent": "Mozilla/5.0 (kisisel BIST takip botu)"})
+    r.raise_for_status()
+    return r.text
+
+
+def bofa_baslat(data, dur):
+    """🏦 BofA izi ajanı: seansta 5 dakikada bir; akşam listesini gece döngüsü alır (bofa_aksam). Kaydı sadece sahibe."""
+    if not KEY or not is_gunu():
+        return
+    try:
+        import bofa_ajan
+        import vurkac_robot
+        threading.Thread(target=bofa_ajan.dongu, daemon=True, args=(lambda: vurkac_robot.MOTOR[0], data, dur, *_bofa_yol(), now, _istek_metin, is_gunu)).start()
+    except Exception as e:
+        print("bofa başlatılamadı:", repr(e)[:150])
+
+
+_BOFA = {"t": 0}
+
+
+def bofa_aksam(data):
+    """Akşam: o günün gerçek BofA listesi (haber beslemesi), 40 dakikada bir, gelince durur."""
+    if not KEY or time.time() - _BOFA["t"] < 300:
+        return
+    _BOFA["t"] = time.time()
+    try:
+        import bofa_ajan
+        oku, yaz = _bofa_yol()
+        A = bofa_ajan.Ajan((oku() or {}).get("durum"))
+        if bofa_ajan.liste_al(A, str(now().date()), now().hour * 60 + now().minute, is_gunu(), _istek_metin, {x["s"] for x in data["stocks"]}):
+            yaz(A.paket(time.time()))
+    except Exception as e:
+        print("bofa akşam:", repr(e)[:150])
+
+
 def hizli_baslat(hold, data):
     dur = threading.Event()
     threading.Thread(target=hizli_dongu, args=(hold, data, dur), daemon=True).start()
@@ -3680,6 +3721,7 @@ def hizli_baslat(hold, data):
     threading.Thread(target=ws_dongu, args=(hold, data, dur), daemon=True).start()
     threading.Thread(target=devre_saat, args=(dur,), daemon=True).start()
     vurkac_baslat(data, dur)
+    bofa_baslat(data, dur)
     try:
         import test_muhendisi
         threading.Thread(target=test_muhendisi.dongu, args=(sys.modules[__name__], hold, data, dur), daemon=True).start()
@@ -3889,6 +3931,7 @@ def gece_izle(hold, data, state, bas):
                     check_alerts(hold, data, state)
                     hold["canli_v"] = None                      # portföy değişti: kartlar yeniden yazılsın
             c2 = canli_yaz(hold, data)
+            bofa_aksam(data)
             if c1 or KIRLI[0] or c2:
                 KIRLI[0] = False
                 site_yaz(hold, data, state)

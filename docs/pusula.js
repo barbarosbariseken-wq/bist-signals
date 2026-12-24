@@ -63,6 +63,11 @@ function pslYorumlar(D){
   if (D.hs.length){ const t = D.hs.reduce((q,h)=>q+h.tutar,0), b = D.hs.slice().sort((p,q)=>q.tutar-p.tutar)[0], pay = b.tutar/t*100;
     if (D.hs.length === 1 || pay >= 65) ek("tk", 48, 8*60, "dikkat", [`Hissedeki paranın %${fmt(pay,0)}'i ${esc(b.sym)} üzerinde. Taban olursa ${pslTL(b.tutar*.1)} gider; bunu kaldırabiliyorsan sorun yok.`, `Yumurtalar aynı sepette: ${esc(b.sym)} (%${fmt(pay,0)}). Sıradaki alımı başka hisseden yapmak seni rahatlatır.`], kart(b.sym));
     else if (D.hs.length >= 2) ek("dg", 34, 12*60, "iyi", [`Paran ${D.hs.length} hisseye dağılmış. Biri kötü gün geçirince öbürü seni tutabilir.`], "#hold"); }
+  // — BofA izi (bofa_ajan.py)
+  const BF = typeof bofaVeri === "function" && bofaVeri(); if (BF){ const L = BF.son && BF.durum.liste[BF.son], iz = BF.durum.gun === D.bugun ? BF.durum.iz : [];
+    D.hs.forEach(h=>{ const s = `<b>${esc(h.sym)}</b>`; if (iz.some(z=>z.s===h.sym)) ek("bi"+h.sym, 57, 6*60, "notr", [`${s} bugün BofA alışına benziyor. İpucu, kanıt değil; akşam gerçek listeyle karşılaştıracağım.`]);
+      if (L && L.al[h.sym]) ek("ba"+h.sym+BF.son, 47, gun, "iyi", [`${s} son listede BofA'nın aldıkları arasında (${fmt(L.al[h.sym],0)} mn TL). Hoş, ama ertesi gün etkisi testte yazı tura çıktı.`]);
+      if (L && L.sat[h.sym]) ek("bs_"+h.sym+BF.son, 47, gun, "dikkat", [`${s} son listede BofA'nın sattıkları arasında. Panik nedeni değil; stopun yerinde mi, ona bak.`]); }); }
   // — geçmiş işlemlerinden ders
   const I = D.isl; if (I.length){ const s = I[I.length-1], f = D.sonra(s), S = `<b>${esc(s.sym)}</b>`;
     if (f != null && f <= -4) ek("i+"+s.sym+s.satis_tarih, 54, 2*gun, "iyi", [`${S} satışın yerindeymiş: sen sattıktan sonra ${pslY(f)} düştü.`, `Hatırlıyor musun ${S}? Çıktın, sonra ${pslY(f)} düştü. O kararı tekrar et.`]);
@@ -126,7 +131,7 @@ function pslKur(){
   #pslB.ac{opacity:1;transform:none;pointer-events:auto} #pslB .kp{position:absolute;right:4px;top:4px;width:26px;height:26px;padding:0;border:0;background:none;color:var(--mute);font-size:15px;cursor:pointer}
   #pslB .gc{max-height:min(46vh,340px);overflow:auto;margin-top:8px} #pslB .gc div{padding:7px 0;border-top:1px solid var(--line);font-size:12.5px} #pslB .dm{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px} #pslB .dm button{font-size:12px;padding:6px 11px;border-radius:9px;border:1px solid var(--line);background:var(--chip);color:var(--ink);cursor:pointer} #pslB .dm #pslY{background:#22c7ff;border-color:#22c7ff;color:#04121d;font-weight:700}
   .pslIz{outline:2px solid var(--ptk,#22c7ff)!important;outline-offset:3px;border-radius:12px}
-  #pslG{position:fixed;left:10px;bottom:10px;z-index:45;font-size:12px;padding:6px 10px}`; document.head.appendChild(st);
+  #pslG{position:fixed;left:10px;bottom:10px;z-index:45;font-size:12px;padding:6px 11px;border-radius:9px;border:1px solid var(--line);background:var(--chip);color:var(--ink);cursor:pointer}`; document.head.appendChild(st);
   const b = document.createElement("button"); b.id = "psl"; b.type = "button"; b.setAttribute("aria-label","Pusula, yol arkadaşın: yorumlarını aç");
   b.innerHTML = `<svg viewBox="0 0 64 72" aria-hidden="true"><g class="a1"><rect x="19" y="57" width="10" height="9" rx="4.5" fill="#d98a2b"/></g><g class="a2"><rect x="35" y="57" width="10" height="9" rx="4.5" fill="#d98a2b"/></g>
     <g class="gv"><g class="ig"><path d="M32 -3L37 13L32 10.500L27 13Z" fill="var(--ptk,#22c7ff)"/><circle cx="32" cy="13" r="3" fill="#fff3d6"/></g>
