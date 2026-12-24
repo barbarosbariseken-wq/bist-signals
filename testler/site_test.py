@@ -494,6 +494,16 @@ def _(B):
         temiz(s, "al oku"); s.kapat()
 
 
+@test("etiketler Kanıt testiyle çelişmez: 'güvenilirlik yüksek' yazmaz; kanıtı olmayan liste ✅ almaz")
+def _(B):
+    s = ac(B).hazir(); s.bekle("!!KN && !!OG && !!window.SLAB"); p = s.p
+    KN = json.load(open(os.path.join(DOCS, "kanit.json"), encoding="utf-8"))["listeler"]
+    for r in p.evaluate("OG.siralama.filter(r=>r.durum==='güvenilir').map(r=>[r.key, OGD(r)])"):
+        esit(r[1], "belirsiz" if KN.get(r[0], {}).get("karar") == "kanıt yok" else "güvenilir", r[0])
+    assert "Güvenilirlik: yüksek" not in p.content().split("<script")[0]; E = p.evaluate("[gucEtiket(SLAB.stratejiler[0],0,0), gucEtiket(SLAB.stratejiler[0],80,1)]")
+    assert "henüz belli değil" in E[0]["yazi"] and "canlıda işe yaradı" in E[1]["yazi"] and "undefined" not in E[0]["acik"]; s.sekme("kanit"); temiz(s, "etiket")
+
+
 @test("yarı nakit: kartlarda sadece lot × fiyat, nakit yazmaz; yanlış satış uyarısı; hedef kutusunda tek tek satış; nakitle lot hesabı")
 def _(B):
     for g in GENLER:
@@ -507,6 +517,8 @@ def _(B):
         assert p.locator(".satgeriUyari a[href$='satgeri_SANFM_610']").count() == 1
         p.click("#pfYeni"); p.wait_for_selector("#gcOk"); assert "30.466" in s.metin("#gcIc")
         p.locator("#gcIc .ad").first.click(); assert int(p.input_value("#gcYl")) > 0, "nakitle lot"
+        t = s.metin("#gcKaza"); assert "3 hisseye bölersen" in t and "NaN" not in t, t
+        p.fill("#gcYl", "1"); assert not s.metin("#gcKaza").strip(), "küçük alımda uyarı yok"
         temiz(s, "yarı nakit")
 
 
