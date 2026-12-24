@@ -20,6 +20,8 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import re
+import shutil
+import tarfile
 import requests
 from cryptography.fernet import Fernet, InvalidToken
 
@@ -59,6 +61,23 @@ SEVERE_PCT = 2.0        # stopun %2'den fazla altı (açılışta %4) ya da gün
 
 def now():
     return datetime.now(TZ)
+
+
+_TATIL = {"t": 0, "gun": set()}
+
+
+def is_gunu():
+    """Bugün borsa açık mı: hafta içi ve tatil.txt'te yazmıyor. Dosya yoksa/okunamazsa hafta içi her gün iş günü sayılır."""
+    if now().weekday() >= 5:
+        return False
+    if time.time() - _TATIL["t"] > 600:
+        try:
+            with open("tatil.txt", encoding="utf-8") as f:
+                gun = {s_[:10] for s_ in f if s_[:1].isdigit()}
+        except Exception:
+            gun = set()
+        _TATIL.update(t=time.time(), gun=gun)
+    return str(now().date()) not in _TATIL["gun"]
 
 
 def fernet():
@@ -104,7 +123,7 @@ def tg(method, **payload):
         r = requests.post(API + method, json=payload, timeout=30)
         return r.json()
     except Exception as e:
-        print("telegram hatası:", repr(e))
+        print("telegram hatası:", type(e).__name__)      # hata metninde adres (token) var: yazma
         return {}
 
 
@@ -372,7 +391,7 @@ def handle_commands(hold, data, state):
                 try:
                     takas_isle(hold, data, m)
                 except Exception as e:
-                    print("takas görüntüsü:", repr(e)[:150])
+                    print("takas görüntüsü:", type(e).__name__)      # indirme adresinde token var: yazma
                     say("🔐 Takas görüntüsünü işlerken hata oldu; tekrar gönderir misin?")
                 changed = True
                 continue
@@ -858,7 +877,7 @@ def check_alerts(hold, data, state):
     global XU_SON
     XU_SON = XU
     today = str(now().date())
-    open_now = now().weekday() < 5 and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
+    open_now = is_gunu() and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
     EVRE, ASAMA = muzayede_evre()
     if open_now and DELAY_MIN == 0 and not EVRE and not HIZLI_ACIK:
         canli_mum(q)              # tek fiyat seanslarında teorik eşleşme fiyatı mum sayılmaz (hızlı döngü açıksa mumları o kurar)
@@ -872,6 +891,14 @@ def check_alerts(hold, data, state):
                  else "TradingView oturumu düşmüş ya da BIST gerçek zamanlı aboneliği bitmiş olabilir")
         say(f"⚠️ Veri şu an {DELAY_MIN} dk GECİKMELİ geliyor ({neden}). Stop ve devre kesici uyarıları geç kalabilir.\n"
                         "Düzeltmek için: TradingView'e gir → çıkış yap/giriş yap → yeni sessionid'yi GitHub'da TV_SESSION secret'ına koy. /veri ile kontrol et.")
+    # 📵 fiyat hiç gelmiyorsa (kaynak yanıt vermiyor) günde bir kez haber ver: stop takibi o sırada kör
+    son_ = max(_HIZLI["t"], _HIZLI.get("izle_bas") or 0)          # ilk veri hiç gelmediyse izlemenin başından say
+    if (HIZLI_ACIK and is_gunu() and not EVRE and 10 * 60 + 5 <= now().hour * 60 + now().minute < 17 * 60 + 55
+            and time.time() - son_ > 300 and state.get("fiyat_uyari") != today):
+        state["fiyat_uyari"] = today
+        changed = True
+        say(f"📵 FİYAT GELMİYOR: {int((time.time() - son_) // 60)} dk'dır fiyat alamıyorum ({_HIZLI.get('son_hata') or 'boş yanıt'}). "
+            "Bu sürede stopunu izleyemem; fiyatı aracı kurumundan takip et. Denemeye devam ediyorum.")
     # 📅 TradingView aboneliği (otomatik yenileme kapalı) bitmeden 7 gün ve 1 gün önce hatırlat
     try:
         bit = datetime.strptime(os.environ.get("TV_ABONE_BITIS", "2027-01-20"), "%Y-%m-%d").date()
@@ -1189,7 +1216,7 @@ def gecikme_olc(hold):
     bek = [g for g in hold.get("gecikme", []) if "gercek" not in g]
     if not bek:
         return False
-    if now().hour < 19 and now().weekday() < 5:
+    if now().hour < 19 and is_gunu():
         return False
     import pandas as pd
     import yfinance as yf
@@ -1398,7 +1425,7 @@ def muzayede_evre():
     açılış: 09:40-09:55 emir toplama (30 sn içinde rastgele kesilir), 09:55 eşleşme, 10:00'a kadar açılış fiyatından işlem;
     kapanış: 18:01-18:05 emir toplama, 18:05 eşleşme, 18:08-18:10 kapanış fiyatından işlem.
     Döner: (evre, aşama) — evre "acilis"/"kapanis"/None, aşama "toplama"/"eslesti"."""
-    if now().weekday() >= 5:
+    if not is_gunu():
         return None, None
     m = now().hour * 60 + now().minute + now().second / 60
     if 9 * 60 + 40 <= m < 10 * 60:
@@ -2165,7 +2192,7 @@ def canli_yaz(hold, data):
         return False
     today = str(now().date())
     mins = now().hour * 60 + now().minute
-    seans = now().weekday() < 5 and 9 * 60 + 38 <= mins <= 18 * 60 + 30     # 09:40 açılış emir toplaması dahil
+    seans = is_gunu() and 9 * 60 + 38 <= mins <= 18 * 60 + 30     # 09:40 açılış emir toplaması dahil
     iz_ = sorted(izle_listesi())
     if not seans and hold.get("canli_gun") == today and hold.get("canli_v") == CANLI_V and hold.get("canli_izle") == iz_:
         return False
@@ -2591,6 +2618,7 @@ def canli_yaz(hold, data):
 
 
 def main():
+    calisan_sakla()
     data = load_json(os.path.join("docs", "data.json"), None)
     hold = load_hold()
     first = not os.path.exists(FILE)
@@ -2690,13 +2718,14 @@ def ajan_seans():
 
 def seans_mi(pay=0):
     m = now().hour * 60 + now().minute
-    return now().weekday() < 5 and 9 * 60 + 38 - pay <= m <= 18 * 60 + 20
+    return is_gunu() and 9 * 60 + 38 - pay <= m <= 18 * 60 + 20
 
 
 def sakla(hold, state):
     save_hold(hold)
     with open(STATE, "w", encoding="utf-8") as f:
         json.dump(state, f, separators=(",", ":"))
+    oldu = False
     try:
         subprocess.run(["git", "add", FILE, STATE], check=False)
         if os.path.exists(os.path.join("docs", "ajanlar.json")):
@@ -2704,11 +2733,30 @@ def sakla(hold, state):
         if subprocess.run(["git", "diff", "--staged", "--quiet"]).returncode != 0:
             subprocess.run(["git", "commit", "-qm", "hisse alarmı [skip ci]"], check=False)
             for _ in range(3):
-                if subprocess.run(["git", "pull", "-q", "--rebase"]).returncode == 0 and subprocess.run(["git", "push", "-q"]).returncode == 0:
+                if subprocess.run(["git", "pull", "-q", "--rebase"], timeout=45).returncode != 0:
+                    rebase_birak()                          # yarım kalan rebase sonraki bütün kayıtları engeller
+                elif subprocess.run(["git", "push", "-q"], timeout=45).returncode == 0:
+                    oldu = True
                     break
                 time.sleep(5)
+        else:
+            oldu = True
     except Exception as e:
         print("saklanamadı:", repr(e))
+        rebase_birak()
+    _KOD["sakla_hata"] = 0 if oldu else _KOD["sakla_hata"] + 1
+    if _KOD["sakla_hata"] >= 3 and state.get("sakla_uyari") != str(now().date()):
+        state["sakla_uyari"] = str(now().date())
+        say("⚠️ Portföy kaydı üst üste 3 kez GitHub'a yazılamadı. İzleme sürüyor; ama iş yeniden başlarsa son değişikliklerin (alım/satım) kaybolabilir. "
+            "/durum ile kontrol et.")
+    return oldu
+
+
+def rebase_birak():
+    try:
+        subprocess.run(["git", "rebase", "--abort"], capture_output=True, timeout=20)       # yarım rebase yoksa zararsız
+    except Exception:
+        pass
 
 
 HAFIZA = "/tmp/izle_hafiza.pkl"
@@ -3190,7 +3238,7 @@ def bant_dongu(data, dur, hold=None):
     bekle = 20
     while not dur.is_set():
         try:
-            open_now = now().weekday() < 5 and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
+            open_now = is_gunu() and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
             if open_now and not muzayede_evre()[0] and data:
                 bant_ = [x["s"] for x in data.get("stocks", [])]
                 likit_ = {x["s"] for x in data.get("stocks", []) if (x.get("hacim") or 0) >= 20}
@@ -3242,7 +3290,7 @@ def hizli_dongu(hold, data, dur):
         t0 = time.time()
         _HIZLI["nabiz"] = t0                   # izleyici (bekçi) bu iş parçacığının yaşadığını buradan anlar
         try:
-            open_now = now().weekday() < 5 and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
+            open_now = is_gunu() and 10 * 60 <= now().hour * 60 + now().minute <= 18 * 60 + 15
             if open_now and not muzayede_evre()[0]:      # gecikme durumu da olsa yaz: kaynak düzelince kendiliğinden toparlanır
                 held_ = [h["sym"] for h in hold["hisseler"]]
                 t_ = time.time()
@@ -3399,7 +3447,7 @@ def kuyruk_ozet():
 
 def vurkac_baslat(data, dur):
     """⚡ Vur-Kaç: sanal gün içi robotu ayrı iş parçacığında; hata verirse sadece kendisi durur. Kaydı Supabase'de (sadece sahibe)."""
-    if not KEY:
+    if not KEY or not is_gunu():
         return
     try:
         import vurkac_robot
@@ -3421,12 +3469,98 @@ def hizli_baslat(hold, data):
     return dur
 
 
+CALISAN = "/tmp/calisan"      # çalışan kodun kopyası: depodaki kod bozulursa bekçi bununla başlatır
+ADAY = "/tmp/aday"            # main'deki yeni kod, geçmeden önce burada denetlenir
+_KOD = {"sha": "", "iyi": None, "bozuk": None, "sakla_hata": 0}
+
+
+def calisan_sakla():
+    """Başlangıçta: çalışan sürümü not et (sakla()'nın pull'u HEAD'i ilerletir, HEAD'e bakan güncellemeyi kaçırır) ve kodu kopyala."""
+    try:
+        _KOD["sha"] = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=20).stdout.strip()
+        kok = os.path.dirname(os.path.abspath(__file__))
+        if os.path.realpath(kok) == os.path.realpath(CALISAN):       # zaten kopyadan çalışıyor
+            return
+        shutil.rmtree(CALISAN, ignore_errors=True)
+        os.makedirs(os.path.join(CALISAN, "docs"))
+        kural = os.path.join(kok, "docs", "kurallar.json")           # tut_karar.py kendi klasörünün yanından okuyor
+        if os.path.exists(kural):
+            shutil.copy(kural, os.path.join(CALISAN, "docs"))
+        for ad in sorted(os.listdir(kok), key=lambda a: a == "hisse_alarm.py"):      # hisse_alarm.py en son: o varsa kopya tamdır
+            if ad.endswith(".py"):
+                shutil.copy(os.path.join(kok, ad), CALISAN)
+    except Exception as e:
+        print("çalışan kod kopyalanamadı:", repr(e)[:150])
+
+
+def kod_saglam(klasor):
+    """kod_denetim.py ile (çalışan sürümünkiyle) klasördeki kodu dener. Denetim dosyası yoksa eskisi gibi denetimsiz geçilir."""
+    kd = next((d for d in (os.path.join(CALISAN, "kod_denetim.py"), os.path.join(os.path.dirname(os.path.abspath(__file__)), "kod_denetim.py")) if os.path.exists(d)), None)
+    if not kd:
+        return True
+    try:
+        r = subprocess.run([sys.executable, kd, klasor], capture_output=True, text=True, timeout=75)
+        print(r.stdout.strip()[:300], flush=True)
+        return r.returncode == 0
+    except Exception as e:
+        print("kod denetlenemedi:", type(e).__name__)
+        return False
+
+
+def kod_izi(surum):
+    """Sürümdeki .py dosyalarının parmak izi: veri kayıtları yeni SHA üretse de kod aynıysa iz aynıdır."""
+    r = subprocess.run(["git", "ls-tree", "-r", surum], capture_output=True, text=True, timeout=30)
+    s = [x for x in r.stdout.splitlines() if x.endswith(".py")]
+    return hashlib.sha256("\n".join(s).encode()).hexdigest()[:16] if r.returncode == 0 and s else None
+
+
+def baslat(klasor=None):
+    """Kendini yeniden başlatır: depodaki kodla ya da verilen klasördeki kopyayla (çalışma klasörü hep depo)."""
+    os.execv(sys.executable, [sys.executable, os.path.join(klasor or os.getcwd(), "hisse_alarm.py")] + sys.argv[1:])
+
+
+def koda_gec(hold, state, bas):
+    """Yeni kodu önce /tmp/aday'da dener; sağlamsa kaydeder, çeker, hafızayı koruyarak yeniden başlar.
+    Bozuksa ya da bir adım tutmazsa hiçbir şey yapmadan döner: eski kod izlemeye devam eder."""
+    try:
+        iz = kod_izi("origin/main")
+        if not iz or iz in (_KOD["bozuk"], state.get("kod_bozuk")):
+            return
+        if iz != _KOD["iyi"]:
+            shutil.rmtree(ADAY, ignore_errors=True)
+            os.makedirs(ADAY)
+            subprocess.run(["git", "archive", "-o", ADAY + "/a.tar", "origin/main", "--", "*.py"], check=True, timeout=30)
+            with tarfile.open(ADAY + "/a.tar") as a:
+                a.extractall(ADAY, filter="data")
+            if not kod_saglam(ADAY):
+                _KOD["bozuk"] = state["kod_bozuk"] = iz
+                KIRLI[0] = True
+                print("yeni kod bozuk: eski kodla devam", flush=True)
+                say("🧯 GitHub'a yüklenen yeni bot kodu denetimden geçmedi, ona GEÇMEDİM. Eski kodla izlemeye devam ediyorum; "
+                    "düzeltilmiş kod gelince kendiliğinden geçerim.")
+                return
+            _KOD["iyi"] = iz
+        print("kod güncellendi: izleme yeni kodla yeniden başlıyor (hafıza korunuyor)", flush=True)
+        _HIZLI["ana"] = time.time()                 # denetim süresi "ana döngü takıldı" sayılmasın
+        sakla(hold, state)
+        if subprocess.run(["git", "pull", "-q", "--rebase", "origin", "main"], timeout=60).returncode != 0:
+            rebase_birak()
+        if kod_izi("HEAD") != iz:                   # çekilemedi ya da arada başka kod geldi: denetlenmemiş koda geçme, 1 dk sonra yeniden bak
+            print("yeni kod çekilemedi: eski kodla devam", flush=True)
+            return
+        hafiza_yaz(bas)
+        baslat()
+    except Exception as e:
+        print("yeniden başlatılamadı:", repr(e)[:200])
+        rebase_birak()
+
+
 def kod_guncel_mi():
-    """main dalında .py dosyaları değiştiyse True (izleme kendini yeni kodla yeniden başlatır, hafıza korunur)."""
+    """main dalında .py dosyaları ÇALIŞAN sürüme göre değiştiyse True (izleme kendini yeni kodla yeniden başlatır, hafıza korunur)."""
     try:
         if subprocess.run(["git", "fetch", "-q", "origin", "main"], timeout=30).returncode != 0:
             return False
-        d = subprocess.run(["git", "diff", "--name-only", "HEAD", "origin/main", "--", "*.py"], capture_output=True, text=True, timeout=30).stdout.strip()
+        d = subprocess.run(["git", "diff", "--name-only", _KOD["sha"] or "HEAD", "origin/main", "--", "*.py"], capture_output=True, text=True, timeout=30).stdout.strip()
         return bool(d)
     except Exception:
         return False
@@ -3455,8 +3589,9 @@ def izle(hold, data, state):
                     hafiza_yaz(bas)
                 except Exception:
                     pass
-                os.execv(sys.executable, [sys.executable] + sys.argv)
-    _HIZLI["ana"] = time.time()
+                kopya = os.path.exists(os.path.join(CALISAN, "hisse_alarm.py")) and not kod_saglam(os.getcwd())
+                baslat(CALISAN if kopya else None)          # depodaki kod bozuksa çalışan kodun kopyasıyla
+    _HIZLI["ana"] = _HIZLI["izle_bas"] = time.time()
     threading.Thread(target=ana_bekci, daemon=True).start()
     global HIZLI_ACIK
     HIZLI_ACIK = True
@@ -3502,14 +3637,7 @@ def izle(hold, data, state):
         if time.time() - son_kod >= 60:
             son_kod = time.time()
             if kod_guncel_mi():
-                print("kod güncellendi: izleme yeni kodla yeniden başlıyor (hafıza korunuyor)", flush=True)
-                try:
-                    sakla(hold, state)
-                    subprocess.run(["git", "pull", "-q", "--rebase", "origin", "main"], timeout=60)
-                    hafiza_yaz(bas)
-                    os.execv(sys.executable, [sys.executable] + sys.argv)
-                except Exception as e:
-                    print("yeniden başlatılamadı:", repr(e)[:200])
+                koda_gec(hold, state, bas)
     if kirli:
         sakla(hold, state)
     print("sürekli izleme bitti")
@@ -3523,13 +3651,13 @@ GECE_SN = 50 * 60         # her iş en çok 50 dk; zincir adımı devamını ba�
 def gece_izle(hold, data, state, bas):
     """🌙 Seans bitince 23:45'e kadar: Telegram komutları ~10 sn'de cevaplanır, Canlı'ya yeni eklenen hissenin bugünkü grafiği ve
     ajan görüşü birkaç saniyede yazılır. Kod değişirse yeniden başlar; akşam verisi gelirse biter (yeni iş taze veriyle açılır)."""
-    acik_mi = lambda: now().weekday() < 5 and 18 * 60 + 20 <= now().hour * 60 + now().minute < GECE_BITIS
+    acik_mi = lambda: is_gunu() and 18 * 60 + 20 <= now().hour * 60 + now().minute < GECE_BITIS
     veri_iz = lambda: subprocess.run(["git", "rev-parse", "origin/main:docs/data.json"], capture_output=True, text=True, timeout=30).stdout.strip()
     if not acik_mi():
         return
     t0, son_komut, son_kod, ilk = time.time(), 0, time.time(), veri_iz()
     print("gece izleme başladı", flush=True)
-    while acik_mi() and time.time() - t0 < GECE_SN:
+    while acik_mi() and time.time() - t0 < GECE_SN and time.time() - bas < 5.5 * 3600:      # işin 6 saat sınırı
         time.sleep(4)
         _HIZLI["ana"] = time.time()
         try:
@@ -3548,11 +3676,7 @@ def gece_izle(hold, data, state, bas):
             if time.time() - son_kod >= 60:
                 son_kod = time.time()
                 if kod_guncel_mi():
-                    print("kod güncellendi: gece izleme yeni kodla yeniden başlıyor", flush=True)
-                    sakla(hold, state)
-                    subprocess.run(["git", "pull", "-q", "--rebase", "origin", "main"], timeout=60)
-                    hafiza_yaz(bas)
-                    os.execv(sys.executable, [sys.executable] + sys.argv)
+                    koda_gec(hold, state, bas)
                 if veri_iz() != ilk:
                     print("akşam verisi geldi: yeni iş taze veriyle başlayacak", flush=True)
                     break
