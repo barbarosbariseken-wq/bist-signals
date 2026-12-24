@@ -29,5 +29,5 @@ jobs:
           git add -f docs/abd/karsilastir.json
           if ! git diff --staged --quiet; then
             git commit -m "BIST-ABD karşılaştırma [skip ci]"
-            for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+            bash araclar/kaydet.sh
           fi

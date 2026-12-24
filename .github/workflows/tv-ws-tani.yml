@@ -1,9 +1,6 @@
 name: tv-ws-tani
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "38 6 22 12 *"    # 22.12 09:38 TSİ: açılış emir toplamasında (09:40–09:55) teorik eşleşme geliyor mu
-    - cron: "57 14 22 12 *"   # 22.12 17:57 TSİ: kapanış emir toplamasında (18:00–18:05)
 permissions:
   contents: read
 jobs:
@@ -19,4 +16,4 @@ jobs:
       - run: python -u tv_ws_tani.py
         env:
           TV_SESSION: ${{ secrets.TV_SESSION }}
-          SURE_SN: ${{ github.event_name == 'schedule' && '780' || '60' }}
+          SURE_SN: "60"

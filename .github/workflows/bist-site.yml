@@ -6,6 +6,11 @@ on:
     - cron: "40 16 * * 1-5"   # 19:40 TRT yedek (GitHub zamanlanmış işleri bazen atlıyor: 21.12'de 18:50 hiç çalışmadı)
     - cron: "10 20 * * 1-5"   # 23:10 TRT yedek
   workflow_dispatch:
+    inputs:
+      zorla:
+        description: "Veri koruması reddetse de yaz (hisse sayısı gerçekten azaldıysa)"
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -23,6 +28,8 @@ jobs:
           cache: pip
       - run: pip install yfinance pandas requests
       - run: python site_uret.py
+        env:
+          SITE_ZORLA: ${{ inputs.zorla && '1' || '' }}
       - name: Değişken karnesi (her hisse değişkeni kaydedilir ve ölçülür)
         run: python degisken.py kayit && python degisken.py analiz
         continue-on-error: true
@@ -73,7 +80,6 @@ jobs:
             [ -d docs/tavan_ajan ] && git add docs/tavan_ajan docs/tavan_ajan.json || true
             if ! git diff --staged --quiet; then
               git commit -m "site verisi"
-              git pull --rebase
-              git push
+              bash araclar/kaydet.sh
             fi
           fi

@@ -35,6 +35,7 @@ OUT_FILE = os.path.join("docs", "data.json")
 BATCH = 100
 SPARK_DAYS = 40
 RISK_MIN = 40          # 'uzak dur' listesine girmek için risk puanı
+MIN_ORAN = 0.8         # hisse sayısı öncekinin bu oranının altına düşerse data.json yazılmaz
 TAVAN_NEAR = 7.0       # tavana yakın sayılan günlük %
 
 
@@ -720,6 +721,18 @@ def load_previous():
         return None
 
 
+def koru(prev, adet, ref):
+    """Eksik ya da eski veri, sitedeki sağlam data.json'un üstüne yazılmasın: RuntimeError. Kaçış: SITE_ZORLA=1."""
+    if not prev or os.environ.get("SITE_ZORLA") == "1":
+        return
+    eski_adet = prev.get("hisse_sayisi") or len(prev.get("stocks") or [])
+    eski_ref = prev.get("referans_gun") or ""
+    if adet < eski_adet * MIN_ORAN:
+        raise RuntimeError(f"Veri eksik: {adet} hisse geldi, sitede {eski_adet} var. {OUT_FILE} yazılmadı (zorlamak için SITE_ZORLA=1)")
+    if ref < eski_ref:
+        raise RuntimeError(f"Veri eski: son gün {ref}, sitede {eski_ref} var. {OUT_FILE} yazılmadı (zorlamak için SITE_ZORLA=1)")
+
+
 def mark_new(stocks, prev):
     """Önceki çalıştırmada bu listede olmayanlara 'yeni' işareti koyar."""
     if not prev:
@@ -822,7 +835,9 @@ def run():
         if x.get("tut"):
             x["tut"]["score"] = x["buy"]["sc"]
     ref_date = max(df.index[-1] for df in frames.values())
-    mark_new(stocks, load_previous())
+    prev = load_previous()
+    koru(prev, len(stocks), str(ref_date.date()))
+    mark_new(stocks, prev)
     by_sym = {x["s"]: x for x in stocks}
     karne = build_karne(by_sym)
 

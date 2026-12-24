@@ -37,6 +37,5 @@ jobs:
           [ -f docs/gecis.json ] && git add -f docs/gecis.json || true
           if ! git diff --staged --quiet; then
             git commit -m "kanıt testi"
-            git pull --rebase
-            git push
+            bash araclar/kaydet.sh
           fi

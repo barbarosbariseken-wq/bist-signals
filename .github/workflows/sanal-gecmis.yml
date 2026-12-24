@@ -34,6 +34,5 @@ jobs:
           git add -f docs/sanal_gecmis.json docs/sanal_2026-10-15.json
           if ! git diff --staged --quiet; then
             git commit -m "sanal geçmiş"
-            git pull --rebase
-            git push
+            bash araclar/kaydet.sh
           fi

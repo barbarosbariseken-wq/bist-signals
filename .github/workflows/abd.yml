@@ -30,5 +30,5 @@ jobs:
           git add -f docs/abd
           if ! git diff --staged --quiet; then
             git commit -m "ABD robotları [skip ci]"
-            for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+            bash araclar/kaydet.sh
           fi

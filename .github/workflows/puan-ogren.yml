@@ -1,8 +1,6 @@
 name: bist-puan-ogren
 on:
-  workflow_dispatch:
-  schedule:
-    - cron: "47 3 * * 6"   # cumartesi 06:47 TRT: ⭐ puanının parçaları yeniden sınanır, işe yaramayanın ağırlığı düşer
+  workflow_dispatch:      # elle; haftalık çalışması bist-kanit'in içinde (cumartesi 19:00 TRT)
 permissions:
   contents: write
 jobs:
@@ -24,5 +22,5 @@ jobs:
           git add -f docs/puan_ayar.json
           if ! git diff --staged --quiet; then
             git commit -m "puan karnesi"
-            for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+            bash araclar/kaydet.sh
           fi
