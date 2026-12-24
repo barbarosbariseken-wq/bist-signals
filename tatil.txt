@@ -1,0 +1,2 @@
+# Borsa İstanbul'un tam gün kapalı olduğu günler (YYYY-AA-GG, satır başına bir gün; hafta sonu yazılmaz, yarım gün yazılmaz)
+2027-01-01  Yılbaşı
