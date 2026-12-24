@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 TZ = ZoneInfo("Europe/Istanbul")
 KOK = os.path.dirname(os.path.abspath(__file__))
 KOTU = {"failure": "hata verdi", "timed_out": "süresi doldu", "startup_failure": "hiç başlayamadı"}
+ONEMLI = {".github/workflows/hisse-alarm.yml", ".github/workflows/bist-site.yml"}      # Telegram'a yalnız bunlar; diğerleri iş günlüğünde kalır
 now = lambda: datetime.now(TZ)
 an = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(TZ)
 sira = lambda r: (an(r["updated_at"]), r["id"])
@@ -102,8 +103,10 @@ def tarama():
         haber = {r["display_title"] for r in kosular(g0, "bekci.yml", status="success", event="workflow_run")}
         isler = {}
         for r in hatalar(g0):
-            if r["name"] != "bist-bekci" and not r["path"].startswith(".github/workflows/bekci.yml"):
+            if r["path"].split("@")[0] in ONEMLI:
                 isler.setdefault(r["workflow_id"], []).append(r)
+            else:
+                print("düşen iş (haber edilmez):", ad(r), r["html_url"])
         for rs in isler.values():
             if f"uyarı {rs[0]['id']}" not in haber:
                 sorun.append(f"{ad(rs[0])}: {len(rs)} kez düştü, ilki {an(rs[0]['updated_at']):%H:%M} ({KOTU[rs[0]['conclusion']]})\n  {rs[0]['html_url']}")

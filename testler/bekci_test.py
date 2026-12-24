@@ -153,18 +153,13 @@ def test_ariza():
 
 
 def test_adlar():
-    """bekci.yml'deki adlar gerçek; zamanlanmış her açık iş listede."""
+    """Telegram'a yalnız alarm botu ve site verisi haber edilir; adlar ve dosyalar gerçek."""
     yol = ASIL + "/.github/workflows/"
-    oku = lambda f: open(f, encoding="utf-8").read()
-    isler = {os.path.basename(f): oku(f) for f in glob.glob(yol + "*.yml")}
-    adi = {f: re.search(r"^name:\s*(\S+)", s, re.M)[1] for f, s in isler.items()}
-    liste = set(re.findall(r"^      - (\S+)$", isler["bekci.yml"].split("workflows:")[1].split("schedule:")[0], re.M))
-    kapali = {"bist.yml", "canli.yml", "dipler.yml", "gunsonu.yml", "portfoy.yml", "portfoy_haftalik.yml", "simule.yml"}
-    haric = kapali | {"bekci.yml", "puan-ogren.yml", "tv-ws-tani.yml"}          # son ikisinin zamanlaması kaldırılıyor
-    assert liste <= set(adi.values()), liste - set(adi.values())
-    assert not liste & {adi[f] for f in haric}
-    eksik = {adi[f] for f, s in isler.items() if re.search(r"^\s+- cron:", s, re.M) and f not in haric} - liste
-    assert not eksik, f"bekci.yml'e ekle: {eksik}"
+    oku = lambda f: open(yol + f, encoding="utf-8").read()
+    liste = re.findall(r"^      - (\S+)$", oku("bekci.yml").split("workflows:")[1].split("schedule:")[0], re.M)
+    esit(sorted(liste), sorted(re.search(r"^name:\s*(\S+)", oku(os.path.basename(f)), re.M)[1] for f in B.ONEMLI), "liste")
+    m = Dunya("2026-12-23 21:45", [ALARM, kos(9, "bist-gunici", "2026-12-23 11:00", "2026-12-23 11:10")]).tara()
+    esit(m, [], "önemsiz iş haber edilmez")
 
 
 if __name__ == "__main__":

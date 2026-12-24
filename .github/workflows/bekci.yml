@@ -3,31 +3,9 @@ run-name: ${{ github.event_name == 'workflow_run' && format('uyarı {0}', github
 on:
   workflow_run:          # adlar işlerin 'name:' satırıyla birebir aynı olmalı (testler/bekci_test.py denetler)
     types: [completed]
-    workflows:
+    workflows:             # sadece bozulunca seni gerçekten etkileyen işler (gereksiz bildirim yok)
       - hisse-alarm
       - bist-site
-      - bist-gunici
-      - bist-hareket
-      - bist-denetim
-      - ajan-ekibi
-      - bist-abd-robotlar
-      - bist-portfoy-kayit
-      - bist-haftalik
-      - bist-kanit
-      - bist-kazanc-lab
-      - bist-strateji-lab
-      - bist-kural-denetim
-      - bist-sanal-gecmis
-      - bist-karsilastir
-      - bist-temel
-      - bist-erken-test
-      - bist-fib-test
-      - bist-gece-test
-      - bist-kalkis-test
-      - bist-tavan-ajan-test
-      - bist-tavan-ihtimal
-      - bist-tavan-seri
-      - bist-zirve-test
   schedule:
     - cron: "45 18 * * 1-5"   # 21:45 TRT: günün taraması
   workflow_dispatch:
