@@ -1,1 +1,32 @@
-{"gunler": []}
+{
+ "gunler": [
+  {
+   "gun": "2026-12-25",
+   "denetim": 606,
+   "sorun": [
+    {
+     "kod": "tavan",
+     "ad": "Tavan / taban etiketi",
+     "kez": 4,
+     "dk": 205.4
+    },
+    {
+     "kod": "devre_kacan",
+     "ad": "Devre anında yakalanıyor",
+     "kez": 1,
+     "dk": 199.0
+    },
+    {
+     "kod": "tef_kapanis",
+     "ad": "Kapanış seansı teorik fiyatı",
+     "kez": 1,
+     "dk": 8.1
+    }
+   ],
+   "devre": 77,
+   "yukari": 49,
+   "sonradan": 16,
+   "yakalama_sn": 80
+  }
+ ]
+}
