@@ -849,6 +849,19 @@ def _(B):
         H.say, H.cur_price = eski
 
 
+@test("maliyet düzelt: karttaki ✏️ pencereyi açar, yeni kâr/zararı gösterir, uzak fiyatı durdurur, Telegram'a doğru kod gider")
+def _(B):
+    s = ac(B).hazir(); p = s.p; v = s.srv; h = v.hisseler[0]; f = v.fiyat[h["sym"]]
+    p.locator(f".pfMal[data-s='{h['sym']}']").click(); kapali = "document.querySelector('#mlG').disabled"
+    assert p.evaluate(kapali)
+    p.fill("#mlF", str(round(f * 10, 2)).replace(".", ",")); assert p.evaluate(kapali) and "çok uzak" in s.metin("#mlS")
+    y = round(f * .98, 2) + .0025; p.fill("#mlF", f"{y:.4f}".replace(".", ",")); assert not p.evaluate(kapali) and "+" in s.metin("#mlS"), s.metin("#mlS")
+    p.wait_for_timeout(6500); esit(p.input_value("#mlF"), f"{y:.4f}".replace(".", ","), "yenileme yazılanı silmez")
+    cek(p, "maliyet", "#malModal"); p.click("#mlG"); p.wait_for_timeout(400); esit(s.tg[-1], f"mal_{h['sym']}_{round(y * 1e4)}")
+    s.bekle("!document.querySelector('#malModal')", 4); esit(p.evaluate("[malYaz(65),malYaz(64.1),malYaz(64.1025),malYaz(6.125)]"), ["65,00", "64,10", "64,1025", "6,125"])
+    temiz(s, "maliyet")
+
+
 @test("ilk kutuya kalan çubuk: başlangıcın altında görünür, satılmamış kâr doldurmaz, kârla satınca dolar, geçince kalkar")
 def _(B):
     s = ac(B).hazir(); p = s.p; v = s.srv; bas = p.evaluate("HK.bas"); hedef_kisim = "nz((document.querySelector('#ilkKutu')||{innerText:''}).innerText.split('kalan')[1])"

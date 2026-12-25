@@ -412,6 +412,29 @@ def t_acilmadan_kazanc_yok():
     assert H.gunluk_kz(hold, {}, k(dun, 7.5, 8.28), bugun) == 10, "bugünkü satış yine sayılır"
 
 
+def t_maliyet_duzelt():
+    """Siteden mal_SYM_onbinde: sadece o hissenin maliyeti değişir; satış kaydı yok, satışa göre para aynı."""
+    by = {"KARTN": {"s": "KARTN", "p": 63.25, "atrp": 4.0}, "DEVA": {"s": "DEVA", "p": 77.0, "atrp": 3.0}}
+    kur = lambda: {"hisseler": [{"sym": "DEVA", "cost": 76.06, "date": "2026-12-25", "lot": 311, "stop": 71.61, "target": 87.93, "peak": 76.06},
+                                {"sym": "KARTN", "cost": 65.0, "date": "2026-12-25", "lot": 445, "stop": 58.5, "target": 78.0, "peak": 65.0}], "islemler": [], "anapara": 54000.0}
+    eski, H.cur_price = H.cur_price, lambda s, b: b[s]["p"]
+    try:
+        h = kur(); deva = dict(h["hisseler"][0]); n = H.nakit_hesap(h); H.mesaj.clear()
+        H.run_command("/start mal_KARTN_641025", h, None, {}, by); k = h["hisseler"][1]
+        assert (k["cost"], k["lot"], k["date"], k["peak"]) == (64.1025, 445, "2026-12-25", 64.1025), k
+        assert (k["stop"], k["target"]) == H.plan_for(by["KARTN"], 64.1025) and h["hisseler"][0] == deva and h["islemler"] == [], h
+        assert abs(H.nakit_hesap(h) - n - 445 * (65 - 64.1025)) < .02
+        assert len(H.mesaj) == 1 and "65,00 → 64,1025" in H.mesaj[0][0], H.mesaj
+        for kotu in ("/start mal_KARTN_6410", "/maliyet YOKK 5", "/maliyet KARTN", "/maliyet KARTN 0", "/start mal_KARTN_x"):
+            o = copy.deepcopy(h); H.run_command(kotu, h, None, {}, by); assert h == o, kotu
+        H.run_command("/maliyet KARTN 64,10", h, None, {}, by); assert k["cost"] == 64.1
+        H.run_command("/maliyet 76,20", h, None, {}, by); assert h["hisseler"][0]["cost"] == 76.2 and k["cost"] == 64.1
+        k.update(cost=60.0, stop=60.0, peak=66.0, stop_el=61.0); H.run_command("/maliyet KARTN 59", h, None, {}, by)
+        assert (k["stop"], k["peak"], H.stop0(k)) == (59.0, 66.0, 61.0), "girişe çekilen ve elle girilen stop korunur"
+    finally:
+        H.cur_price = eski
+
+
 def t_kararlar_ayni():
     """Aynı uydurma fiyat yolu eski ve yeni sürüme verilir: mesajlar, durum ve portföy kaydı birebir aynı olmalı."""
     r = subprocess.run(["git", "show", f"{ESKI}:hisse_alarm.py"], cwd=KOK, capture_output=True)

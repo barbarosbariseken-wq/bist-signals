@@ -1,7 +1,7 @@
 """Elimdeki hisse için Telegram alarmı + Telegram'dan hisse değiştirme. Her 5 dakikada bir çalışır.
 1) Telegram komutlarını okur (sadece TELEGRAM_CHAT_ID'den gelenler):
    - ÇIK / KÂR AL mesajındaki düğmeler: "➡️ PGSUS" (o hisseye geçtim), "💵 Sattım" (nakitteyim)
-   - /gec PGSUS [fiyat] · /sat · /maliyet 6,01 · /durum · /yardim
+   - /gec PGSUS [fiyat] · /sat · /maliyet KARTN 64,10 · /durum · /yardim
    - sitedeki "Buna geçtim" düğmesi: /start gec_PGSUS_16790 (fiyat kuruş)
 2) Tuttuğun hisse(ler)i hisse.enc dosyasında ŞİFRELİ saklar (SNAPSHOT_KEY). İlk çalışmada PORTFOY secret'ından başlar.
 3) Gecikmeli canlı fiyatla (TradingView) kararı hesaplar (tut_karar.py, site paneliyle aynı kurallar) ve
@@ -207,6 +207,20 @@ def num(x):
         return float(str(x).replace(",", "."))
     except ValueError:
         return None
+
+
+def maliyet_duzelt(h, c, by):
+    """Yanlış girilen alış maliyetini düzeltir: satış kaydı açılmaz, lot ve tarih aynı kalır; stop ve hedef yeni maliyete göre yeniden kurulur."""
+    eski, c = h.get("cost"), round(c, 4)
+    st, hd = plan_for(by.get(h["sym"]), c)
+    if eski and (h.get("stop") or 0) >= eski:      # yarısı satılınca stop girişe çekilmişti: yeni girişte kalsın
+        st = c
+    if (h.get("peak") or 0) <= (eski or 0):        # zirve, hiç görülmemiş yanlış alış fiyatıydı
+        h["peak"] = c
+    h["cost"], h["stop"], h["target"], h["peak"] = c, st, hd, max(h.get("peak") or c, c)
+    f = lambda v: f"{v:.4f}".rstrip("0").ljust(len(f"{v:.2f}"), "0").replace(".", ",")
+    say(f"✅ {h['sym']} maliyeti düzeltildi: {f(eski) if eski else '-'} → {f(c)}. Lot ve tarih aynı, satış kaydı açılmadı.\n"
+        f"🛑 stop {f(round(stop0(h), 2))} · 🎯 hedef {f(hd)}")
 
 
 def fiyat_supheli(sym, fiyat, by, parts):
@@ -459,6 +473,9 @@ def run_command(text, hold, data, state, by):
         parts = text.split("_")
         cmd0 = "/hedef" if text.startswith("/start hedef_") else "/stop"
         text = f"{cmd0} {parts[1]} {int(parts[2]) / 100 if len(parts) > 2 and parts[2].isdigit() else ''}".strip()
+    elif text.startswith("/start mal_"):                                        # siteden: mal_SYM_onbinde (64,1025 → 641025)
+        parts = text.split("_")
+        text = f"/maliyet {parts[1]} {int(parts[2]) / 10000}" if len(parts) > 2 and parts[2].isdigit() else text
     elif text.startswith("/start nakit_"):                                      # siteden: nakit_kurus
         text = "/nakit " + (f"{int(text.split('_')[1]) / 100:.2f}".replace(".", ",") if text.split("_")[1].isdigit() else "")
     elif text.startswith("/start oneri_"):                                      # siteden: oneri_ID_e | oneri_ID_h
@@ -582,14 +599,15 @@ def run_command(text, hold, data, state, by):
             + ", ".join(h["sym"] for h in hold["hisseler"]))
     elif cmd == "/portfoy":
         say(*portfoy_oneri(hold, data, by))
-    elif cmd == "/maliyet" and len(parts) >= 2 and hold["hisseler"]:
-        c = num(parts[1])
-        if c:
-            h = hold["hisseler"][0]
-            h["cost"] = c
-            h["stop"], h["target"] = plan_for(by.get(h["sym"]), c)
-            h["peak"] = max(h.get("peak") or c, c)
-            say(f"✅ {h['sym']} maliyeti {c:.2f} oldu · başlangıç stopu {h['stop']:.2f} · hedef 1 {h['target']:.2f}")
+    elif cmd == "/maliyet" and len(parts) >= 2 and hold["hisseler"]:      # /maliyet KARTN 64,10 ya da /maliyet 64,10 (ilk hisse)
+        h = hold["hisseler"][0] if num(parts[1]) is not None else next((h for h in hold["hisseler"] if h["sym"] == parts[1].upper()), None)
+        c = num(parts[1]) if num(parts[1]) is not None else num(parts[2]) if len(parts) > 2 else None
+        if not h:
+            say(f"❓ {parts[1].upper()} elinde görünmüyor. Elindekiler: {', '.join(x['sym'] for x in hold['hisseler'])}")
+        elif not c or c <= 0:
+            say(f"❓ Fiyatı anlayamadım. Örnek: /maliyet {h['sym']} 64,10")
+        elif not fiyat_supheli(h["sym"], c, by, parts):
+            maliyet_duzelt(h, c, by)
     elif cmd == "/tarih" and len(parts) >= 2 and hold["hisseler"]:
         d = parse_date(parts[1])
         if not d:
@@ -777,7 +795,7 @@ def run_command(text, hold, data, state, by):
     elif cmd == "/durum":
         say(status_text(hold, data) or "Şu an izlenen hisse yok. Yeni hisse: /gec SEMBOL")
     elif cmd in ("/yardim", "/yardım", "/start", "/help"):
-        say("Komutlar:\n/gec PGSUS [fiyat] – o hisseye geçtim\n/sat [fiyat] – sattım, nakitteyim\n/maliyet 6,01 – maliyetimi düzelt\n"
+        say("Komutlar:\n/gec PGSUS [fiyat] – o hisseye geçtim\n/sat [fiyat] – sattım, nakitteyim\n/maliyet KARTN 64,10 – maliyetimi düzelt\n"
             "/tarih 16.12 – alış tarihimi düzelt\n/lot 9130 – kaç lotum var\n/portfoy – önerilen hisselerle portföy\n/ekle PGSUS 167,9 100 – portföye hisse ekle\n/yari SANFM [fiyat] – yarısını sattım\n/sat PGSUS [fiyat] – tek hisseyi sat\n/sermaye 100000 – lot hesabı için\n/risk 1 – işlem başına risk %\n/nakit 30466 – hesabımdaki nakit\n/sus – bugün sadece elimdekiler yazsın (/sesac ile açılır)\n/satgeri SANFM – yanlış yazılan satışı geri al\n"
             "/durum – şu anki durum\n/veri – fiyat gerçek zamanlı mı?\n/karne – gerçek işlemlerim\n/gecikme – canlı veri bana ne kazandırırdı?")
 
