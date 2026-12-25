@@ -15,10 +15,10 @@
    "n": 4,
    "ort": 1.5,
    "kazanan": 75,
-   "deger": 1.72,
-   "gun": 5,
+   "deger": 1.45,
+   "gun": 6,
    "karar": "olculuyor",
-   "neden": "4/30 işlem, 5/20 gün: karar için erken",
+   "neden": "4/30 işlem, 6/20 gün: karar için erken",
    "t": 2.5
   },
   {
@@ -54,10 +54,10 @@
    "n": 4,
    "ort": 0.1,
    "kazanan": 75,
-   "deger": -0.14,
-   "gun": 5,
+   "deger": -0.12,
+   "gun": 6,
    "karar": "olculuyor",
-   "neden": "4/30 işlem, 5/20 gün: karar için erken",
+   "neden": "4/30 işlem, 6/20 gün: karar için erken",
    "t": 1.8
   },
   {
@@ -68,9 +68,9 @@
    "ort": 0.08,
    "kazanan": 100,
    "deger": 0.01,
-   "gun": 5,
+   "gun": 6,
    "karar": "olculuyor",
-   "neden": "1/30 işlem, 5/20 gün: karar için erken",
+   "neden": "1/30 işlem, 6/20 gün: karar için erken",
    "t": null
   },
   {
@@ -80,10 +80,10 @@
    "n": 1,
    "ort": -0.72,
    "kazanan": 0,
-   "deger": 5.22,
-   "gun": 4,
+   "deger": 2.57,
+   "gun": 5,
    "karar": "olculuyor",
-   "neden": "1/30 işlem, 4/20 gün: karar için erken",
+   "neden": "1/30 işlem, 5/20 gün: karar için erken",
    "t": null
   },
   {
@@ -93,10 +93,10 @@
    "n": 6,
    "ort": -1.27,
    "kazanan": 33,
-   "deger": -0.27,
-   "gun": 5,
+   "deger": -0.86,
+   "gun": 6,
    "karar": "olculuyor",
-   "neden": "6/30 işlem, 5/20 gün: karar için erken",
+   "neden": "6/30 işlem, 6/20 gün: karar için erken",
    "t": 1.2
   },
   {
@@ -120,9 +120,9 @@
    "ort": -2.99,
    "kazanan": 25,
    "deger": -0.29,
-   "gun": 5,
+   "gun": 6,
    "karar": "olculuyor",
-   "neden": "4/30 işlem, 5/20 gün: karar için erken",
+   "neden": "4/30 işlem, 6/20 gün: karar için erken",
    "t": 0.3
   },
   {
@@ -139,6 +139,19 @@
    "t": 0.4
   },
   {
+   "k": "ajan:bosluk",
+   "ad": "⤴️ Boşlukla açılıp tutunma",
+   "tur": "haftalık strateji",
+   "n": 5,
+   "ort": -6.48,
+   "kazanan": 20,
+   "deger": -0.19,
+   "gun": 6,
+   "karar": "olculuyor",
+   "neden": "5/30 işlem, 6/20 gün: karar için erken",
+   "t": -0.6
+  },
+  {
    "k": "liste:trader",
    "ad": "Trader",
    "tur": "site listesi",
@@ -150,19 +163,6 @@
    "karar": "olculuyor",
    "neden": "4/30 işlem, 6/20 gün: karar için erken",
    "t": -0.8
-  },
-  {
-   "k": "ajan:bosluk",
-   "ad": "⤴️ Boşlukla açılıp tutunma",
-   "tur": "haftalık strateji",
-   "n": 4,
-   "ort": -7.0,
-   "kazanan": 25,
-   "deger": -0.81,
-   "gun": 5,
-   "karar": "olculuyor",
-   "neden": "4/30 işlem, 5/20 gün: karar için erken",
-   "t": -0.7
   },
   {
    "k": "liste:tavan",
@@ -185,9 +185,9 @@
    "ort": null,
    "kazanan": null,
    "deger": 0.0,
-   "gun": 4,
+   "gun": 5,
    "karar": "olculuyor",
-   "neden": "0/30 işlem, 4/20 gün: karar için erken",
+   "neden": "0/30 işlem, 5/20 gün: karar için erken",
    "t": null
   },
   {
@@ -198,9 +198,9 @@
    "ort": null,
    "kazanan": null,
    "deger": 0.0,
-   "gun": 4,
+   "gun": 5,
    "karar": "olculuyor",
-   "neden": "0/30 işlem, 4/20 gün: karar için erken",
+   "neden": "0/30 işlem, 5/20 gün: karar için erken",
    "t": null
   },
   {
@@ -211,9 +211,9 @@
    "ort": null,
    "kazanan": null,
    "deger": 0.0,
-   "gun": 3,
+   "gun": 4,
    "karar": "olculuyor",
-   "neden": "0/30 işlem, 3/20 gün: karar için erken",
+   "neden": "0/30 işlem, 4/20 gün: karar için erken",
    "t": null
   },
   {
