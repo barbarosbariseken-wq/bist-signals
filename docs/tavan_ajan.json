@@ -333,7 +333,7 @@
   "bosluk_ort_%": 1.94,
   "ilk_tavan_saat_ortanca": "12:15",
   "sabah_10_11_%": 39,
-  "tavan_oncesi_hacim_x_ort": 4.81,
+  "tavan_oncesi_hacim_x_ort": 4.89,
   "tavan_oncesi_30dk_yukselis_ort_%": 4.64,
   "tavani_bozup_donen_%": 47
  },
@@ -755,7 +755,7 @@
     "s": "AVOD",
     "bosluk_%": 0.73,
     "ilk_tavan_saat": "11:20",
-    "tavan_oncesi_hacim_x": 5.39,
+    "tavan_oncesi_hacim_x": 5.38,
     "tavan_oncesi_yukselis_%": 7.91,
     "acik_kalma": false,
     "dun_liste": [
@@ -784,7 +784,7 @@
     "s": "ESCAR",
     "bosluk_%": 3.81,
     "ilk_tavan_saat": "17:05",
-    "tavan_oncesi_hacim_x": 3.66,
+    "tavan_oncesi_hacim_x": 7.33,
     "tavan_oncesi_yukselis_%": 2.55,
     "acik_kalma": false,
     "dun_liste": [
@@ -798,7 +798,7 @@
     "s": "GENIL",
     "bosluk_%": 3.0,
     "ilk_tavan_saat": "14:15",
-    "tavan_oncesi_hacim_x": 2.34,
+    "tavan_oncesi_hacim_x": 2.9,
     "tavan_oncesi_yukselis_%": 0.64,
     "acik_kalma": false,
     "dun_liste": [
@@ -895,7 +895,7 @@
     "bosluk_%": 2.67,
     "ilk_tavan_saat": "17:25",
     "tavan_oncesi_hacim_x": 2.09,
-    "tavan_oncesi_yukselis_%": 7.27,
+    "tavan_oncesi_yukselis_%": 7.22,
     "acik_kalma": false,
     "dun_liste": [
      "buy",
@@ -909,7 +909,7 @@
     "s": "ONCSM",
     "bosluk_%": 8.67,
     "ilk_tavan_saat": "10:00",
-    "tavan_oncesi_hacim_x": 24.02,
+    "tavan_oncesi_hacim_x": 24.07,
     "tavan_oncesi_yukselis_%": 1.14,
     "acik_kalma": true,
     "dun_liste": [
@@ -937,7 +937,7 @@
     "s": "SEYKM",
     "bosluk_%": 7.69,
     "ilk_tavan_saat": "10:15",
-    "tavan_oncesi_hacim_x": 8.76,
+    "tavan_oncesi_hacim_x": 8.83,
     "tavan_oncesi_yukselis_%": 2.1,
     "acik_kalma": false,
     "dun_liste": [
@@ -950,8 +950,8 @@
     "s": "SMART",
     "bosluk_%": 0.84,
     "ilk_tavan_saat": "17:30",
-    "tavan_oncesi_hacim_x": 4.32,
-    "tavan_oncesi_yukselis_%": 2.82,
+    "tavan_oncesi_hacim_x": 7.81,
+    "tavan_oncesi_yukselis_%": 2.93,
     "acik_kalma": true,
     "dun_liste": [
      "buy",
@@ -1732,5 +1732,5 @@
    }
   ]
  },
- "zaman": "2026-12-26T02:10+03:00"
+ "zaman": "2026-12-26T02:54+03:00"
 }
