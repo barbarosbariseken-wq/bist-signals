@@ -42,7 +42,7 @@ function pslYorumlar(D){
     else if (h.kz >= 5) ek("ka"+S, 44, 5*60, "iyi", [`${s} seni ${pslY(h.kz)} kâra taşıdı. Kazananı aceleyle satmamak da bir beceri.`, `${s} iyi gidiyor (+${pslY(h.kz)}). Stop yukarı gelsin, gerisini hisse halletsin.`], kart(S));
   });
   // — bugün
-  if (D.gk != null && D.isg){ const o = D.gk/D.gh, g = pslHaf().gun, tepe = g.gun === D.bugun ? g.tepe||0 : 0;
+  if (D.gk != null && D.isg){ const o = D.gk/D.gh, g = pslHaf().gun, tepe = g.gun === D.bugun ? g.tp2||0 : 0;
     if (o >= 1) ek("hd", 86, 60, "iyi", [`Günlük hedef tamam: ${pslIm(D.gk)} 🏁 Kuralın belli: sat, bugün başka işlem yok.`, `${pslIm(D.gk)}! Bugünü kazandın. En zor işlem şimdi geliyor: hiçbir şey yapmamak.`, `Hedef doldu. Buradan sonrası açgözlülükle pazarlık; ben kapıyı kapatırdım.`], H);
     else if (o <= -1 || D.zarar) ek("zr", 91, 60, "kotu", [`Bugün ${pslIm(D.gk)}. Zarar sınırın doldu: yeni alım yok, yarın temiz kafayla.`, `Bugün senin günün değil, olur. Zararı aynı gün çıkarmaya çalışmak en pahalı alışkanlık.`], H);
     else if (tepe >= D.gh*.5 && D.gk < tepe*.4 && D.seans) ek("gv", 74, 75, "dikkat", [`Gün içinde ${pslIm(tepe)} görmüştün, şimdi ${pslIm(D.gk)}. Kârın geri gidiyor; stopları yukarı almayı düşün.`, `Tepeden ${pslTL(tepe-D.gk)} geri verdin. Bir dahaki sefere yarısını yukarıda satmak işe yarayabilir.`], H);
@@ -187,8 +187,8 @@ function pslTik(){
     let h = pslHaf(); if (!PSL.no){ pslKur(); PSL.son = Date.now() - 1e9; PSL.ilk = Date.now() + 3500; }
     if (h.mod === "gizli") return pslGizle(); PSL.no.style.display = "";
     const D = pslDurum(), t = Date.now(), g = h.gun;
-    if (g.gun !== D.bugun){ h.gun = {gun:D.bugun, tepe:Math.max(0, D.gk||0), dunAcik:g.sonAcik ?? null, sonAcik:D.acik}; pslYaz(h); }
-    else if ((D.gk||0) > (g.tepe||0) || Math.abs((g.sonAcik??99) - (D.acik??99)) > .05){ g.tepe = Math.max(g.tepe||0, D.gk||0); g.sonAcik = D.acik; pslYaz(h); }
+    if (g.gun !== D.bugun){ h.gun = {gun:D.bugun, tp2:Math.max(0, D.gk||0), dunAcik:g.sonAcik ?? null, sonAcik:D.acik}; pslYaz(h); }
+    else if ((D.gk||0) > (g.tp2||0) || Math.abs((g.sonAcik??99) - (D.acik??99)) > .05){ g.tp2 = Math.max(g.tp2||0, D.gk||0); g.sonAcik = D.acik; pslYaz(h); }
     if (PSL.panel) return;
     const L = pslYorumlar(D);
     if (PSL.an){ const y = L.find(q=>q.k === PSL.an.k), e = PSL.b.querySelector(".mt"); if (y && e && y.m[PSL.an.v] && e.innerHTML !== y.m[PSL.an.v]) e.innerHTML = y.m[PSL.an.v]; }

@@ -2160,6 +2160,8 @@ def gunluk_kz(hold, data, out, today):
         if not x or not h.get("lot"):
             continue
         ref = h["cost"] if h.get("date") == today else (x.get("onceki") or (by.get(h["sym"]) or {}).get("p"))
+        if ref and h.get("date") != today and x.get("gun") != today:      # bugünün ilk işlemi gelmedi: kart hâlâ dünkü günü gösteriyor, dünkü hareket bugünün kazancı değildir
+            ref = para_fiyat(x)
         if ref:
             v = h["lot"] * (para_fiyat(x) - ref); kz += v; var = True
             det.append([h["sym"], round(v), "elinde" + (" (bugün aldın, maliyetten)" if h.get("date") == today else " (dünkü kapanıştan)"), h["lot"], ref])
@@ -2540,6 +2542,12 @@ def canli_yaz(hold, data):
     gun_kz = None
     try:
         gun_kz = gunluk_kz(hold, data, out, today)
+        acildi = 10 * 60 + 5 <= mins <= 18 * 60 + 15       # hedef / zarar uyarıları ancak sürekli işlem başladıktan sonra
+        for k_, s_ in (("gun_hedef_haber", "gun_hedef_t"), ("gun_zarar_haber", "gun_zarar_t")):
+            if hold.get(k_) == today and hold.get(s_) != today:      # seans açılmadan atılmış yanlış uyarı (25.12.2026): geri al, susturma kalksın
+                hold[k_] = None; KIRLI[0] = True
+                if k_ == "gun_hedef_haber":
+                    hold.pop("hedef_gece", None)
         hedef_g = gun_hedef_tl(hold, out, gun_kz)
         top_, es_ = satis_parasi(hold), takvim_esik(hold, today)      # sitedeki tiklerle aynı: sadece satışla dolar
         if seans and mins >= 10 * 60 + 5 and es_ and top_ >= es_ and hold.get("takvim_haber") != today:
@@ -2553,8 +2561,8 @@ def canli_yaz(hold, data):
             hold["gun_zarar_haber"] = None              # zarar sınırı yanlış girilmiş (sonra düzeltilmiş) bir alıştan tetiklenmişti
             KIRLI[0] = True
         zl_ = -hedef_g                                  # 🛑 günlük zarar sınırı = günlük hedef kadar (şimdi 2.500 TL)
-        if seans and gun_kz is not None and gun_kz <= zl_ and hold.get("gun_zarar_haber") != today:
-            hold["gun_zarar_haber"] = today
+        if seans and acildi and gun_kz is not None and gun_kz <= zl_ and hold.get("gun_zarar_haber") != today:
+            hold["gun_zarar_haber"] = hold["gun_zarar_t"] = today
             KIRLI[0] = True
             el_ = [x for x in out if x["tutulan"]]
             say(f"🛑🛑 BUGÜN SENİN GÜNÜN DEĞİL: {gun_kz:,.0f} TL (sınır −{hedef_g:,.0f})\n".replace(",", ".")
@@ -2562,8 +2570,8 @@ def canli_yaz(hold, data):
                 + ("Elindekiler: " + " · ".join(f"{x['sym']} (stop {x.get('stop') or 0:.2f}, durum {x.get('seviye') or '–'})" for x in el_)
                    + "\nSistem ÇIK diyorsa çık; TUT diyorsa stopla bırak. Yarın sıfırdan başlıyoruz." if el_ else "Elinde hisse yok: bugün bitti.")
                 + "\nAlım uyarıları bugün kapanışa kadar susturuldu. Kötü gün olur; önemli olan büyütmemek.")
-        if seans and gun_kz is not None and gun_kz >= hedef_g and hold.get("gun_hedef_haber") != today:
-            hold["gun_hedef_haber"] = today
+        if seans and acildi and gun_kz is not None and gun_kz >= hedef_g and hold.get("gun_hedef_haber") != today:
+            hold["gun_hedef_haber"] = hold["gun_hedef_t"] = today
             KIRLI[0] = True
             ek = ""
             try:                                             # 🌙 hedefe gelindiği an: elindekiler yarına taşınmalı mı?

@@ -400,6 +400,18 @@ def t_acilis_kapanis():
         sys.modules["yfinance"] = yf_eski
 
 
+def t_acilmadan_kazanc_yok():
+    """25.12.2026: 09:38'de dünkü yükseliş bugünün kazancı sayılıp 'HEPSİNİ SAT' uyarısı gitti."""
+    B = datetime(2026, 12, 25).date(); bugun, dun = str(B), "2026-12-24"
+    hold = {"hisseler": [{"sym": "BALSU", "cost": 7.21, "date": dun, "lot": 3980}, {"sym": "AAGYO", "cost": 8.36, "date": dun, "lot": 2858}], "islemler": []}
+    k = lambda g, p1, p2: [{"sym": "BALSU", "tutulan": True, "p": p1, "onceki": 6.84 if g == dun else 7.5, "gun": g}, {"sym": "AAGYO", "tutulan": True, "p": p2, "onceki": 8.08 if g == dun else 8.28, "gun": g}]
+    assert H.gunluk_kz(hold, {}, k(dun, 7.5, 8.28), bugun) == 0, "gün açılmadan kazanç 0"
+    assert H.gunluk_kz(hold, {}, k(bugun, 7.7, 8.28), bugun) == round(3980 * .2)
+    assert H.gunluk_kz(hold, {}, k(dun, 7.5, 8.28), dun) == round(3980 * (7.5 - 7.21) + 2858 * (8.28 - 8.36)), "alındığı gün maliyetten"
+    hold["islemler"] = [{"sym": "X", "satis_tarih": bugun, "lot": 10, "alis": 10.0, "satis": 11.0}]
+    assert H.gunluk_kz(hold, {}, k(dun, 7.5, 8.28), bugun) == 10, "bugünkü satış yine sayılır"
+
+
 def t_kararlar_ayni():
     """Aynı uydurma fiyat yolu eski ve yeni sürüme verilir: mesajlar, durum ve portföy kaydı birebir aynı olmalı."""
     r = subprocess.run(["git", "show", f"{ESKI}:hisse_alarm.py"], cwd=KOK, capture_output=True)
