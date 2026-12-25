@@ -333,7 +333,7 @@
   "bosluk_ort_%": 1.35,
   "ilk_tavan_saat_ortanca": "12:35",
   "sabah_10_11_%": 36,
-  "tavan_oncesi_hacim_x_ort": 4.69,
+  "tavan_oncesi_hacim_x_ort": 4.62,
   "tavan_oncesi_30dk_yukselis_ort_%": 5.07,
   "tavani_bozup_donen_%": 48
  },
@@ -770,7 +770,7 @@
     "s": "BEGYO",
     "bosluk_%": 1.27,
     "ilk_tavan_saat": "10:25",
-    "tavan_oncesi_hacim_x": 7.72,
+    "tavan_oncesi_hacim_x": 7.45,
     "tavan_oncesi_yukselis_%": 5.42,
     "acik_kalma": true,
     "dun_liste": [
@@ -854,7 +854,7 @@
     "s": "DOGUB",
     "bosluk_%": -6.13,
     "ilk_tavan_saat": "14:15",
-    "tavan_oncesi_hacim_x": 1.16,
+    "tavan_oncesi_hacim_x": 1.01,
     "tavan_oncesi_yukselis_%": 9.81,
     "acik_kalma": false,
     "dun_liste": [
@@ -868,7 +868,7 @@
     "s": "ECILC",
     "bosluk_%": 0.39,
     "ilk_tavan_saat": "10:10",
-    "tavan_oncesi_hacim_x": 5.16,
+    "tavan_oncesi_hacim_x": 4.08,
     "tavan_oncesi_yukselis_%": 7.77,
     "acik_kalma": true,
     "dun_liste": [
@@ -910,7 +910,7 @@
     "s": "GENIL",
     "bosluk_%": 1.27,
     "ilk_tavan_saat": "11:40",
-    "tavan_oncesi_hacim_x": 1.18,
+    "tavan_oncesi_hacim_x": 2.03,
     "tavan_oncesi_yukselis_%": 3.36,
     "acik_kalma": true,
     "dun_liste": [
@@ -1020,7 +1020,7 @@
     "s": "KTLEV",
     "bosluk_%": 0.38,
     "ilk_tavan_saat": "15:50",
-    "tavan_oncesi_hacim_x": 0.25,
+    "tavan_oncesi_hacim_x": 0.69,
     "tavan_oncesi_yukselis_%": 0.09,
     "acik_kalma": false,
     "dun_liste": [
@@ -1074,7 +1074,7 @@
     "s": "ODINE",
     "bosluk_%": 1.44,
     "ilk_tavan_saat": "17:35",
-    "tavan_oncesi_hacim_x": 9.26,
+    "tavan_oncesi_hacim_x": 7.3,
     "tavan_oncesi_yukselis_%": 2.45,
     "acik_kalma": false,
     "dun_liste": [
@@ -1241,7 +1241,7 @@
     "s": "VEYAS",
     "bosluk_%": -0.12,
     "ilk_tavan_saat": "13:20",
-    "tavan_oncesi_hacim_x": 4.77,
+    "tavan_oncesi_hacim_x": 1.2,
     "tavan_oncesi_yukselis_%": 2.01,
     "acik_kalma": false,
     "dun_liste": [
@@ -2013,5 +2013,5 @@
    }
   ]
  },
- "zaman": "2026-12-25T02:13+03:00"
+ "zaman": "2026-12-25T03:06+03:00"
 }
