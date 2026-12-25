@@ -849,6 +849,20 @@ def _(B):
         H.say, H.cur_price = eski
 
 
+@test("ilk kutuya kalan çubuk: başlangıcın altında görünür, satılmamış kâr doldurmaz, kârla satınca dolar, geçince kalkar")
+def _(B):
+    s = ac(B).hazir(); p = s.p; v = s.srv; bas = p.evaluate("HK.bas"); hedef_kisim = "nz((document.querySelector('#ilkKutu')||{innerText:''}).innerText.split('kalan')[1])"
+    dolu = "parseFloat(document.querySelector('#ilkKutu .dolu').style.width)"
+    def koy(cost, nakit, f): v.hisseler = [dict(v.hisseler[0], sym="SANFM", cost=cost, lot=8000)]; v.nakit = float(nakit); v.fiyat["SANFM"] = f
+    koy(6.0, bas - 48000 - 2000, 6.0); s.bekle(hedef_kisim + "===2000", 9); esit(p.evaluate(dolu), 60)
+    v.fiyat["SANFM"] = 6.18; s.bekle("document.querySelector('#ilkKutu').innerText.includes('hepsini satsan 560 TL')", 9); esit([p.evaluate(hedef_kisim), p.evaluate(dolu)], [2000, 60], "satılmamış kâr çubuğu doldurmaz")
+    if os.environ.get("EKRAN"): p.locator("#ilkKutu").evaluate("e=>e.parentElement.id='ikKart'"); p.locator("#ikKart").screenshot(path=os.environ["EKRAN"] + "/ilk.png")
+    koy(6.0, bas - 48000 - 500, 6.0); s.bekle(hedef_kisim + "===500", 9); assert abs(p.evaluate(dolu) - 90) < .2
+    if os.environ.get("EKRAN"): p.locator("#ilkKutu").screenshot(path=os.environ["EKRAN"] + "/ilk2.png")
+    koy(6.0, bas - 48000 + 300, 6.0); s.bekle("!document.querySelector('#ilkKutu')", 9); assert p.evaluate("hkTakvim(portfoyDeger().satis).ilerle") > 0
+    temiz(s, "ilk kutu")
+
+
 @test("bildirim: bot takvimi siteyle aynı; kutu dolunca ve /sus ile sadece eldekiler")
 def _(B):
     sys.path.insert(0, KOK)
