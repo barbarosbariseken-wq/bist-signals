@@ -12,14 +12,40 @@
    "k": "ajan:geri",
    "ad": "↘️ Trendde geri çekilme (RSI2)",
    "tur": "haftalık strateji",
-   "n": 3,
-   "ort": 0.25,
-   "kazanan": 67,
+   "n": 4,
+   "ort": 1.5,
+   "kazanan": 75,
    "deger": 1.72,
    "gun": 5,
    "karar": "olculuyor",
-   "neden": "3/30 işlem, 5/20 gün: karar için erken",
-   "t": 4.7
+   "neden": "4/30 işlem, 5/20 gün: karar için erken",
+   "t": 2.5
+  },
+  {
+   "k": "liste:tir",
+   "ad": "Yükselişe geçenler",
+   "tur": "site listesi",
+   "n": 4,
+   "ort": 1.15,
+   "kazanan": 75,
+   "deger": null,
+   "gun": 6,
+   "karar": "olculuyor",
+   "neden": "4/30 işlem, 6/20 gün: karar için erken",
+   "t": 1.8
+  },
+  {
+   "k": "liste:kalkis",
+   "ad": "Dipten kalkış",
+   "tur": "site listesi",
+   "n": 3,
+   "ort": 0.46,
+   "kazanan": 67,
+   "deger": null,
+   "gun": 6,
+   "karar": "olculuyor",
+   "neden": "3/30 işlem, 6/20 gün: karar için erken",
+   "t": 1.2
   },
   {
    "k": "ajan:sikisma",
@@ -32,7 +58,7 @@
    "gun": 5,
    "karar": "olculuyor",
    "neden": "4/30 işlem, 5/20 gün: karar için erken",
-   "t": 3.5
+   "t": 1.8
   },
   {
    "k": "ajan:zirve",
@@ -48,30 +74,30 @@
    "t": null
   },
   {
+   "k": "ajan:agresif",
+   "ad": "🔥 Agresif güçlü sepet",
+   "tur": "haftalık strateji",
+   "n": 1,
+   "ort": -0.72,
+   "kazanan": 0,
+   "deger": 5.22,
+   "gun": 4,
+   "karar": "olculuyor",
+   "neden": "1/30 işlem, 4/20 gün: karar için erken",
+   "t": null
+  },
+  {
    "k": "ajan:kirilim",
    "ad": "🚀 Direnç kırılımı",
    "tur": "haftalık strateji",
-   "n": 5,
-   "ort": -0.84,
-   "kazanan": 40,
+   "n": 6,
+   "ort": -1.27,
+   "kazanan": 33,
    "deger": -0.27,
    "gun": 5,
    "karar": "olculuyor",
-   "neden": "5/30 işlem, 5/20 gün: karar için erken",
-   "t": 2.4
-  },
-  {
-   "k": "liste:tir",
-   "ad": "Yükselişe geçenler",
-   "tur": "site listesi",
-   "n": 2,
-   "ort": -1.65,
-   "kazanan": 50,
-   "deger": null,
-   "gun": 5,
-   "karar": "olculuyor",
-   "neden": "2/30 işlem, 5/20 gün: karar için erken",
-   "t": 2.4
+   "neden": "6/30 işlem, 5/20 gün: karar için erken",
+   "t": 1.2
   },
   {
    "k": "robot",
@@ -81,10 +107,10 @@
    "ort": -2.67,
    "kazanan": 33,
    "deger": -0.17,
-   "gun": 5,
+   "gun": 6,
    "karar": "olculuyor",
-   "neden": "3/30 işlem, 5/20 gün: karar için erken",
-   "t": 0.6
+   "neden": "3/30 işlem, 6/20 gün: karar için erken",
+   "t": 0.2
   },
   {
    "k": "ajan:guc",
@@ -97,46 +123,33 @@
    "gun": 5,
    "karar": "olculuyor",
    "neden": "4/30 işlem, 5/20 gün: karar için erken",
-   "t": 0.8
+   "t": 0.3
   },
   {
    "k": "liste:al",
    "ad": "Al adayları",
    "tur": "site listesi",
-   "n": 6,
-   "ort": -5.23,
-   "kazanan": 17,
+   "n": 8,
+   "ort": -3.44,
+   "kazanan": 38,
    "deger": null,
-   "gun": 5,
+   "gun": 6,
    "karar": "olculuyor",
-   "neden": "6/30 işlem, 5/20 gün: karar için erken",
-   "t": 0.8
+   "neden": "8/30 işlem, 6/20 gün: karar için erken",
+   "t": 0.4
   },
   {
-   "k": "liste:tavan",
-   "ad": "Tavan serileri",
+   "k": "liste:trader",
+   "ad": "Trader",
    "tur": "site listesi",
-   "n": 6,
-   "ort": -6.77,
-   "kazanan": 33,
-   "deger": null,
-   "gun": 5,
-   "karar": "olculuyor",
-   "neden": "6/30 işlem, 5/20 gün: karar için erken",
-   "t": -0.0
-  },
-  {
-   "k": "liste:kalkis",
-   "ad": "Dipten kalkış",
-   "tur": "site listesi",
-   "n": 1,
-   "ort": -6.84,
+   "n": 4,
+   "ort": -6.66,
    "kazanan": 0,
    "deger": null,
-   "gun": 5,
+   "gun": 6,
    "karar": "olculuyor",
-   "neden": "1/30 işlem, 5/20 gün: karar için erken",
-   "t": null
+   "neden": "4/30 işlem, 6/20 gün: karar için erken",
+   "t": -0.8
   },
   {
    "k": "ajan:bosluk",
@@ -149,33 +162,20 @@
    "gun": 5,
    "karar": "olculuyor",
    "neden": "4/30 işlem, 5/20 gün: karar için erken",
-   "t": -0.1
+   "t": -0.7
   },
   {
-   "k": "liste:trader",
-   "ad": "Trader",
+   "k": "liste:tavan",
+   "ad": "Tavan serileri",
    "tur": "site listesi",
-   "n": 3,
-   "ort": -8.33,
-   "kazanan": 0,
+   "n": 8,
+   "ort": -7.84,
+   "kazanan": 25,
    "deger": null,
-   "gun": 5,
+   "gun": 6,
    "karar": "olculuyor",
-   "neden": "3/30 işlem, 5/20 gün: karar için erken",
-   "t": -0.6
-  },
-  {
-   "k": "ajan:agresif",
-   "ad": "🔥 Agresif güçlü sepet",
-   "tur": "haftalık strateji",
-   "n": 0,
-   "ort": null,
-   "kazanan": null,
-   "deger": 5.22,
-   "gun": 4,
-   "karar": "olculuyor",
-   "neden": "0/30 işlem, 4/20 gün: karar için erken",
-   "t": null
+   "neden": "8/30 işlem, 6/20 gün: karar için erken",
+   "t": -1.1
   },
   {
    "k": "ajan:azlot",
@@ -220,11 +220,11 @@
    "k": "liste:rastgele",
    "ad": "Kontrol: rastgele 5 hisse",
    "tur": "site listesi",
-   "n": 5,
-   "ort": -6.7,
-   "kazanan": 0,
+   "n": 7,
+   "ort": -4.31,
+   "kazanan": 14,
    "deger": null,
-   "gun": 5,
+   "gun": 6,
    "karar": "kontrol",
    "neden": "kıyas robotu: rastgele alır",
    "t": null

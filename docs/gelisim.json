@@ -113,13 +113,13 @@
   "oneri": {
    "oncelik": "ajan",
    "canli_fazla": {
-    "ajan": null,
-    "puan": null,
-    "n_ajan": 0,
-    "n_puan": 0
+    "ajan": 1.07,
+    "puan": 0.17,
+    "n_ajan": 5,
+    "n_puan": 5
    },
    "ogrenme": false,
-   "n": 0
+   "n": 5
   },
   "haftalik": {
    "durum": "umut verici"
@@ -128,7 +128,7 @@
  "ozet": [
   "Kurallar: 7 açık — her cumartesi yeniden sınanıyor.",
   "Seçim kuralları: 💪 Piyasadan güçlü gidenler canlıda; 5 tanesi testte tutmadığı için sadece izleniyor.",
-  "Gerçek önerilerin ilk sonuçları 5 işlem günü sonra gelecek.",
+  "Gerçek öneriler (5 gün sonra, piyasaya göre): ajan seçimi 1.07% (5 sonuç), ⭐ listesi 0.17% (5 sonuç).",
   "⭐ puanı: zayıf ama olumlu (parça ağırlıkları her cumartesi ileriye dönük testle ayarlanıyor)."
  ],
  "guncel": "2026-12-25"
