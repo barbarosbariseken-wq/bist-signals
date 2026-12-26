@@ -1,13 +1,13 @@
 {
- "tarih": "2026-12-18",
+ "tarih": "2026-12-25",
  "durum": "zayıf ama olumlu",
  "son12": {
   "hafta": 12,
-  "yildiz_fark": 0.66,
-  "yildiz_t": 0.33,
-  "yildiz_isabet": 75,
-  "ilk10_fark": 0.96,
-  "ic": 0.036
+  "yildiz_fark": 0.12,
+  "yildiz_t": 0.06,
+  "yildiz_isabet": 67,
+  "ilk10_fark": 0.57,
+  "ic": 0.012
  },
  "tum": {
   "hafta": 52,
@@ -15,148 +15,117 @@
   "yildiz_t": 0.67,
   "yildiz_isabet": 50,
   "ilk10_fark": 0.81,
-  "ic": 0.028
+  "ic": 0.027
  },
  "ileri_test": {
   "eski": {
    "hafta": 44,
-   "yildiz_fark": 0.56,
-   "yildiz_t": 0.77,
+   "yildiz_fark": 0.58,
+   "yildiz_t": 0.79,
    "yildiz_isabet": 52,
-   "ilk10_fark": 0.81,
-   "ic": 0.023
+   "ilk10_fark": 0.83,
+   "ic": 0.022
   },
   "yeni": {
    "hafta": 44,
-   "yildiz_fark": 0.56,
-   "yildiz_t": 0.77,
+   "yildiz_fark": 0.58,
+   "yildiz_t": 0.79,
    "yildiz_isabet": 52,
-   "ilk10_fark": 0.76,
-   "ic": 0.027
+   "ilk10_fark": 0.84,
+   "ic": 0.026
   }
  },
- "kullan": false,
+ "kullan": true,
  "agirlik": {
-  "liste": 1.32,
+  "liste": 1.35,
   "trader": 1.34,
-  "rsi": 1.1,
-  "uzama": 1.17,
-  "risk": 1.68,
+  "rsi": 1.06,
+  "uzama": 1.15,
+  "risk": 1.65,
   "oynak": 2.0,
-  "hacim": 0.96,
-  "dus": 1.37,
-  "tavanda": 1.08,
+  "hacim": 0.95,
+  "dus": 1.34,
+  "tavanda": 1.06,
   "dusen_gun": 2.0
  },
  "parcalar": [
   {
    "key": "liste",
    "ad": "şu an güvenilen listede",
-   "ic": 0.018,
-   "ic12": 0.028,
-   "agirlik": 1.32
+   "ic": 0.02,
+   "ic12": 0.033,
+   "agirlik": 1.35
   },
   {
    "key": "trader",
    "ad": "Trader puanı",
-   "ic": 0.019,
+   "ic": 0.02,
    "ic12": 0.026,
    "agirlik": 1.34
   },
   {
    "key": "rsi",
    "ad": "RSI",
-   "ic": 0.006,
-   "ic12": 0.024,
-   "agirlik": 1.1
+   "ic": 0.003,
+   "ic12": -0.008,
+   "agirlik": 1.06
   },
   {
    "key": "uzama",
    "ad": "ortalamadan uzaklık",
-   "ic": 0.01,
-   "ic12": 0.002,
-   "agirlik": 1.17
+   "ic": 0.009,
+   "ic12": -0.004,
+   "agirlik": 1.15
   },
   {
    "key": "risk",
    "ad": "risk puanı",
-   "ic": 0.039,
-   "ic12": 0.071,
-   "agirlik": 1.68
+   "ic": 0.038,
+   "ic12": 0.032,
+   "agirlik": 1.65
   },
   {
    "key": "oynak",
    "ad": "oynaklık",
-   "ic": 0.069,
-   "ic12": 0.09,
+   "ic": 0.07,
+   "ic12": 0.07,
    "agirlik": 2.0
   },
   {
    "key": "hacim",
    "ad": "hacim",
-   "ic": -0.002,
-   "ic12": 0.008,
-   "agirlik": 0.96
+   "ic": -0.003,
+   "ic12": 0.004,
+   "agirlik": 0.95
   },
   {
    "key": "dus",
    "ad": "düşüş trendi",
-   "ic": 0.021,
-   "ic12": -0.008,
-   "agirlik": 1.37
+   "ic": 0.02,
+   "ic12": -0.024,
+   "agirlik": 1.34
   },
   {
    "key": "tavanda",
    "ad": "bugün tavanda",
-   "ic": 0.004,
-   "ic12": -0.026,
-   "agirlik": 1.08
+   "ic": 0.003,
+   "ic12": -0.016,
+   "agirlik": 1.06
   },
   {
    "key": "dusen_gun",
    "ad": "bugün sert düşüş",
    "ic": 0.08,
-   "ic12": 0.13,
+   "ic12": 0.106,
    "agirlik": 2.0
   }
  ],
  "guvenilen": [
   "tavan",
-  "trader"
+  "trader",
+  "tut"
  ],
  "haftalar": [
-  {
-   "week": "2026-06-15",
-   "piyasa": 2.29,
-   "yildizlar": [
-    {
-     "s": "AGESA",
-     "puan": 85,
-     "r1": 3.4,
-     "ex": 1.11
-    },
-    {
-     "s": "RGYAS",
-     "puan": 85,
-     "r1": -2.68,
-     "ex": -4.96
-    },
-    {
-     "s": "ALARK",
-     "puan": 84,
-     "r1": -3.18,
-     "ex": -5.46
-    }
-   ],
-   "yildiz_fark": -3.1,
-   "ilk10_fark": 1.15,
-   "ic": 0.044,
-   "ogrenilmis": {
-    "yildiz_fark": -3.1,
-    "ilk10_fark": 1.15,
-    "ic": 0.045
-   }
-  },
   {
    "week": "2026-06-22",
    "piyasa": -2.14,
@@ -186,7 +155,7 @@
    "ogrenilmis": {
     "yildiz_fark": -0.14,
     "ilk10_fark": -1.07,
-    "ic": 0.018
+    "ic": 0.017
    }
   },
   {
@@ -218,7 +187,7 @@
    "ogrenilmis": {
     "yildiz_fark": -5.94,
     "ilk10_fark": -1.81,
-    "ic": -0.076
+    "ic": -0.077
    }
   },
   {
@@ -314,7 +283,7 @@
    "ogrenilmis": {
     "yildiz_fark": -3.47,
     "ilk10_fark": 1.87,
-    "ic": -0.095
+    "ic": -0.096
    }
   },
   {
@@ -346,7 +315,7 @@
    "ogrenilmis": {
     "yildiz_fark": 4.37,
     "ilk10_fark": 1.48,
-    "ic": 0.038
+    "ic": 0.04
    }
   },
   {
@@ -378,7 +347,7 @@
    "ogrenilmis": {
     "yildiz_fark": -3.32,
     "ilk10_fark": 1.06,
-    "ic": -0.057
+    "ic": -0.056
    }
   },
   {
@@ -410,7 +379,7 @@
    "ogrenilmis": {
     "yildiz_fark": -2.93,
     "ilk10_fark": -4.09,
-    "ic": -0.063
+    "ic": -0.062
    }
   },
   {
@@ -442,7 +411,7 @@
    "ogrenilmis": {
     "yildiz_fark": 0.29,
     "ilk10_fark": 0.86,
-    "ic": 0.072
+    "ic": 0.073
    }
   },
   {
@@ -474,7 +443,7 @@
    "ogrenilmis": {
     "yildiz_fark": -0.62,
     "ilk10_fark": -0.59,
-    "ic": 0.011
+    "ic": 0.01
    }
   },
   {
@@ -538,7 +507,7 @@
    "ogrenilmis": {
     "yildiz_fark": -0.49,
     "ilk10_fark": 2.64,
-    "ic": 0.07
+    "ic": 0.069
    }
   },
   {
@@ -570,7 +539,7 @@
    "ogrenilmis": {
     "yildiz_fark": 9.73,
     "ilk10_fark": 8.74,
-    "ic": 0.381
+    "ic": 0.384
    }
   },
   {
@@ -666,7 +635,7 @@
    "ogrenilmis": {
     "yildiz_fark": 0.78,
     "ilk10_fark": -0.53,
-    "ic": -0.03
+    "ic": -0.031
    }
   },
   {
@@ -697,7 +666,7 @@
    "ic": 0.304,
    "ogrenilmis": {
     "yildiz_fark": 5.31,
-    "ilk10_fark": 3.72,
+    "ilk10_fark": 4.74,
     "ic": 0.285
    }
   },
@@ -729,7 +698,7 @@
    "ic": 0.278,
    "ogrenilmis": {
     "yildiz_fark": 9.71,
-    "ilk10_fark": 7.71,
+    "ilk10_fark": 8.92,
     "ic": 0.241
    }
   },
@@ -852,7 +821,7 @@
    "ogrenilmis": {
     "yildiz_fark": 1.39,
     "ilk10_fark": -0.76,
-    "ic": -0.061
+    "ic": -0.063
    }
   },
   {
@@ -910,7 +879,7 @@
    "ogrenilmis": {
     "yildiz_fark": -3.84,
     "ilk10_fark": 2.0,
-    "ic": 0.111
+    "ic": 0.106
    }
   },
   {
@@ -943,6 +912,38 @@
     "yildiz_fark": 1.13,
     "ilk10_fark": -1.08,
     "ic": 0.057
+   }
+  },
+  {
+   "week": "2026-12-14",
+   "piyasa": -0.83,
+   "yildizlar": [
+    {
+     "s": "DOCO",
+     "puan": 84,
+     "r1": -0.09,
+     "ex": 0.74
+    },
+    {
+     "s": "MPARK",
+     "puan": 84,
+     "r1": 1.82,
+     "ex": 2.65
+    },
+    {
+     "s": "EGEGY",
+     "puan": 82,
+     "r1": -6.49,
+     "ex": -5.66
+    }
+   ],
+   "yildiz_fark": -0.76,
+   "ilk10_fark": -0.25,
+   "ic": -0.034,
+   "ogrenilmis": {
+    "yildiz_fark": -0.76,
+    "ilk10_fark": -0.25,
+    "ic": -0.002
    }
   }
  ]
