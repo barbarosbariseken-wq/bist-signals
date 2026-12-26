@@ -24,6 +24,33 @@ def calis(X, gunler):
     return A
 
 
+ROBOTLAR = ("bizim", "momentum", "trend", "minervini", "canslim", "ema21")      # iki piyasada da kuralı birebir aynı olanlar
+
+
+def haftalik(sonuc, fx, n=104):
+    """Aynı 6 robotun ortalaması ve endeks, hafta hafta (%): haftalık raporun BIST–ABD karşılaştırması buradan beslenir.
+    Sadece iki piyasada da kapanmış ortak haftalar; TL ve dolar ayrı. Robotlar her hafta başında eşit ağırlıklı sayılır."""
+    H = {}
+    for pz, R in sonuc.items():
+        def seri(k):
+            e = pd.Series({pd.Timestamp(t): v for t, v in R["A"][k].egri}).sort_index()
+            return e.groupby(e.index.to_period("W-SUN")).last()
+        S = {k: seri(k).pct_change() for k in (*ROBOTLAR, "spy") if k in R["A"] and len(R["A"][k].egri) > 10}
+        H[pz] = {"robot": pd.DataFrame({k: v for k, v in S.items() if k != "spy"}).mean(axis=1), "endeks": S["spy"]}
+    f = fx.groupby(fx.index.to_period("W-SUN")).last().pct_change()
+    ort = [h for h in H["abd"]["robot"].index if h in H["bist"]["robot"].index and h in f.index]
+    out = []
+    for h in ort:
+        k = f[h]
+        a, ae, b, be = H["abd"]["robot"][h], H["abd"]["endeks"].get(h), H["bist"]["robot"][h], H["bist"]["endeks"].get(h)
+        if any(v is None or pd.isna(v) for v in (a, ae, b, be, k)):
+            continue
+        y = lambda v: round(float(v) * 100, 2)
+        out.append({"h": str(h.start_time.date()), "abd_tl": y((1 + a) * (1 + k) - 1), "abd_usd": y(a), "abd_end_tl": y((1 + ae) * (1 + k) - 1), "abd_end_usd": y(ae),
+                    "bist_tl": y(b), "bist_usd": y((1 + b) / (1 + k) - 1), "bist_end_tl": y(be), "bist_end_usd": y((1 + be) / (1 + k) - 1)})
+    return out[-n:]
+
+
 def main():
     fx = kur()
     sonuc = {}
@@ -64,6 +91,8 @@ def main():
         out["piyasalar"][pz] = {"bas": R["bas"], "son": R["son"], "ajanlar": sat}
         for k, v in sat.items():
             print(pz.upper(), k, v)
+    out["haftalar"] = haftalik(sonuc, fx)
+    print("ortak hafta:", len(out["haftalar"]), out["haftalar"][-1:] )
     print("USD/TRY", out["kur_bas"], "→", out["kur_son"])
     json.dump(out, open("docs/abd/karsilastir.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
