@@ -11,6 +11,10 @@
   {
    "tarih": "2026-12-20",
    "olay": "➕ yeni kural eklendi: 💰 trend sağlamsa KÂR AL deme (kötüleşince de) (açık)"
+  },
+  {
+   "tarih": "2026-12-26",
+   "olay": "✅ canlıya alındı: 🏔️ 52 hafta zirvesi + hacim (✅ testten geçti)"
   }
  ],
  "foto": {
@@ -23,7 +27,7 @@
    "sahte_cik": {
     "ad": "↩️ sahte kırılımda ÇIK",
     "acik": true,
-    "test": "ÇIK"
+    "test": "fark yok (kal: işlem masrafı yok)"
    },
    "rsi_yakin_cik": {
     "ad": "🟠→🚨 RSI 40'a yaklaşınca ÇIK",
@@ -56,57 +60,93 @@
     "ad": "💪 Piyasadan güçlü gidenler",
     "canli": true,
     "durum": "✅ testten geçti",
-    "fark": 2.711,
+    "fark": 2.57,
     "gercek": null
    },
    "zirve": {
     "ad": "🏔️ 52 hafta zirvesi + hacim",
-    "canli": false,
-    "durum": "🟡 umut verici",
-    "fark": 0.884,
+    "canli": true,
+    "durum": "✅ testten geçti",
+    "fark": 0.894,
     "gercek": null
    },
    "kirilim": {
     "ad": "🚀 Direnç kırılımı",
     "canli": false,
     "durum": "🟡 umut verici",
-    "fark": 0.393,
-    "gercek": null
+    "fark": 0.47,
+    "gercek": {
+     "n": 6,
+     "ort": -1.27,
+     "t_kontrol": -0.38
+    }
    },
    "geri": {
     "ad": "↘️ Trendde geri çekilme (RSI2)",
     "canli": false,
     "durum": "🟡 umut verici",
-    "fark": 0.215,
+    "fark": 0.336,
     "gercek": null
    },
    "sikisma": {
     "ad": "🗜️ Sıkışma sonrası kırılım",
     "canli": false,
     "durum": "❌ kontrolden iyi değil",
-    "fark": 0.061,
+    "fark": -0.002,
     "gercek": null
    },
    "bosluk": {
     "ad": "⤴️ Boşlukla açılıp tutunma",
     "canli": false,
     "durum": "❌ kontrolden iyi değil",
-    "fark": -1.23,
+    "fark": -1.229,
+    "gercek": {
+     "n": 5,
+     "ort": -6.48,
+     "t_kontrol": -2.06
+    }
+   },
+   "agresif": {
+    "ad": "🔥 Agresif güçlü sepet",
+    "canli": false,
+    "durum": "az veri",
+    "fark": null,
+    "gercek": null
+   },
+   "azlot": {
+    "ad": "🪙 Az lotlu ucuz sepeti",
+    "canli": false,
+    "durum": "az veri",
+    "fark": null,
+    "gercek": null
+   },
+   "liste": {
+    "ad": "📋 Benim listem sepeti",
+    "canli": false,
+    "durum": "az veri",
+    "fark": null,
+    "gercek": null
+   },
+   "defter": {
+    "ad": "📘 Defter değeri altı sepeti",
+    "canli": false,
+    "durum": "az veri",
+    "fark": null,
     "gercek": null
    }
   },
   "puan": {
    "durum": "zayıf ama olumlu",
    "agirlik": {
-    "liste": 1.32,
+    "liste": 1.35,
     "trader": 1.34,
-    "rsi": 1.1,
-    "uzama": 1.17,
-    "risk": 1.68,
+    "rsi": 1.06,
+    "uzama": 1.15,
+    "risk": 1.65,
     "oynak": 2.0,
-    "hacim": 0.96,
-    "dus": 1.37,
-    "tavanda": 1.08,
+    "hacim": 0.95,
+    "dus": 1.34,
+    "tavanda": 1.06,
     "dusen_gun": 2.0
    }
   },
@@ -127,9 +167,9 @@
  },
  "ozet": [
   "Kurallar: 7 açık — her cumartesi yeniden sınanıyor.",
-  "Seçim kuralları: 💪 Piyasadan güçlü gidenler canlıda; 5 tanesi testte tutmadığı için sadece izleniyor.",
+  "Seçim kuralları: 💪 Piyasadan güçlü gidenler canlıda, 🏔️ 52 hafta zirvesi + hacim canlıda; 8 tanesi testte tutmadığı için sadece izleniyor.",
   "Gerçek öneriler (5 gün sonra, piyasaya göre): ajan seçimi 1.07% (5 sonuç), ⭐ listesi 0.17% (5 sonuç).",
   "⭐ puanı: zayıf ama olumlu (parça ağırlıkları her cumartesi ileriye dönük testle ayarlanıyor)."
  ],
- "guncel": "2026-12-25"
+ "guncel": "2026-12-26"
 }
