@@ -219,7 +219,7 @@ def maliyet_duzelt(h, c, by):
         h["peak"] = c
     h["cost"], h["stop"], h["target"], h["peak"] = c, st, hd, max(h.get("peak") or c, c)
     f = lambda v: f"{v:.4f}".rstrip("0").ljust(len(f"{v:.2f}"), "0").replace(".", ",")
-    say(f"✅ {h['sym']} maliyeti düzeltildi: {f(eski) if eski else '-'} → {f(c)}. Lot ve tarih aynı, satış kaydı açılmadı.\n"
+    say(f"✅ {h['sym']} maliyeti düzeltildi: {f(eski) if eski else '-'} → {f(c)}. Tarih aynı, satış kaydı açılmadı.\n"
         f"🛑 stop {f(round(stop0(h), 2))} · 🎯 hedef {f(hd)}")
 
 
@@ -475,7 +475,21 @@ def run_command(text, hold, data, state, by):
         text = f"{cmd0} {parts[1]} {int(parts[2]) / 100 if len(parts) > 2 and parts[2].isdigit() else ''}".strip()
     elif text.startswith("/start mal_"):                                        # siteden: mal_SYM_onbinde (64,1025 → 641025)
         parts = text.split("_")
-        text = f"/maliyet {parts[1]} {int(parts[2]) / 10000}" if len(parts) > 2 and parts[2].isdigit() else text
+        if len(parts) > 3 and parts[2].isdigit() and parts[3].isdigit():         # mal_SYM_onbinde_lot: hangisi değiştiyse o düzelir
+            c_, l_ = int(parts[2]) / 10000, int(parts[3])
+            h_ = next((h for h in hold["hisseler"] if h["sym"] == parts[1].upper()), None)
+            if h_ and h_.get("lot") == l_ and abs((h_.get("cost") or 0) - c_) < 5e-5:
+                say(f"✅ {h_['sym']} zaten {l_} lot, maliyet {c_:.2f}. Değişen bir şey yok.")
+                return
+            if h_ and abs((h_.get("cost") or 0) - c_) >= 5e-5:
+                run_command(f"/maliyet {parts[1]} {c_}", hold, data, state, by)
+                if abs((h_.get("cost") or 0) - c_) >= 5e-5:                      # maliyet şüpheli bulundu: lota da dokunma
+                    return
+            if h_ and h_.get("lot") == l_:
+                return
+            text = f"/lot {parts[1]} {l_}"
+        else:
+            text = f"/maliyet {parts[1]} {int(parts[2]) / 10000}" if len(parts) > 2 and parts[2].isdigit() else text
     elif text.startswith("/start nakit_"):                                      # siteden: nakit_kurus
         text = "/nakit " + (f"{int(text.split('_')[1]) / 100:.2f}".replace(".", ",") if text.split("_")[1].isdigit() else "")
     elif text.startswith("/start oneri_"):                                      # siteden: oneri_ID_e | oneri_ID_h
@@ -626,13 +640,20 @@ def run_command(text, hold, data, state, by):
         h["target"] = h.get("target") or plan_for(x, h["cost"])[1]
         say(f"✅ {h['sym']} alış tarihi {d} oldu. Alıştan beri en yüksek kapanış {h['peak']:.2f} (stop buna göre). "
             f"Süre: {SURE_GUN} işlem günü bu tarihten sayılıyor.")
-    elif cmd == "/lot" and len(parts) >= 2 and hold["hisseler"]:
-        l = int(num(parts[1].replace(".", "")) or 0)
-        if l > 0:
-            h = hold["hisseler"][0]
-            h["lot"] = l
+    elif cmd == "/lot" and len(parts) >= 2 and hold["hisseler"]:          # /lot KARTN 450 ya da /lot 450 (ilk hisse)
+        tek = parts[1].replace(".", "").isdigit()
+        h = hold["hisseler"][0] if tek else next((h for h in hold["hisseler"] if h["sym"] == parts[1].upper()), None)
+        ham = (parts[1] if tek else parts[2] if len(parts) > 2 else "").replace(".", "")
+        l = int(ham) if ham.isdigit() else 0
+        if not h:
+            say(f"❓ {parts[1].upper()} elinde görünmüyor. Elindekiler: {', '.join(x['sym'] for x in hold['hisseler'])}")
+        elif l <= 0:
+            say(f"❓ Lotu anlayamadım. Örnek: /lot {h['sym']} 450")
+        else:
+            eski, h["lot"] = h.get("lot"), l
             p = cur_price(h["sym"], by) or h["cost"]
-            say(f"✅ {h['sym']} {l} lot · değer ≈ {l * p:,.0f} TL · kâr/zarar ≈ {l * (p - h['cost']):+,.0f} TL".replace(",", "."))
+            say((f"✅ {h['sym']} lotu düzeltildi: {eski or '-'} → {l}. Alış/satış kaydı açılmadı.\n"
+                 f"Değer ≈ {l * p:,.0f} TL · kâr/zarar ≈ {l * (p - h['cost']):+,.0f} TL").replace(",", "."))
     elif cmd == "/satduzelt" and len(parts) >= 3:          # son satışın fiyatını düzelt: /satduzelt SANFM 6,15
         sym_, v = parts[1].upper(), num(parts[2])
         t = next((t for t in reversed(hold.get("islemler", [])) if t["sym"] == sym_), None)
@@ -796,7 +817,7 @@ def run_command(text, hold, data, state, by):
         say(status_text(hold, data) or "Şu an izlenen hisse yok. Yeni hisse: /gec SEMBOL")
     elif cmd in ("/yardim", "/yardım", "/start", "/help"):
         say("Komutlar:\n/gec PGSUS [fiyat] – o hisseye geçtim\n/sat [fiyat] – sattım, nakitteyim\n/maliyet KARTN 64,10 – maliyetimi düzelt\n"
-            "/tarih 16.12 – alış tarihimi düzelt\n/lot 9130 – kaç lotum var\n/portfoy – önerilen hisselerle portföy\n/ekle PGSUS 167,9 100 – portföye hisse ekle\n/yari SANFM [fiyat] – yarısını sattım\n/sat PGSUS [fiyat] – tek hisseyi sat\n/sermaye 100000 – lot hesabı için\n/risk 1 – işlem başına risk %\n/nakit 30466 – hesabımdaki nakit\n/sus – bugün sadece elimdekiler yazsın (/sesac ile açılır)\n/satgeri SANFM – yanlış yazılan satışı geri al\n"
+            "/tarih 16.12 – alış tarihimi düzelt\n/lot KARTN 450 – lotumu düzelt\n/portfoy – önerilen hisselerle portföy\n/ekle PGSUS 167,9 100 – portföye hisse ekle\n/yari SANFM [fiyat] – yarısını sattım\n/sat PGSUS [fiyat] – tek hisseyi sat\n/sermaye 100000 – lot hesabı için\n/risk 1 – işlem başına risk %\n/nakit 30466 – hesabımdaki nakit\n/sus – bugün sadece elimdekiler yazsın (/sesac ile açılır)\n/satgeri SANFM – yanlış yazılan satışı geri al\n"
             "/durum – şu anki durum\n/veri – fiyat gerçek zamanlı mı?\n/karne – gerçek işlemlerim\n/gecikme – canlı veri bana ne kazandırırdı?")
 
 

@@ -857,8 +857,12 @@ def _(B):
     p.fill("#mlF", str(round(f * 10, 2)).replace(".", ",")); assert p.evaluate(kapali) and "çok uzak" in s.metin("#mlS")
     y = round(f * .98, 2) + .0025; p.fill("#mlF", f"{y:.4f}".replace(".", ",")); assert not p.evaluate(kapali) and "+" in s.metin("#mlS"), s.metin("#mlS")
     p.wait_for_timeout(6500); esit(p.input_value("#mlF"), f"{y:.4f}".replace(".", ","), "yenileme yazılanı silmez")
-    cek(p, "maliyet", "#malModal"); p.click("#mlG"); p.wait_for_timeout(400); esit(s.tg[-1], f"mal_{h['sym']}_{round(y * 1e4)}")
+    cek(p, "maliyet", "#malModal"); p.click("#mlG"); p.wait_for_timeout(400); esit(s.tg[-1], f"mal_{h['sym']}_{round(y * 1e4)}_{h['lot']}")
     s.bekle("!document.querySelector('#malModal')", 4); esit(p.evaluate("[malYaz(65),malYaz(64.1),malYaz(64.1025),malYaz(6.125)]"), ["65,00", "64,10", "64,1025", "6,125"])
+    p.locator(f".pfMal[data-s='{h['sym']}']").click(); esit([p.input_value("#mlL"), p.evaluate(kapali)], [str(h["lot"]), True])
+    for kotu in ("", "0", "12,5", "abc"): p.fill("#mlL", kotu); assert p.evaluate(kapali), kotu
+    p.fill("#mlL", "1.250"); assert not p.evaluate(kapali) and "Alış tutarı" in s.metin("#mlS"); cek(p, "lot", "#malModal")
+    p.click("#mlG"); p.wait_for_timeout(400); esit(s.tg[-1], f"mal_{h['sym']}_{round(h['cost'] * 1e4)}_1250", "sadece lot değişir")
     temiz(s, "maliyet")
 
 

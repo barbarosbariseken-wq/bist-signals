@@ -429,6 +429,16 @@ def t_maliyet_duzelt():
             o = copy.deepcopy(h); H.run_command(kotu, h, None, {}, by); assert h == o, kotu
         H.run_command("/maliyet KARTN 64,10", h, None, {}, by); assert k["cost"] == 64.1
         H.run_command("/maliyet 76,20", h, None, {}, by); assert h["hisseler"][0]["cost"] == 76.2 and k["cost"] == 64.1
+        h = kur(); k = h["hisseler"][1]; k["stop"] = 60.0; o = copy.deepcopy(h); n = H.nakit_hesap(h); o["anapara"] = h["anapara"]; H.mesaj.clear()
+        H.run_command("/start mal_KARTN_650000_450", h, None, {}, by); o["hisseler"][1]["lot"] = 450
+        assert h == o and len(H.mesaj) == 1 and "445 → 450" in H.mesaj[0][0], ("sadece lot", h, H.mesaj)
+        assert abs(H.nakit_hesap(h) - n + 5 * 65) < .02
+        H.run_command("/start mal_KARTN_650000_450", h, None, {}, by); assert h == o, "aynısı: değişmez"
+        for kotu in ("/start mal_KARTN_6500000_460", "/start mal_YOKK_650000_460", "/lot KARTN", "/lot KARTN 0", "/lot KARTN 4,5", "/start mal_KARTN_650000_0"):
+            H.run_command(kotu, h, None, {}, by); assert h == o, kotu
+        H.run_command("/start mal_KARTN_641000_460", h, None, {}, by); assert (k["cost"], k["lot"]) == (64.1, 460)
+        H.run_command("/lot KARTN 1.250", h, None, {}, by); assert k["lot"] == 1250 and h["hisseler"][0]["lot"] == 311
+        H.run_command("/lot 320", h, None, {}, by); assert h["hisseler"][0]["lot"] == 320 and h["islemler"] == []
         k.update(cost=60.0, stop=60.0, peak=66.0, stop_el=61.0); H.run_command("/maliyet KARTN 59", h, None, {}, by)
         assert (k["stop"], k["peak"], H.stop0(k)) == (59.0, 66.0, 61.0), "girişe çekilen ve elle girilen stop korunur"
     finally:

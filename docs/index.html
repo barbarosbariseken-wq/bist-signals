@@ -2703,26 +2703,29 @@ function maliyetAc(sym){
   document.getElementById("malModal")?.remove();
   const m = document.createElement("div"); m.id = "malModal";
   m.style.cssText = "position:fixed;inset:0;z-index:200;background:rgba(3,8,15,.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:14px";
-  m.innerHTML = `<div role="dialog" aria-label="Maliyeti düzelt" style="width:min(360px,100%);border-radius:18px;background:#0b1420;border:1px solid #22c7ff55;box-shadow:0 0 40px #22c7ff33;padding:16px">
-    <div style="display:flex;justify-content:space-between"><b style="font-size:16px">✏️ ${esc(sym)} maliyeti</b><a href="#" id="mlX" aria-label="Kapat" style="color:#8594a8;font-size:18px;padding:0 6px">✕</a></div>
+  m.innerHTML = `<div role="dialog" aria-label="Maliyet ve lot düzelt" style="width:min(360px,100%);border-radius:18px;background:#0b1420;border:1px solid #22c7ff55;box-shadow:0 0 40px #22c7ff33;padding:16px">
+    <div style="display:flex;justify-content:space-between"><b style="font-size:16px">✏️ ${esc(sym)} düzelt</b><a href="#" id="mlX" aria-label="Kapat" style="color:#8594a8;font-size:18px;padding:0 6px">✕</a></div>
     <div class="sub" style="font-size:12px;margin:6px 0 10px">Şu an yazan: <b>${malYaz(x.cost)} TL</b>${x.lot?` · ${fmt(x.lot,0)} lot`:""}</div>
     <label class="sub" for="mlF" style="font-size:12px">Doğru maliyet (hisse başına TL)</label>
-    <input id="mlF" inputmode="decimal" autocomplete="off" placeholder="ör. ${malYaz(x.cost)}" style="width:100%;box-sizing:border-box;font-size:20px;font-weight:800;margin:4px 0 8px;padding:10px;border-radius:10px;background:#0d1622;border:1px solid #2a3a4a;color:#e6edf6">
+    <input id="mlF" inputmode="decimal" autocomplete="off" value="${malYaz(x.cost)}" style="width:100%;box-sizing:border-box;font-size:20px;font-weight:800;margin:4px 0 8px;padding:10px;border-radius:10px;background:#0d1622;border:1px solid #2a3a4a;color:#e6edf6">
+    <label class="sub" for="mlL" style="font-size:12px">Doğru lot</label>
+    <input id="mlL" inputmode="numeric" autocomplete="off" value="${x.lot||""}" style="width:100%;box-sizing:border-box;font-size:20px;font-weight:800;margin:4px 0 8px;padding:10px;border-radius:10px;background:#0d1622;border:1px solid #2a3a4a;color:#e6edf6">
     <div id="mlS" class="sub" style="font-size:12.5px;min-height:38px"></div>
     <button id="mlG" disabled style="width:100%;font-weight:800;padding:11px;border:0;border-radius:10px;color:#04121c;background:linear-gradient(90deg,#22c7ff,#19e68c);opacity:.45">Düzelt</button>
-    <div class="sub" style="font-size:11px;margin-top:8px">Telegram açılınca <b>Başlat</b>'a bas. Lot ve tarih değişmez; stop ve hedef yeni maliyete göre kurulur.</div></div>`;
+    <div class="sub" style="font-size:11px;margin-top:8px">Telegram açılınca <b>Başlat</b>'a bas. Sadece yanlış olanı değiştir. Bu bir alış ya da satış değildir, kayıt açılmaz.</div></div>`;
   document.body.appendChild(m);
   const q = i => m.querySelector(i), oku = () => { const t = q("#mlF").value.trim().replace(/\s/g,""), v = t.includes(",") ? nz(t) : +t; return v > 0 && isFinite(v) ? Math.round(v*1e4)/1e4 : 0; };
   const p = () => livePrice(sym) || x.son_fiyat || x.cost;
-  q("#mlF").oninput = () => { const v = oku(), f = p(), uzak = v && Math.abs(v/f-1) > .25, ok = v && v !== x.cost && !uzak, k = (f-v)*(x.lot||0), b = q("#mlG");
-    q("#mlS").innerHTML = !v ? "" : uzak ? `<span style="color:#ffb547">⚠️ Fiyat şu an ${fmt(f)}. Bu maliyet çok uzak, virgülü kontrol et.</span>` : v === x.cost ? "Zaten böyle yazıyor."
-      : `Yeni durum: <b class="${v<=f?"up":"down"}">${pct((f/v-1)*100,1)}${x.lot?` · ${k>=0?"+":"−"}${fmt(Math.abs(k),0)} TL`:""}</b>`;
+  const okuL = () => { const t = q("#mlL").value.trim().replace(/[\s.]/g,""); return /^\d{1,9}$/.test(t) ? +t : 0; };
+  const bak = () => { const v = oku(), l = okuL(), f = p(), ayni = Math.abs(v-x.cost) < 5e-5, uzak = v && !ayni && Math.abs(v/f-1) > .25, ok = v && l && !uzak && !(ayni && l === x.lot), k = (f-v)*l, b = q("#mlG");
+    q("#mlS").innerHTML = !v ? "Maliyeti yaz." : uzak ? `<span style="color:#ffb547">⚠️ Fiyat şu an ${fmt(f)}. Bu maliyet çok uzak, virgülü kontrol et.</span>` : !l ? "Lotu tam sayı yaz." : ayni && l === x.lot ? "Yanlış olanı değiştir."
+      : `Alış tutarı: <b>${fmt(v*l,0)} TL</b> (aracı kurumundakiyle aynı olmalı)<br>Yeni durum: <b class="${v<=f?"up":"down"}">${pct((f/v-1)*100,1)} · ${k>=0?"+":"−"}${fmt(Math.abs(k),0)} TL</b>`;
     b.disabled = !ok; b.style.opacity = ok ? 1 : .45; };
-  q("#mlG").onclick = () => { const v = oku(); if (!v || q("#mlG").disabled) return; location.href = `https://t.me/BistIstanbulSinyal_bot?start=mal_${encodeURIComponent(sym)}_${Math.round(v*1e4)}`; setTimeout(()=>m.remove(), 800); };
-  q("#mlF").onkeydown = e => { if (e.key === "Enter") q("#mlG").click(); if (e.key === "Escape") m.remove(); };
+  bak();
+  q("#mlG").onclick = () => { if (q("#mlG").disabled) return; location.href = `https://t.me/BistIstanbulSinyal_bot?start=mal_${encodeURIComponent(sym)}_${Math.round(oku()*1e4)}_${okuL()}`; setTimeout(()=>m.remove(), 800); };
+  for (const i of ["#mlF","#mlL"]){ q(i).oninput = bak; q(i).onfocus = e => e.target.select(); q(i).onkeydown = e => { if (e.key === "Enter") q("#mlG").click(); if (e.key === "Escape") m.remove(); }; }
   q("#mlX").onclick = e => { e.preventDefault(); m.remove(); };
   m.onclick = e => { if (e.target === m) m.remove(); };
-  setTimeout(()=>q("#mlF")?.focus(), 50);
 }
 // 💼 Portföyüm: tüm hisseler tek kartta, her birinde "Sattım" → tarama animasyonu → yeni hisse ve alım yeri → tek dokunuşla Telegram
 function renderPortfoy(){
@@ -2737,7 +2740,7 @@ function renderPortfoy(){
     return `<div class="pfKart" style="padding:10px;margin:8px 0;border-radius:12px;background:#0d1622;border:1px solid #1f2d3d">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
         <div><b style="font-size:16px">${symLink(x.sym)}</b> <span data-tt="${esc(x.sym)}">${ttRozet(x.sym)}</span> ${L?`<span style="color:${L[1]};font-size:12px;font-weight:700">${L[0]}</span>`:""}
-          <div class="sub" style="font-size:12px">${x.lot?fmt(x.lot,0)+" lot · ":""}${isOwner()?`<a href="#" class="pfMal" data-s="${esc(x.sym)}" title="Maliyeti düzelt" style="color:inherit;text-decoration:underline dotted;padding:4px 0">maliyet ${malYaz(x.cost)} ✏️</a>`:`maliyet ${malYaz(x.cost)}`}</div></div>
+          <div class="sub" style="font-size:12px">${isOwner()?`<a href="#" class="pfMal" data-s="${esc(x.sym)}" title="Lot ve maliyeti düzelt" style="color:inherit;text-decoration:underline dotted;padding:4px 0">${x.lot?fmt(x.lot,0)+" lot · ":""}maliyet ${malYaz(x.cost)} ✏️</a>`:`${x.lot?fmt(x.lot,0)+" lot · ":""}maliyet ${malYaz(x.cost)}`}</div></div>
         <div style="text-align:right"><div style="font-size:18px;font-weight:800" data-pf="${esc(x.sym)}">${fmt(p)}</div>
           <div style="font-size:12px" class="${k>=0?"up":"down"}">${pct((p/x.cost-1)*100,1)}${x.lot?` · ${k>=0?"+":"−"}${fmt(Math.abs(k),0)} TL`:""}</div></div></div>
       ${x.target&&st&&p ? rangeBar(st, x.cost, p, x.target) : ""}
