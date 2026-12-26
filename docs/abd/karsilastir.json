@@ -95,8 +95,8 @@
     },
     "minervini": {
      "ad": "🏆 Minervini (SEPA)",
-     "getiri_tl_%": 43.9,
-     "getiri_usd_%": -1.6,
+     "getiri_tl_%": 43.8,
+     "getiri_usd_%": -1.7,
      "en_kotu_dusus_%": -10.5,
      "islem": 106,
      "kazanan_%": 33.0
@@ -256,8 +256,8 @@
    "abd_usd": -1.32,
    "abd_end_tl": -1.32,
    "abd_end_usd": -1.47,
-   "bist_tl": 6.13,
-   "bist_usd": 5.97,
+   "bist_tl": 6.12,
+   "bist_usd": 5.96,
    "bist_end_tl": 6.69,
    "bist_end_usd": 6.53
   },
@@ -850,8 +850,8 @@
    "abd_usd": -0.78,
    "abd_end_tl": 3.78,
    "abd_end_usd": 3.58,
-   "bist_tl": 5.28,
-   "bist_usd": 5.09,
+   "bist_tl": 5.27,
+   "bist_usd": 5.08,
    "bist_end_tl": 8.69,
    "bist_end_usd": 8.49
   },
@@ -1004,7 +1004,7 @@
    "abd_usd": -4.08,
    "abd_end_tl": -1.21,
    "abd_end_usd": -1.54,
-   "bist_tl": 3.29,
+   "bist_tl": 3.28,
    "bist_usd": 2.95,
    "bist_end_tl": -2.35,
    "bist_end_usd": -2.67
