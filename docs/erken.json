@@ -2,68 +2,68 @@
  "aciklama": "⚡ Erken kalkış testi (Yahoo 5 dk, son ~60 gün, tüm BIST): ENDAE (21.12) gibi ani kalkışlar en erken nasıl yakalanır?",
  "sonuc": {
   "K5_B0.0_D0": {
-   "n": 15682,
-   "1s_en_yuksek_ort": 0.89,
-   "1s_+3_gören_%": 6.9,
-   "once_-2_%": 11.4,
-   "kapanisa_ort": -0.28,
-   "t": -15.6
+   "n": 15721,
+   "1s_en_yuksek_ort": 0.87,
+   "1s_+3_gören_%": 6.7,
+   "once_-2_%": 11.2,
+   "kapanisa_ort": -0.31,
+   "t": -17.71
   },
   "K5_B1.0_D0": {
-   "n": 3638,
-   "1s_en_yuksek_ort": 1.58,
-   "1s_+3_gören_%": 17.7,
-   "once_-2_%": 32.3,
-   "kapanisa_ort": -0.41,
-   "t": -8.03
+   "n": 3608,
+   "1s_en_yuksek_ort": 1.55,
+   "1s_+3_gören_%": 17.4,
+   "once_-2_%": 32.6,
+   "kapanisa_ort": -0.46,
+   "t": -9.05
   },
   "K5_B0.0_D3": {
-   "n": 4307,
-   "1s_en_yuksek_ort": 1.27,
-   "1s_+3_gören_%": 12.3,
-   "once_-2_%": 19.6,
-   "kapanisa_ort": -0.22,
-   "t": -5.01
-  },
-  "K5_B1.0_D3": {
-   "n": 1417,
-   "1s_en_yuksek_ort": 2.0,
-   "1s_+3_gören_%": 23.6,
-   "once_-2_%": 38.6,
-   "kapanisa_ort": -0.38,
-   "t": -3.81
-  },
-  "K10_B0.0_D0": {
-   "n": 8653,
-   "1s_en_yuksek_ort": 0.95,
-   "1s_+3_gören_%": 8.1,
-   "once_-2_%": 14.1,
-   "kapanisa_ort": -0.29,
-   "t": -11.79
-  },
-  "K10_B0.0_D3": {
-   "n": 2284,
-   "1s_en_yuksek_ort": 1.41,
-   "1s_+3_gören_%": 14.8,
-   "once_-2_%": 23.1,
-   "kapanisa_ort": -0.19,
-   "t": -3.14
-  },
-  "K10_B1.0_D0": {
-   "n": 2453,
-   "1s_en_yuksek_ort": 1.61,
-   "1s_+3_gören_%": 18.4,
-   "once_-2_%": 32.2,
-   "kapanisa_ort": -0.37,
+   "n": 4169,
+   "1s_en_yuksek_ort": 1.24,
+   "1s_+3_gören_%": 11.8,
+   "once_-2_%": 19.3,
+   "kapanisa_ort": -0.27,
    "t": -6.17
   },
+  "K5_B1.0_D3": {
+   "n": 1345,
+   "1s_en_yuksek_ort": 1.95,
+   "1s_+3_gören_%": 23.2,
+   "once_-2_%": 38.7,
+   "kapanisa_ort": -0.43,
+   "t": -4.27
+  },
+  "K10_B0.0_D0": {
+   "n": 8767,
+   "1s_en_yuksek_ort": 0.92,
+   "1s_+3_gören_%": 7.8,
+   "once_-2_%": 13.9,
+   "kapanisa_ort": -0.32,
+   "t": -13.44
+  },
+  "K10_B0.0_D3": {
+   "n": 2209,
+   "1s_en_yuksek_ort": 1.34,
+   "1s_+3_gören_%": 14.0,
+   "once_-2_%": 22.8,
+   "kapanisa_ort": -0.25,
+   "t": -4.08
+  },
+  "K10_B1.0_D0": {
+   "n": 2449,
+   "1s_en_yuksek_ort": 1.56,
+   "1s_+3_gören_%": 17.8,
+   "once_-2_%": 32.2,
+   "kapanisa_ort": -0.42,
+   "t": -7.09
+  },
   "K10_B1.0_D3": {
-   "n": 872,
-   "1s_en_yuksek_ort": 2.11,
-   "1s_+3_gören_%": 25.8,
-   "once_-2_%": 39.0,
-   "kapanisa_ort": -0.28,
-   "t": -2.21
+   "n": 819,
+   "1s_en_yuksek_ort": 2.01,
+   "1s_+3_gören_%": 24.8,
+   "once_-2_%": 38.7,
+   "kapanisa_ort": -0.32,
+   "t": -2.56
   }
  }
 }
