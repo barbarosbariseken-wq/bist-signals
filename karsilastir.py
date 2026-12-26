@@ -19,7 +19,7 @@ def kur():
 
 
 def calis(X, gunler):
-    A = abd.yeni_ajanlar()
+    A = {k: a for k, a in abd.yeni_ajanlar().items() if k in ROBOTLAR or k == "spy"}      # öğrenen ajanlar ABD verisiyle eğitilir, burada çalışmaz
     abd.calistir(A, X, gunler)
     return A
 
