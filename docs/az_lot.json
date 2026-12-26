@@ -1,5 +1,5 @@
 {
- "guncel": "2026-12-25",
+ "guncel": "2026-12-26",
  "kural": {
   "fiyat_max": 20.0,
   "lot_max_mn": 50.0,
@@ -15,7 +15,7 @@
    "lot_mn": 40.14,
    "fiili_deger_mn": 63.4,
    "hacim_mn": 2.24,
-   "piyasa_degeri_mn": 283.0,
+   "piyasa_degeri_mn": 296.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -25,7 +25,7 @@
    "lot_mn": 37.53,
    "fiili_deger_mn": 79.2,
    "hacim_mn": 4.56,
-   "piyasa_degeri_mn": 351.0,
+   "piyasa_degeri_mn": 316.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -35,7 +35,7 @@
    "lot_mn": 20.5,
    "fiili_deger_mn": 79.3,
    "hacim_mn": 31.46,
-   "piyasa_degeri_mn": 320.0,
+   "piyasa_degeri_mn": 299.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -45,7 +45,7 @@
    "lot_mn": 9.14,
    "fiili_deger_mn": 92.3,
    "hacim_mn": 1.13,
-   "piyasa_degeri_mn": 273.0,
+   "piyasa_degeri_mn": 286.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -55,7 +55,7 @@
    "lot_mn": 33.17,
    "fiili_deger_mn": 108.1,
    "hacim_mn": 2.65,
-   "piyasa_degeri_mn": 382.0,
+   "piyasa_degeri_mn": 366.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -65,7 +65,7 @@
    "lot_mn": 15.62,
    "fiili_deger_mn": 111.1,
    "hacim_mn": 5.72,
-   "piyasa_degeri_mn": 352.0,
+   "piyasa_degeri_mn": 355.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -75,7 +75,7 @@
    "lot_mn": 17.45,
    "fiili_deger_mn": 157.9,
    "hacim_mn": 3.98,
-   "piyasa_degeri_mn": 545.0,
+   "piyasa_degeri_mn": 543.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -85,7 +85,7 @@
    "lot_mn": 14.0,
    "fiili_deger_mn": 163.1,
    "hacim_mn": 5.01,
-   "piyasa_degeri_mn": 972.0,
+   "piyasa_degeri_mn": 979.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -95,7 +95,7 @@
    "lot_mn": 31.13,
    "fiili_deger_mn": 175.9,
    "hacim_mn": 1.35,
-   "piyasa_degeri_mn": 484.0,
+   "piyasa_degeri_mn": 480.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -105,7 +105,7 @@
    "lot_mn": 9.94,
    "fiili_deger_mn": 190.5,
    "hacim_mn": 17.38,
-   "piyasa_degeri_mn": 725.0,
+   "piyasa_degeri_mn": 714.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -125,7 +125,7 @@
    "lot_mn": 18.42,
    "fiili_deger_mn": 198.4,
    "hacim_mn": 11.72,
-   "piyasa_degeri_mn": 773.0,
+   "piyasa_degeri_mn": 767.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -135,7 +135,7 @@
    "lot_mn": 38.92,
    "fiili_deger_mn": 200.4,
    "hacim_mn": 1.31,
-   "piyasa_degeri_mn": 322.0,
+   "piyasa_degeri_mn": 324.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -145,7 +145,7 @@
    "lot_mn": 42.5,
    "fiili_deger_mn": 200.6,
    "hacim_mn": 12.12,
-   "piyasa_degeri_mn": 620.0,
+   "piyasa_degeri_mn": 625.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -155,7 +155,7 @@
    "lot_mn": 14.92,
    "fiili_deger_mn": 226.7,
    "hacim_mn": 4.51,
-   "piyasa_degeri_mn": 688.0,
+   "piyasa_degeri_mn": 691.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -165,7 +165,7 @@
    "lot_mn": 12.33,
    "fiili_deger_mn": 234.4,
    "hacim_mn": 6.26,
-   "piyasa_degeri_mn": 325.0,
+   "piyasa_degeri_mn": 333.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -175,7 +175,7 @@
    "lot_mn": 25.38,
    "fiili_deger_mn": 235.0,
    "hacim_mn": 1.34,
-   "piyasa_degeri_mn": 233.0,
+   "piyasa_degeri_mn": 235.0,
    "kaynak": "toplam pay"
   },
   {
@@ -185,7 +185,7 @@
    "lot_mn": 24.16,
    "fiili_deger_mn": 246.2,
    "hacim_mn": 3.81,
-   "piyasa_degeri_mn": 742.0,
+   "piyasa_degeri_mn": 749.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -195,7 +195,7 @@
    "lot_mn": 24.48,
    "fiili_deger_mn": 296.1,
    "hacim_mn": 8.22,
-   "piyasa_degeri_mn": 1241.0,
+   "piyasa_degeri_mn": 1206.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -215,7 +215,7 @@
    "lot_mn": 26.89,
    "fiili_deger_mn": 322.9,
    "hacim_mn": 1.81,
-   "piyasa_degeri_mn": 950.0,
+   "piyasa_degeri_mn": 967.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -225,7 +225,7 @@
    "lot_mn": 41.74,
    "fiili_deger_mn": 334.3,
    "hacim_mn": 6.85,
-   "piyasa_degeri_mn": 642.0,
+   "piyasa_degeri_mn": 672.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -235,7 +235,7 @@
    "lot_mn": 40.73,
    "fiili_deger_mn": 358.0,
    "hacim_mn": 3.95,
-   "piyasa_degeri_mn": 363.0,
+   "piyasa_degeri_mn": 369.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -245,7 +245,7 @@
    "lot_mn": 28.45,
    "fiili_deger_mn": 375.8,
    "hacim_mn": 3.85,
-   "piyasa_degeri_mn": 454.0,
+   "piyasa_degeri_mn": 476.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -255,7 +255,7 @@
    "lot_mn": 23.0,
    "fiili_deger_mn": 379.7,
    "hacim_mn": 3.11,
-   "piyasa_degeri_mn": 381.0,
+   "piyasa_degeri_mn": 380.0,
    "kaynak": "toplam pay"
   },
   {
@@ -265,7 +265,7 @@
    "lot_mn": 36.73,
    "fiili_deger_mn": 390.1,
    "hacim_mn": 56.65,
-   "piyasa_degeri_mn": 385.0,
+   "piyasa_degeri_mn": 390.0,
    "kaynak": "toplam pay"
   },
   {
@@ -275,7 +275,7 @@
    "lot_mn": 30.0,
    "fiili_deger_mn": 391.2,
    "hacim_mn": 1.56,
-   "piyasa_degeri_mn": 395.0,
+   "piyasa_degeri_mn": 391.0,
    "kaynak": "toplam pay"
   },
   {
@@ -285,7 +285,7 @@
    "lot_mn": 32.07,
    "fiili_deger_mn": 421.4,
    "hacim_mn": 1.34,
-   "piyasa_degeri_mn": 4082.0,
+   "piyasa_degeri_mn": 4257.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -295,7 +295,7 @@
    "lot_mn": 30.88,
    "fiili_deger_mn": 433.3,
    "hacim_mn": 4.31,
-   "piyasa_degeri_mn": 1102.0,
+   "piyasa_degeri_mn": 1111.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -305,7 +305,7 @@
    "lot_mn": 47.63,
    "fiili_deger_mn": 443.0,
    "hacim_mn": 5.59,
-   "piyasa_degeri_mn": 1331.0,
+   "piyasa_degeri_mn": 1384.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -315,7 +315,7 @@
    "lot_mn": 24.5,
    "fiili_deger_mn": 444.9,
    "hacim_mn": 7.34,
-   "piyasa_degeri_mn": 1965.0,
+   "piyasa_degeri_mn": 2161.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -335,7 +335,7 @@
    "lot_mn": 42.25,
    "fiili_deger_mn": 467.3,
    "hacim_mn": 52.25,
-   "piyasa_degeri_mn": 2456.0,
+   "piyasa_degeri_mn": 2328.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -345,7 +345,7 @@
    "lot_mn": 39.14,
    "fiili_deger_mn": 489.2,
    "hacim_mn": 9.65,
-   "piyasa_degeri_mn": 1222.0,
+   "piyasa_degeri_mn": 1252.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -355,7 +355,7 @@
    "lot_mn": 35.76,
    "fiili_deger_mn": 566.8,
    "hacim_mn": 40.3,
-   "piyasa_degeri_mn": 1048.0,
+   "piyasa_degeri_mn": 1030.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -365,7 +365,7 @@
    "lot_mn": 41.03,
    "fiili_deger_mn": 576.0,
    "hacim_mn": 18.15,
-   "piyasa_degeri_mn": 2198.0,
+   "piyasa_degeri_mn": 2352.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -375,7 +375,7 @@
    "lot_mn": 47.0,
    "fiili_deger_mn": 606.8,
    "hacim_mn": 27.86,
-   "piyasa_degeri_mn": 2406.0,
+   "piyasa_degeri_mn": 2360.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -385,7 +385,7 @@
    "lot_mn": 35.06,
    "fiili_deger_mn": 613.6,
    "hacim_mn": 20.92,
-   "piyasa_degeri_mn": 3765.0,
+   "piyasa_degeri_mn": 3775.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -395,7 +395,7 @@
    "lot_mn": 40.0,
    "fiili_deger_mn": 619.2,
    "hacim_mn": 12.5,
-   "piyasa_degeri_mn": 2509.0,
+   "piyasa_degeri_mn": 2477.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -405,7 +405,7 @@
    "lot_mn": 45.02,
    "fiili_deger_mn": 620.3,
    "hacim_mn": 47.3,
-   "piyasa_degeri_mn": 2452.0,
+   "piyasa_degeri_mn": 2467.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -415,7 +415,7 @@
    "lot_mn": 44.0,
    "fiili_deger_mn": 627.9,
    "hacim_mn": 11.05,
-   "piyasa_degeri_mn": 626.0,
+   "piyasa_degeri_mn": 628.0,
    "kaynak": "toplam pay"
   },
   {
@@ -425,7 +425,7 @@
    "lot_mn": 31.86,
    "fiili_deger_mn": 628.0,
    "hacim_mn": 54.99,
-   "piyasa_degeri_mn": 571.0,
+   "piyasa_degeri_mn": 628.0,
    "kaynak": "toplam pay"
   },
   {
@@ -435,7 +435,7 @@
    "lot_mn": 33.31,
    "fiili_deger_mn": 633.2,
    "hacim_mn": 10.81,
-   "piyasa_degeri_mn": 7358.0,
+   "piyasa_degeri_mn": 7556.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -445,7 +445,7 @@
    "lot_mn": 44.44,
    "fiili_deger_mn": 648.3,
    "hacim_mn": 40.74,
-   "piyasa_degeri_mn": 1230.0,
+   "piyasa_degeri_mn": 1229.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -455,7 +455,7 @@
    "lot_mn": 42.54,
    "fiili_deger_mn": 699.7,
    "hacim_mn": 16.32,
-   "piyasa_degeri_mn": 3019.0,
+   "piyasa_degeri_mn": 2983.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -465,7 +465,7 @@
    "lot_mn": 46.66,
    "fiili_deger_mn": 706.8,
    "hacim_mn": 3.09,
-   "piyasa_degeri_mn": 718.0,
+   "piyasa_degeri_mn": 707.0,
    "kaynak": "toplam pay"
   },
   {
@@ -475,7 +475,7 @@
    "lot_mn": 40.7,
    "fiili_deger_mn": 721.2,
    "hacim_mn": 6.3,
-   "piyasa_degeri_mn": 2141.0,
+   "piyasa_degeri_mn": 2297.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -485,7 +485,7 @@
    "lot_mn": 42.0,
    "fiili_deger_mn": 721.6,
    "hacim_mn": 74.05,
-   "piyasa_degeri_mn": 2906.0,
+   "piyasa_degeri_mn": 2886.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -495,7 +495,7 @@
    "lot_mn": 43.41,
    "fiili_deger_mn": 764.0,
    "hacim_mn": 18.08,
-   "piyasa_degeri_mn": 1900.0,
+   "piyasa_degeri_mn": 2059.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -505,7 +505,7 @@
    "lot_mn": 50.0,
    "fiili_deger_mn": 790.0,
    "hacim_mn": 10.78,
-   "piyasa_degeri_mn": 3220.0,
+   "piyasa_degeri_mn": 3160.0,
    "kaynak": "fiili dolaşım"
   },
   {
@@ -515,7 +515,7 @@
    "lot_mn": 49.0,
    "fiili_deger_mn": 926.1,
    "hacim_mn": 33.56,
-   "piyasa_degeri_mn": 4778.0,
+   "piyasa_degeri_mn": 4725.0,
    "kaynak": "fiili dolaşım"
   }
  ]
