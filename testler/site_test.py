@@ -849,6 +849,49 @@ def _(B):
         H.say, H.cur_price = eski
 
 
+@test("Canlı listesi: yeni günde en son bıraktığın gibi kalır, ✕ ile kaldırılan geri gelmez, yeni öneri kendiliğinden girmez, cihazlar eşit")
+def _(B):
+    srv = Sunucu(); A = list(srv.adaylar); dun = str((_g - timedelta(days=1)).date())
+    cip = "[...document.querySelectorAll('.clsec input[data-sec]')].map(e=>e.dataset.sec)"; hazir = lambda s: (s.sekme("canli"), s.p.wait_for_selector(".clsec"))
+    s = ac(B, srv=srv, depo={"bist_cl_gizli": {A[0]: dun}, "bist_cl_sec": ["SANFM", A[1]]}).hazir(); p = s.p; hazir(s)
+    c = p.evaluate(cip); assert A[0] not in c and all(a in c for a in A[1:]), ("dün kaldırılan ilk açılışta da yok", c)
+    p.evaluate("s=>document.querySelector(`[data-kaldir=${s}]`).click()", A[2]); s.bekle(f"!({cip}).includes('{A[2]}')", 4)
+    s.bekle("true", 1); p.wait_for_timeout(2000); assert A[2] not in srv.bulut["cl"] and A[1] in srv.bulut["cl"], srv.bulut.get("cl")
+    kalan = sorted(set(p.evaluate(cip)))
+    # yeni gün: A[1] ve A[3] artık önerilmiyor; A[0], A[2] yine öneriliyor, bir de yeni öneri var
+    yeni = next(x for x in BY if x not in A and x not in ("SANFM", "OZYSR", "NETGL", "MERKO")); srv.adaylar = [A[0], A[2], A[4], yeni]
+    p.reload(); s.hazir(); hazir(s); p.wait_for_timeout(1500); esit(sorted(set(p.evaluate(cip))), kalan, "yeni gün aynı liste")
+    assert p.evaluate("IZLE").count(A[1]) == 1 and A[3] not in p.evaluate("IZLE"), "tikli olan canlı izlemeye alınır"
+    assert "(3)" in s.metin("#cl_on"); p.click("#cl_on"); p.wait_for_selector(f"[data-oneri={yeni}]"); cek(p, "liste", ".clsec"); p.click(f"[data-oneri={yeni}]"); s.bekle(f"({cip}).includes('{yeni}')", 5); temiz(s, "liste")
+    # öbür cihaz: aynı liste
+    p.evaluate("s=>document.querySelector(`[data-kaldir=${s}]`).click()", A[4]); t0 = time.time()
+    while A[4] in srv.bulut["cl"] and time.time() - t0 < 12: p.wait_for_timeout(300)
+    son = sorted(set(p.evaluate(cip))); s.kapat()
+    s = ac(B, srv=srv, gen=390, depo={"bist_cl_sec": ["SANFM", A[4]], "bist_cl_liste": [A[4], A[2]]}).hazir(); hazir(s); s.p.wait_for_timeout(1500); esit(sorted(set(s.p.evaluate(cip))), son, "telefon"); temiz(s, "telefon")
+
+
+@test("Canlı yan yana: 2'li/3'lü/alt alta dizilir, süre hepsine birden, geniş ekran, seçim hatırlanır, detay geri gelir")
+def _(B):
+    kutu = "[...document.querySelectorAll('.clGrid>.wk')].map(e=>{const r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top+scrollY),Math.round(r.width)]})"
+    for g in GENLER:
+        srv = Sunucu(); A = srv.adaylar; s = ac(B, gen=g, srv=srv, depo={"bist_cl_sec": ["SANFM", "OZYSR", A[0], A[1]]}).hazir(); p = s.p; s.sekme("canli"); p.wait_for_selector(f"#clk_{A[1]} canvas")
+        assert p.locator(".clGrid .akis:visible").count(), "detayda para akışı var"
+        def sec(k, kol):
+            p.click(f"[data-gor='{k}']"); s.bekle(f"document.querySelector('.clkap:last-child .clGrid').dataset.g==='{k}' && document.querySelectorAll('.clkap').length===1 && document.querySelectorAll('.clGrid canvas').length>=4", 10); p.wait_for_timeout(600)
+            K = p.evaluate(kutu); esit([len(K), len({k_[0] for k_ in K})], [4, kol], f"{g} {k} kolon"); assert K[0][1] == K[kol - 1][1]; esit(p.locator(".clGrid .akis:visible").count(), 0)
+            assert p.evaluate("[...document.querySelectorAll('.clGrid .mdsg')].every(e=>{const r=e.querySelector('canvas').closest('.tv-lightweight-charts').getBoundingClientRect(),q=e.getBoundingClientRect();return r.width>120&&r.width<=q.width+1&&r.height>200})"), "grafik kutuya sığar"
+            cek(p, f"yan{g}_{k}"); temiz(s, f"{g} {k}")
+        sec("2", 2); sec("1", 1)
+        if g > 760: sec("3", 3)
+        else: esit(p.locator("[data-gor='3']:visible").count(), 0); sec("2", 2)
+        p.click("[data-rngt='1a']"); s.bekle("Object.values(CL_RNG).filter(z=>z==='1a').length===4", 5); p.wait_for_timeout(900); p.click("[data-rngt='1g']"); p.wait_for_timeout(900)
+        p.click("[data-genis]"); p.wait_for_timeout(900); esit(p.evaluate("(r=>[r.left,r.top,r.width])(document.querySelector('#karne').getBoundingClientRect())")[:2], [0, 0]); assert p.evaluate("document.querySelector('#karne').offsetWidth>=innerWidth-20"); cek(p, f"genis{g}"); temiz(s, "geniş")
+        srv.fiyat["SANFM"] = 6.51; s.bekle("document.querySelector('#clk_SANFM .fiyatBuyuk').innerText.startsWith('6,51')", 6)
+        p.locator("#clk_OZYSR [data-tam]").click(); p.wait_for_timeout(900); assert p.evaluate("(r=>r.width>=innerWidth-20&&r.height>=innerHeight-20)(document.querySelector('.mdsk.tam').getBoundingClientRect())"); p.locator(".mdsk.tam [data-tam]").click(); p.wait_for_timeout(700)
+        p.click("[data-genis]"); p.wait_for_timeout(500); assert not p.evaluate("document.body.classList.contains('clGenis')")
+        p.reload(); s.hazir(); s.sekme("canli"); p.wait_for_selector(".clGrid.yan"); p.wait_for_selector("[data-gor='detay']"); p.click("[data-gor='detay']"); s.bekle("!document.querySelector('.clGrid.yan')", 6); p.wait_for_timeout(900); assert p.locator(".clGrid .akis:visible").count(); temiz(s, "detay"); s.kapat()
+
+
 @test("maliyet düzelt: karttaki ✏️ pencereyi açar, yeni kâr/zararı gösterir, uzak fiyatı durdurur, Telegram'a doğru kod gider")
 def _(B):
     s = ac(B).hazir(); p = s.p; v = s.srv; h = v.hisseler[0]; f = v.fiyat[h["sym"]]

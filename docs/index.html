@@ -248,6 +248,20 @@ tr.row.top td.sym{box-shadow:inset 3px 0 0 #19e68c}
 #karne .mdsr button{padding:6px 11px;min-width:40px;font-size:13px;font-weight:600;background:transparent;color:#e6edf6;border:1px solid #343b48;border-radius:10px;box-shadow:none}
 #karne .mdsr button.on{background:#f4f6f8;color:#0a0d12;border-color:#f4f6f8;border-radius:999px}
 @media (max-width:480px){.mdsr{gap:4px;flex-wrap:nowrap}#karne .mdsr button{padding:6px 0;min-width:0;flex:1 1 0;font-size:12px}.mdsr span{display:none}}
+/* ▦ yan yana görünüm: kartta sadece ad, durum, fiyat, stop ve grafik kalır */
+.clGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(620px,100%),1fr));gap:12px}
+.clGrid.yan{grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px}
+.clGrid.yan>.wk{margin:0;min-width:0}.clGrid.yan>.wk>*{display:none}
+.clGrid.yan>.wk>[data-damga],.clGrid.yan>.wk>.mdsk{display:block}.clGrid.yan>.wk>.clBas{display:flex}.clGrid.yan .mdsk.tam{display:flex}
+.clGrid.yan>.wk>.clStop{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;margin-top:4px}
+.clGrid.yan .clAra{display:none}.clGrid.yan .mdsk:not(.tam) .mdsr{position:absolute;right:4px;bottom:26px;margin:0;z-index:6}.clGrid.yan .mdsk{position:relative}.clGrid.yan .mdsk.tam{position:fixed}
+.clGrid.yan .mdsk:not(.tam) .mdsr>*:not([data-tam]){display:none}#karne .clGrid.yan .mdsk:not(.tam) .mdsr button[data-tam]{flex:0 0 auto;padding:3px 9px;min-width:0;background:#0a0e14cc}
+.clGrid.yan .mdsk:not(.tam) .mdsg{height:clamp(230px,38vh,400px)}.clGrid.yan[data-g="2"] .fiyatBuyuk{font-size:26px}.clGrid.yan[data-g="3"] .fiyatBuyuk,.clGrid.yan[data-g="4"] .fiyatBuyuk{font-size:20px}
+.clGor{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}.clGor i{width:1px;height:20px;background:var(--line)}
+@media(max-width:760px){.clGor .gen{display:none}.clGrid.yan[data-g="2"] .clBas{flex-direction:column;gap:4px!important}.clGrid.yan[data-g="2"] .clBas>div:last-child{text-align:left!important}.clGrid.yan[data-g="2"] .fiyatBuyuk{font-size:20px;padding:0}.clGrid.yan[data-g="2"]>.wk{padding:8px!important}.clGrid.yan[data-g="2"]{gap:6px}}
+body.clGenis{overflow:hidden}body.clGenis #tape,body.clGenis #ralli,body.clGenis #side,body.clGenis #side2,body.clGenis #nav{visibility:hidden}
+body.clGenis :has(#karne){animation:none!important;transform:none!important;filter:none!important;backdrop-filter:none!important;will-change:auto!important;contain:none!important}
+body.clGenis #karne{position:fixed!important;inset:0;z-index:55;overflow:auto;background:#05070b;padding:12px;max-width:none}
 body.mdsTam{overflow:hidden}body.mdsTam #tape,body.mdsTam #ralli,body.mdsTam #side,body.mdsTam #side2,body.mdsTam #nav{visibility:hidden}
 body.mdsTam :has(.mdsk.tam){animation:none!important;transform:none!important;filter:none!important;backdrop-filter:none!important;will-change:auto!important;contain:none!important}
 .mdsk.tam{position:fixed;inset:0;z-index:150;background:#05070b;padding:14px 10px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
@@ -860,7 +874,7 @@ function buyInfo(x){
 
 function render(){
   if (!tabVisible(currentTab())) { tab = "trader"; }
-  if (tab !== "canli"){ window.CL_TAM = null; document.body.classList.remove("mdsTam"); }
+  if (tab !== "canli"){ window.CL_TAM = null; document.body.classList.remove("mdsTam","clGenis"); }
   if (tab !== "canli") ["gecePanel","tutPanel","tajPanel","kuyrukPanel","seriPanel","devrePanel","dipPanel"].forEach(i=>{ const e = $(i); if (e) e.style.display = "none"; });   // Canlı'ya özel paneller
   animate("tablebox","karne","desc","tradebox");
   const t = currentTab();
@@ -1925,12 +1939,15 @@ function showCanli(){
   if (!Array.isArray(SEC)) SEC = TUM.filter(x=>x.tutulan).map(x=>x.sym);
   // 🔁 yeni sattığın hisse bir kez otomatik tiklenir (tiki kaldırırsan geri gelmez)
   { let SE = {}; try { SE = JSON.parse(localStorage.getItem("bist_cl_sat_ek")||"{}"); } catch(_){}
-    let d = false; TUM.filter(x=>x.satilan).forEach(x=>{ const k = x.sym+"@"+x.satilan.tarih; if (!SE[k]){ SE[k] = 1; d = true; if (!SEC.includes(x.sym)) SEC.push(x.sym); } });
+    let d = false; TUM.filter(x=>x.satilan).forEach(x=>{ const k = x.sym+"@"+x.satilan.tarih; if (!SE[k]){ SE[k] = 1; d = true; clListe(x.sym, true); if (!SEC.includes(x.sym)) SEC.push(x.sym); } });
     if (d) try { localStorage.setItem("bist_cl_sat_ek", JSON.stringify(SE)); localStorage.setItem("bist_cl_sec", JSON.stringify(SEC)); } catch(_){} }
-  // ✕ ile kaldırılan hisseler listeden gizlenir (📌 izleme listesindeyse oradan da çıkar); gizleme günlük: yarın yeniden önerilirse görünür
-  let GIZ = {}; try { GIZ = JSON.parse(localStorage.getItem("bist_cl_gizli")||"{}"); } catch(_){}
-  const bugun = todayTR();
-  const TUM2 = TUM.filter(x=>x.tutulan || GIZ[x.sym] !== bugun);
+  // 📋 liste: elindekiler + en son bıraktıkların. İlk açılışta bugünkü listenden kurulur (eskiden ✕ ile kaldırdıkların girmez); botun yeni önerileri kendiliğinden girmez
+  if (!CLL){ let GIZ = {}; try { GIZ = JSON.parse(localStorage.getItem("bist_cl_gizli")||"{}"); } catch(_){}
+    CLL = [...new Set([...IZLE, ...SEC, ...TUM.filter(x=>!GIZ[x.sym]).map(x=>x.sym)])].filter(z=>!TUM.some(x=>x.tutulan && x.sym===z)); clKaydet(); }
+  const LST = new Set([...CLL, ...IZLE, ...SEC]), ONERI = TUM.filter(x=>!x.tutulan && !LST.has(x.sym));
+  const TUM2 = TUM.filter(x=>x.tutulan || LST.has(x.sym));
+  // tikli ama sunucunun artık izlemediği hisse: izleme listesine alınır ki verisi canlı kalsın
+  { const W = window.CL_IZ = window.CL_IZ || {}, E = SEC.filter(z=>!W[z] && !IZLE.includes(z) && !TUM.some(x=>x.sym===z) && (DATA&&DATA.stocks||[]).some(y=>y.s===z)); if (E.length && TUM.length){ E.forEach(z=>W[z]=1); IZLE.push(...E); izleKaydet(); } }
   TUM.length = 0; TUM.push(...TUM2);
   // 📌 sunucunun kaydında olmayan seçili hisse (seans dışı eklendi ya da sunucu henüz almadı): günün grafiği sitenin kendi dosyasından (docs/grafik)
   window.GRF_C = window.GRF_C || {};
@@ -1951,25 +1968,29 @@ function showCanli(){
   const HS = TUM.filter(x=>SEC.includes(x.sym));
   let CLM = "mum"; try { CLM = localStorage.getItem("bist_clmode") || "mum"; } catch(_){}
   const SVY = (()=>{ try { return localStorage.getItem("bist_clsvy")==="1"; } catch(_){ return false; } })();      // 🧱 destek/direnç çizgileri: istenince
+  let GOR = "detay"; try { GOR = localStorage.getItem("bist_cl_gor") || "detay"; } catch(_){} if (!["detay","1","2","3","4"].includes(GOR)) GOR = "detay"; if (+GOR > 2 && innerWidth <= 760) GOR = "2";      // ▦ yan yana görünüm
   const lv = {cik:["🚨 ÇIK","var(--down)"], kar:["💰 KÂR AL","var(--warn)"], dikkat:["⚠️ DİKKAT","var(--warn)"], tut:["✅ TUT","var(--up)"]};
   const when = new Date(v.zaman).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
+  const YOK = [...LST].filter(z=>!TUM.some(x=>x.sym===z)).map(z=>({sym:z, d1:((DATA&&DATA.stocks||[]).find(y=>y.s===z)||{}).d1})).filter(x=>x.d1!=null);
+  const oneri = ONERI.length ? `<button class="ghost" id="cl_on" style="padding:4px 10px;border-radius:999px;font-size:12.5px">${window.CL_ONERI?"− Önerileri gizle":`＋ Bugünün önerileri (${ONERI.length})`}</button>${window.CL_ONERI?ONERI.map(x=>`<button class="ghost" data-oneri="${esc(x.sym)}" title="Listeme ekle" style="padding:4px 9px;border-radius:999px;border-style:dashed;font-size:12.5px">＋ <b>${esc(x.sym)}</b> <span class="${(x.d1||0)>=0?"up":"down"}">${pct(x.d1,1)}</span></button>`).join(""):""}` : "";
   let h = `<div class="row2" style="margin-bottom:8px"><div>${(v.seans && seansSimdi())?`<span class="live-dot"></span> <b>Seans açık</b>`:`<b>Seans kapalı</b> · son seans`} · son güncelleme ${esc(when)}${v.gecikme_dk?` · veri ~${v.gecikme_dk} dk gecikmeli`:""}</div><button class="ghost" id="cl_r">Yenile</button></div>
     <div style="display:flex;gap:6px;margin:0 0 10px"><button id="cl_mum" class="${CLM==="mum"?"":"ghost"}">🕯 Mum</button><button id="cl_cz" class="${CLM==="cizgi"?"":"ghost"}">📈 Çizgi</button></div>
-    <div class="clsec" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px">${TUM.map(x=>{ const on = SEC.includes(x.sym), et = x.canli_etiket||"", rk = /🟢/.test(et)?"#19e68c":/🔴/.test(et)?"#ff4d6a":/🟡/.test(et)?"#ffb547":"var(--line)";
+    <div class="clsec" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px">${[...TUM, ...YOK].map(x=>{ const on = SEC.includes(x.sym), et = x.canli_etiket||"", rk = /🟢/.test(et)?"#19e68c":/🔴/.test(et)?"#ff4d6a":/🟡/.test(et)?"#ffb547":"var(--line)";
       return `<label style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1px solid ${on?"#2ec5ff":"var(--line)"};background:${on?"rgba(46,197,255,.12)":"transparent"};cursor:pointer;font-size:12.5px">
         <input type="checkbox" data-sec="${esc(x.sym)}" ${on?"checked":""} style="accent-color:#2ec5ff;margin:0">
-        <b>${esc(x.sym)}</b>${x.tutulan?` <span class="sub">elinde</span>`:""} <span style="color:${(x.d1||0)>=0?"#19e68c":"#ff4d6a"}">${pct(x.d1,1)}</span>${!x.tutulan&&et?` <i style="width:7px;height:7px;border-radius:50%;background:${rk};display:inline-block"></i>`:""}${x.tutulan?"":` <span data-kaldir="${esc(x.sym)}" title="Listeden kaldır" style="margin-left:2px;padding:0 4px;border-radius:50%;color:#8594a8;font-weight:700;cursor:pointer">✕</span>`}</label>`; }).join("")}</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(620px,100%),1fr));gap:12px">`;
+        <b>${esc(x.sym)}</b>${x.tutulan?` <span class="sub">elinde</span>`:""} <span style="color:${(x.d1||0)>=0?"#19e68c":"#ff4d6a"}">${pct(x.d1,1)}</span>${!x.tutulan&&et?` <i style="width:7px;height:7px;border-radius:50%;background:${rk};display:inline-block"></i>`:""}${x.tutulan?"":` <span data-kaldir="${esc(x.sym)}" title="Listeden kaldır" style="margin-left:2px;padding:0 4px;border-radius:50%;color:#8594a8;font-weight:700;cursor:pointer">✕</span>`}</label>`; }).join("")}${oneri}</div>
+    ${HS.length>1||GOR!=="detay"?`<div class="clGor"><span class="sub" style="font-size:12px">Görünüm</span>${[["detay","Detaylı",""],["1","☰ Alt alta",""],["2","▦ 2'li",""],["3","3'lü","gen"],["4","4'lü","gen"]].map(([k,a,c])=>`<button data-gor="${k}" class="${GOR===k?"":"ghost"} ${c}">${a}</button>`).join("")}${GOR!=="detay"?`<i></i>${MDS.R.map(([k,a])=>`<button data-rngt="${k}" class="${HS.every(x=>((window.CL_RNG||{})[x.sym]||"1g")===k)?"":"ghost"}">${a}</button>`).join("")}`:""}<i></i><button data-genis class="ghost">${document.body.classList.contains("clGenis")?"✕ Küçült":"⛶ Geniş ekran"}</button></div>`:""}
+    <div class="clGrid${GOR==="detay"?"":" yan"}" data-g="${GOR}" style="--n:${GOR==="detay"?1:GOR}">`;
   if (TUM.length && !HS.length) h += `<div class="wk" style="padding:14px">Yukarıdan görmek istediğin hisseleri tikle; tiklediklerin burada sırayla canlı gösterilir.</div>`;
   else if (!TUM.some(x=>x.tutulan)) h += `<div class="wk" style="padding:14px">Elinde izlenen hisse yok. Telegram'da /gec ya da "Buna geçtim" ile bir hisse seçince grafiği burada çizilir.</div>`;
   HS.forEach((x,i)=>{
-    if (!x.tutulan && (i===0 || HS[i-1].tutulan)) h += `<div style="grid-column:1/-1;margin-top:6px"><b>🔁 Alternatifler · canlı</b> <span class="sub" style="font-size:12px">gün içinde güçlü olan öne, zayıflayan geriye (endekse göre bugünkü performans, açılışa göre konum, alıcı baskısı, canlı karar). Gün içi sıralama test edilmedi; sabahki sıra testli.</span></div>`;
+    if (!x.tutulan && (i===0 || HS[i-1].tutulan)) h += `<div class="clAra" style="grid-column:1/-1;margin-top:6px"><b>🔁 Alternatifler · canlı</b> <span class="sub" style="font-size:12px">gün içinde güçlü olan öne, zayıflayan geriye (endekse göre bugünkü performans, açılışa göre konum, alıcı baskısı, canlı karar). Gün içi sıralama test edilmedi; sabahki sıra testli.</span></div>`;
     const L = lv[x.seviye] || ["–","var(--mute)"];
     const why = x.seviye==="cik"?x.cik : x.seviye==="kar"?x.kar : x.seviye==="dikkat"?x.dikkat : x.iyi;
     const kz = x.cost ? (x.p/x.cost-1)*100 : null;
     h += `<div class="wk" id="clk_${esc(x.sym)}" style="position:relative;padding:12px;border-color:${x.tutulan?L[1]:"var(--line)"}">
       <div data-damga="${esc(x.sym)}">${damgaHtml(x.sym)}</div>
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+      <div class="clBas" style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
         <div><div><b style="font-size:17px">${symLink(x.sym)}</b> <span data-tt="${esc(x.sym)}">${ttRozet(x.sym)}</span> ${x.tutulan?`<span class="sub">· elinde${x.lot?` ${fmt(x.lot,0)} lot`:""}</span>`:`<span class="sub">· aday${x.guven==="yuksek"?" · 🟢 testli seçim":""}</span> ${x.canli_etiket?`<b style="font-size:12.5px;color:${/🟢/.test(x.canli_etiket)?"#19e68c":/🔴/.test(x.canli_etiket)?"#ff4d6a":"#ffb547"}">${esc(x.canli_etiket)}</b>`:""}`}</div>
         <b style="color:${L[1]}">${L[0]}${x.seviye!=="cik"&&x.yakin&&x.yakin.length?karStopu(x)?` <span style="color:#19e68c">· 🔒 kâr korumada</span>`:` <span style="color:#ff9f43">· 🟠 ÇIK'a yakın</span>`:""}</b>${devreSatir(x.sym)}${x.acilis_bekle?`<div class="sub" style="font-size:12.5px;margin-top:3px">🌅 açılış fiyatı bekleniyor · işlemler 10:00'da başlar</div>`:""}${x.kapanis?`<div style="font-size:12.5px;margin-top:3px">🔔 kapanış fiyatı <b>${fmt(x.kapanis)}</b></div>`:""}</div>
         ${(()=>{ const yon = (x.d1||0) > 0 ? "#19e68c" : (x.d1||0) < 0 ? "#ff4d6a" : "#e6edf6";
@@ -1978,7 +1999,7 @@ function showCanli(){
           return `<div style="text-align:right;line-height:1.05" data-anlik="${esc(x.sym)}"><div class="fiyatBuyuk ${fl}" style="color:${yon}">${fmt(x.p)}<span style="font-size:16px;opacity:.75"> TL</span></div>
             <div style="font-size:14px;font-weight:700;color:${yon}">${(x.d1||0)>0?"▲":(x.d1||0)<0?"▼":"■"} ${pct(x.d1,2)}</div>${x.onceki?`<div style="font-size:11.5px;color:#8594a8;margin-top:1px">dünkü kapanış ${fmt(x.onceki)}</div>`:""}</div>`; })()}
       </div>
-      ${`<div class="sub">🛑 stop ${fmt(x.stop)}${x.stop_neden?` (${esc(x.stop_neden)})`:""}${x.cost?` · maliyet ${fmt(x.cost)} ${pct(kz,1)}${x.lot?` · ${fmt(x.lot*(x.p-x.cost),0)} TL`:""}`:""}${x.target?` · 🎯 ${fmt(x.target)}${hedefTarihi(x.hedef_tarih)}`:x.plan_hedef?` · 🎯 hedef ${fmt(x.plan_hedef)}`:""}</div>`}
+      ${`<div class="sub clStop">🛑 stop ${fmt(x.stop)}${x.stop_neden?` (${esc(x.stop_neden)})`:""}${x.cost?` · maliyet ${fmt(x.cost)} ${pct(kz,1)}${x.lot?` · ${fmt(x.lot*(x.p-x.cost),0)} TL`:""}`:""}${x.target?` · 🎯 ${fmt(x.target)}${hedefTarihi(x.hedef_tarih)}`:x.plan_hedef?` · 🎯 hedef ${fmt(x.plan_hedef)}`:""}</div>`}
       <div class="mdsk${window.CL_TAM===x.sym?" tam":""}"><div id="cl_${i}" class="mdsg"></div>
         <div class="mdsr">${MDS.R.map(([k,a])=>`<button data-rng="${k}" data-s="${esc(x.sym)}" class="${k===((window.CL_RNG||{})[x.sym]||"1g")?"on":""}">${a}</button>`).join("")}<span style="flex:1"></span>
           <button data-svy class="${SVY?"on":""}" title="Destek ve direnç çizgileri">🧱</button><button data-mod title="Mum / çizgi">${CLM==="mum"?"📈":"🕯"}</button><button data-tam="${esc(x.sym)}" title="Tam ekran">${window.CL_TAM===x.sym?"✕":"⤢"}</button></div></div>
@@ -2027,14 +2048,19 @@ function showCanli(){
   Q("cl_mum").onclick = ()=>setM("mum"); Q("cl_cz").onclick = ()=>setM("cizgi");
   Q("cl_r").onclick = async ()=>{ Q("cl_r").textContent="…"; await pullServer(); showCanli(); };
   kap.querySelectorAll("[data-kaldir]").forEach(k=>k.onclick = e=>{ e.preventDefault(); e.stopPropagation(); const sy = k.dataset.kaldir;
-    try { const G = JSON.parse(localStorage.getItem("bist_cl_gizli")||"{}"); G[sy] = todayTR(); localStorage.setItem("bist_cl_gizli", JSON.stringify(G)); } catch(_){}
+    clListe(sy, false);
     if (IZLE.includes(sy)) izleDegis(sy, false); else { try { localStorage.setItem("bist_cl_sec", JSON.stringify(SEC.filter(z=>z!==sy))); } catch(_){} showCanli(); } });
+  if (Q("cl_on")) Q("cl_on").onclick = ()=>{ window.CL_ONERI = !window.CL_ONERI; showCanli(); };
+  kap.querySelectorAll("[data-oneri]").forEach(b=>b.onclick = ()=>canliEkle(b.dataset.oneri));
   kap.querySelectorAll("input[data-sec]").forEach(cb=>cb.onchange = ()=>{ const sy = cb.dataset.sec;
     let L = SEC.filter(z=>z!==sy); if (cb.checked) L.push(sy);
     try { localStorage.setItem("bist_cl_sec", JSON.stringify(L)); } catch(_){}
     if (cb.checked) window.CL_ODAK = sy; showCanli(); });
   const yenile = sy => { ESKI_CH.concat(CL_CHARTS).forEach(c=>{ if (!sy || c.__sym===sy) c.__kullanici = false; }); showCanli(); };
   kap.querySelectorAll("[data-rng]").forEach(b=>b.onclick = ()=>{ (window.CL_RNG = window.CL_RNG||{})[b.dataset.s] = b.dataset.rng; yenile(b.dataset.s); });
+  kap.querySelectorAll("[data-rngt]").forEach(b=>b.onclick = ()=>{ window.CL_RNG = window.CL_RNG||{}; HS.forEach(x=>CL_RNG[x.sym] = b.dataset.rngt); yenile(null); });
+  kap.querySelectorAll("[data-gor]").forEach(b=>b.onclick = ()=>{ try { localStorage.setItem("bist_cl_gor", b.dataset.gor); } catch(_){} yenile(null); });
+  kap.querySelectorAll("[data-genis]").forEach(b=>b.onclick = ()=>{ document.body.classList.toggle("clGenis"); yenile(null); });
   kap.querySelectorAll("[data-mod]").forEach(b=>b.onclick = ()=>{ yenile(null); setM(CLM==="mum"?"cizgi":"mum"); });
   kap.querySelectorAll("[data-svy]").forEach(b=>b.onclick = ()=>{ try { localStorage.setItem("bist_clsvy", SVY?"0":"1"); } catch(_){} showCanli(); });
   kap.querySelectorAll("[data-tam]").forEach(b=>b.onclick = ()=>{ window.CL_TAM = window.CL_TAM===b.dataset.tam ? null : b.dataset.tam; showCanli(); });
@@ -3180,7 +3206,7 @@ function canliEkle(sym, ev){
     const L = JSON.parse(localStorage.getItem("bist_cl_sec")||"null") || varsayilan;
     if (!L.includes(sym)) L.push(sym);
     localStorage.setItem("bist_cl_sec", JSON.stringify(L));
-    const G = JSON.parse(localStorage.getItem("bist_cl_gizli")||"{}"); if (G[sym]){ delete G[sym]; localStorage.setItem("bist_cl_gizli", JSON.stringify(G)); }
+    clListe(sym, true);
   } catch(_){}
   const varMi = ((SV&&SV.canli&&SV.canli.veri&&SV.canli.veri.hisseler)||[]).some(x=>x.sym===sym);
   if (!varMi && typeof izleDegis === "function"){ try { izleDegis(sym, true); } catch(_){} }    // sunucu henüz izlemiyorsa izleme listesine de ekle
@@ -3346,11 +3372,14 @@ function setLocalT(t){ try { localStorage.setItem(syncKey(), String(t)); } catch
 function hasLocalData(){ return !!(HOLD.sym || (HOLD.history||[]).length || (TS.journal||[]).length || (TS.hist||[]).length); }
 // 📌 Canlı izleme listesi: kartından "Canlı'ya ekle" ile eklenen hisseler. Bulutla eşitlenir; alarm sunucusu da okuyup canlı izler.
 let IZLE = (()=>{ try { return JSON.parse(localStorage.getItem("bist_izle")||"[]"); } catch(_){ return []; } })();
+// 📋 Canlı'daki hisse listen: en son nasıl bıraktıysan öyle kalır (gün değişse de). ✕ ile kaldırdığın, sen eklemedikçe geri gelmez. Cihazlar arasında eşitlenir.
+let CLL = (()=>{ try { const L = JSON.parse(localStorage.getItem("bist_cl_liste")||"null"); return Array.isArray(L) ? L : null; } catch(_){ return null; } })();
+function clKaydet(){ try { if (CLL) localStorage.setItem("bist_cl_liste", JSON.stringify(CLL)); } catch(_){} }
+function clListe(sym, on){ if (!CLL || CLL.includes(sym) === on) return; CLL = CLL.filter(z=>z!==sym); if (on) CLL.push(sym); clKaydet(); syncDirty(); }
 function izleKaydet(){ try { localStorage.setItem("bist_izle", JSON.stringify(IZLE)); } catch(_){} syncDirty(); }
 function izleDegis(sym, on){
   IZLE = IZLE.filter(z=>z!==sym); if (on) IZLE.push(sym);
-  if (on) try { const G = JSON.parse(localStorage.getItem("bist_cl_gizli")||"{}"); delete G[sym]; localStorage.setItem("bist_cl_gizli", JSON.stringify(G)); } catch(_){}
-  izleKaydet();
+  clListe(sym, on); izleKaydet();
   try { const L = JSON.parse(localStorage.getItem("bist_cl_sec")||"null") || (HOLD.sym ? [HOLD.sym] : []); const L2 = L.filter(z=>z!==sym); if (on) L2.push(sym); localStorage.setItem("bist_cl_sec", JSON.stringify(L2)); } catch(_){}
   if (tab==="canli") showCanli();
 }
@@ -3358,6 +3387,8 @@ function applyRemote(v, t){
   if (v && v.hold) { HOLD = Object.assign({sym:"", cost:null, stop:null, date:null, history:[]}, v.hold); try { localStorage.setItem(HKEY, JSON.stringify(HOLD)); } catch(e) {} }
   if (v && v.ts) { TS = Object.assign({}, TS_DEF, {journal:[]}, v.ts); try { localStorage.setItem(TS_KEY, JSON.stringify(TS)); } catch(e) {} }
   if (v && Array.isArray(v.izle)) { IZLE = v.izle; try { localStorage.setItem("bist_izle", JSON.stringify(IZLE)); } catch(_){} }
+  if (v && Array.isArray(v.cl)) { const E = CLL || [], cik = E.filter(z=>!v.cl.includes(z)); CLL = v.cl; clKaydet();       // öbür cihazda kaldırdığın burada da kalkar
+    try { const L = JSON.parse(localStorage.getItem("bist_cl_sec")||"null"); if (cik.length && Array.isArray(L)) localStorage.setItem("bist_cl_sec", JSON.stringify(L.filter(z=>!cik.includes(z)))); } catch(_){} }
   setLocalT(t);
 }
 function cloudBadge(msg){ const el = $("cloud"); if (el) el.textContent = msg; }
@@ -3370,7 +3401,7 @@ function syncDirty(){
 async function pushCloud(){
   if (!SB_TOK) return;
   try {
-    const r = await rpc("bist_yaz", {p_token:SB_TOK, p_veri:{hold:HOLD, ts:TS, izle:IZLE}, p_guncel:localT()});
+    const r = await rpc("bist_yaz", {p_token:SB_TOK, p_veri:Object.assign({hold:HOLD, ts:TS, izle:IZLE}, CLL ? {cl:CLL} : {}), p_guncel:localT()});
     if (r && r.hata === "oturum") { cloudLost(); return; }
     if (r && !r.kabul) await pullCloud(true);     // başka cihazda daha yeni kayıt var: onu al
     cloudBadge("☁ eşitlendi");
