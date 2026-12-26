@@ -39,6 +39,8 @@ jobs:
         run: if [ -f kod_denetim.py ]; then python kod_denetim.py .; else echo "kod_denetim.py yok, atlandı"; fi
       - name: Alarm testi
         run: if [ -f testler/alarm_test.py ]; then python testler/alarm_test.py; else echo "alarm_test.py yok, atlandı"; fi
+      - name: Haftalık rapor hesapları
+        run: python testler/rapor_test.py
       - name: Bekçi testi
         if: ${{ !cancelled() }}
         run: python testler/bekci_test.py

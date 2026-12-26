@@ -1,4 +1,9 @@
-{"surum": "2.6", "surumler": [
+{"surum": "2.7", "surumler": [
+ {"v": "2.7", "tarih": "2026-12-26", "ad": "Haftalık rapor ve yan yana grafik",
+  "yeni": ["📅 Haftalık rapor: hafta sonu siteyi açınca karşına çıkar. BIST ve ABD robotlarına kazanç, kazancı koruma ve tutarlılık puanı verir, iki piyasayı aynı kurallarla karşılaştırır",
+           "▦ Canlı'da grafikler alt alta ya da 2'li, 3'lü, 4'lü yan yana; geniş ekran ve hepsine birden süre seçimi",
+           "✏️ Kartlarda maliyet ve lot düzeltme", "100 bin kartında ilk kutuya ne kadar kaldığını gösteren çubuk"],
+  "duzeltilen": ["Canlı'daki hisse listesi yeni günde değişmiyor: kaldırdığın geri gelmiyor, telefon ve bilgisayarda aynı", "Seans açılmadan 'hedef tamam' mesajı gelmiyor", "BIST–ABD karşılaştırması yeniden çalışıyor"]},
  {"v": "2.6", "tarih": "2026-12-24", "ad": "Zarar frenleri",
   "yeni": ["🛡 Alım penceresi: stop çalışırsa kaç TL gider ve paranın %1'i riskle en çok kaç lot alabilirsin; tek dokunuşla o lotu yazar",
            "Alım öncesi en fazla üç tek satırlık uyarı: kırmızı ışık, az hisseye yüklenme, sert çıkan zayıf hisseyi kovalama",

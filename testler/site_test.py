@@ -866,8 +866,8 @@ def _(B):
     # öbür cihaz: aynı liste
     p.evaluate("s=>document.querySelector(`[data-kaldir=${s}]`).click()", A[4]); t0 = time.time()
     while A[4] in srv.bulut["cl"] and time.time() - t0 < 12: p.wait_for_timeout(300)
-    son = sorted(set(p.evaluate(cip))); s.kapat()
-    s = ac(B, srv=srv, gen=390, depo={"bist_cl_sec": ["SANFM", A[4]], "bist_cl_liste": [A[4], A[2]]}).hazir(); hazir(s); s.p.wait_for_timeout(1500); esit(sorted(set(s.p.evaluate(cip))), son, "telefon"); temiz(s, "telefon")
+    s.bekle(f"({cip}).length>0 && !({cip}).includes('{A[4]}')", 8); son = sorted(set(p.evaluate(cip))); s.kapat()
+    s = ac(B, srv=srv, gen=390, depo={"bist_cl_sec": ["SANFM", A[4]], "bist_cl_liste": [A[4], A[2]]}).hazir(); hazir(s); s.p.wait_for_timeout(1500); s.bekle(f"({cip}).length>0", 8); esit(sorted(set(s.p.evaluate(cip))), son, "telefon"); temiz(s, "telefon")
 
 
 @test("Canlı yan yana: 2'li/3'lü/alt alta dizilir, süre hepsine birden, geniş ekran, seçim hatırlanır, detay geri gelir")
@@ -890,6 +890,30 @@ def _(B):
         p.locator("#clk_OZYSR [data-tam]").click(); p.wait_for_timeout(900); assert p.evaluate("(r=>r.width>=innerWidth-20&&r.height>=innerHeight-20)(document.querySelector('.mdsk.tam').getBoundingClientRect())"); p.locator(".mdsk.tam [data-tam]").click(); p.wait_for_timeout(700)
         p.click("[data-genis]"); p.wait_for_timeout(500); assert not p.evaluate("document.body.classList.contains('clGenis')")
         p.reload(); s.hazir(); s.sekme("canli"); p.wait_for_selector(".clGrid.yan"); p.wait_for_selector("[data-gor='detay']"); p.click("[data-gor='detay']"); s.bekle("!document.querySelector('.clGrid.yan')", 6); p.wait_for_timeout(900); assert p.locator(".clGrid .akis:visible").count(); temiz(s, "detay"); s.kapat()
+
+
+@test("haftalık rapor: hafta sonu bir kez kendiliğinden açılır, üç sekme, senin haftan, düğmeden yine açılır; hafta içi açılmaz")
+def _(B):
+    global KAYMA
+    asil, H = KAYMA, json.load(open(KOK + "/docs/haftalik_rapor.json", encoding="utf-8")); bas = datetime.fromisoformat(H["hafta"]).replace(tzinfo=TZ)
+    try:
+        for g in GENLER:
+            KAYMA = (bas + timedelta(days=5, hours=12)).timestamp() - time.time()
+            srv = Sunucu(); srv.islemler[0].update(satis_tarih=H["hafta"]); srv.islemler[1].update(satis_tarih=str((bas + timedelta(days=4)).date()))
+            s = ac(B, gen=g, srv=srv).hazir(); p = s.p; p.wait_for_selector("#hrPen .hrpS", timeout=25000); sec = "#hrPen .hrpI"
+            assert f"%{H['bist']['genel']}" in s.metin("#hrPen .hrpB") and f"%{H['abd']['genel']}" in s.metin("#hrPen .hrpB")
+            t = s.metin(sec); assert "Senin haftan" in t and "2 satış yaptın, 1 tanesi kârlı" in t and "Sitenin doğruluğu" in t, t[:900]
+            cek(p, f"hr{g}_1", None); temiz(s, "bist")
+            for k, n in (("abd", "ABD robotları"), ("karsi", "Hangi sistem daha iyi?")):
+                p.click(f"#hrPen [data-k={k}]"); assert n in s.metin(sec); cek(p, f"hr{g}_{k}", None); temiz(s, k)
+                esit(p.evaluate("(e=>e.scrollWidth-e.clientWidth)(document.querySelector('#hrPen .kt'))"), 0, "yana taşma")
+            esit(p.locator("#hrPen svg path").count(), 2); p.keyboard.press("Escape"); esit(p.locator("#hrPen").count(), 0)
+            p.reload(); s.hazir(); p.wait_for_selector("#hrBtn", timeout=25000); p.wait_for_timeout(1500); esit(p.locator("#hrPen").count(), 0, "ikinci kez kendiliğinden açılmaz")
+            p.click("#hrBtn"); p.wait_for_selector("#hrPen .hrpS"); p.click("#hrPen .x"); esit(p.locator("#hrPen").count(), 0); s.kapat()
+        KAYMA = (bas + timedelta(days=7, hours=12)).timestamp() - time.time()
+        s = ac(B).hazir(); s.p.wait_for_selector("#hrBtn", timeout=25000); s.p.wait_for_timeout(1500); esit(s.p.locator("#hrPen").count(), 0, "pazartesi"); s.kapat()
+    finally:
+        KAYMA = asil
 
 
 @test("maliyet düzelt: karttaki ✏️ pencereyi açar, yeni kâr/zararı gösterir, uzak fiyatı durdurur, Telegram'a doğru kod gider")

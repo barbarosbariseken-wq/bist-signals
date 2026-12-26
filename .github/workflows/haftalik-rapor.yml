@@ -1,8 +1,6 @@
 name: bist-haftalik-rapor
 on:
   workflow_dispatch:
-  push:
-    branches: [rapor-dene]
   schedule:
     - cron: "23 6 * * 6"     # cumartesi 09:23 TRT: ABD cuma kapanışından sonra
     - cron: "41 8 * * 6"     # yedekler (GitHub zamanlanmış işleri bazen atlıyor); hazırsa sadece tazeler

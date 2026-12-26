@@ -124,9 +124,9 @@ def dogruluk(bas):
 def pencere(H, n):
     """Son n haftada aynı 6 robot, aynı kurallar: hangi piyasa daha kazançlı, hangisi daha tutarlı."""
     W = H[-n:]
-    if len(W) < n:
+    if len(W) < (n if n < 52 else n * .95):      # tatil haftaları ortak takvimden birkaç hafta eksiltebilir
         return None
-    o = {"n": n}
+    o, n = {"n": n, "hafta": len(W)}, len(W)
     for pz in ("bist", "abd"):
         v = 1.0; e = 1.0; u = 1.0; seri = [1.0]
         for w in W:
@@ -136,7 +136,7 @@ def pencere(H, n):
                  "arti": round(100 * sum(w[pz + "_tl"] > 0 for w in W) / n), "gecen": round(100 * sum(w[pz + "_tl"] > w[pz + "_end_tl"] for w in W) / n)}
         o[pz]["tutar"] = round((o[pz]["arti"] + o[pz]["gecen"]) / 2)
     sec = lambda k, pay: None if abs(o["bist"][k] - o["abd"][k]) < pay else "bist" if o["bist"][k] > o["abd"][k] else "abd"
-    o["kazancli"], o["tutarli"], o["koruyan"] = sec("tl", 0.5), sec("tutar", 5), sec("dusus", 1)
+    o["kazancli"], o["tutarli"], o["koruyan"] = sec("tl", {1: 0.5, 4: 1, 13: 3, 52: 5}.get(o["n"], 10)), sec("tutar", 5), sec("dusus", 1)
     return o
 
 
