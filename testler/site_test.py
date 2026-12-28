@@ -916,6 +916,18 @@ def _(B):
         KAYMA = asil
 
 
+@test("tavan kuyruğu: lot tam sayı, değişim miktarı kalır, kaç saniye önce geldiği yazar, eskiyince uyarır")
+def _(B):
+    srv = Sunucu(); kur = lambda lot, yas: srv.anlik_ek.update(kuyruk={"SANFM": ["tavan", 6.6, lot, 0, round(simdi()) - yas]}, tt={"SANFM": 10.0})
+    asil = srv.fiyat["SANFM"]; tav = None; kur(1234567, 1); s = ac(B, srv=srv).hazir(); p = s.p; s.sekme("canli"); p.wait_for_selector("#clk_SANFM")
+    tav = p.evaluate("(()=>{const x=SV.canli.veri.hisseler.find(z=>z.sym==='SANFM');const o=x.onceki||x.p/(1+x.d1/100);for(let k=1100;k>900;k--){const f=Math.round(o*k/10)/100;if(sinirda(f,(f/o-1)*100)==='tavan')return f}})()"); assert tav, "tavan fiyatı"
+    srv.fiyat["SANFM"] = tav; yazi = "(document.querySelector('#clk_SANFM .kuyrukSatir')||{innerText:''}).innerText"
+    s.bekle(yazi + ".includes('1.234.567')", 9)
+    kur(1230067, 0); s.bekle(yazi + ".includes('1.230.067') && " + yazi + ".includes('▼ 4.500')", 6); p.wait_for_timeout(2500); assert "▼ 4.500" in p.evaluate(yazi) and ("sn önce" in p.evaluate(yazi) or "şimdi" in p.evaluate(yazi)), p.evaluate(yazi)
+    cek(p, "kuyruk"); kur(1230067, 40); s.bekle(yazi + ".includes('⚠️')", 6); esit(p.locator("#clk_SANFM .damgaLot").count(), 0)
+    srv.anlik_ek.update(kuyruk={}, tt={}); s.bekle("!document.querySelector('.kuyrukSatir')", 6); temiz(s, "kuyruk")
+
+
 @test("maliyet düzelt: karttaki ✏️ pencereyi açar, yeni kâr/zararı gösterir, uzak fiyatı durdurur, Telegram'a doğru kod gider")
 def _(B):
     s = ac(B).hazir(); p = s.p; v = s.srv; h = v.hisseler[0]; f = v.fiyat[h["sym"]]

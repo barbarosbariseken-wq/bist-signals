@@ -3575,6 +3575,29 @@ def hizli_dongu(hold, data, dur):
 _WS = {}          # TradingView canlı bağlantıdan: sembol → {lp, bid, ask, bid_size, ask_size, t}
 
 
+KQ_SN = 5                                    # Canlı'daki tavan/taban hissesinin kuyruk lotu en geç bu kadar saniyede bir tazelenir
+_KQ_YEN = {"son": {}, "t": 0, "kopma": 0}    # hisse → son tazeleme isteği; istekten hemen sonra 3 kez koparsa tazeleme kapanır
+
+
+def tt_guncel(tum, q):
+    """Tavanda/tabanda olanlar: 20 sn'lik tüm-hisse taraması + saniyelik fiyatlar (izlenen hissede saniyelik olan geçerli)."""
+    kilitli = lambda L: {k_: v_.get("chg") or 0 for k_, v_ in (L or {}).items() if k_ != "XU100" and devre.kilit(v_.get("c"), v_.get("chg"))}
+    taze = kilitli(q)
+    hepsi = {**{k_: c_ for k_, c_ in kilitli(tum).items() if k_ not in (q or {})}, **taze}
+    return dict(sorted(hepsi.items(), key=lambda z: (z[0] not in taze, -abs(z[1])))[:60])
+
+
+def kuyruk_tazele(liste, t):
+    """Lotu KQ_SN saniyedir gelmeyen (liste sırasıyla en çok 8) tavan/taban hissesi: canlı bağlantıdan yeniden istenecek olanlar."""
+    if _KQ_YEN["kopma"] >= 3:
+        return []
+    L = [s_ for s_ in dict.fromkeys(liste) if s_ in (_HIZLI.get("tt") or {})][:8]
+    L = [s_ for s_ in L if t - max((_WS.get(s_) or {}).get("bt", 0), _KQ_YEN["son"].get(s_, 0)) >= KQ_SN - .5]
+    for s_ in L:
+        _KQ_YEN["son"][s_] = _KQ_YEN["t"] = t
+    return L
+
+
 def ws_dongu(hold, data, dur):
     """📡 TradingView canlı bağlantı (websocket): en iyi alış/satış (bid/ask) ve son fiyat. Tarayıcı (scanner) bid/ask vermiyor;
     durma/emir toplama sırasında alıcıların durma fiyatının üstünde teklif verip vermediği buradan anlaşılır.
@@ -3604,13 +3627,16 @@ def ws_dongu(hold, data, dur):
             while not dur.is_set():
                 if time.time() - son_kontrol > 5:
                     son_kontrol = time.time()
-                    tt_ = sorted(((k_, v_.get("chg") or 0) for k_, v_ in (_HIZLI.get("tum") or {}).items() if devre.kilit(v_.get("c"), v_.get("chg"))), key=lambda z: -abs(z[1]))[:60]
-                    _HIZLI["tt"] = {k_: c_ for k_, c_ in tt_}
+                    _HIZLI["tt"] = tt_guncel(_HIZLI.get("tum"), _HIZLI.get("q") if time.time() - (_HIZLI.get("t") or 0) < 30 else {})
                     ist = {h_["sym"] for h_ in hold.get("hisseler", [])} | set(_DVA) | set(alt_semboller(data)[:10]) | set(_SATILAN) | set(_HIZLI["tt"]) | set(izle_listesi()) | set(ozel_liste()) | {k_ for k_, t_i in list(_ISTENEN.items()) if time.time() - t_i < 60} | {k for k, v in (hold.get("takas") or {}).items() if v.get("kilit")}
                     yeni = [s_ for s_ in ist if s_ not in abone]
                     if yeni:
                         ws.send(pk("quote_add_symbols", [qs] + ["BIST:" + s_ for s_ in yeni]))
                         abone |= set(yeni)
+                taz = [s_ for s_ in kuyruk_tazele([h_["sym"] for h_ in hold.get("hisseler", [])] + list(ozel_liste()) + list(izle_listesi()) + alt_semboller(data), time.time()) if s_ in abone]
+                if taz:                              # aynı bağlantıda çıkar + ekle: sunucu güncel alış/satış lotunu baştan yollar
+                    L_ = ["BIST:" + s_ for s_ in taz]
+                    ws.send(pk("quote_remove_symbols", [qs] + L_)); ws.send(pk("quote_add_symbols", [qs] + L_))
                 try:
                     ham = ws.recv()
                 except websocket.WebSocketTimeoutException:
@@ -3630,12 +3656,17 @@ def ws_dongu(hold, data, dur):
                         z = _WS.setdefault(s_, {})
                         z.update({k: v for k, v in d.get("v", {}).items() if k in ("lp", "bid", "ask", "bid_size", "ask_size", "volume", "current_session")})
                         z["t"] = time.time()
+                        if "bid_size" in d.get("v", {}) or "ask_size" in d.get("v", {}):
+                            z["bt"] = z["t"]                 # lot bilgisinin geldiği an (sitede "x sn önce")
                         try:
                             devre_ws(s_, z, d.get("v", {}))
                         except Exception as e:
                             print("devre (canlı bağlantı):", repr(e)[:100])
         except Exception as e:
             print("canlı bağlantı:", type(e).__name__, str(e)[:80])
+            if time.time() - _KQ_YEN["t"] < 3:
+                _KQ_YEN["kopma"] += 1
+                print("kuyruk tazelemeden hemen sonra koptu:", _KQ_YEN["kopma"], "(3 olunca kapanır)")
             dur.wait(bekle)
             bekle = min(120, bekle * 2)
 
@@ -3687,9 +3718,9 @@ def kuyruk_ozet():
         if time.time() - W.get("t", 0) > 300:
             continue
         if chg > 0 and W.get("bid"):
-            out[k_] = ["tavan", W["bid"], W.get("bid_size"), W.get("ask_size")]
+            out[k_] = ["tavan", W["bid"], W.get("bid_size"), W.get("ask_size"), round(W.get("bt") or 0)]
         elif chg < 0 and W.get("ask"):
-            out[k_] = ["taban", W["ask"], W.get("ask_size"), W.get("bid_size")]
+            out[k_] = ["taban", W["ask"], W.get("ask_size"), W.get("bid_size"), round(W.get("bt") or 0)]
     return out
 
 

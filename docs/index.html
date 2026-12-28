@@ -1633,7 +1633,7 @@ function ttRozet(sym){
     yer = c_ && c_.d1 != null ? sinirda(c_.p, c_.d1, c_.onceki) : st_ ? sinirda(st_.p, st_.d1) : null; chg = yer === "tavan" ? 10 : -10;
   }
   if (!yer) return "";
-  const ks = cv_ && cv_.kuyruk_son, q = (window.KUYRUK||{})[sym] || (ks && ks.q && ks.q[sym]), tav = chg > 0, tl = v => v>=1e6 ? fmt(v/1e6,1)+" mn" : fmt(v,0);
+  const ks = cv_ && cv_.kuyruk_son, q = (window.KUYRUK||{})[sym] || (ks && ks.q && ks.q[sym]), tav = chg > 0, tl = v => fmt(v,0);      // tam sayı: "1,2 mn" yazınca küçük değişimler görünmüyordu
   return `<span class="ttRoz ${tav?"tav":"tab"}" title="${tav?"Tavanda":"Tabanda"}${q&&q[2]!=null?`: ${tl(q[2])} lot ${tav?"alıcı":"satıcı"} bekliyor`:""}">${tav?"🔒 TAVANDA":"🔒 TABANDA"}${q&&q[2]!=null?` · ${tl(q[2])} lot${!(window.KUYRUK||{})[sym]?" (kapanışta)":""}`:""}</span>${(window.KQ_FARK||{})[sym]||""}`;
 }
 // 🟩 kartın boşluğunda hafif yamuk "TAVAN" / "TABAN" damgası
@@ -1641,18 +1641,22 @@ function damgaHtml(sym){
   const r = ttRozet(sym); if (!r) return "";
   const tav = r.includes("TAVANDA"), m = r.match(/· ([\d.,]+ ?(?:mn)?) lot/);
   const q = (window.KUYRUK||{})[sym], fk = (window.KQ_FARK||{})[sym] || "";
-  return `<div class="damga ${tav?"dTav":"dTab"}">${tav?"TAVAN":"TABAN"}</div>${m?`<div class="damgaLot ${tav?"dTav":"dTab"}"><b>${m[1]}</b> lot ${tav?"alıcı":"satıcı"} bekliyor ${fk}${q?"":` <span style="opacity:.7">(kapanışta)</span>`}</div>`:""}`;
+  return `<div class="damga ${tav?"dTav":"dTab"}">${tav?"TAVAN":"TABAN"}</div>${m&&!q?`<div class="damgaLot ${tav?"dTav":"dTab"}"><b>${m[1]}</b> lot ${tav?"alıcı":"satıcı"} bekliyor <span style="opacity:.7">(kapanışta)</span></div>`:""}`;
 }
-function ttGuncelle(){ document.querySelectorAll("[data-damga]").forEach(e=>{ const h = damgaHtml(e.dataset.damga); if (e.innerHTML !== h){ e.innerHTML = h; const l = e.querySelector(".damgaLot"); if (l){ l.classList.remove("dlFlas"); void l.offsetWidth; l.classList.add("dlFlas"); } } });
+// lotun kaç saniye önce geldiği: normalde 5 sn'yi geçmez; 15 sn'yi geçerse sarı uyarı
+function kqYas(bt){ if (!bt) return ""; const y = Math.max(0, Math.round(Date.now()/1000 - bt)); return ` <span style="font-size:10.5px;white-space:nowrap;opacity:.75;${y>15?"color:#ffb547;opacity:1":""}">${y>15?"⚠️ ":""}${y<2?"şimdi":y<120?y+" sn önce":Math.round(y/60)+" dk önce"}</span>`; }
+setInterval(()=>document.querySelectorAll(".kqYas").forEach(e=>{ e.innerHTML = kqYas(+e.dataset.bt); }), 1000);
+function ttGuncelle(){ document.querySelectorAll("[data-damga]").forEach(e=>{ const h = damgaHtml(e.dataset.damga), b0 = (e.querySelector(".damgaLot b")||{}).textContent; if (e.innerHTML !== h){ e.innerHTML = h; const l = e.querySelector(".damgaLot"); if (l && b0 !== l.querySelector("b").textContent){ l.classList.remove("dlFlas"); void l.offsetWidth; l.classList.add("dlFlas"); } } });
  document.querySelectorAll("[data-tt]").forEach(e=>{ const h = ttRozet(e.dataset.tt); if (e.innerHTML !== h) e.innerHTML = h; }); }
 // kuyruk lot değişimi: her saniye önceki değerle kıyas (▲ artıyor / ▼ eriyor) + son 1 dk değişimi
 window.KQ_ONCE = window.KQ_ONCE || {}; window.KQ_IZ = window.KQ_IZ || {};
 function kuyrukFark(sym, lot){
   if (lot == null) return "";
   const now = Date.now(), iz = (window.KQ_IZ[sym] = (window.KQ_IZ[sym]||[]).filter(z=>now - z[0] < 65000)); iz.push([now, lot]);
-  const once = window.KQ_ONCE[sym]; window.KQ_ONCE[sym] = lot;
+  const o = window.KQ_ONCE[sym]; if (!o) window.KQ_ONCE[sym] = {lot, d:0}; else if (o.lot !== lot){ o.d = lot - o.lot; o.lot = lot; }
+  const d = window.KQ_ONCE[sym].d;      // son değişim, yenisi gelene kadar yazılı kalır
   const dk = iz[0] && iz[0][1] ? (lot/iz[0][1]-1)*100 : 0;
-  const ok = once!=null && lot!==once ? (lot>once ? `<b style="color:#19e68c">▲</b>` : `<b style="color:#ff4d6a">▼</b>`) : "";
+  const ok = d ? `<b style="color:${d>0?"#19e68c":"#ff4d6a"}">${d>0?"▲":"▼"} ${fmt(Math.abs(d),0)}</b>` : "";
   const dkT = Math.abs(dk) >= 1 ? ` <span style="font-size:10.5px;color:${dk>0?"#19e68c":"#ff4d6a"}">(1 dk ${dk>0?"+":""}${fmt(dk,0)}%${dk<=-25?" · ⚠️ eriyor":""})</span>` : "";
   return ok + dkT;
 }
@@ -1662,7 +1666,8 @@ function kuyrukPanel(Q){
   const K = $("karne"); if (!K) return;
   let el = document.getElementById("kuyrukPanel");
   if (!el){ el = document.createElement("details"); el.id = "kuyrukPanel"; K.parentNode.insertBefore(el, K); }
-  const L = Object.entries(Q);
+  const L = Object.entries(Q), temizle = () => document.querySelectorAll("#karne .kuyrukSatir").forEach(e=>{ const a = e.closest("[data-anlik]"); if (!a || !Q[a.dataset.anlik]) e.remove(); });      // tavandan çıkınca satır kalkar
+  if (!L.length) temizle();
   el.style.display = (tab === "canli" && L.length) ? "block" : "none";
   if (!L.length) return;
   const acik = el.open, tl = v => v>=1e6 ? fmt(v/1e6,1)+" mn" : fmt(v,0);
@@ -1671,9 +1676,10 @@ function kuyrukPanel(Q){
     <div style="font-size:12.5px;margin-bottom:8px">${L.filter(z=>z[1][0]==="tavan").sort((a,b)=>(b[1][2]||0)*b[1][1]-(a[1][2]||0)*a[1][1]).map(sat).join("")}${L.filter(z=>z[1][0]==="taban").sort((a,b)=>(b[1][2]||0)*b[1][1]-(a[1][2]||0)*a[1][1]).map(sat).join("")}</div>`;
   el.open = acik;
   // kartlarda: tavandaki/tabandaki hissenin büyük fiyatının altına
+  temizle();
   L.forEach(([s_, q])=>{ const k = document.querySelector(`#karne [data-anlik="${s_}"]`); if (!k) return;
-    let e = k.querySelector(".kuyrukSatir"); if (!e){ e = document.createElement("div"); e.className = "kuyrukSatir"; e.style.cssText = "font-size:11.5px;margin-top:2px;font-weight:700"; k.appendChild(e); }
-    e.style.color = q[0]==="tavan" ? "#19e68c" : "#ff4d6a"; const h_ = `🔒 ${q[0]}da ${q[2]!=null?tl(q[2]):"–"} lot ${FK[s_]||""} bekliyor`; if (e.innerHTML !== h_){ e.innerHTML = h_; e.classList.remove("kqFlas"); void e.offsetWidth; e.classList.add("kqFlas"); } });
+    let e = k.querySelector(".kuyrukSatir"); if (!e){ e = document.createElement("div"); e.className = "kuyrukSatir"; e.style.cssText = "font-size:13px;margin-top:3px;font-weight:700"; k.appendChild(e); }
+    e.style.color = q[0]==="tavan" ? "#19e68c" : "#ff4d6a"; const h_ = `🔒 ${q[0]}da ${q[2]!=null?fmt(q[2],0):"–"} lot bekliyor ${FK[s_]||""}<span class="kqYas" data-bt="${q[4]||0}"></span>`; if (e._h !== h_){ const y = e._l !== q[2]; e._h = h_; e._l = q[2]; e.innerHTML = h_; if (y){ e.classList.remove("kqFlas"); void e.offsetWidth; e.classList.add("kqFlas"); } } const ya = e.querySelector(".kqYas"); if (ya) ya.innerHTML = kqYas(q[4]); });
 }
 // 🔭 Tavan ajanı: yarın tavan adayları (2 yıllık testin tutarlı kuralları) + 1 aylık defterden bulgular
 let TAJ = null; fetch("tavan_ajan.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ TAJ = j; try{ tavanAjanPanel(); }catch(_){} }).catch(()=>{});
