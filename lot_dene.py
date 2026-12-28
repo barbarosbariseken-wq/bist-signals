@@ -5,7 +5,7 @@ D = [(x["d"][0], x["d"][1], x["d"][2]) for x in r]
 kil = [s for s, p, c in D if devre.kilit(p, c)][:16]; ser = [s for s, p, c in D if s not in kil][:8]
 A, B = kil[::2], kil[1::2]
 print("kilitli", len(kil), "serbest", len(ser))
-F = ["lp", "bid", "ask", "bid_size", "ask_size", "volume", "current_session", "update_mode", "lp_time", "rt-update-time"]
+F = ["lp", "bid", "ask", "bid_size", "ask_size", "volume", "current_session"]
 pk = lambda m, p: (lambda j: f"~m~{len(j)}~m~{j}")(json.dumps({"m": m, "p": p}, separators=(",", ":")))
 def ac(syms, sess_fields=F):
     ws = websocket.create_connection("wss://data.tradingview.com/socket.io/websocket", header=["Origin: https://www.tradingview.com"], timeout=2)
