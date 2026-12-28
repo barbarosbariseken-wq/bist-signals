@@ -154,12 +154,12 @@
    "oncelik": "ajan",
    "canli_fazla": {
     "ajan": 1.07,
-    "puan": 0.17,
+    "puan": 0.59,
     "n_ajan": 5,
-    "n_puan": 5
+    "n_puan": 7
    },
    "ogrenme": false,
-   "n": 5
+   "n": 7
   },
   "haftalik": {
    "durum": "umut verici"
@@ -168,8 +168,8 @@
  "ozet": [
   "Kurallar: 7 açık — her cumartesi yeniden sınanıyor.",
   "Seçim kuralları: 💪 Piyasadan güçlü gidenler canlıda, 🏔️ 52 hafta zirvesi + hacim canlıda; 8 tanesi testte tutmadığı için sadece izleniyor.",
-  "Gerçek öneriler (5 gün sonra, piyasaya göre): ajan seçimi 1.07% (5 sonuç), ⭐ listesi 0.17% (5 sonuç).",
+  "Gerçek öneriler (5 gün sonra, piyasaya göre): ajan seçimi 1.07% (5 sonuç), ⭐ listesi 0.59% (7 sonuç).",
   "⭐ puanı: zayıf ama olumlu (parça ağırlıkları her cumartesi ileriye dönük testle ayarlanıyor)."
  ],
- "guncel": "2026-12-26"
+ "guncel": "2026-12-28"
 }
