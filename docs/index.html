@@ -1643,9 +1643,9 @@ function damgaHtml(sym){
   const q = (window.KUYRUK||{})[sym], fk = (window.KQ_FARK||{})[sym] || "";
   return `<div class="damga ${tav?"dTav":"dTab"}">${tav?"TAVAN":"TABAN"}</div>${m&&!q?`<div class="damgaLot ${tav?"dTav":"dTab"}"><b>${m[1]}</b> lot ${tav?"alıcı":"satıcı"} bekliyor <span style="opacity:.7">(kapanışta)</span></div>`:""}`;
 }
-// lotun kaç saniye önce geldiği: normalde 5 sn'yi geçmez; 15 sn'yi geçerse sarı uyarı
-function kqYas(bt){ if (!bt) return ""; const y = Math.max(0, Math.round(Date.now()/1000 - bt)); return ` <span style="font-size:10.5px;white-space:nowrap;opacity:.75;${y>15?"color:#ffb547;opacity:1":""}">${y>15?"⚠️ ":""}${y<2?"şimdi":y<120?y+" sn önce":Math.round(y/60)+" dk önce"}</span>`; }
-setInterval(()=>document.querySelectorAll(".kqYas").forEach(e=>{ e.innerHTML = kqYas(+e.dataset.bt); }), 1000);
+// kaynak kilitli hissede bekleyen lotu çoğu zaman güncellemiyor: ne zamandan beri aynı olduğu + o zamandan beri sınırdan geçen işlem (bu saniyelik ve gerçek)
+function kqAlt(q){ if (!q[4]) return ""; const y = Date.now()/1000 - q[4], s = new Date(q[4]*1000 + 3*36e5).toISOString().slice(11,16), tav = q[0]==="tavan";
+  return `<div style="font-size:11px;font-weight:600;color:#8aa0b8">${y>60?`<span style="color:#ffb547">⚠️ bu sayı ${s}'den beri yenilenmedi</span><br>`:""}${q[5]!=null?`${y>60?"o zamandan beri":"son sayıdan beri"} ${tav?"tavandan":"tabandan"} geçen işlem <b style="color:#e6edf6">${fmt(q[5],0)} lot</b> · son 1 dk <b style="color:#e6edf6">${fmt(q[6]||0,0)}</b>`:""}</div>`; }
 function ttGuncelle(){ document.querySelectorAll("[data-damga]").forEach(e=>{ const h = damgaHtml(e.dataset.damga), b0 = (e.querySelector(".damgaLot b")||{}).textContent; if (e.innerHTML !== h){ e.innerHTML = h; const l = e.querySelector(".damgaLot"); if (l && b0 !== l.querySelector("b").textContent){ l.classList.remove("dlFlas"); void l.offsetWidth; l.classList.add("dlFlas"); } } });
  document.querySelectorAll("[data-tt]").forEach(e=>{ const h = ttRozet(e.dataset.tt); if (e.innerHTML !== h) e.innerHTML = h; }); }
 // kuyruk lot değişimi: her saniye önceki değerle kıyas (▲ artıyor / ▼ eriyor) + son 1 dk değişimi
@@ -1672,14 +1672,14 @@ function kuyrukPanel(Q){
   if (!L.length) return;
   const acik = el.open, tl = v => v>=1e6 ? fmt(v/1e6,1)+" mn" : fmt(v,0);
   const sat = ([s_, q])=>`<div style="margin-top:2px"><a href="#" onclick="openChart('${esc(s_)}');return false"><b>${esc(s_)}</b></a> ${q[0]==="tavan"?"🔒🟢 tavan":"🔒🔴 taban"} ${fmt(q[1])} · <b>${q[2]!=null?tl(q[2]):"–"} lot</b> ${FK[s_]||""} bekliyor${q[2]!=null?` <span class="sub">(≈ ${tl(q[2]*q[1])} TL)</span>`:""}${q[3]?` <span class="sub">· karşı tarafta ${tl(q[3])} lot</span>`:""}</div>`;
-  el.innerHTML = `<summary style="cursor:pointer;margin:4px 0 8px;font-size:13px"><b>🔒 Tavanda / tabanda bekleyenler</b> <span class="sub" style="font-size:11px">(${L.filter(z=>z[1][0]==="tavan").length} tavan · ${L.filter(z=>z[1][0]==="taban").length} taban · en iyi kademedeki lot; emir sayısı veride yok)</span></summary>
+  el.innerHTML = `<summary style="cursor:pointer;margin:4px 0 8px;font-size:13px"><b>🔒 Tavanda / tabanda bekleyenler</b> <span class="sub" style="font-size:11px">(${L.filter(z=>z[1][0]==="tavan").length} tavan · ${L.filter(z=>z[1][0]==="taban").length} taban · en iyi kademedeki lot; kaynak bu lotları kilitli hissede çoğu zaman yenilemiyor)</span></summary>
     <div style="font-size:12.5px;margin-bottom:8px">${L.filter(z=>z[1][0]==="tavan").sort((a,b)=>(b[1][2]||0)*b[1][1]-(a[1][2]||0)*a[1][1]).map(sat).join("")}${L.filter(z=>z[1][0]==="taban").sort((a,b)=>(b[1][2]||0)*b[1][1]-(a[1][2]||0)*a[1][1]).map(sat).join("")}</div>`;
   el.open = acik;
   // kartlarda: tavandaki/tabandaki hissenin büyük fiyatının altına
   temizle();
   L.forEach(([s_, q])=>{ const k = document.querySelector(`#karne [data-anlik="${s_}"]`); if (!k) return;
     let e = k.querySelector(".kuyrukSatir"); if (!e){ e = document.createElement("div"); e.className = "kuyrukSatir"; e.style.cssText = "font-size:13px;margin-top:3px;font-weight:700"; k.appendChild(e); }
-    e.style.color = q[0]==="tavan" ? "#19e68c" : "#ff4d6a"; const h_ = `🔒 ${q[0]}da ${q[2]!=null?fmt(q[2],0):"–"} lot bekliyor ${FK[s_]||""}<span class="kqYas" data-bt="${q[4]||0}"></span>`; if (e._h !== h_){ const y = e._l !== q[2]; e._h = h_; e._l = q[2]; e.innerHTML = h_; if (y){ e.classList.remove("kqFlas"); void e.offsetWidth; e.classList.add("kqFlas"); } } const ya = e.querySelector(".kqYas"); if (ya) ya.innerHTML = kqYas(q[4]); });
+    e.style.color = q[0]==="tavan" ? "#19e68c" : "#ff4d6a"; const h_ = `🔒 ${q[0]}da ${q[2]!=null?fmt(q[2],0):"–"} lot bekliyor ${FK[s_]||""}<div class="kqYas"></div>`; if (e._h !== h_){ const y = e._l !== q[2]; e._h = h_; e._l = q[2]; e.innerHTML = h_; if (y){ e.classList.remove("kqFlas"); void e.offsetWidth; e.classList.add("kqFlas"); } } const ya = e.querySelector(".kqYas"); const yh = kqAlt(q); if (ya && ya._h !== yh){ ya._h = yh; ya.innerHTML = yh; } });
 }
 // 🔭 Tavan ajanı: yarın tavan adayları (2 yıllık testin tutarlı kuralları) + 1 aylık defterden bulgular
 let TAJ = null; fetch("tavan_ajan.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{ TAJ = j; try{ tavanAjanPanel(); }catch(_){} }).catch(()=>{});
@@ -2891,12 +2891,14 @@ function hedefKarti(top, cv){
   const gunDen = v => v > 0 ? Math.log(v/HB)/Math.log(1+r) : 0, fark = (deger < HB ? gunDen(deger) : ilerle) - beklenen;      // başlangıcın altına inince de gerçek açık yazar
   const farkA = tp > 0 && Math.abs(tp/deger - 1) > .002 ? gunDen(tp) - beklenen : null;      // elindekinin satılmamış kâr/zararıyla
   //                                                                     // + önde, − geride (gün)
+  const olasi = tp > 0 ? gunDen(tp) : 0, sk = v => Math.round(Math.max(0, Math.min(1, v))*100);      // şimdi hepsini satsan kaç kutu dolardı (çizgili)
   const kutu = (k, i) => {
+    const cz = sk(olasi - i), dl = sk(ilerle - i), cizgili = cz > dl && cz >= 1;
     const ok = i < tam, yarim = i === tam && kesir > 0.01, gecmis = k < bugun, bu = k === bugun;
     const renk = ok ? "#19e68c" : yarim ? "#4ad9ff" : (gecmis || (bu && bugunBitti)) ? "#ffb547" : bu ? "#4ad9ff" : "#2a3a4f";
-    const ic = ok ? "✓" : yarim ? `<span style="font-size:9px">%${Math.round(kesir*100)}</span>` : "";
-    const dolgu = ok ? "background:#19e68c22;" : yarim ? `background:linear-gradient(0deg,#4ad9ff44 ${Math.round(kesir*100)}%,transparent ${Math.round(kesir*100)}%);` : "";
-    return `<div title="${k.split("-").reverse().join(".")}${ok?" · tamam":yarim?` · %${Math.round(kesir*100)} dolu (fazla kazanç taşındı)`:gecmis?" · geride":""}" style="width:30px;text-align:center">
+    const ic = ok ? "✓" : cizgili ? `<span class="cz" style="font-size:9px;color:#9fe8c8">%${cz}</span>` : yarim ? `<span style="font-size:9px">%${Math.round(kesir*100)}</span>` : "";
+    const dolgu = ok ? "background:#19e68c22;" : cizgili ? `background:${dl?`linear-gradient(0deg,#4ad9ff66 ${dl}%,transparent ${dl}%),`:""}linear-gradient(0deg,transparent ${cz}%,#0d1826 ${cz}%),repeating-linear-gradient(45deg,#19e68c55 0 3px,#0d1826 3px 7px);` : yarim ? `background:linear-gradient(0deg,#4ad9ff44 ${Math.round(kesir*100)}%,transparent ${Math.round(kesir*100)}%);` : "";
+    return `<div title="${k.split("-").reverse().join(".")}${ok?" · tamam":cizgili?` · şimdi hepsini satsan %${cz} dolar`:yarim?` · %${Math.round(kesir*100)} dolu (fazla kazanç taşındı)`:gecmis?" · geride":""}" style="width:30px;text-align:center">
       <div style="height:26px;border-radius:7px;border:2px solid ${renk};${dolgu}display:flex;align-items:center;justify-content:center;font-weight:900;color:${renk};${bu?"box-shadow:0 0 8px "+renk:""}">${ic}</div>
       <div style="font-size:9px;color:${bu?"#fff":"#6b7d93"};margin-top:2px">${k.slice(8)}.${k.slice(5,7)}</div><div class="kutuTL" style="font-size:8.5px;color:${ok?"#19e68c":"#8aa0b8"}">${fmt(HB*Math.pow(1+r,i)*r,0)}</div></div>`; };
   return `<div style="margin:10px 0;padding:12px;border-radius:14px;background:linear-gradient(135deg,#101c2e,#0b1420);border:1px solid #2a3f5a">
@@ -2911,7 +2913,7 @@ function hedefKarti(top, cv){
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12.5px;margin-top:8px">
       <div>💵 Bugün: ${gk==null?"–":`<b class="${gk>=0?"up":"down"}">${gk>=0?"+":"−"}${fmt(Math.abs(gk),0)} TL</b>${tp-gk>0?` (%${fmt(gk/(tp-gk)*100,2)})`:""}`}</div>
       <div>🎯 Kalan günlere göre: <b style="color:#ffb547">%${fmt(gerek*100,2)}</b>/gün</div></div>
-    <div class="sub" style="font-size:11px;margin-top:6px">Her kutu bir işlem günü: paranın %${fmt(r*100,2)}'i, altındaki sayı o kutunun TL karşılığı (para büyüdükçe artar). Tikler sadece SATINCA değişir: elindeki hissenin henüz satılmamış kârı ya da zararı sayılmaz. Fazla kazançla sattığında artan kısım ertesi güne taşınır (mavi dolum); zararla satarsan tikler geri gider. Turuncu: tarihi geçmiş ama henüz dolmamış gün. Her taşa ulaşınca kart yeniden kurulur: sıradaki taş (250 bin, 500 bin, 1 M, 1,3 M) için seçili sürede (1/2 ay) yeni günlük % ve yeni kutular. Günlük TL hedef de büyür: 100 bine kadar 2.500, sonra 5.000, 250 binde 10.000, 500 binde 20.000. Öndeyken risk alma, tikleri koru.</div>`}
+    <div class="sub" style="font-size:11px;margin-top:6px">Her kutu bir işlem günü: paranın %${fmt(r*100,2)}'i, altındaki sayı o kutunun TL karşılığı (para büyüdükçe artar). Tikler sadece SATINCA değişir: elindeki hissenin henüz satılmamış kârı ya da zararı sayılmaz. Yeşil çizgili dolum: şimdi hepsini satsan dolacak kısım, fiyatla oynar. Fazla kazançla sattığında artan kısım ertesi güne taşınır (mavi dolum); zararla satarsan tikler geri gider. Turuncu: tarihi geçmiş ama henüz dolmamış gün. Her taşa ulaşınca kart yeniden kurulur: sıradaki taş (250 bin, 500 bin, 1 M, 1,3 M) için seçili sürede (1/2 ay) yeni günlük % ve yeni kutular. Günlük TL hedef de büyür: 100 bine kadar 2.500, sonra 5.000, 250 binde 10.000, 500 binde 20.000. Öndeyken risk alma, tikleri koru.</div>`}
   </div>`;
 }
 // 🛡 düşüş freni: toplam para (hisse + nakit) tepesinden %10 düşerse "yarım lot"; %5'e toparlanınca biter. Tepe ancak 10 dakika üstünde kalınca yükselir (anlık veri hatası tepe yapmasın)

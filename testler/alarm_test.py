@@ -412,23 +412,23 @@ def t_acilmadan_kazanc_yok():
     assert H.gunluk_kz(hold, {}, k(dun, 7.5, 8.28), bugun) == 10, "bugünkü satış yine sayılır"
 
 
-def t_kuyruk_tazele():
-    """Canlı'daki tavan hissesinin lotu en geç 5 sn'de bir yeniden istenir; tavandan çıkan, listede olmayan istenmez; bağlantıyı bozarsa kapanır."""
-    e = (dict(H._HIZLI), dict(H._WS), copy.deepcopy(H._KQ_YEN))
+def t_kuyruk_iz():
+    """Tavanda lot donarsa ne zamandan beri aynı olduğu ve o zamandan beri geçen işlem sayılır; lot değişince baştan başlar."""
+    H._KI.clear(); k = lambda lot, v, t, tip="tavan": H.kuyruk_iz("AAA", tip, lot, v, t)
+    assert k(304360, 1000, 100) == [100, 0, 0]
+    assert k(304360, 1500, 130) == [100, 500, 500] and k(304360, 1700, 175) == [100, 700, 200], "son 1 dk: 130. sn'den beri"
+    assert k(300000, 1900, 180) == [180, 0, 400] and k(300000, 2000, 185) == [180, 100, 500]
+    assert k(300000, None, 186) == [180, None, None] and k(5, 2100, 190, "taban") == [190, 0, 0]
+    H._KI.clear(); q = lambda c, chg: {"c": c, "chg": chg}
+    T = H.tt_guncel({"AAA": q(11.0, 10.0), "BBB": q(11.0, 10.0), "CCC": q(10.2, 2.0)}, {"BBB": q(10.9, 9.0), "CCC": q(11.0, 10.0), "XU100": q(11.0, 10.0)})
+    assert T == {"CCC": 10.0, "AAA": 10.0} and list(T)[0] == "CCC", T
+    e = (dict(H._HIZLI), dict(H._WS))
     try:
-        t = 1000.0; H._KQ_YEN.update(son={}, t=0, kopma=0); H._WS.clear()
-        H._HIZLI["tt"] = {"AAA": 9.9, "BBB": 9.9, "CCC": -9.9}; H._WS["AAA"] = {"bt": t - 2}; H._WS["BBB"] = {"bt": t - 6}
-        assert H.kuyruk_tazele(["AAA", "BBB", "BBB", "ZZZ"], t) == ["BBB"]
-        assert H.kuyruk_tazele(["AAA", "BBB"], t + 1) == [] and H.kuyruk_tazele(["AAA", "BBB"], t + 3) == ["AAA"]
-        assert H.kuyruk_tazele(["AAA", "BBB"], t + 5) == ["BBB"], "yanıt gelmese de 5 sn'de bir"
-        H._KQ_YEN["kopma"] = 3; assert H.kuyruk_tazele(["AAA", "BBB", "CCC"], t + 99) == []
-        q = lambda c, chg: {"c": c, "chg": chg}
-        T = H.tt_guncel({"AAA": q(11.0, 10.0), "BBB": q(11.0, 10.0), "CCC": q(10.2, 2.0)}, {"BBB": q(10.9, 9.0), "CCC": q(11.0, 10.0), "XU100": q(11.0, 10.0)})
-        assert T == {"CCC": 10.0, "AAA": 10.0} and list(T)[0] == "CCC", T
-        H._WS["AAA"] = {"bid": 11.0, "bid_size": 1234567, "ask_size": 0, "t": H.time.time(), "bt": 5.4}; H._HIZLI["tt"] = {"AAA": 10.0}
-        assert H.kuyruk_ozet() == {"AAA": ["tavan", 11.0, 1234567, 0, 5]}
+        H._WS["AAA"] = {"bid": 11.0, "bid_size": 1234567, "ask_size": 0, "t": H.time.time(), "volume": 900}; H._HIZLI["tt"], H._HIZLI["q"] = {"AAA": 10.0}, {"AAA": {"v": 950}}
+        o = H.kuyruk_ozet()["AAA"]; assert o[:4] == ["tavan", 11.0, 1234567, 0] and o[5:] == [0, 0], o
+        H._HIZLI["q"] = {"AAA": {"v": 1000}}; assert H.kuyruk_ozet()["AAA"][5:] == [50, 50]
     finally:
-        H._HIZLI.clear(); H._HIZLI.update(e[0]); H._WS.clear(); H._WS.update(e[1]); H._KQ_YEN.clear(); H._KQ_YEN.update(e[2])
+        H._HIZLI.clear(); H._HIZLI.update(e[0]); H._WS.clear(); H._WS.update(e[1]); H._KI.clear()
 
 
 def t_maliyet_duzelt():

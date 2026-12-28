@@ -3575,27 +3575,12 @@ def hizli_dongu(hold, data, dur):
 _WS = {}          # TradingView canlı bağlantıdan: sembol → {lp, bid, ask, bid_size, ask_size, t}
 
 
-KQ_SN = 5                                    # Canlı'daki tavan/taban hissesinin kuyruk lotu en geç bu kadar saniyede bir tazelenir
-_KQ_YEN = {"son": {}, "t": 0, "kopma": 0}    # hisse → son tazeleme isteği; istekten hemen sonra 3 kez koparsa tazeleme kapanır
-
-
 def tt_guncel(tum, q):
     """Tavanda/tabanda olanlar: 20 sn'lik tüm-hisse taraması + saniyelik fiyatlar (izlenen hissede saniyelik olan geçerli)."""
     kilitli = lambda L: {k_: v_.get("chg") or 0 for k_, v_ in (L or {}).items() if k_ != "XU100" and devre.kilit(v_.get("c"), v_.get("chg"))}
     taze = kilitli(q)
     hepsi = {**{k_: c_ for k_, c_ in kilitli(tum).items() if k_ not in (q or {})}, **taze}
     return dict(sorted(hepsi.items(), key=lambda z: (z[0] not in taze, -abs(z[1])))[:60])
-
-
-def kuyruk_tazele(liste, t):
-    """Lotu KQ_SN saniyedir gelmeyen (liste sırasıyla en çok 8) tavan/taban hissesi: canlı bağlantıdan yeniden istenecek olanlar."""
-    if _KQ_YEN["kopma"] >= 3:
-        return []
-    L = [s_ for s_ in dict.fromkeys(liste) if s_ in (_HIZLI.get("tt") or {})][:8]
-    L = [s_ for s_ in L if t - max((_WS.get(s_) or {}).get("bt", 0), _KQ_YEN["son"].get(s_, 0)) >= KQ_SN - .5]
-    for s_ in L:
-        _KQ_YEN["son"][s_] = _KQ_YEN["t"] = t
-    return L
 
 
 def ws_dongu(hold, data, dur):
@@ -3633,10 +3618,6 @@ def ws_dongu(hold, data, dur):
                     if yeni:
                         ws.send(pk("quote_add_symbols", [qs] + ["BIST:" + s_ for s_ in yeni]))
                         abone |= set(yeni)
-                taz = [s_ for s_ in kuyruk_tazele([h_["sym"] for h_ in hold.get("hisseler", [])] + list(ozel_liste()) + list(izle_listesi()) + alt_semboller(data), time.time()) if s_ in abone]
-                if taz:                              # aynı bağlantıda çıkar + ekle: sunucu güncel alış/satış lotunu baştan yollar
-                    L_ = ["BIST:" + s_ for s_ in taz]
-                    ws.send(pk("quote_remove_symbols", [qs] + L_)); ws.send(pk("quote_add_symbols", [qs] + L_))
                 try:
                     ham = ws.recv()
                 except websocket.WebSocketTimeoutException:
@@ -3656,17 +3637,12 @@ def ws_dongu(hold, data, dur):
                         z = _WS.setdefault(s_, {})
                         z.update({k: v for k, v in d.get("v", {}).items() if k in ("lp", "bid", "ask", "bid_size", "ask_size", "volume", "current_session")})
                         z["t"] = time.time()
-                        if "bid_size" in d.get("v", {}) or "ask_size" in d.get("v", {}):
-                            z["bt"] = z["t"]                 # lot bilgisinin geldiği an (sitede "x sn önce")
                         try:
                             devre_ws(s_, z, d.get("v", {}))
                         except Exception as e:
                             print("devre (canlı bağlantı):", repr(e)[:100])
         except Exception as e:
             print("canlı bağlantı:", type(e).__name__, str(e)[:80])
-            if time.time() - _KQ_YEN["t"] < 3:
-                _KQ_YEN["kopma"] += 1
-                print("kuyruk tazelemeden hemen sonra koptu:", _KQ_YEN["kopma"], "(3 olunca kapanır)")
             dur.wait(bekle)
             bekle = min(120, bekle * 2)
 
@@ -3710,6 +3686,26 @@ def kuyruk_kontrol_g(hold, Q):
         print("kuyruk kontrol:", repr(e)[:100])
 
 
+_KI = {}      # tavan/tabandaki hisse → {tip, lot, t (lotun en son değiştiği an), v (o andaki hacim), iz [(t, hacim)…]}
+
+
+def kuyruk_iz(sym, tip, lot, hacim, t):
+    """Kaynak, hisse kilitliyken bekleyen lotu çoğu zaman güncellemiyor (28.12.2026 ölçümü: 4 dk'da 51 işlem, lotta 0 değişim).
+    Bu yüzden lotun ne zamandan beri aynı olduğu ve o zamandan beri / son 1 dk'da sınırdan kaç lot işlem gördüğü de verilir. → [t, toplam, son1dk]"""
+    z = _KI.get(sym)
+    if not z or z["tip"] != tip or t - z["gor"] > 120:
+        z = _KI[sym] = {"tip": tip, "lot": lot, "t": t, "v": hacim, "iz": []}
+    elif z["lot"] != lot:
+        z.update(lot=lot, t=t, v=hacim)
+    z["gor"] = t
+    if not hacim:
+        return [round(z["t"]), None, None]
+    if z["v"] is None or hacim < z["v"]:
+        z["v"] = hacim
+    z["iz"] = [a for a in z["iz"] if t - a[0] <= 60 and a[1] <= hacim] + [(t, hacim)]
+    return [round(z["t"]), round(hacim - z["v"]), round(hacim - z["iz"][0][1])]
+
+
 def kuyruk_ozet():
     """🔒 Tavandaki hissede tavanda bekleyen ALIŞ lotu (en iyi alış kademesi), tabandakinde tabanda bekleyen SATIŞ lotu (canlı bağlantıdan)."""
     out = {}
@@ -3717,10 +3713,11 @@ def kuyruk_ozet():
         W = _WS.get(k_) or {}
         if time.time() - W.get("t", 0) > 300:
             continue
+        hv = ((_HIZLI.get("q") or {}).get(k_) or {}).get("v") or W.get("volume")
         if chg > 0 and W.get("bid"):
-            out[k_] = ["tavan", W["bid"], W.get("bid_size"), W.get("ask_size"), round(W.get("bt") or 0)]
+            out[k_] = ["tavan", W["bid"], W.get("bid_size"), W.get("ask_size")] + kuyruk_iz(k_, "tavan", W.get("bid_size"), hv, time.time())
         elif chg < 0 and W.get("ask"):
-            out[k_] = ["taban", W["ask"], W.get("ask_size"), W.get("bid_size"), round(W.get("bt") or 0)]
+            out[k_] = ["taban", W["ask"], W.get("ask_size"), W.get("bid_size")] + kuyruk_iz(k_, "taban", W.get("ask_size"), hv, time.time())
     return out
 
 

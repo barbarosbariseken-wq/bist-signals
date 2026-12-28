@@ -1,6 +1,7 @@
 """Site testi: docs/ yerelde sunulur, Playwright + Chrome ile gezilir. Supabase'in yerine sahte sunucu geçer (canlı sisteme hiç bağlanmaz),
 Telegram bağlantıları yakalanır, açılmaz. Çalıştır: python testler/site_test.py [--ekran KLASÖR] [süzgeç]
 Saat, data.json'daki son işlem gününden sonraki iş günü 16:30 (TSİ) gibi gösterilir. Hata varsa çıkış kodu 1."""
+import math
 import copy
 import glob
 import http.server
@@ -916,15 +917,15 @@ def _(B):
         KAYMA = asil
 
 
-@test("tavan kuyruğu: lot tam sayı, değişim miktarı kalır, kaç saniye önce geldiği yazar, eskiyince uyarır")
+@test("tavan kuyruğu: lot tam sayı, değişim miktarı kalır; lot donunca ne zamandan beri aynı olduğu ve geçen işlem yazar")
 def _(B):
-    srv = Sunucu(); kur = lambda lot, yas: srv.anlik_ek.update(kuyruk={"SANFM": ["tavan", 6.6, lot, 0, round(simdi()) - yas]}, tt={"SANFM": 10.0})
+    srv = Sunucu(); kur = lambda lot, yas: srv.anlik_ek.update(kuyruk={"SANFM": ["tavan", 6.6, lot, 0, round(simdi()) - yas, 45200, 1200]}, tt={"SANFM": 10.0})
     asil = srv.fiyat["SANFM"]; tav = None; kur(1234567, 1); s = ac(B, srv=srv).hazir(); p = s.p; s.sekme("canli"); p.wait_for_selector("#clk_SANFM")
     tav = p.evaluate("(()=>{const x=SV.canli.veri.hisseler.find(z=>z.sym==='SANFM');const o=x.onceki||x.p/(1+x.d1/100);for(let k=1100;k>900;k--){const f=Math.round(o*k/10)/100;if(sinirda(f,(f/o-1)*100)==='tavan')return f}})()"); assert tav, "tavan fiyatı"
     srv.fiyat["SANFM"] = tav; yazi = "(document.querySelector('#clk_SANFM .kuyrukSatir')||{innerText:''}).innerText"
     s.bekle(yazi + ".includes('1.234.567')", 9)
-    kur(1230067, 0); s.bekle(yazi + ".includes('1.230.067') && " + yazi + ".includes('▼ 4.500')", 6); p.wait_for_timeout(2500); assert "▼ 4.500" in p.evaluate(yazi) and ("sn önce" in p.evaluate(yazi) or "şimdi" in p.evaluate(yazi)), p.evaluate(yazi)
-    cek(p, "kuyruk"); kur(1230067, 40); s.bekle(yazi + ".includes('⚠️')", 6); esit(p.locator("#clk_SANFM .damgaLot").count(), 0)
+    kur(1230067, 0); s.bekle(yazi + ".includes('1.230.067') && " + yazi + ".includes('▼ 4.500')", 6); p.wait_for_timeout(2500); assert "▼ 4.500" in p.evaluate(yazi) and "45.200 lot" in p.evaluate(yazi) and "yenilenmedi" not in p.evaluate(yazi), p.evaluate(yazi)
+    kur(1230067, 400); s.bekle(yazi + ".includes('beri yenilenmedi')", 6); assert "1.200" in p.evaluate(yazi); cek(p, "kuyruk"); esit(p.locator("#clk_SANFM .damgaLot").count(), 0)
     srv.anlik_ek.update(kuyruk={}, tt={}); s.bekle("!document.querySelector('.kuyrukSatir')", 6); temiz(s, "kuyruk")
 
 
@@ -955,6 +956,10 @@ def _(B):
     if os.environ.get("EKRAN"): p.locator("#ilkKutu").evaluate("e=>e.parentElement.id='ikKart'"); p.locator("#ikKart").screenshot(path=os.environ["EKRAN"] + "/ilk.png")
     koy(6.0, bas - 48000 - 500, 6.0); s.bekle(hedef_kisim + "===500", 9); assert abs(p.evaluate(dolu) - 90) < .2
     if os.environ.get("EKRAN"): p.locator("#ilkKutu").screenshot(path=os.environ["EKRAN"] + "/ilk2.png")
+    # çizgili dolum: elindeki kâr açığı geçiyorsa kutu çizgili dolar, tik ve gün sayısı değişmez
+    koy(6.0, bas - 48000 - 500, 6.10); s.bekle("document.querySelectorAll('#hold .cz').length===1", 9); y = p.evaluate("+document.querySelector('#hold .cz').innerText.slice(1)")
+    esit(y, round(100 * math.log((bas + 300) / bas) / math.log(1 + p.evaluate("hkTakvim(HK.bas).r")))); assert p.evaluate("hkTakvim(portfoyDeger().satis).tam") == 0
+    if os.environ.get("EKRAN"): p.locator("#ilkKutu").evaluate("e=>e.parentElement.id='ikKart'"); p.locator("#ikKart").screenshot(path=os.environ["EKRAN"] + "/ilk.png")
     koy(6.0, bas - 48000 + 300, 6.0); s.bekle("!document.querySelector('#ilkKutu')", 9); assert p.evaluate("hkTakvim(portfoyDeger().satis).ilerle") > 0
     temiz(s, "ilk kutu")
 
