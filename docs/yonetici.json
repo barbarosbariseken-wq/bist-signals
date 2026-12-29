@@ -1,5 +1,5 @@
 {
- "guncel": "2026-12-28",
+ "guncel": "2026-12-29",
  "pay": [
   {
    "ad": "💵 Nakit",
@@ -28,10 +28,10 @@
    "n": 4,
    "ort": 1.5,
    "kazanan": 75,
-   "deger": 1.45,
-   "gun": 6,
+   "deger": 1.65,
+   "gun": 7,
    "karar": "olculuyor",
-   "neden": "4/30 işlem, 6/20 gün: karar için erken",
+   "neden": "4/30 işlem, 7/20 gün: karar için erken",
    "t": 2.9
   },
   {
@@ -42,9 +42,9 @@
    "ort": 0.08,
    "kazanan": 100,
    "deger": 0.01,
-   "gun": 6,
+   "gun": 7,
    "karar": "olculuyor",
-   "neden": "1/30 işlem, 6/20 gün: karar için erken",
+   "neden": "1/30 işlem, 7/20 gün: karar için erken",
    "t": null
   },
   {
@@ -54,10 +54,10 @@
    "n": 1,
    "ort": -0.72,
    "kazanan": 0,
-   "deger": 2.57,
-   "gun": 5,
+   "deger": 0.41,
+   "gun": 6,
    "karar": "olculuyor",
-   "neden": "1/30 işlem, 5/20 gün: karar için erken",
+   "neden": "1/30 işlem, 6/20 gün: karar için erken",
    "t": null
   },
   {
@@ -80,10 +80,10 @@
    "n": 6,
    "ort": -2.42,
    "kazanan": 50,
-   "deger": -0.12,
-   "gun": 6,
+   "deger": -0.77,
+   "gun": 7,
    "karar": "olculuyor",
-   "neden": "6/30 işlem, 6/20 gün: karar için erken",
+   "neden": "6/30 işlem, 7/20 gün: karar için erken",
    "t": 0.9
   },
   {
@@ -93,10 +93,10 @@
    "n": 7,
    "ort": -2.57,
    "kazanan": 29,
-   "deger": -0.86,
-   "gun": 6,
+   "deger": -1.16,
+   "gun": 7,
    "karar": "olculuyor",
-   "neden": "7/30 işlem, 6/20 gün: karar için erken",
+   "neden": "7/30 işlem, 7/20 gün: karar için erken",
    "t": 0.9
   },
   {
@@ -106,7 +106,7 @@
    "n": 3,
    "ort": -2.67,
    "kazanan": 33,
-   "deger": -0.25,
+   "deger": -0.26,
    "gun": 7,
    "karar": "olculuyor",
    "neden": "3/30 işlem, 7/20 gün: karar için erken",
@@ -142,14 +142,14 @@
    "k": "ajan:guc",
    "ad": "💪 Piyasadan güçlü gidenler",
    "tur": "haftalık strateji",
-   "n": 5,
-   "ort": -4.47,
-   "kazanan": 20,
-   "deger": -0.29,
-   "gun": 6,
+   "n": 6,
+   "ort": -4.75,
+   "kazanan": 17,
+   "deger": -0.52,
+   "gun": 7,
    "karar": "olculuyor",
-   "neden": "5/30 işlem, 6/20 gün: karar için erken",
-   "t": 0.1
+   "neden": "6/30 işlem, 7/20 gün: karar için erken",
+   "t": 0.0
   },
   {
    "k": "liste:tavan",
@@ -171,10 +171,10 @@
    "n": 7,
    "ort": -5.29,
    "kazanan": 29,
-   "deger": -0.19,
-   "gun": 6,
+   "deger": -1.08,
+   "gun": 7,
    "karar": "olculuyor",
-   "neden": "7/30 işlem, 6/20 gün: karar için erken",
+   "neden": "7/30 işlem, 7/20 gün: karar için erken",
    "t": -0.1
   },
   {
@@ -185,9 +185,9 @@
    "ort": null,
    "kazanan": null,
    "deger": 0.0,
-   "gun": 5,
+   "gun": 6,
    "karar": "olculuyor",
-   "neden": "0/30 işlem, 5/20 gün: karar için erken",
+   "neden": "0/30 işlem, 6/20 gün: karar için erken",
    "t": null
   },
   {
@@ -198,9 +198,9 @@
    "ort": null,
    "kazanan": null,
    "deger": 0.0,
-   "gun": 5,
+   "gun": 6,
    "karar": "olculuyor",
-   "neden": "0/30 işlem, 5/20 gün: karar için erken",
+   "neden": "0/30 işlem, 6/20 gün: karar için erken",
    "t": null
   },
   {
@@ -211,9 +211,9 @@
    "ort": null,
    "kazanan": null,
    "deger": 0.0,
-   "gun": 4,
+   "gun": 5,
    "karar": "olculuyor",
-   "neden": "0/30 işlem, 4/20 gün: karar için erken",
+   "neden": "0/30 işlem, 5/20 gün: karar için erken",
    "t": null
   },
   {
