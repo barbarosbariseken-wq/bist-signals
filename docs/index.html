@@ -1578,7 +1578,7 @@ function canliSaglik(v){
   const sonOk = v.f ? v.t : (v.son_ok || null), yas = sonOk ? Date.now()/1000 - sonOk : 999;
   if (yas < 10){ el.style.display = "none"; return; }
   const kalp = Date.now()/1000 - v.t;
-  el.innerHTML = kalp > 30 ? `⚠️ Sunucu ${Math.round(kalp)} sn'dir yanıt vermiyor; bekçi kendini yeniden başlatıyor. Fiyatlar donmuş olabilir.`
+  el.innerHTML = kalp > 300 ? `⚠️ Alarm botu ${kalp>7200?Math.round(kalp/3600)+" saattir":Math.round(kalp/60)+" dakikadır"} çalışmıyor. <b>Fiyatlar eski, stop uyarısı gelmez:</b> hisseni aracı kurumundan takip et.` : kalp > 30 ? `⚠️ Sunucu ${Math.round(kalp)} sn'dir yanıt vermiyor; bekçi kendini yeniden başlatıyor. Fiyatlar donmuş olabilir.`
                            : `⚠️ Canlı fiyat ${yas >= 999 ? "bir süredir" : Math.round(yas) + " sn'dir"} gelmiyor: ${esc(v.hata||"kaynak yavaş")}. Sunucu otomatik yeniden deniyor.`;
   el.style.display = "block";
 }

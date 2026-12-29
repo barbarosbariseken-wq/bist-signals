@@ -1,0 +1,26 @@
+name: bist-nobet
+# Alarm botunu seansta ayakta tutar (nobet.py). Kendi devamını kendisi başlatır; aşağıdaki saatler sadece zincir koparsa ve hafta sonundan sonra yeniden kurmak için.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "11,41 18-21 * * 0"      # pazar akşamı: haftanın zincirini başlatır
+    - cron: "13 0-15 * * 1-5"        # yedek
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: bist-nobet
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - run: python3 -u nobet.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

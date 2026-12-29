@@ -93,6 +93,8 @@ jobs:
           cat /tmp/tetik.log 2>/dev/null || true
           if grep -qs "^$(TZ=TRT-3 date +%F)" tatil.txt; then echo "borsa tatil → zincir yok"; exit 0; fi
           D=$(date -u +%u); H=$(date -u +%H%M)
+          # 🛎 nöbetçi ayakta değilse başlat (sabah botu o açar; GitHub'ın zamanlamasına güvenilmez)
+          if [ "$D" -le 5 ] && [ "$(gh run list --workflow nobet.yml --limit 3 --json status -q '[.[]|select(.status!="completed")]|length' || echo 1)" = "0" ]; then gh workflow run nobet.yml --ref main || true; fi
           [ "${{ job.status }}" = "success" ] || sleep 120          # hata varsa peş peşe yeniden başlatma
           if [ "$D" -le 5 ] && [ "$H" -ge 0600 ] && [ "$H" -lt 2045 ]; then      # 23:45 TSİ'ye kadar (seans + gece izleme)
             echo "izleme sürüyor → devam işi başlatılıyor"
