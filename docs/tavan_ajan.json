@@ -333,7 +333,7 @@
   "bosluk_ort_%": 2.09,
   "ilk_tavan_saat_ortanca": "12:20",
   "sabah_10_11_%": 37,
-  "tavan_oncesi_hacim_x_ort": 4.73,
+  "tavan_oncesi_hacim_x_ort": 4.71,
   "tavan_oncesi_30dk_yukselis_ort_%": 4.53,
   "tavani_bozup_donen_%": 44
  },
@@ -741,7 +741,7 @@
     "s": "A1CAP",
     "bosluk_%": 0.84,
     "ilk_tavan_saat": "16:05",
-    "tavan_oncesi_hacim_x": 2.88,
+    "tavan_oncesi_hacim_x": 2.87,
     "tavan_oncesi_yukselis_%": 5.71,
     "acik_kalma": true,
     "dun_liste": [
@@ -796,7 +796,7 @@
     "s": "BULGS",
     "bosluk_%": 3.09,
     "ilk_tavan_saat": "14:55",
-    "tavan_oncesi_hacim_x": 0.84,
+    "tavan_oncesi_hacim_x": 0.74,
     "tavan_oncesi_yukselis_%": 0.19,
     "acik_kalma": true,
     "dun_liste": [
@@ -824,7 +824,7 @@
     "s": "CRDFA",
     "bosluk_%": -0.44,
     "ilk_tavan_saat": "17:00",
-    "tavan_oncesi_hacim_x": 3.85,
+    "tavan_oncesi_hacim_x": 2.19,
     "tavan_oncesi_yukselis_%": 10.88,
     "acik_kalma": false,
     "dun_liste": [
@@ -838,7 +838,7 @@
     "s": "DZGYO",
     "bosluk_%": -2.49,
     "ilk_tavan_saat": "17:40",
-    "tavan_oncesi_hacim_x": 2.48,
+    "tavan_oncesi_hacim_x": 1.78,
     "tavan_oncesi_yukselis_%": 3.03,
     "acik_kalma": false,
     "dun_liste": [
@@ -854,7 +854,7 @@
     "s": "GLRYH",
     "bosluk_%": 0.0,
     "ilk_tavan_saat": "12:20",
-    "tavan_oncesi_hacim_x": 6.81,
+    "tavan_oncesi_hacim_x": 6.83,
     "tavan_oncesi_yukselis_%": 7.52,
     "acik_kalma": false,
     "dun_liste": [
@@ -871,7 +871,7 @@
     "s": "ISSEN",
     "bosluk_%": 0.22,
     "ilk_tavan_saat": "10:25",
-    "tavan_oncesi_hacim_x": 12.13,
+    "tavan_oncesi_hacim_x": 12.15,
     "tavan_oncesi_yukselis_%": 9.7,
     "acik_kalma": false,
     "dun_liste": [
@@ -926,7 +926,7 @@
     "s": "ONCSM",
     "bosluk_%": 1.95,
     "ilk_tavan_saat": "15:55",
-    "tavan_oncesi_hacim_x": 0.89,
+    "tavan_oncesi_hacim_x": 1.09,
     "tavan_oncesi_yukselis_%": 1.22,
     "acik_kalma": true,
     "dun_liste": [
@@ -954,7 +954,7 @@
     "s": "RTALB",
     "bosluk_%": 4.07,
     "ilk_tavan_saat": "16:15",
-    "tavan_oncesi_hacim_x": 1.81,
+    "tavan_oncesi_hacim_x": 1.09,
     "tavan_oncesi_yukselis_%": 2.68,
     "acik_kalma": false,
     "dun_liste": [
@@ -993,7 +993,7 @@
     "s": "SEKUR",
     "bosluk_%": 8.98,
     "ilk_tavan_saat": "13:55",
-    "tavan_oncesi_hacim_x": 1.09,
+    "tavan_oncesi_hacim_x": 1.12,
     "tavan_oncesi_yukselis_%": 0.55,
     "acik_kalma": false,
     "dun_liste": [
@@ -1806,5 +1806,5 @@
    }
   ]
  },
- "zaman": "2026-12-30T01:27+03:00"
+ "zaman": "2026-12-30T02:55+03:00"
 }
