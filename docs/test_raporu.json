@@ -107,6 +107,52 @@
    "yukari": 80,
    "sonradan": 3,
    "yakalama_sn": 80
+  },
+  {
+   "gun": "2026-12-30",
+   "denetim": 605,
+   "sorun": [
+    {
+     "kod": "devre_kacan",
+     "ad": "Devre anında yakalanıyor",
+     "kez": 1,
+     "dk": 156.2
+    },
+    {
+     "kod": "tavan",
+     "ad": "Tavan / taban etiketi",
+     "kez": 4,
+     "dk": 12.7
+    },
+    {
+     "kod": "tef_kapanis",
+     "ad": "Kapanış seansı teorik fiyatı",
+     "kez": 1,
+     "dk": 7.7
+    },
+    {
+     "kod": "fiyat",
+     "ad": "Saniyelik fiyat",
+     "kez": 7,
+     "dk": 3.7
+    },
+    {
+     "kod": "ekle",
+     "ad": "Eklediğin hisseler kartta",
+     "kez": 1,
+     "dk": 3.4
+    },
+    {
+     "kod": "tarama",
+     "ad": "Bütün hisselerin taranması",
+     "kez": 1,
+     "dk": 1.0
+    }
+   ],
+   "devre": 93,
+   "yukari": 87,
+   "sonradan": 4,
+   "yakalama_sn": 80
   }
  ]
 }
