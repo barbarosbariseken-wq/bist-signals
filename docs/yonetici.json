@@ -9,30 +9,30 @@
  ],
  "robot": [
   {
-   "k": "liste:kalkis",
-   "ad": "Dipten kalkış",
-   "tur": "site listesi",
-   "n": 7,
-   "ort": 2.16,
-   "kazanan": 86,
-   "deger": null,
-   "gun": 8,
-   "karar": "olculuyor",
-   "neden": "7/30 işlem, 8/20 gün: karar için erken",
-   "t": 3.3
-  },
-  {
    "k": "ajan:geri",
    "ad": "↘️ Trendde geri çekilme (RSI2)",
    "tur": "haftalık strateji",
-   "n": 4,
-   "ort": 1.5,
-   "kazanan": 75,
+   "n": 5,
+   "ort": 1.33,
+   "kazanan": 80,
    "deger": 2.06,
    "gun": 8,
    "karar": "olculuyor",
-   "neden": "4/30 işlem, 8/20 gün: karar için erken",
-   "t": 3.2
+   "neden": "5/30 işlem, 8/20 gün: karar için erken",
+   "t": 3.4
+  },
+  {
+   "k": "liste:kalkis",
+   "ad": "Dipten kalkış",
+   "tur": "site listesi",
+   "n": 8,
+   "ort": 0.93,
+   "kazanan": 75,
+   "deger": null,
+   "gun": 9,
+   "karar": "olculuyor",
+   "neden": "8/30 işlem, 9/20 gün: karar için erken",
+   "t": 2.4
   },
   {
    "k": "ajan:zirve",
@@ -61,30 +61,17 @@
    "t": null
   },
   {
-   "k": "ajan:sikisma",
-   "ad": "🗜️ Sıkışma sonrası kırılım",
-   "tur": "haftalık strateji",
-   "n": 7,
-   "ort": -2.04,
-   "kazanan": 57,
-   "deger": -0.63,
-   "gun": 8,
-   "karar": "olculuyor",
-   "neden": "7/30 işlem, 8/20 gün: karar için erken",
-   "t": 1.2
-  },
-  {
    "k": "liste:tir",
    "ad": "Yükselişe geçenler",
    "tur": "site listesi",
-   "n": 13,
-   "ort": -2.13,
-   "kazanan": 46,
+   "n": 15,
+   "ort": -2.42,
+   "kazanan": 40,
    "deger": null,
-   "gun": 8,
+   "gun": 9,
    "karar": "olculuyor",
-   "neden": "13/30 işlem, 8/20 gün: karar için erken",
-   "t": 1.1
+   "neden": "15/30 işlem, 9/20 gün: karar için erken",
+   "t": 1.0
   },
   {
    "k": "ajan:kirilim",
@@ -97,6 +84,19 @@
    "gun": 8,
    "karar": "olculuyor",
    "neden": "7/30 işlem, 8/20 gün: karar için erken",
+   "t": 0.8
+  },
+  {
+   "k": "ajan:sikisma",
+   "ad": "🗜️ Sıkışma sonrası kırılım",
+   "tur": "haftalık strateji",
+   "n": 8,
+   "ort": -2.63,
+   "kazanan": 50,
+   "deger": -0.63,
+   "gun": 8,
+   "karar": "olculuyor",
+   "neden": "8/30 işlem, 8/20 gün: karar için erken",
    "t": 0.9
   },
   {
@@ -106,11 +106,24 @@
    "n": 3,
    "ort": -2.67,
    "kazanan": 33,
-   "deger": 1.64,
+   "deger": 1.66,
+   "gun": 9,
+   "karar": "olculuyor",
+   "neden": "3/30 işlem, 9/20 gün: karar için erken",
+   "t": 0.3
+  },
+  {
+   "k": "ajan:guc",
+   "ad": "💪 Piyasadan güçlü gidenler",
+   "tur": "haftalık strateji",
+   "n": 7,
+   "ort": -3.24,
+   "kazanan": 29,
+   "deger": -0.06,
    "gun": 8,
    "karar": "olculuyor",
-   "neden": "3/30 işlem, 8/20 gün: karar için erken",
-   "t": 0.3
+   "neden": "7/30 işlem, 8/20 gün: karar için erken",
+   "t": 0.4
   },
   {
    "k": "liste:al",
@@ -120,36 +133,23 @@
    "ort": -3.75,
    "kazanan": 36,
    "deger": null,
-   "gun": 8,
+   "gun": 9,
    "karar": "olculuyor",
-   "neden": "14/30 işlem, 8/20 gün: karar için erken",
-   "t": 0.5
-  },
-  {
-   "k": "ajan:guc",
-   "ad": "💪 Piyasadan güçlü gidenler",
-   "tur": "haftalık strateji",
-   "n": 6,
-   "ort": -4.75,
-   "kazanan": 17,
-   "deger": -0.06,
-   "gun": 8,
-   "karar": "olculuyor",
-   "neden": "6/30 işlem, 8/20 gün: karar için erken",
-   "t": 0.0
+   "neden": "14/30 işlem, 9/20 gün: karar için erken",
+   "t": 0.3
   },
   {
    "k": "liste:trader",
    "ad": "Trader",
    "tur": "site listesi",
-   "n": 10,
-   "ort": -4.75,
-   "kazanan": 30,
+   "n": 14,
+   "ort": -4.8,
+   "kazanan": 29,
    "deger": null,
-   "gun": 8,
+   "gun": 9,
    "karar": "olculuyor",
-   "neden": "10/30 işlem, 8/20 gün: karar için erken",
-   "t": 0.0
+   "neden": "14/30 işlem, 9/20 gün: karar için erken",
+   "t": -0.2
   },
   {
    "k": "ajan:bosluk",
@@ -162,20 +162,20 @@
    "gun": 8,
    "karar": "olculuyor",
    "neden": "7/30 işlem, 8/20 gün: karar için erken",
-   "t": -0.2
+   "t": -0.3
   },
   {
    "k": "liste:tavan",
    "ad": "Tavan serileri",
    "tur": "site listesi",
-   "n": 15,
-   "ort": -5.67,
-   "kazanan": 27,
+   "n": 17,
+   "ort": -5.34,
+   "kazanan": 29,
    "deger": null,
-   "gun": 8,
+   "gun": 9,
    "karar": "olculuyor",
-   "neden": "15/30 işlem, 8/20 gün: karar için erken",
-   "t": -0.3
+   "neden": "17/30 işlem, 9/20 gün: karar için erken",
+   "t": -0.4
   },
   {
    "k": "ajan:azlot",
@@ -220,11 +220,11 @@
    "k": "liste:rastgele",
    "ad": "Kontrol: rastgele 5 hisse",
    "tur": "site listesi",
-   "n": 14,
-   "ort": -4.78,
-   "kazanan": 29,
+   "n": 16,
+   "ort": -4.41,
+   "kazanan": 31,
    "deger": null,
-   "gun": 8,
+   "gun": 9,
    "karar": "kontrol",
    "neden": "kıyas robotu: rastgele alır",
    "t": null
