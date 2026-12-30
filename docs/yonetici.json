@@ -15,10 +15,10 @@
    "n": 5,
    "ort": 1.33,
    "kazanan": 80,
-   "deger": 2.06,
-   "gun": 8,
+   "deger": 1.74,
+   "gun": 9,
    "karar": "olculuyor",
-   "neden": "5/30 işlem, 8/20 gün: karar için erken",
+   "neden": "5/30 işlem, 9/20 gün: karar için erken",
    "t": 3.4
   },
   {
@@ -41,10 +41,10 @@
    "n": 1,
    "ort": 0.08,
    "kazanan": 100,
-   "deger": 0.01,
-   "gun": 8,
+   "deger": 0.07,
+   "gun": 9,
    "karar": "olculuyor",
-   "neden": "1/30 işlem, 8/20 gün: karar için erken",
+   "neden": "1/30 işlem, 9/20 gün: karar için erken",
    "t": null
   },
   {
@@ -54,11 +54,24 @@
    "n": 1,
    "ort": -0.72,
    "kazanan": 0,
-   "deger": 0.89,
-   "gun": 7,
+   "deger": 1.74,
+   "gun": 8,
    "karar": "olculuyor",
-   "neden": "1/30 işlem, 7/20 gün: karar için erken",
+   "neden": "1/30 işlem, 8/20 gün: karar için erken",
    "t": null
+  },
+  {
+   "k": "ajan:kirilim",
+   "ad": "🚀 Direnç kırılımı",
+   "tur": "haftalık strateji",
+   "n": 9,
+   "ort": -1.65,
+   "kazanan": 44,
+   "deger": -0.65,
+   "gun": 9,
+   "karar": "olculuyor",
+   "neden": "9/30 işlem, 9/20 gün: karar için erken",
+   "t": 1.3
   },
   {
    "k": "liste:tir",
@@ -74,29 +87,16 @@
    "t": 1.0
   },
   {
-   "k": "ajan:kirilim",
-   "ad": "🚀 Direnç kırılımı",
-   "tur": "haftalık strateji",
-   "n": 7,
-   "ort": -2.57,
-   "kazanan": 29,
-   "deger": -0.56,
-   "gun": 8,
-   "karar": "olculuyor",
-   "neden": "7/30 işlem, 8/20 gün: karar için erken",
-   "t": 0.8
-  },
-  {
    "k": "ajan:sikisma",
    "ad": "🗜️ Sıkışma sonrası kırılım",
    "tur": "haftalık strateji",
    "n": 8,
    "ort": -2.63,
    "kazanan": 50,
-   "deger": -0.63,
-   "gun": 8,
+   "deger": -0.74,
+   "gun": 9,
    "karar": "olculuyor",
-   "neden": "8/30 işlem, 8/20 gün: karar için erken",
+   "neden": "8/30 işlem, 9/20 gün: karar için erken",
    "t": 0.9
   },
   {
@@ -119,11 +119,24 @@
    "n": 7,
    "ort": -3.24,
    "kazanan": 29,
-   "deger": -0.06,
-   "gun": 8,
+   "deger": -0.51,
+   "gun": 9,
    "karar": "olculuyor",
-   "neden": "7/30 işlem, 8/20 gün: karar için erken",
+   "neden": "7/30 işlem, 9/20 gün: karar için erken",
    "t": 0.4
+  },
+  {
+   "k": "ajan:bosluk",
+   "ad": "⤴️ Boşlukla açılıp tutunma",
+   "tur": "haftalık strateji",
+   "n": 9,
+   "ort": -3.65,
+   "kazanan": 33,
+   "deger": -0.04,
+   "gun": 9,
+   "karar": "olculuyor",
+   "neden": "9/30 işlem, 9/20 gün: karar için erken",
+   "t": 0.3
   },
   {
    "k": "liste:al",
@@ -152,19 +165,6 @@
    "t": -0.2
   },
   {
-   "k": "ajan:bosluk",
-   "ad": "⤴️ Boşlukla açılıp tutunma",
-   "tur": "haftalık strateji",
-   "n": 7,
-   "ort": -5.29,
-   "kazanan": 29,
-   "deger": -0.59,
-   "gun": 8,
-   "karar": "olculuyor",
-   "neden": "7/30 işlem, 8/20 gün: karar için erken",
-   "t": -0.3
-  },
-  {
    "k": "liste:tavan",
    "ad": "Tavan serileri",
    "tur": "site listesi",
@@ -185,9 +185,9 @@
    "ort": null,
    "kazanan": null,
    "deger": 0.0,
-   "gun": 7,
+   "gun": 8,
    "karar": "olculuyor",
-   "neden": "0/30 işlem, 7/20 gün: karar için erken",
+   "neden": "0/30 işlem, 8/20 gün: karar için erken",
    "t": null
   },
   {
@@ -198,9 +198,9 @@
    "ort": null,
    "kazanan": null,
    "deger": 0.0,
-   "gun": 7,
+   "gun": 8,
    "karar": "olculuyor",
-   "neden": "0/30 işlem, 7/20 gün: karar için erken",
+   "neden": "0/30 işlem, 8/20 gün: karar için erken",
    "t": null
   },
   {
@@ -211,9 +211,9 @@
    "ort": null,
    "kazanan": null,
    "deger": 0.0,
-   "gun": 6,
+   "gun": 7,
    "karar": "olculuyor",
-   "neden": "0/30 işlem, 6/20 gün: karar için erken",
+   "neden": "0/30 işlem, 7/20 gün: karar için erken",
    "t": null
   },
   {
