@@ -333,7 +333,7 @@
   "bosluk_ort_%": 2.23,
   "ilk_tavan_saat_ortanca": "12:20",
   "sabah_10_11_%": 37,
-  "tavan_oncesi_hacim_x_ort": 5.01,
+  "tavan_oncesi_hacim_x_ort": 4.96,
   "tavan_oncesi_30dk_yukselis_ort_%": 4.33,
   "tavani_bozup_donen_%": 43
  },
@@ -741,7 +741,7 @@
     "s": "AHSGY",
     "bosluk_%": 3.25,
     "ilk_tavan_saat": "13:10",
-    "tavan_oncesi_hacim_x": 5.82,
+    "tavan_oncesi_hacim_x": 5.83,
     "tavan_oncesi_yukselis_%": 1.77,
     "acik_kalma": false,
     "dun_liste": [
@@ -768,7 +768,7 @@
     "s": "ANGEN",
     "bosluk_%": 0.86,
     "ilk_tavan_saat": "10:10",
-    "tavan_oncesi_hacim_x": 11.98,
+    "tavan_oncesi_hacim_x": 9.47,
     "tavan_oncesi_yukselis_%": 8.19,
     "acik_kalma": true,
     "dun_liste": [
@@ -783,7 +783,7 @@
     "s": "BRKVY",
     "bosluk_%": 0.6,
     "ilk_tavan_saat": "10:35",
-    "tavan_oncesi_hacim_x": 5.2,
+    "tavan_oncesi_hacim_x": 5.37,
     "tavan_oncesi_yukselis_%": 9.92,
     "acik_kalma": false,
     "dun_liste": [
@@ -813,7 +813,7 @@
     "s": "CEMZY",
     "bosluk_%": 0.72,
     "ilk_tavan_saat": "15:50",
-    "tavan_oncesi_hacim_x": 3.25,
+    "tavan_oncesi_hacim_x": 2.87,
     "tavan_oncesi_yukselis_%": 6.02,
     "acik_kalma": true,
     "dun_liste": [
@@ -839,7 +839,7 @@
     "s": "DERHL",
     "bosluk_%": 2.44,
     "ilk_tavan_saat": "10:50",
-    "tavan_oncesi_hacim_x": 5.66,
+    "tavan_oncesi_hacim_x": 6.84,
     "tavan_oncesi_yukselis_%": 4.65,
     "acik_kalma": false,
     "dun_liste": [
@@ -852,7 +852,7 @@
     "s": "EGEPO",
     "bosluk_%": 1.38,
     "ilk_tavan_saat": "11:40",
-    "tavan_oncesi_hacim_x": 1.18,
+    "tavan_oncesi_hacim_x": 1.09,
     "tavan_oncesi_yukselis_%": 3.04,
     "acik_kalma": true,
     "dun_liste": [
@@ -880,7 +880,7 @@
     "s": "FZLGY",
     "bosluk_%": 0.75,
     "ilk_tavan_saat": "15:30",
-    "tavan_oncesi_hacim_x": 1.03,
+    "tavan_oncesi_hacim_x": 0.8,
     "tavan_oncesi_yukselis_%": 1.58,
     "acik_kalma": true,
     "dun_liste": [
@@ -921,7 +921,7 @@
     "s": "GUNDG",
     "bosluk_%": 0.0,
     "ilk_tavan_saat": "13:55",
-    "tavan_oncesi_hacim_x": 1.18,
+    "tavan_oncesi_hacim_x": 1.22,
     "tavan_oncesi_yukselis_%": 9.98,
     "acik_kalma": false,
     "dun_liste": [
@@ -949,7 +949,7 @@
     "s": "IEYHO",
     "bosluk_%": -0.15,
     "ilk_tavan_saat": "17:45",
-    "tavan_oncesi_hacim_x": 1.07,
+    "tavan_oncesi_hacim_x": 1.28,
     "tavan_oncesi_yukselis_%": 1.63,
     "acik_kalma": false,
     "dun_liste": [
@@ -964,7 +964,7 @@
     "s": "INTEK",
     "bosluk_%": 5.71,
     "ilk_tavan_saat": "12:55",
-    "tavan_oncesi_hacim_x": 1.18,
+    "tavan_oncesi_hacim_x": 1.21,
     "tavan_oncesi_yukselis_%": 4.05,
     "acik_kalma": false,
     "dun_liste": [
@@ -991,7 +991,7 @@
     "s": "ISVEA",
     "bosluk_%": 0.0,
     "ilk_tavan_saat": "14:20",
-    "tavan_oncesi_hacim_x": 2.06,
+    "tavan_oncesi_hacim_x": 1.51,
     "tavan_oncesi_yukselis_%": 1.46,
     "acik_kalma": false,
     "dun_liste": [
@@ -1004,8 +1004,8 @@
     "s": "KAPLM",
     "bosluk_%": 1.52,
     "ilk_tavan_saat": "17:15",
-    "tavan_oncesi_hacim_x": 1.52,
-    "tavan_oncesi_yukselis_%": 2.38,
+    "tavan_oncesi_hacim_x": 1.5,
+    "tavan_oncesi_yukselis_%": 2.5,
     "acik_kalma": true,
     "dun_liste": [
      "buy",
@@ -1018,7 +1018,7 @@
     "s": "KAREL",
     "bosluk_%": 0.5,
     "ilk_tavan_saat": "17:25",
-    "tavan_oncesi_hacim_x": 1.85,
+    "tavan_oncesi_hacim_x": 1.28,
     "tavan_oncesi_yukselis_%": 2.34,
     "acik_kalma": false,
     "dun_liste": [
@@ -1031,7 +1031,7 @@
     "s": "KLRHO",
     "bosluk_%": 0.52,
     "ilk_tavan_saat": "15:20",
-    "tavan_oncesi_hacim_x": 2.61,
+    "tavan_oncesi_hacim_x": 1.85,
     "tavan_oncesi_yukselis_%": 4.77,
     "acik_kalma": true,
     "dun_liste": [
@@ -1044,7 +1044,7 @@
     "s": "KTLEV",
     "bosluk_%": -0.49,
     "ilk_tavan_saat": "15:30",
-    "tavan_oncesi_hacim_x": 4.86,
+    "tavan_oncesi_hacim_x": 0.4,
     "tavan_oncesi_yukselis_%": 2.27,
     "acik_kalma": true,
     "dun_liste": [
@@ -1072,7 +1072,7 @@
     "s": "LYDHO",
     "bosluk_%": 4.41,
     "ilk_tavan_saat": "10:00",
-    "tavan_oncesi_hacim_x": 17.87,
+    "tavan_oncesi_hacim_x": 19.84,
     "tavan_oncesi_yukselis_%": 5.0,
     "acik_kalma": false,
     "dun_liste": [
@@ -1086,7 +1086,7 @@
     "s": "MEDTR",
     "bosluk_%": 0.7,
     "ilk_tavan_saat": "10:10",
-    "tavan_oncesi_hacim_x": 6.38,
+    "tavan_oncesi_hacim_x": 6.28,
     "tavan_oncesi_yukselis_%": 7.91,
     "acik_kalma": true,
     "dun_liste": [
@@ -1145,7 +1145,7 @@
     "s": "OYYAT",
     "bosluk_%": -0.55,
     "ilk_tavan_saat": "12:05",
-    "tavan_oncesi_hacim_x": 4.15,
+    "tavan_oncesi_hacim_x": 4.45,
     "tavan_oncesi_yukselis_%": 6.01,
     "acik_kalma": true,
     "dun_liste": [
@@ -1159,7 +1159,7 @@
     "s": "REEDR",
     "bosluk_%": 0.0,
     "ilk_tavan_saat": "16:40",
-    "tavan_oncesi_hacim_x": 1.05,
+    "tavan_oncesi_hacim_x": 0.91,
     "tavan_oncesi_yukselis_%": 1.03,
     "acik_kalma": false,
     "dun_liste": [
@@ -1173,7 +1173,7 @@
     "s": "RTALB",
     "bosluk_%": 3.92,
     "ilk_tavan_saat": "10:10",
-    "tavan_oncesi_hacim_x": 27.98,
+    "tavan_oncesi_hacim_x": 25.88,
     "tavan_oncesi_yukselis_%": 5.66,
     "acik_kalma": false,
     "dun_liste": [
@@ -1214,7 +1214,7 @@
     "s": "UFUK",
     "bosluk_%": 7.66,
     "ilk_tavan_saat": "10:00",
-    "tavan_oncesi_hacim_x": 25.27,
+    "tavan_oncesi_hacim_x": 25.16,
     "tavan_oncesi_yukselis_%": 2.15,
     "acik_kalma": false,
     "dun_liste": [
@@ -2012,5 +2012,5 @@
    }
   ]
  },
- "zaman": "2026-12-31T00:44+03:00"
+ "zaman": "2026-12-31T01:31+03:00"
 }
