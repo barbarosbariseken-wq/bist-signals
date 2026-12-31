@@ -334,7 +334,7 @@
   "ilk_tavan_saat_ortanca": "12:20",
   "sabah_10_11_%": 38,
   "tavan_oncesi_hacim_x_ort": 5.02,
-  "tavan_oncesi_30dk_yukselis_ort_%": 4.23,
+  "tavan_oncesi_30dk_yukselis_ort_%": 4.24,
   "tavani_bozup_donen_%": 43
  },
  "aday_isabet": {
@@ -770,7 +770,7 @@
     "s": "BALAT",
     "bosluk_%": 0.64,
     "ilk_tavan_saat": "13:55",
-    "tavan_oncesi_hacim_x": 1.14,
+    "tavan_oncesi_hacim_x": 1.16,
     "tavan_oncesi_yukselis_%": 9.27,
     "acik_kalma": false,
     "dun_liste": [
@@ -795,7 +795,7 @@
     "s": "BEGYO",
     "bosluk_%": 2.81,
     "ilk_tavan_saat": "10:15",
-    "tavan_oncesi_hacim_x": 13.2,
+    "tavan_oncesi_hacim_x": 15.19,
     "tavan_oncesi_yukselis_%": 6.83,
     "acik_kalma": false,
     "dun_liste": [
@@ -879,7 +879,7 @@
     "bosluk_%": 0.85,
     "ilk_tavan_saat": "14:40",
     "tavan_oncesi_hacim_x": 4.47,
-    "tavan_oncesi_yukselis_%": 4.44,
+    "tavan_oncesi_yukselis_%": 6.15,
     "acik_kalma": true,
     "dun_liste": [
      "buy",
@@ -892,7 +892,7 @@
     "s": "FZLGY",
     "bosluk_%": 0.0,
     "ilk_tavan_saat": "13:55",
-    "tavan_oncesi_hacim_x": 1.19,
+    "tavan_oncesi_hacim_x": 0.81,
     "tavan_oncesi_yukselis_%": 2.91,
     "acik_kalma": true,
     "dun_liste": [
@@ -935,7 +935,7 @@
     "s": "GUNDG",
     "bosluk_%": 0.0,
     "ilk_tavan_saat": "12:55",
-    "tavan_oncesi_hacim_x": 0.25,
+    "tavan_oncesi_hacim_x": 0.19,
     "tavan_oncesi_yukselis_%": 9.88,
     "acik_kalma": false,
     "dun_liste": [
@@ -1018,8 +1018,8 @@
     "s": "KUYAS",
     "bosluk_%": 0.5,
     "ilk_tavan_saat": "16:00",
-    "tavan_oncesi_hacim_x": 0.58,
-    "tavan_oncesi_yukselis_%": 0.57,
+    "tavan_oncesi_hacim_x": 0.74,
+    "tavan_oncesi_yukselis_%": 0.46,
     "acik_kalma": true,
     "dun_liste": [
      "buy",
@@ -1114,7 +1114,7 @@
     "s": "RAYSG",
     "bosluk_%": 2.06,
     "ilk_tavan_saat": "17:45",
-    "tavan_oncesi_hacim_x": 3.1,
+    "tavan_oncesi_hacim_x": 1.9,
     "tavan_oncesi_yukselis_%": 1.3,
     "acik_kalma": true,
     "dun_liste": [
@@ -1140,7 +1140,7 @@
     "s": "SARKY",
     "bosluk_%": 9.19,
     "ilk_tavan_saat": "10:00",
-    "tavan_oncesi_hacim_x": 7.89,
+    "tavan_oncesi_hacim_x": 7.88,
     "tavan_oncesi_yukselis_%": 0.69,
     "acik_kalma": true,
     "dun_liste": [
@@ -1179,7 +1179,7 @@
     "s": "VRGYO",
     "bosluk_%": 0.0,
     "ilk_tavan_saat": "10:10",
-    "tavan_oncesi_hacim_x": 14.73,
+    "tavan_oncesi_hacim_x": 14.68,
     "tavan_oncesi_yukselis_%": 8.75,
     "acik_kalma": true,
     "dun_liste": [
@@ -1194,7 +1194,7 @@
     "s": "YAYLA",
     "bosluk_%": 0.7,
     "ilk_tavan_saat": "10:55",
-    "tavan_oncesi_hacim_x": 1.46,
+    "tavan_oncesi_hacim_x": 1.48,
     "tavan_oncesi_yukselis_%": 7.86,
     "acik_kalma": false,
     "dun_liste": [
@@ -1965,5 +1965,5 @@
    }
   ]
  },
- "zaman": "2027-01-01T01:14+03:00"
+ "zaman": "2027-01-01T02:52+03:00"
 }
