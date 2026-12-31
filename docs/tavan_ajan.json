@@ -1,262 +1,262 @@
 {
- "gun": 8,
- "analiz_gun": 7,
- "toplam_tavan": 179,
+ "gun": 9,
+ "analiz_gun": 8,
+ "toplam_tavan": 213,
  "sayisal": {
   "d1": {
    "dilim_tavan": [
-    39,
-    13,
-    19,
-    6,
-    74
+    40,
+    20,
+    22,
+    10,
+    93
    ],
    "pay_%": [
-    25.8,
-    8.6,
-    12.6,
-    4.0,
-    49.0
+    21.6,
+    10.8,
+    11.9,
+    5.4,
+    50.3
    ]
   },
   "d5": {
    "dilim_tavan": [
-    38,
-    19,
-    19,
-    10,
-    65
+    44,
+    23,
+    20,
+    13,
+    85
    ],
    "pay_%": [
-    25.2,
-    12.6,
-    12.6,
-    6.6,
-    43.0
+    23.8,
+    12.4,
+    10.8,
+    7.0,
+    45.9
    ]
   },
   "d20": {
    "dilim_tavan": [
-    45,
-    19,
-    19,
+    56,
     20,
-    48
+    22,
+    26,
+    61
    ],
    "pay_%": [
-    29.8,
-    12.6,
-    12.6,
-    13.2,
-    31.8
+    30.3,
+    10.8,
+    11.9,
+    14.1,
+    33.0
    ]
   },
   "rsi": {
    "dilim_tavan": [
-    31,
-    22,
-    14,
-    34,
-    50
+    40,
+    26,
+    18,
+    37,
+    64
    ],
    "pay_%": [
-    20.5,
-    14.6,
-    9.3,
-    22.5,
-    33.1
+    21.6,
+    14.1,
+    9.7,
+    20.0,
+    34.6
    ]
   },
   "rsi5": {
    "dilim_tavan": [
-    40,
-    28,
-    24,
-    21,
-    38
+    49,
+    33,
+    30,
+    27,
+    46
    ],
    "pay_%": [
     26.5,
-    18.5,
-    15.9,
-    13.9,
-    25.2
+    17.8,
+    16.2,
+    14.6,
+    24.9
    ]
   },
   "atrp": {
    "dilim_tavan": [
-    6,
-    9,
-    18,
-    44,
-    74
+    7,
+    12,
+    22,
+    56,
+    88
    ],
    "pay_%": [
-    4.0,
-    6.0,
+    3.8,
+    6.5,
     11.9,
-    29.1,
-    49.0
+    30.3,
+    47.6
    ]
   },
   "hacim": {
    "dilim_tavan": [
-    19,
-    22,
-    26,
-    31,
-    53
+    27,
+    28,
+    33,
+    37,
+    60
    ],
    "pay_%": [
-    12.6,
     14.6,
-    17.2,
-    20.5,
-    35.1
+    15.1,
+    17.8,
+    20.0,
+    32.4
    ]
   },
   "hr": {
    "dilim_tavan": [
+    32,
+    34,
+    28,
     27,
-    25,
-    26,
-    21,
-    52
+    64
    ],
    "pay_%": [
-    17.9,
-    16.6,
-    17.2,
-    13.9,
-    34.4
+    17.3,
+    18.4,
+    15.1,
+    14.6,
+    34.6
    ]
   },
   "pos": {
    "dilim_tavan": [
-    29,
-    21,
-    25,
-    43,
-    33
+    41,
+    24,
+    27,
+    52,
+    41
    ],
    "pay_%": [
-    19.2,
-    13.9,
-    16.6,
-    28.5,
-    21.9
+    22.2,
+    13.0,
+    14.6,
+    28.1,
+    22.2
    ]
   },
   "momv": {
    "dilim_tavan": [
-    54,
-    26,
-    30,
-    12,
+    67,
+    31,
+    33,
+    17,
     7
    ],
    "pay_%": [
-    41.9,
-    20.2,
-    23.3,
-    9.3,
-    5.4
+    43.2,
+    20.0,
+    21.3,
+    11.0,
+    4.5
    ]
   },
   "dd": {
    "dilim_tavan": [
-    19,
-    19,
-    18,
-    36,
-    59
+    23,
+    24,
+    20,
+    46,
+    72
    ],
    "pay_%": [
-    12.6,
-    12.6,
-    11.9,
-    23.8,
-    39.1
+    12.4,
+    13.0,
+    10.8,
+    24.9,
+    38.9
    ]
   },
   "tavanN": {
    "dilim_tavan": [
-    18,
-    28,
     25,
-    22,
-    58
+    30,
+    29,
+    27,
+    74
    ],
    "pay_%": [
-    11.9,
-    18.5,
-    16.6,
+    13.5,
+    16.2,
+    15.7,
     14.6,
-    38.4
+    40.0
    ]
   },
   "puan": {
    "dilim_tavan": [
-    34,
-    32,
-    27,
-    35,
-    23
+    47,
+    36,
+    38,
+    38,
+    26
    ],
    "pay_%": [
-    22.5,
-    21.2,
-    17.9,
-    23.2,
-    15.2
+    25.4,
+    19.5,
+    20.5,
+    20.5,
+    14.1
    ]
   },
   "risk_puan": {
    "dilim_tavan": [
-    38,
-    28,
-    13,
-    30,
-    42
+    41,
+    36,
+    23,
+    31,
+    54
    ],
    "pay_%": [
-    25.2,
-    18.5,
-    8.6,
-    19.9,
-    27.8
+    22.2,
+    19.5,
+    12.4,
+    16.8,
+    29.2
    ]
   },
   "direnc_uzak": {
    "dilim_tavan": [
-    37,
-    14,
-    25,
-    26,
-    49
+    52,
+    18,
+    28,
+    28,
+    59
    ],
    "pay_%": [
-    24.5,
-    9.3,
-    16.6,
-    17.2,
-    32.5
+    28.1,
+    9.7,
+    15.1,
+    15.1,
+    31.9
    ]
   },
   "destek_uzak": {
    "dilim_tavan": [
     10,
-    3,
-    14,
-    26,
-    59
+    5,
+    16,
+    32,
+    77
    ],
    "pay_%": [
-    8.9,
-    2.7,
-    12.5,
-    23.2,
-    52.7
+    7.1,
+    3.6,
+    11.4,
+    22.9,
+    55.0
    ]
   }
  },
@@ -265,87 +265,87 @@
    "tavanlarin_%": 100.0,
    "tumunun_%": 100.0,
    "kaldirac": 1.0,
-   "n": 151
+   "n": 185
   },
   "L_al": {
-   "tavanlarin_%": 2.6,
+   "tavanlarin_%": 2.7,
    "tumunun_%": 1.1,
-   "kaldirac": 2.51,
-   "n": 4
+   "kaldirac": 2.4,
+   "n": 5
   },
   "L_trader": {
-   "tavanlarin_%": 0.7,
+   "tavanlarin_%": 0.5,
    "tumunun_%": 2.6,
-   "kaldirac": 0.26,
+   "kaldirac": 0.21,
    "n": 1
   },
   "L_tut": {
-   "tavanlarin_%": 12.6,
-   "tumunun_%": 5.5,
-   "kaldirac": 2.29,
-   "n": 19
+   "tavanlarin_%": 15.1,
+   "tumunun_%": 6.4,
+   "kaldirac": 2.35,
+   "n": 28
   },
   "L_tir": {
-   "tavanlarin_%": 6.0,
-   "tumunun_%": 4.6,
-   "kaldirac": 1.3,
-   "n": 9
+   "tavanlarin_%": 8.1,
+   "tumunun_%": 5.2,
+   "kaldirac": 1.55,
+   "n": 15
   },
   "L_kalkis": {
-   "tavanlarin_%": 4.0,
-   "tumunun_%": 3.2,
-   "kaldirac": 1.24,
-   "n": 6
+   "tavanlarin_%": 5.4,
+   "tumunun_%": 4.0,
+   "kaldirac": 1.36,
+   "n": 10
   },
   "L_yatay": {
-   "tavanlarin_%": 4.0,
-   "tumunun_%": 10.2,
-   "kaldirac": 0.39,
+   "tavanlarin_%": 3.2,
+   "tumunun_%": 10.0,
+   "kaldirac": 0.33,
    "n": 6
   },
   "L_dus": {
-   "tavanlarin_%": 25.2,
-   "tumunun_%": 23.8,
-   "kaldirac": 1.06,
-   "n": 38
+   "tavanlarin_%": 21.6,
+   "tumunun_%": 21.3,
+   "kaldirac": 1.01,
+   "n": 40
   },
   "L_dip": {
-   "tavanlarin_%": 58.3,
-   "tumunun_%": 50.2,
-   "kaldirac": 1.16,
-   "n": 88
+   "tavanlarin_%": 57.3,
+   "tumunun_%": 51.6,
+   "kaldirac": 1.11,
+   "n": 106
   },
   "L_trade": {
-   "tavanlarin_%": 33.8,
-   "tumunun_%": 11.5,
-   "kaldirac": 2.93,
-   "n": 51
+   "tavanlarin_%": 30.3,
+   "tumunun_%": 11.6,
+   "kaldirac": 2.61,
+   "n": 56
   },
   "L_liste": {
-   "tavanlarin_%": 39.7,
+   "tavanlarin_%": 40.0,
    "tumunun_%": 31.7,
    "kaldirac": 1.26,
-   "n": 60
+   "n": 74
   }
  },
  "gunici": {
-  "n": 179,
-  "bosluk_ort_%": 2.23,
+  "n": 213,
+  "bosluk_ort_%": 2.43,
   "ilk_tavan_saat_ortanca": "12:20",
-  "sabah_10_11_%": 37,
-  "tavan_oncesi_hacim_x_ort": 4.93,
-  "tavan_oncesi_30dk_yukselis_ort_%": 4.33,
+  "sabah_10_11_%": 38,
+  "tavan_oncesi_hacim_x_ort": 5.02,
+  "tavan_oncesi_30dk_yukselis_ort_%": 4.24,
   "tavani_bozup_donen_%": 43
  },
  "aday_isabet": {
-  "n": 82,
-  "tavan_%": 11.0,
-  "ort_d1_%": 0.82
+  "n": 97,
+  "tavan_%": 10.3,
+  "ort_d1_%": 0.99
  },
  "adaylar": [
   {
-   "s": "GENIL",
-   "p": 4.63,
+   "s": "NETAS",
+   "p": 52.95,
    "tur": "genel",
    "kural": [
     [
@@ -365,19 +365,97 @@
     ]
    ],
    "test_tavan_%": 22.96,
+   "tavan60": 4,
+   "d1": 2.82,
+   "yatay": false
+  },
+  {
+   "s": "RODRG",
+   "p": 9.28,
+   "tur": "genel",
+   "kural": [
+    [
+     "hacim_5_20",
+     1.28,
+     516.7
+    ],
+    [
+     "kapanis_konum",
+     75.0,
+     100.0
+    ],
+    [
+     "tavan60",
+     3.0,
+     27.0
+    ]
+   ],
+   "test_tavan_%": 22.96,
+   "tavan60": 4,
+   "d1": 1.31,
+   "yatay": false
+  },
+  {
+   "s": "VESTL",
+   "p": 12.3,
+   "tur": "genel",
+   "kural": [
+    [
+     "hacim_5_20",
+     1.28,
+     516.7
+    ],
+    [
+     "kapanis_konum",
+     75.0,
+     100.0
+    ],
+    [
+     "tavan60",
+     3.0,
+     27.0
+    ]
+   ],
+   "test_tavan_%": 22.96,
+   "tavan60": 4,
+   "d1": 4.77,
+   "yatay": false
+  },
+  {
+   "s": "AKSUE",
+   "p": 14.16,
+   "tur": "genel",
+   "kural": [
+    [
+     "bant10",
+     25.86,
+     1696.04
+    ],
+    [
+     "kapanis_konum",
+     75.0,
+     100.0
+    ],
+    [
+     "tavan60",
+     3.0,
+     27.0
+    ]
+   ],
+   "test_tavan_%": 22.22,
    "tavan60": 7,
-   "d1": 7.67,
+   "d1": 2.98,
    "yatay": false
   },
   {
-   "s": "IDGYO",
-   "p": 2.0,
+   "s": "ASTOR",
+   "p": 151.0,
    "tur": "genel",
    "kural": [
     [
-     "hacim_5_20",
-     1.28,
-     516.7
+     "bant10",
+     25.86,
+     1696.04
     ],
     [
      "kapanis_konum",
@@ -390,40 +468,14 @@
      27.0
     ]
    ],
-   "test_tavan_%": 22.96,
-   "tavan60": 12,
-   "d1": 4.71,
-   "yatay": false
-  },
-  {
-   "s": "MAGEN",
-   "p": 1.72,
-   "tur": "genel",
-   "kural": [
-    [
-     "hacim_5_20",
-     1.28,
-     516.7
-    ],
-    [
-     "kapanis_konum",
-     75.0,
-     100.0
-    ],
-    [
-     "tavan60",
-     3.0,
-     27.0
-    ]
-   ],
-   "test_tavan_%": 22.96,
+   "test_tavan_%": 22.22,
    "tavan60": 5,
-   "d1": 4.88,
+   "d1": 5.89,
    "yatay": false
   },
   {
    "s": "BRKO",
-   "p": 5.4,
+   "p": 5.61,
    "tur": "genel",
    "kural": [
     [
@@ -444,12 +496,12 @@
    ],
    "test_tavan_%": 22.22,
    "tavan60": 5,
-   "d1": 0.19,
+   "d1": 3.89,
    "yatay": false
   },
   {
-   "s": "DSTKF",
-   "p": 106.5,
+   "s": "DGNMO",
+   "p": 7.55,
    "tur": "genel",
    "kural": [
     [
@@ -469,13 +521,13 @@
     ]
    ],
    "test_tavan_%": 22.22,
-   "tavan60": 12,
-   "d1": 6.5,
+   "tavan60": 13,
+   "d1": 5.59,
    "yatay": false
   },
   {
    "s": "EFOR",
-   "p": 16.55,
+   "p": 18.0,
    "tur": "genel",
    "kural": [
     [
@@ -496,12 +548,12 @@
    ],
    "test_tavan_%": 22.22,
    "tavan60": 8,
-   "d1": 0.3,
+   "d1": 8.76,
    "yatay": false
   },
   {
-   "s": "HATSN",
-   "p": 22.78,
+   "s": "EMKEL",
+   "p": 4.4,
    "tur": "genel",
    "kural": [
     [
@@ -521,65 +573,13 @@
     ]
    ],
    "test_tavan_%": 22.22,
-   "tavan60": 4,
-   "d1": 1.88,
+   "tavan60": 7,
+   "d1": 4.27,
    "yatay": false
   },
   {
-   "s": "IHEVA",
-   "p": 1.41,
-   "tur": "genel",
-   "kural": [
-    [
-     "bant10",
-     25.86,
-     1696.04
-    ],
-    [
-     "kapanis_konum",
-     75.0,
-     100.0
-    ],
-    [
-     "tavan60",
-     3.0,
-     27.0
-    ]
-   ],
-   "test_tavan_%": 22.22,
-   "tavan60": 4,
-   "d1": 4.44,
-   "yatay": false
-  },
-  {
-   "s": "KGYO",
-   "p": 5.5,
-   "tur": "genel",
-   "kural": [
-    [
-     "bant10",
-     25.86,
-     1696.04
-    ],
-    [
-     "kapanis_konum",
-     75.0,
-     100.0
-    ],
-    [
-     "tavan60",
-     3.0,
-     27.0
-    ]
-   ],
-   "test_tavan_%": 22.22,
-   "tavan60": 4,
-   "d1": 8.06,
-   "yatay": false
-  },
-  {
-   "s": "KUVVA",
-   "p": 62.95,
+   "s": "GRTHO",
+   "p": 68.5,
    "tur": "genel",
    "kural": [
     [
@@ -600,12 +600,12 @@
    ],
    "test_tavan_%": 22.22,
    "tavan60": 5,
-   "d1": -0.32,
+   "d1": 8.9,
    "yatay": false
   },
   {
-   "s": "LIDER",
-   "p": 4.29,
+   "s": "IHEVA",
+   "p": 1.44,
    "tur": "genel",
    "kural": [
     [
@@ -625,13 +625,13 @@
     ]
    ],
    "test_tavan_%": 22.22,
-   "tavan60": 9,
-   "d1": 6.19,
+   "tavan60": 4,
+   "d1": 2.13,
    "yatay": false
   },
   {
-   "s": "PEKGY",
-   "p": 0.83,
+   "s": "KGYO",
+   "p": 5.56,
    "tur": "genel",
    "kural": [
     [
@@ -651,13 +651,39 @@
     ]
    ],
    "test_tavan_%": 22.22,
-   "tavan60": 14,
-   "d1": 9.21,
+   "tavan60": 4,
+   "d1": 1.09,
+   "yatay": false
+  },
+  {
+   "s": "KUVVA",
+   "p": 67.25,
+   "tur": "genel",
+   "kural": [
+    [
+     "bant10",
+     25.86,
+     1696.04
+    ],
+    [
+     "kapanis_konum",
+     75.0,
+     100.0
+    ],
+    [
+     "tavan60",
+     3.0,
+     27.0
+    ]
+   ],
+   "test_tavan_%": 22.22,
+   "tavan60": 5,
+   "d1": 6.83,
    "yatay": false
   },
   {
    "s": "PRZMA",
-   "p": 3.84,
+   "p": 3.78,
    "tur": "genel",
    "kural": [
     [
@@ -678,12 +704,12 @@
    ],
    "test_tavan_%": 22.22,
    "tavan60": 15,
-   "d1": 0.79,
+   "d1": -1.56,
    "yatay": false
   },
   {
    "s": "RALYH",
-   "p": 4.13,
+   "p": 4.09,
    "tur": "genel",
    "kural": [
     [
@@ -704,72 +730,33 @@
    ],
    "test_tavan_%": 22.22,
    "tavan60": 9,
-   "d1": 4.03,
-   "yatay": false
-  },
-  {
-   "s": "SELEC",
-   "p": 119.3,
-   "tur": "genel",
-   "kural": [
-    [
-     "bant10",
-     25.86,
-     1696.04
-    ],
-    [
-     "kapanis_konum",
-     75.0,
-     100.0
-    ],
-    [
-     "tavan60",
-     3.0,
-     27.0
-    ]
-   ],
-   "test_tavan_%": 22.22,
-   "tavan60": 14,
-   "d1": 6.9,
+   "d1": -0.97,
    "yatay": false
   }
  ],
  "son_gun": {
-  "gun": "2026-12-30",
+  "gun": "2026-12-31",
   "tavan": [
    {
-    "s": "AHSGY",
-    "bosluk_%": 3.25,
-    "ilk_tavan_saat": "13:10",
-    "tavan_oncesi_hacim_x": 2.1,
-    "tavan_oncesi_yukselis_%": 1.77,
+    "s": "ALKA",
+    "bosluk_%": 1.81,
+    "ilk_tavan_saat": "17:05",
+    "tavan_oncesi_hacim_x": 5.63,
+    "tavan_oncesi_yukselis_%": 4.3,
     "acik_kalma": false,
     "dun_liste": [
      "buy",
-     "dip",
+     "kalkis",
      "liste"
     ],
     "dun_yatay": false
    },
    {
-    "s": "ALFAS",
-    "bosluk_%": 9.95,
-    "ilk_tavan_saat": "09:55",
-    "tavan_oncesi_hacim_x": 0.0,
-    "tavan_oncesi_yukselis_%": 0.0,
-    "acik_kalma": false,
-    "dun_liste": [
-     "buy",
-     "dip"
-    ],
-    "dun_yatay": false
-   },
-   {
     "s": "ANGEN",
-    "bosluk_%": 0.86,
-    "ilk_tavan_saat": "10:10",
-    "tavan_oncesi_hacim_x": 9.47,
-    "tavan_oncesi_yukselis_%": 8.19,
+    "bosluk_%": 5.94,
+    "ilk_tavan_saat": "10:00",
+    "tavan_oncesi_hacim_x": 3.78,
+    "tavan_oncesi_yukselis_%": 2.39,
     "acik_kalma": true,
     "dun_liste": [
      "buy",
@@ -780,192 +767,11 @@
     "dun_yatay": false
    },
    {
-    "s": "BRKVY",
-    "bosluk_%": 0.6,
-    "ilk_tavan_saat": "10:35",
-    "tavan_oncesi_hacim_x": 5.2,
-    "tavan_oncesi_yukselis_%": 9.92,
-    "acik_kalma": false,
-    "dun_liste": [
-     "buy",
-     "yatay",
-     "dip",
-     "liste"
-    ],
-    "dun_yatay": true
-   },
-   {
-    "s": "BTCIM",
-    "bosluk_%": 0.67,
-    "ilk_tavan_saat": "17:15",
-    "tavan_oncesi_hacim_x": 0.62,
-    "tavan_oncesi_yukselis_%": 0.61,
-    "acik_kalma": true,
-    "dun_liste": [
-     "buy",
-     "dus",
-     "dip",
-     "trade"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "CEMZY",
-    "bosluk_%": 0.72,
-    "ilk_tavan_saat": "15:50",
-    "tavan_oncesi_hacim_x": 2.89,
-    "tavan_oncesi_yukselis_%": 6.02,
-    "acik_kalma": true,
-    "dun_liste": [
-     "buy",
-     "dip"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "CRDFA",
-    "bosluk_%": 8.87,
-    "ilk_tavan_saat": "10:05",
-    "tavan_oncesi_hacim_x": 12.93,
-    "tavan_oncesi_yukselis_%": 0.93,
-    "acik_kalma": true,
-    "dun_liste": [
-     "buy",
-     "dip"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "DERHL",
-    "bosluk_%": 2.44,
-    "ilk_tavan_saat": "10:50",
-    "tavan_oncesi_hacim_x": 6.65,
-    "tavan_oncesi_yukselis_%": 4.65,
-    "acik_kalma": false,
-    "dun_liste": [
-     "buy",
-     "dip"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "EGEPO",
-    "bosluk_%": 1.38,
-    "ilk_tavan_saat": "11:40",
-    "tavan_oncesi_hacim_x": 1.11,
-    "tavan_oncesi_yukselis_%": 3.04,
-    "acik_kalma": true,
-    "dun_liste": [
-     "buy",
-     "tir",
-     "dip",
-     "liste"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "ESCAR",
-    "bosluk_%": 1.09,
-    "ilk_tavan_saat": "15:20",
-    "tavan_oncesi_hacim_x": 1.08,
-    "tavan_oncesi_yukselis_%": 2.89,
-    "acik_kalma": false,
-    "dun_liste": [
-     "buy",
-     "dip"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "FZLGY",
-    "bosluk_%": 0.75,
-    "ilk_tavan_saat": "15:30",
-    "tavan_oncesi_hacim_x": 1.03,
-    "tavan_oncesi_yukselis_%": 1.58,
-    "acik_kalma": true,
-    "dun_liste": [
-     "buy",
-     "dip",
-     "trade"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "GLBMD",
-    "bosluk_%": -0.19,
-    "ilk_tavan_saat": "15:35",
-    "tavan_oncesi_hacim_x": 4.41,
-    "tavan_oncesi_yukselis_%": 6.48,
-    "acik_kalma": false,
-    "dun_liste": [
-     "buy",
-     "liste"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "GLRYH",
-    "bosluk_%": 9.79,
-    "ilk_tavan_saat": "09:55",
-    "tavan_oncesi_hacim_x": 0.0,
-    "tavan_oncesi_yukselis_%": 0.0,
-    "acik_kalma": false,
-    "dun_liste": [
-     "buy",
-     "dip",
-     "liste"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "GUNDG",
-    "bosluk_%": 0.0,
+    "s": "BALAT",
+    "bosluk_%": 0.64,
     "ilk_tavan_saat": "13:55",
-    "tavan_oncesi_hacim_x": 1.22,
-    "tavan_oncesi_yukselis_%": 9.98,
-    "acik_kalma": false,
-    "dun_liste": [
-     "buy",
-     "dip"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "HEDEF",
-    "bosluk_%": 0.96,
-    "ilk_tavan_saat": "15:30",
-    "tavan_oncesi_hacim_x": 1.51,
-    "tavan_oncesi_yukselis_%": 2.26,
-    "acik_kalma": true,
-    "dun_liste": [
-     "buy",
-     "dus",
-     "dip",
-     "trade"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "IEYHO",
-    "bosluk_%": -0.15,
-    "ilk_tavan_saat": "17:45",
-    "tavan_oncesi_hacim_x": 1.47,
-    "tavan_oncesi_yukselis_%": 1.63,
-    "acik_kalma": false,
-    "dun_liste": [
-     "buy",
-     "dus",
-     "dip",
-     "trade"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "INTEK",
-    "bosluk_%": 5.71,
-    "ilk_tavan_saat": "12:55",
-    "tavan_oncesi_hacim_x": 1.21,
-    "tavan_oncesi_yukselis_%": 4.05,
+    "tavan_oncesi_hacim_x": 1.16,
+    "tavan_oncesi_yukselis_%": 9.27,
     "acik_kalma": false,
     "dun_liste": [
      "buy"
@@ -973,7 +779,213 @@
     "dun_yatay": false
    },
    {
+    "s": "BANVT",
+    "bosluk_%": 0.17,
+    "ilk_tavan_saat": "11:10",
+    "tavan_oncesi_hacim_x": 6.7,
+    "tavan_oncesi_yukselis_%": 5.65,
+    "acik_kalma": false,
+    "dun_liste": [
+     "buy",
+     "trade"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "BEGYO",
+    "bosluk_%": 2.81,
+    "ilk_tavan_saat": "10:15",
+    "tavan_oncesi_hacim_x": 15.19,
+    "tavan_oncesi_yukselis_%": 6.83,
+    "acik_kalma": false,
+    "dun_liste": [
+     "buy",
+     "tut",
+     "tir",
+     "kalkis",
+     "liste"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "BJKAS",
+    "bosluk_%": 0.0,
+    "ilk_tavan_saat": "15:20",
+    "tavan_oncesi_hacim_x": 0.79,
+    "tavan_oncesi_yukselis_%": 2.44,
+    "acik_kalma": false,
+    "dun_liste": [
+     "buy",
+     "dip"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "BORLS",
+    "bosluk_%": 1.63,
+    "ilk_tavan_saat": "12:05",
+    "tavan_oncesi_hacim_x": 4.12,
+    "tavan_oncesi_yukselis_%": 3.88,
+    "acik_kalma": true,
+    "dun_liste": [
+     "buy",
+     "dip",
+     "liste"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "BULGS",
+    "bosluk_%": 1.3,
+    "ilk_tavan_saat": "12:40",
+    "tavan_oncesi_hacim_x": 1.12,
+    "tavan_oncesi_yukselis_%": 1.91,
+    "acik_kalma": false,
+    "dun_liste": [
+     "buy",
+     "dip",
+     "liste"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "CRDFA",
+    "bosluk_%": 0.0,
+    "ilk_tavan_saat": "10:15",
+    "tavan_oncesi_hacim_x": 5.8,
+    "tavan_oncesi_yukselis_%": 5.32,
+    "acik_kalma": true,
+    "dun_liste": [
+     "buy",
+     "dip"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "ESCAR",
+    "bosluk_%": 2.16,
+    "ilk_tavan_saat": "13:45",
+    "tavan_oncesi_hacim_x": 0.86,
+    "tavan_oncesi_yukselis_%": 2.27,
+    "acik_kalma": true,
+    "dun_liste": [
+     "buy",
+     "dip"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "EUYO",
+    "bosluk_%": 0.85,
+    "ilk_tavan_saat": "14:40",
+    "tavan_oncesi_hacim_x": 4.47,
+    "tavan_oncesi_yukselis_%": 6.15,
+    "acik_kalma": true,
+    "dun_liste": [
+     "buy",
+     "dus",
+     "liste"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "FZLGY",
+    "bosluk_%": 0.0,
+    "ilk_tavan_saat": "13:55",
+    "tavan_oncesi_hacim_x": 0.81,
+    "tavan_oncesi_yukselis_%": 2.91,
+    "acik_kalma": true,
+    "dun_liste": [
+     "buy",
+     "dip",
+     "trade"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "GLRYH",
+    "bosluk_%": 9.55,
+    "ilk_tavan_saat": "09:55",
+    "tavan_oncesi_hacim_x": 0.0,
+    "tavan_oncesi_yukselis_%": 0.0,
+    "acik_kalma": false,
+    "dun_liste": [
+     "buy",
+     "tut",
+     "dip",
+     "liste"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "GRSEL",
+    "bosluk_%": -0.78,
+    "ilk_tavan_saat": "18:05",
+    "tavan_oncesi_hacim_x": 6.8,
+    "tavan_oncesi_yukselis_%": 7.44,
+    "acik_kalma": false,
+    "dun_liste": [
+     "buy",
+     "tut",
+     "tir"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "GUNDG",
+    "bosluk_%": 0.0,
+    "ilk_tavan_saat": "12:55",
+    "tavan_oncesi_hacim_x": 0.19,
+    "tavan_oncesi_yukselis_%": 9.88,
+    "acik_kalma": false,
+    "dun_liste": [
+     "buy",
+     "dip"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "INTEK",
+    "bosluk_%": 1.3,
+    "ilk_tavan_saat": "17:55",
+    "tavan_oncesi_hacim_x": 1.0,
+    "tavan_oncesi_yukselis_%": 8.46,
+    "acik_kalma": false,
+    "dun_liste": [
+     "buy"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "ISMEN",
+    "bosluk_%": -1.68,
+    "ilk_tavan_saat": "18:05",
+    "tavan_oncesi_hacim_x": 4.4,
+    "tavan_oncesi_yukselis_%": 8.72,
+    "acik_kalma": false,
+    "dun_liste": [
+     "buy",
+     "tut",
+     "tir"
+    ],
+    "dun_yatay": false
+   },
+   {
     "s": "ISSEN",
+    "bosluk_%": 9.84,
+    "ilk_tavan_saat": "09:55",
+    "tavan_oncesi_hacim_x": 0.0,
+    "tavan_oncesi_yukselis_%": 0.0,
+    "acik_kalma": true,
+    "dun_liste": [
+     "buy",
+     "tut",
+     "liste"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "KAREL",
     "bosluk_%": 9.82,
     "ilk_tavan_saat": "09:55",
     "tavan_oncesi_hacim_x": 0.0,
@@ -981,6 +993,51 @@
     "acik_kalma": false,
     "dun_liste": [
      "buy",
+     "al",
+     "tut",
+     "tir",
+     "kalkis",
+     "dip"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "KERVN",
+    "bosluk_%": 9.86,
+    "ilk_tavan_saat": "09:55",
+    "tavan_oncesi_hacim_x": 0.0,
+    "tavan_oncesi_yukselis_%": 0.0,
+    "acik_kalma": false,
+    "dun_liste": [
+     "buy",
+     "dus"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "KUYAS",
+    "bosluk_%": 0.5,
+    "ilk_tavan_saat": "16:00",
+    "tavan_oncesi_hacim_x": 0.74,
+    "tavan_oncesi_yukselis_%": 0.46,
+    "acik_kalma": true,
+    "dun_liste": [
+     "buy",
+     "dip",
+     "trade"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "LXGYO",
+    "bosluk_%": 1.08,
+    "ilk_tavan_saat": "17:15",
+    "tavan_oncesi_hacim_x": 0.76,
+    "tavan_oncesi_yukselis_%": 1.29,
+    "acik_kalma": false,
+    "dun_liste": [
+     "buy",
+     "tut",
      "tir",
      "dip",
      "liste"
@@ -988,152 +1045,39 @@
     "dun_yatay": false
    },
    {
-    "s": "ISVEA",
-    "bosluk_%": 0.0,
-    "ilk_tavan_saat": "14:20",
-    "tavan_oncesi_hacim_x": 1.52,
-    "tavan_oncesi_yukselis_%": 1.46,
-    "acik_kalma": false,
-    "dun_liste": [
-     "buy",
-     "trade"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "KAPLM",
-    "bosluk_%": 1.52,
-    "ilk_tavan_saat": "17:15",
-    "tavan_oncesi_hacim_x": 1.5,
-    "tavan_oncesi_yukselis_%": 2.5,
-    "acik_kalma": true,
-    "dun_liste": [
-     "buy",
-     "dip",
-     "liste"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "KAREL",
-    "bosluk_%": 0.5,
-    "ilk_tavan_saat": "17:25",
-    "tavan_oncesi_hacim_x": 1.85,
-    "tavan_oncesi_yukselis_%": 2.34,
-    "acik_kalma": false,
-    "dun_liste": [
-     "buy",
-     "dip"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "KLRHO",
-    "bosluk_%": 0.52,
-    "ilk_tavan_saat": "15:20",
-    "tavan_oncesi_hacim_x": 1.85,
-    "tavan_oncesi_yukselis_%": 4.77,
-    "acik_kalma": true,
-    "dun_liste": [
-     "buy",
-     "dip"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "KTLEV",
-    "bosluk_%": -0.49,
-    "ilk_tavan_saat": "15:30",
-    "tavan_oncesi_hacim_x": 0.53,
-    "tavan_oncesi_yukselis_%": 2.27,
-    "acik_kalma": true,
-    "dun_liste": [
-     "buy",
-     "dip",
-     "trade"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "LKMNH",
-    "bosluk_%": 1.55,
-    "ilk_tavan_saat": "11:40",
-    "tavan_oncesi_hacim_x": 2.0,
-    "tavan_oncesi_yukselis_%": 2.18,
-    "acik_kalma": false,
-    "dun_liste": [
-     "buy",
-     "kalkis",
-     "dip"
-    ],
-    "dun_yatay": false
-   },
-   {
     "s": "LYDHO",
-    "bosluk_%": 4.41,
-    "ilk_tavan_saat": "10:00",
-    "tavan_oncesi_hacim_x": 17.7,
-    "tavan_oncesi_yukselis_%": 5.0,
-    "acik_kalma": false,
-    "dun_liste": [
-     "buy",
-     "dip",
-     "trade"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "MEDTR",
-    "bosluk_%": 0.7,
-    "ilk_tavan_saat": "10:10",
-    "tavan_oncesi_hacim_x": 6.28,
-    "tavan_oncesi_yukselis_%": 7.91,
+    "bosluk_%": 9.98,
+    "ilk_tavan_saat": "09:55",
+    "tavan_oncesi_hacim_x": 0.0,
+    "tavan_oncesi_yukselis_%": 0.0,
     "acik_kalma": true,
     "dun_liste": [
      "buy",
-     "liste"
+     "dip"
     ],
     "dun_yatay": false
    },
    {
-    "s": "MERKO",
-    "bosluk_%": -1.08,
-    "ilk_tavan_saat": "11:45",
-    "tavan_oncesi_hacim_x": 1.52,
-    "tavan_oncesi_yukselis_%": 0.99,
-    "acik_kalma": true,
-    "dun_liste": [
-     "buy",
-     "dip",
-     "trade",
-     "liste"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "ODINE",
-    "bosluk_%": 0.96,
-    "ilk_tavan_saat": "11:55",
-    "tavan_oncesi_hacim_x": 6.51,
-    "tavan_oncesi_yukselis_%": 7.3,
+    "s": "MMCAS",
+    "bosluk_%": 0.0,
+    "ilk_tavan_saat": "17:55",
+    "tavan_oncesi_hacim_x": 1.0,
+    "tavan_oncesi_yukselis_%": 10.0,
     "acik_kalma": false,
     "dun_liste": [
-     "buy",
-     "dip",
-     "trade"
+     "buy"
     ],
     "dun_yatay": false
    },
    {
     "s": "ONCSM",
-    "bosluk_%": 5.79,
+    "bosluk_%": 9.02,
     "ilk_tavan_saat": "10:00",
-    "tavan_oncesi_hacim_x": 10.59,
-    "tavan_oncesi_yukselis_%": 3.91,
-    "acik_kalma": true,
+    "tavan_oncesi_hacim_x": 39.9,
+    "tavan_oncesi_yukselis_%": 0.89,
+    "acik_kalma": false,
     "dun_liste": [
      "buy",
-     "al",
      "tut",
      "tir",
      "dip",
@@ -1142,54 +1086,50 @@
     "dun_yatay": false
    },
    {
-    "s": "OYYAT",
-    "bosluk_%": -0.55,
-    "ilk_tavan_saat": "12:05",
-    "tavan_oncesi_hacim_x": 4.45,
-    "tavan_oncesi_yukselis_%": 6.01,
-    "acik_kalma": true,
+    "s": "PEKGY",
+    "bosluk_%": 4.82,
+    "ilk_tavan_saat": "18:05",
+    "tavan_oncesi_hacim_x": 1.0,
+    "tavan_oncesi_yukselis_%": 4.6,
+    "acik_kalma": false,
     "dun_liste": [
      "buy",
-     "dip",
-     "liste"
+     "dip"
     ],
     "dun_yatay": false
    },
    {
-    "s": "REEDR",
-    "bosluk_%": 0.0,
-    "ilk_tavan_saat": "16:40",
-    "tavan_oncesi_hacim_x": 1.05,
-    "tavan_oncesi_yukselis_%": 1.03,
-    "acik_kalma": false,
+    "s": "PENTA",
+    "bosluk_%": 9.9,
+    "ilk_tavan_saat": "09:55",
+    "tavan_oncesi_hacim_x": 0.0,
+    "tavan_oncesi_yukselis_%": 0.0,
+    "acik_kalma": true,
+    "dun_liste": [
+     "buy"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "RAYSG",
+    "bosluk_%": 2.06,
+    "ilk_tavan_saat": "17:45",
+    "tavan_oncesi_hacim_x": 1.9,
+    "tavan_oncesi_yukselis_%": 1.3,
+    "acik_kalma": true,
     "dun_liste": [
      "buy",
-     "dus",
      "dip"
     ],
     "dun_yatay": false
    },
    {
     "s": "RTALB",
-    "bosluk_%": 3.92,
-    "ilk_tavan_saat": "10:10",
-    "tavan_oncesi_hacim_x": 25.88,
-    "tavan_oncesi_yukselis_%": 5.66,
-    "acik_kalma": false,
-    "dun_liste": [
-     "buy",
-     "tut",
-     "liste"
-    ],
-    "dun_yatay": false
-   },
-   {
-    "s": "SEKUR",
-    "bosluk_%": 8.2,
-    "ilk_tavan_saat": "17:55",
-    "tavan_oncesi_hacim_x": 1.0,
-    "tavan_oncesi_yukselis_%": 1.52,
-    "acik_kalma": false,
+    "bosluk_%": 6.94,
+    "ilk_tavan_saat": "10:00",
+    "tavan_oncesi_hacim_x": 17.33,
+    "tavan_oncesi_yukselis_%": 2.78,
+    "acik_kalma": true,
     "dun_liste": [
      "buy",
      "liste"
@@ -1197,57 +1137,70 @@
     "dun_yatay": false
    },
    {
-    "s": "SMRTG",
-    "bosluk_%": 0.28,
-    "ilk_tavan_saat": "12:40",
-    "tavan_oncesi_hacim_x": 4.01,
-    "tavan_oncesi_yukselis_%": 4.21,
-    "acik_kalma": false,
+    "s": "SARKY",
+    "bosluk_%": 9.19,
+    "ilk_tavan_saat": "10:00",
+    "tavan_oncesi_hacim_x": 7.88,
+    "tavan_oncesi_yukselis_%": 0.69,
+    "acik_kalma": true,
     "dun_liste": [
      "buy",
-     "kalkis",
      "dip"
     ],
     "dun_yatay": false
    },
    {
-    "s": "UFUK",
-    "bosluk_%": 7.66,
-    "ilk_tavan_saat": "10:00",
-    "tavan_oncesi_hacim_x": 25.16,
-    "tavan_oncesi_yukselis_%": 2.15,
+    "s": "SEKUR",
+    "bosluk_%": 9.45,
+    "ilk_tavan_saat": "09:55",
+    "tavan_oncesi_hacim_x": 0.0,
+    "tavan_oncesi_yukselis_%": 0.0,
     "acik_kalma": false,
     "dun_liste": [
      "buy",
-     "dus",
-     "dip",
-     "trade"
+     "liste"
     ],
     "dun_yatay": false
    },
    {
-    "s": "YESIL",
-    "bosluk_%": 4.84,
-    "ilk_tavan_saat": "10:00",
-    "tavan_oncesi_hacim_x": 30.15,
-    "tavan_oncesi_yukselis_%": 4.62,
+    "s": "TDGYO",
+    "bosluk_%": 0.0,
+    "ilk_tavan_saat": "17:55",
+    "tavan_oncesi_hacim_x": 1.23,
+    "tavan_oncesi_yukselis_%": 2.07,
     "acik_kalma": false,
     "dun_liste": [
      "buy",
+     "liste"
+    ],
+    "dun_yatay": false
+   },
+   {
+    "s": "VRGYO",
+    "bosluk_%": 0.0,
+    "ilk_tavan_saat": "10:10",
+    "tavan_oncesi_hacim_x": 14.68,
+    "tavan_oncesi_yukselis_%": 8.75,
+    "acik_kalma": true,
+    "dun_liste": [
+     "buy",
+     "kalkis",
      "dip",
      "liste"
     ],
     "dun_yatay": false
    },
    {
-    "s": "YYAPI",
-    "bosluk_%": 8.0,
-    "ilk_tavan_saat": "12:55",
-    "tavan_oncesi_hacim_x": 1.34,
-    "tavan_oncesi_yukselis_%": 1.85,
+    "s": "YAYLA",
+    "bosluk_%": 0.7,
+    "ilk_tavan_saat": "10:55",
+    "tavan_oncesi_hacim_x": 1.48,
+    "tavan_oncesi_yukselis_%": 7.86,
     "acik_kalma": false,
     "dun_liste": [
-     "buy"
+     "buy",
+     "dip",
+     "liste"
     ],
     "dun_yatay": false
    }
@@ -2012,5 +1965,5 @@
    }
   ]
  },
- "zaman": "2026-12-31T04:01+03:00"
+ "zaman": "2026-12-31T18:54+03:00"
 }

@@ -1,24 +1,24 @@
 {
  "guncel": "2026-12-31",
- "gun": "2026-12-29",
+ "gun": "2026-12-31",
  "aktif": false,
  "yakin": false,
  "basladi": null,
  "gun_sayisi": 0,
  "bist100_bas_%": null,
- "genislik_%": 15.9,
- "bist100": 11475.9,
- "sma50": 11154.39,
+ "genislik_%": 26.7,
+ "bist100": 11762.39,
+ "sma50": 11152.48,
  "eksik": [
   "BIST 100 yükselen 50g ortalamanın üstünde",
   "hisselerin %55'i 50g ortalamanın üstünde"
  ],
  "test": {
   "gun_ralli": 152,
-  "gun_diger": 576,
+  "gun_diger": 578,
   "bist100": {
    "ralli_20g_%": -0.01,
-   "diger_20g_%": 1.45,
+   "diger_20g_%": 1.46,
    "ralli_pozitif_%": 50.0
   },
   "hisseler": {

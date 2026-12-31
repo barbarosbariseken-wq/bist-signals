@@ -29,9 +29,9 @@
    "ort": 0.93,
    "kazanan": 75,
    "deger": null,
-   "gun": 9,
+   "gun": 10,
    "karar": "olculuyor",
-   "neden": "8/30 işlem, 9/20 gün: karar için erken",
+   "neden": "8/30 işlem, 10/20 gün: karar için erken",
    "t": 2.4
   },
   {
@@ -81,9 +81,9 @@
    "ort": -2.42,
    "kazanan": 40,
    "deger": null,
-   "gun": 9,
+   "gun": 10,
    "karar": "olculuyor",
-   "neden": "15/30 işlem, 9/20 gün: karar için erken",
+   "neden": "15/30 işlem, 10/20 gün: karar için erken",
    "t": 1.0
   },
   {
@@ -106,10 +106,10 @@
    "n": 3,
    "ort": -2.67,
    "kazanan": 33,
-   "deger": 1.66,
-   "gun": 9,
+   "deger": 2.55,
+   "gun": 10,
    "karar": "olculuyor",
-   "neden": "3/30 işlem, 9/20 gün: karar için erken",
+   "neden": "3/30 işlem, 10/20 gün: karar için erken",
    "t": 0.3
   },
   {
@@ -142,14 +142,14 @@
    "k": "liste:al",
    "ad": "Al adayları",
    "tur": "site listesi",
-   "n": 14,
-   "ort": -3.75,
-   "kazanan": 36,
+   "n": 15,
+   "ort": -3.96,
+   "kazanan": 33,
    "deger": null,
-   "gun": 9,
+   "gun": 10,
    "karar": "olculuyor",
-   "neden": "14/30 işlem, 9/20 gün: karar için erken",
-   "t": 0.3
+   "neden": "15/30 işlem, 10/20 gün: karar için erken",
+   "t": 0.2
   },
   {
    "k": "liste:trader",
@@ -159,9 +159,9 @@
    "ort": -4.8,
    "kazanan": 29,
    "deger": null,
-   "gun": 9,
+   "gun": 10,
    "karar": "olculuyor",
-   "neden": "14/30 işlem, 9/20 gün: karar için erken",
+   "neden": "14/30 işlem, 10/20 gün: karar için erken",
    "t": -0.2
   },
   {
@@ -172,9 +172,9 @@
    "ort": -5.34,
    "kazanan": 29,
    "deger": null,
-   "gun": 9,
+   "gun": 10,
    "karar": "olculuyor",
-   "neden": "17/30 işlem, 9/20 gün: karar için erken",
+   "neden": "17/30 işlem, 10/20 gün: karar için erken",
    "t": -0.4
   },
   {
@@ -224,7 +224,7 @@
    "ort": -4.41,
    "kazanan": 31,
    "deger": null,
-   "gun": 9,
+   "gun": 10,
    "karar": "kontrol",
    "neden": "kıyas robotu: rastgele alır",
    "t": null
