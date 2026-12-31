@@ -40,7 +40,7 @@ function arkHedef(){
     <div style="margin-top:4px"><b style="font-size:20px">${fmt(para,0)}</b> <span class="sub">/ ${fmt(H.hedef,0)} TL</span></div>
     <div role="progressbar" aria-valuenow="${Math.round(oran)}" aria-valuemin="0" aria-valuemax="100" aria-label="Hedefe ilerleme" style="height:9px;border-radius:6px;background:#1b2838;margin:7px 0 5px;overflow:hidden"><div class="ahC" style="height:100%;width:${oran.toFixed(1)}%;background:linear-gradient(90deg,#22c7ff,#19e68c)"></div></div>
     <div class="sub" style="font-size:12px">${bitti?`🎉 <b class="up">Hedefine ulaştın!</b> Yenisini yazabilirsin.`:`Yolun %${fmt(oran,0)}'i · kalan <b>${fmt(H.hedef-para,0)} TL</b> · son gün ${H.son.split("-").reverse().join(".")}<br>${gecen?`Bugüne kadar olması gereken: ${fmt(plan,0)} TL (${para>=plan?`<b class="up">öndesin</b>`:`<b class="down">${fmt(plan-para,0)} TL geridesin</b>`})<br>`:""}${kalan>0?`Kalan ${kalan} iş gününde günde ortalama <b>%${fmt(gerek,2)}</b> gerekiyor.`:"Süre doldu; yeni bir tarih yazabilirsin."}`}</div>
-    ${!bitti && gerek > .5 ? `<div style="font-size:12px;color:#ffb547;margin-top:4px">⚠️ Günde %${fmt(gerek,1)} çok yüksek bir hız. Yetişmek için risk büyütme; tarihi uzatmak daha güvenli.</div>` : ""}${bitti?"":kut}</div>`;
+    ${!bitti && gerek > .5 ? `<div style="font-size:12px;color:#ffb547;margin-top:4px">⚠️ Günde %${fmt(gerek,1)} çok yüksek bir hız. Yetişmek için risk büyütme; tarihi uzatmak daha güvenli.</div>` : ""}${bitti?"":kut}${tavanKutu(H.bas, para, H.hedef)}</div>`;
 }
 function arkHedefBag(el){
   const Q = s => el.querySelector(s); if (Q("#ahE")) Q("#ahE").onclick = e=>{ e.preventDefault(); ARK_H = true; ARK_F = ARK_SAT = null; arkCizZ(); };

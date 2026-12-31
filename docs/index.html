@@ -355,7 +355,7 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
   <footer>Veri: listeler Yahoo Finance kapanışlarıyla her akşam yenilenir; seans içi canlı fiyat ve portföyün sadece senin hesabında görünür. Grafikler: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a></footer>
 </div>
 <script src="islem.js?v=2.72"></script>
-<script src="arkadas.js?v=2.8"></script>
+<script src="arkadas.js?v=2.81"></script>
 <script src="traderobot.js?v=2.8"></script>
 <script>
 "use strict";
@@ -2886,6 +2886,15 @@ function ilkKutu(satis, tp, HB, r, ti){
     <div class="sub" style="display:flex;justify-content:space-between;font-size:9.5px;margin:-2px 0 4px"><span>−${fmt(olcek,0)} TL</span><span>1. kutu başlar</span></div>
     <div class="sub" style="font-size:11px">Kârla sattıkça dolar, dolunca ilk kutu başlar. ${acik > 0 ? (tp >= HB ? "Çizgili kısım satılmamış kârın: şu an hepsini satsan açık kapanır." : `Çizgili kısım satılmamış kârın: hepsini satsan ${fmt(HB-tp,0)} TL kalır.`) : ""}</div></div>`;
 }
+// 🚀 hedefe kaç tavan: ln(hedef/para)/ln(1,10). Şimdiki para = elindekiler güncel fiyatla + nakit
+function tavanKutu(bas, simdi, hedef){
+  if (!(bas > 0) || !(simdi > 0) || !(hedef > bas)) return "";
+  const say = v => Math.max(0, Math.log(hedef/v)/Math.log(1.1)), a = say(bas), b = say(simdi), f = a - b, bitti = b <= 0;
+  const hap = (ad, v, renk) => `<div style="flex:1;min-width:0;text-align:center;padding:7px 4px;border-radius:9px;background:#0d1826"><div class="sub" style="font-size:11px">${ad}</div><b style="font-size:19px;color:${renk}">${fmt(v,1)}</b> <span class="sub" style="font-size:11px">tavan</span></div>`;
+  return `<div class="tvKutu" style="margin:8px 0 10px;padding:9px 10px;border-radius:10px;background:#0a1522;border:1px solid #7c5cff66"><b style="font-size:12.5px">🚀 Hedefe kaç tavan?</b>
+    <div style="display:flex;align-items:center;gap:6px;margin:6px 0">${hap("En başta", a, "#8aa0b8")}<span class="sub">→</span>${hap("Şimdi kalan", b, f >= 0 ? "#19e68c" : "#ffb547")}</div>
+    <div class="sub" style="font-size:11px">${bitti ? "🎉 Hedefe ulaştın." : `${Math.abs(f) < .05 ? "Başladığın yerdesin." : f > 0 ? `<b class="up">${fmt(f,1)} tavanlık yol aldın.</b>` : `<b class="down">Başlangıçtan ${fmt(-f,1)} tavan geridesin.</b>`} Güncel paranla (${fmt(simdi,0)} TL). 1 tavan = bütün paranla %10 kazanç.`}</div></div>`;
+}
 function hkSor(){      // bir kez: başlangıç parasını yaz → bu cihaz + bot (şifreli)
   const v = prompt("21 Aralık sabahı başlangıç paran kaç TL'ydi? (sadece sen ve botun görür)", ""); const n = Math.round(arkSayi(String(v||"").replace(/\.(?=\d{3}(\D|$))/g,""))); if (!(n > 0)) return;
   try { localStorage.setItem("bist_hk_bas", String(n)); } catch(_){} renderHold(); location.href = `https://t.me/BistIstanbulSinyal_bot?start=hkb_${n}`; }
@@ -2921,6 +2930,7 @@ function hedefKarti(top, cv){
       <span class="sub" style="font-size:12px">her gün <b>%${fmt(r*100,2)}</b> · son gün ${bitT2.split("-").reverse().join(".")}</span></div>
     <div style="margin:8px 0 4px;font-size:13px">✅ <b style="color:#19e68c">${fmt(ilerle,1)}</b> / ${N} gün tamam <span class="sub" style="font-size:11px">(satışlarına göre)</span> ${bitti?"":fark>=0.05?`· <b class="up">${fmt(fark,1)} gün öndesin</b>`:fark<=-0.05?`· <b class="down">${fmt(-fark,1)} gün gerideysin</b>`:"· tam planda"}${!bitti && farkA != null ? `<div class="sub" style="font-size:12px">şu an hepsini satsan: <b class="${farkA>=0?"up":"down"}">${fmt(Math.abs(farkA),1)} gün ${farkA>=0?"önde":"geride"}</b></div>` : ""}</div>
     ${ilkKutu(PD.satis || top, tp, HB, r, ti)}
+    ${tavanKutu(HB, tp, HH)}
     <div style="display:flex;flex-wrap:wrap;gap:5px">${G.map(kutu).join("")}</div>
     ${bitti ? `<div style="color:#19e68c;font-weight:800;margin-top:8px">🎉 Hedefe ulaştın! Kârını koru, yeni hedefi birlikte belirleyelim.</div>` : `
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12.5px;margin-top:8px">

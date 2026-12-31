@@ -1011,7 +1011,7 @@ def _(B):
         p.click("#ahE"); ileri = str((_g + timedelta(days=28)).date())
         for b, h, t, u in (("", "30.000", ileri, "paranı"), ("20.000", "10.000", ileri, "büyük"), ("20.000", "30.000", BUGUN, "İleri")): hd(b, h, t); assert u in s.metin(".ahU"), u
         hd("20.000", "30.000", ileri); t = s.metin("#arkHK"); assert "20.000" in t and "30.000 TL" in t and "%0'i" in t and "çok yüksek" in t, t
-        x = p.evaluate("ARK.h[0]"); p.evaluate("ARK.h[0].cost -= 2000/ARK.h[0].lot; arkCizZ()"); t = s.metin("#arkHK"); assert "22.000" in t and "%20'i" in t and "öndesin" not in t.split("Kalan")[1], t      # 2.000 TL kâr → yolun %20'si
+        x = p.evaluate("ARK.h[0]"); p.evaluate("ARK.h[0].cost -= 2000/ARK.h[0].lot; arkCizZ()"); t = s.metin("#arkHK"); assert "🚀 Hedefe kaç tavan?" in t and "1,0 tavanlık yol aldın" in t.replace("\n"," "), t; assert "22.000" in t and "%20'i" in t and "öndesin" not in t.split("Kalan")[1], t      # 2.000 TL kâr → yolun %20'si
         esit(p.locator(".ahK>div").count(), p.evaluate(f"isGunler('{BUGUN}','{ileri}').length")); cek(p, f"hed{g}", "#hold"); temiz(s, "hedef")
         p.evaluate("ARK.h[0].cost -= 9000/ARK.h[0].lot; arkCizZ()"); assert "ulaştın" in s.metin("#arkHK"); p.evaluate("arkYaz()"); p.wait_for_timeout(1700); esit(srv.bulut["ark"]["hd"]["hedef"], 30000)
         # menü ve sızıntı
@@ -1062,6 +1062,16 @@ def _(B):
         t = s.metin("#trb"); assert "kanıtlanmadı" in t and "en çok 10 lot" in t and "kovalama" in t and "+230" not in t, t
         temiz(s, "trade robotu"); cek(p, f"trb{g_}", "#trb"); p.click("[data-trbe='BIMAS']"); esit([p.input_value("#arkS"), p.input_value("#arkM")], ["BIMAS", "408"]); esit([srv.sizinti, s.tg], [[], []])
         assert "Barbaros" not in p.evaluate("document.documentElement.innerText"); s.kapat()
+
+
+@test("hedefe kaç tavan: baştaki ve şimdiki sayı güncel fiyatla değişir, geride kalınca söyler, arkadaşta da var")
+def _(B):
+    for g in GENLER:
+        s = ac(B, gen=g).hazir(); p = s.p; v = s.srv; bas = p.evaluate("HK.bas"); T = lambda x: f"{math.log(100000 / x) / math.log(1.1):.1f}".replace(".", ",")
+        v.hisseler = [dict(v.hisseler[0], sym="SANFM", cost=6.0, lot=8000)]; v.nakit = float(bas - 48000); v.fiyat["SANFM"] = 6.0; s.bekle("(document.querySelector('.tvKutu')||{innerText:''}).innerText.includes('Başladığın yerdesin')", 9)
+        esit(s.metin(".tvKutu").count(T(bas)), 2); v.fiyat["SANFM"] = 6.6; s.bekle("document.querySelector('.tvKutu').innerText.includes('yol aldın')", 9); assert T(bas + 4800) in s.metin(".tvKutu"), s.metin(".tvKutu")
+        temiz(s, "tavan"); cek(p, f"tvn{g}", ".tvKutu"); v.fiyat["SANFM"] = 5.4; s.bekle("document.querySelector('.tvKutu').innerText.includes('geridesin')", 9)
+        esit(p.evaluate("[tavanKutu(0,5,9), tavanKutu(5,0,9), tavanKutu(50000,100000,100000).includes('ulaştın')]"), ["", "", True]); s.kapat()
 
 
 @test("maliyet düzelt: karttaki ✏️ pencereyi açar, yeni kâr/zararı gösterir, uzak fiyatı durdurur, Telegram'a doğru kod gider")
