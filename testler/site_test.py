@@ -1015,7 +1015,7 @@ def _(B):
         esit(p.locator(".ahK>div").count(), p.evaluate(f"isGunler('{BUGUN}','{ileri}').length")); cek(p, f"hed{g}", "#hold"); temiz(s, "hedef")
         p.evaluate("ARK.h[0].cost -= 9000/ARK.h[0].lot; arkCizZ()"); assert "ulaştın" in s.metin("#arkHK"); p.evaluate("arkYaz()"); p.wait_for_timeout(1700); esit(srv.bulut["ark"]["hd"]["hedef"], 30000)
         # menü ve sızıntı
-        T = p.evaluate("[...document.querySelectorAll('#tabs .tab')].map(b=>b.dataset.t)"); assert not {"liste", "muhendis", "canli", "kanit", "vurkac", "bofa"} & set(T) and {"trader", "ajanlar", "yonetim", "hareket", "tum"} <= set(T), T
+        T = p.evaluate("[...document.querySelectorAll('#tabs .tab')].map(b=>b.dataset.t)"); assert not {"liste", "muhendis", "canli", "kanit", "vurkac", "bofa"} & set(T) and {"traderobot", "trader", "ajanlar", "yonetim", "hareket", "tum"} <= set(T), T
         for x in ("canli", "muhendis", "liste"): p.evaluate("t=>goTab(t)", x); assert p.evaluate("tab") != x
         for x in T:
             s.sekme(x); p.wait_for_timeout(120); b = p.evaluate("document.body.innerText"); assert not re.search(r"Benim listem|100 bin hedefi|İlk kutuya|Senin haftan|28\.965|59\.373|50\.000 → hedef", b), (x, re.search(r"Benim listem|100 bin hedefi|İlk kutuya|Senin haftan|28\.965|59\.373|50\.000 → hedef", b))
@@ -1034,6 +1034,34 @@ def _(B):
     esit(json.load(open(DOCS + "/users.json")), {"users": []})
     srv = Sunucu(); srv.hk_bas = None; s = ac(B, srv=srv, cevaplar=["50.000"]).hazir(); p = s.p; s.bekle("document.querySelector('#hold').innerText.includes('Başlangıç paramı yaz')", 8); temiz(s, "sorar")
     p.click("text=Başlangıç paramı yaz"); s.bekle("HK.bas===50000 && document.querySelector('#hold').innerText.includes('gün tamam')", 6); p.wait_for_timeout(300); esit(s.tg[-1], "hkb_50000"); temiz(s, "takvim")
+
+
+@test("Trade robotu: alış aralığı, stop/hedef/süre, para hesabı; sayfası sahibin kaydını okumaz, lotu arkadaşın parasına göre yazar")
+def _(B):
+    sys.path.insert(0, KOK); import trade_robot as T
+    A = [{"s": s, "p": 10.0, "stop": 9.5, "hedef": 11.0, "why": ["trend yukarı"]} for s in ("AAA", "BBB", "CCC", "DDD")]
+    q = lambda c, l=None, h=None, o=None, son="11:00", chg=1: {"o": o or c, "h": h or c, "l": l or c, "c": c, "chg": chg, "son": son}
+    st = {"basla": "2026-12-28", "nakit": T.BAS, "acik": [], "islem": [], "egri": []}; g = lambda gun, **F: T.adim(st, A, {"gun": gun, "hisseler": F})
+    g("2026-12-28", AAA=q(10.0, l=9.0), BBB=q(10.3), CCC=q(9.4), DDD=q(10.1, chg=9.5)); esit([z["s"] for z in st["acik"]], ["AAA"]); esit({a["s"]: a["durum"] for a in st["aday"]}, {"BBB": "kacti", "CCC": "bozuldu", "DDD": "tavan"})
+    esit(st["acik"][0]["lot"], 2000, "stopta paranın %1'i"); g("2026-12-28", AAA=q(10.0, l=9.0)); esit(len(st["acik"]), 1, "alıştan önceki dip stop saymaz")
+    g("2026-12-29", AAA=q(10.7, l=10.0, h=10.8), BBB=q(10.0, son="17:30")); esit([len(st["acik"]), st["acik"][0]["stop"]], [1, 9.5]); g("2026-12-30", AAA=q(10.5, l=10.4)); esit(st["acik"][0]["stop"], 10.0, "kâr riski geçti: stop alışa")
+    g("2026-12-31", AAA=q(9.9, l=9.7, h=11.5, o=9.8)); esit([st["islem"][-1]["c"], st["islem"][-1]["neden"], len(st["acik"])], [9.8, "stop", 0]); assert abs(st["nakit"] - (T.BAS + st["islem"][-1]["tl"])) < 1.5
+    g("2027-01-04", BBB=q(10.0)); g("2027-01-05", BBB=q(11.2, h=11.3, l=10.5, o=10.5)); esit([st["islem"][-1]["c"], st["islem"][-1]["neden"]], [11.0, "hedef"])
+    g("2027-01-05", CCC=q(10.0));
+    for i in (6, 7, 8): g(f"2027-01-0{i}", CCC=q(10.1, l=9.9))
+    g("2027-01-11", CCC=q(10.1, l=9.9)); esit(len(st["acik"]), 1); g("2027-01-11", CCC=q(10.1, l=9.9, son="17:40")); esit([st["islem"][-1]["neden"], len(st["acik"])], ["süre", 0])
+    kod = open(KOK + "/trade_robot.py", encoding="utf-8").read(); assert not re.search(r"hisse\.enc|benim_liste|supabase|sb_rpc|vurkac", kod)
+    A2 = json.loads(json.dumps([dict(s="ASELS", lot=46, g=365.0, a=BUGUN, saat="11:20", stop=350.0, hedef=395.0, risk=15.0, tepe=370.0, son=370.0, gun=1, son_gun=BUGUN, neden=["trend yukarı"])]))
+    kayit = {"basla": BUGUN, "zaman": BUGUN + "T14:36+03:00", "gun": BUGUN, "nakit": 83000.0, "deger": 100230, "acik": A2, "egri": [], "islem": [{"s": "SANFM", "lot": 100, "g": 6.0, "a": BUGUN, "c": 5.8, "b": BUGUN, "saat": "12:00", "tl": -22, "net": -3.7, "neden": "stop"}],
+             "aday": [{"s": "BIMAS", "p": 408.0, "alt": 400.5, "ust": 414.8, "stop": 389.5, "hedef": 437.6, "durum": "uygun", "neden": []}, {"s": "HALKB", "p": 43.0, "alt": 39.9, "ust": 41.4, "stop": 37.9, "hedef": 45.0, "durum": "kacti", "neden": []}]}
+    for g_ in GENLER:
+        srv = Sunucu(); srv.arkadas = True; srv.bulut, srv.bulut_t = {"ark": {"h": [], "s": [], "tur": True}}, 1; dolu = [None]
+        s = ac(B, gen=g_, srv=srv, oturum="arkadas"); p = s.p; p.route("**/trade_robot.json*", lambda r: r.fulfill(json=dolu[0]) if dolu[0] else r.fulfill(status=404, body=""))
+        s.bekle("!!DATA && !!document.querySelector('#hold h3')"); s.sekme("traderobot"); s.bekle("document.querySelector('#trb').innerText.includes('ilk seansını bekliyor')", 5)
+        dolu[0] = kayit; p.evaluate("trbYukle()"); s.bekle("document.querySelectorAll('.trbK').length===1", 5); p.fill("#trbP", "20.000"); p.keyboard.press("Tab"); p.wait_for_timeout(200)
+        t = s.metin("#trb"); assert "kanıtlanmadı" in t and "en çok 10 lot" in t and "kovalama" in t and "+230" not in t, t
+        temiz(s, "trade robotu"); cek(p, f"trb{g_}", "#trb"); p.click("[data-trbe='BIMAS']"); esit([p.input_value("#arkS"), p.input_value("#arkM")], ["BIMAS", "408"]); esit([srv.sizinti, s.tg], [[], []])
+        assert "Barbaros" not in p.evaluate("document.documentElement.innerText"); s.kapat()
 
 
 @test("maliyet düzelt: karttaki ✏️ pencereyi açar, yeni kâr/zararı gösterir, uzak fiyatı durdurur, Telegram'a doğru kod gider")

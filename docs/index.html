@@ -9,7 +9,6 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="BIST Tarama">
-<meta name="author" content="Barbaros Barış Eken">
 <style>
 :root{--bg:#070b12;--card:#0e1522;--card2:#121b2b;--ink:#e6edf5;--mute:#8594a8;--line:#1c2738;--up:#19e68c;--down:#ff4d6a;--accent:#22c7ff;--accent2:#7c5cff;--warn:#ffb547;--warnbg:#2a1f0c;--chip:#162133;--glow:0 0 0 1px rgba(34,199,255,.25),0 8px 30px rgba(34,199,255,.08)}
 *{box-sizing:border-box}
@@ -315,7 +314,7 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
 <div id="login" style="display:none"></div>
 <div id="tape"><div class="tape-in" id="tapein"></div></div>
 <div class="wrap">
-  <div class="row2top"><div class="ttl"><img src="logo.svg" alt="" class="logo"><div><h1>BIST Tarama</h1><div class="byline">by Barbaros Barış Eken</div></div><span id="xu"></span></div><span id="who" class="sub"></span></div>
+  <div class="row2top"><div class="ttl"><img src="logo.svg" alt="" class="logo"><div><h1>BIST Tarama</h1><div class="byline"></div></div><span id="xu"></span></div><span id="who" class="sub"></span></div>
   <div class="sub" id="sub">Yükleniyor…</div>
   <div id="rejim"></div>
   <div class="warn" style="padding:6px 12px;font-size:12.5px"><b>Yatırım tavsiyesi değildir.</b> Listeler geçmiş fiyat/hacim puanlamasıdır, tahmin değil; haber, bilanço ve KAP'ı görmez.</div>
@@ -357,6 +356,7 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
 </div>
 <script src="islem.js?v=2.72"></script>
 <script src="arkadas.js?v=2.8"></script>
+<script src="traderobot.js?v=2.8"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -462,6 +462,7 @@ const TABS = [
    desc:"Üstte robotun dört listeyi kendi kendine denediği sanal hesaplar ve hangisinin daha tutarlı olduğu; altta senin kendi denemelerin. Kendi işlemlerinde satış fiyatını boş bırakırsan işlem açık kalır ve anlık kâr/zararı görünür."},
   {id:"ajanlar", special:true, label:"🤖 Ajanlar", desc:"Her ajan bir alım stratejisi: kendi 100.000 TL sanal parasıyla canlıda işlem yapar (sinyal kapanışta, alış ertesi gün gerçek açılıştan, çıkış sitenin kurallarıyla). Strateji laboratuvarı her cumartesi hepsini rastgele girişe karşı sınar.", filter:()=>false},
   {id:"canli", special:true, label:"🔴 Canlı", desc:"Seans içinde elindeki hisselerin 5 dakikalık grafiği (mum ya da çizgi), oluştukça çizilir (gerçek zamanlı fiyatla; seans içinde sistem sürekli izler, bu sayfa dakikada bir kendini yeniler). Her kartta o anki fiyata göre TUT / DİKKAT / KÂR AL / ÇIK kararı, stop ve nedenleri var. Seans dışında son seansın grafiği görünür.", descLite:"Seans içinde hisselerinin canlı grafiği ve anlık kararı."},
+  {id:"traderobot", special:true, label:"🤖 Trade robotu", desc:"Akşam listesindeki hisseleri seans içinde alıp satan sanal robot. Stopu, hedefi ve sana uygun lotu yazar."},
   {id:"yonetim", special:true, label:"🎛 Yönetici", desc:"Piyasa ışığı, 5 yıllık sınavı geçen güç sepeti ve bütün sanal robotların karnesi. Parayı şansa değil kanıta göre dağıtır (sanal)."},
   {id:"bofa", special:true, label:"🏦 BofA izi", desc:"Bank of America üzerinden gelen alımın izini gün içinde arar, akşam gerçek listeyle kendini puanlar. İpucudur, kanıt değildir."},
   {id:"vurkac", special:true, label:"⚡ Vur-Kaç", desc:"Gün boyu düşeni dipten toplayıp yükselince satan sanal robot. 100.000 TL sanal parayla oynar, gerçek emir vermez. Aynı anda 5 yöntemi gölgede dener, parasını ölçülen en iyi yönteme verir; her satıştan sonra 20 dakika bakıp hatasını not eder ve kurallarını kendisi değiştirir. Makas dahildir: alışta bir adım yukarıdan, satışta bir adım aşağıdan. Aracı kurum komisyonu dahil değildir."},
@@ -885,7 +886,7 @@ function render(){
     else if (t.id==="haftalik") $("desc").innerHTML = haftalikDesc();
     else { const ilk = (tx||"").split(/(?<=[.:])\s/)[0]; const kalan = (tx||"").slice(ilk.length).trim();
       $("desc").innerHTML = kalan ? `<details><summary>${esc(ilk)} <span class="sub">ayrıntı</span></summary><div style="margin-top:6px">${esc(kalan)}</div></details>` : esc(tx||""); } }
-  if (t.special){ $("tradebox").style.display="none"; if (t.id==="sanalim") return showDefter(); if (t.id==="canli") return showCanli(); if (t.id==="ajanlar") return showAjanlar(); if (t.id==="vurkac") return showVurkac(); if (t.id==="bofa") return showBofa(); if (t.id==="yonetim") return showYonetim(); if (t.id==="hareket") return showHareket(); if (t.id==="muhendis") return showMuhendis(); if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
+  if (t.special){ $("tradebox").style.display="none"; if (t.id==="sanalim") return showDefter(); if (t.id==="canli") return showCanli(); if (t.id==="ajanlar") return showAjanlar(); if (t.id==="vurkac") return showVurkac(); if (t.id==="traderobot") return showTradeRobot(); if (t.id==="bofa") return showBofa(); if (t.id==="yonetim") return showYonetim(); if (t.id==="hareket") return showHareket(); if (t.id==="muhendis") return showMuhendis(); if (t.id==="ttest") showTtest(); else if (t.id==="kanit") showKanit(); else showKarne(); return; }
   $("karne").style.display="none"; $("tools").style.display=""; $("tablebox").style.display="";
   if (t.id==="hf" && isOwner()){ $("tradebox").style.display="block"; showKarne("tradebox", true); }
   else if (t.id==="trade" && isOwner()){ $("tradebox").style.display="block"; $("tradebox").innerHTML = tradePanel(); bindTrade(); } else $("tradebox").style.display="none";
@@ -1758,7 +1759,7 @@ const karStopu = x => x.tutulan && x.cost && x.stop >= x.cost && (x.yakin||[]).l
 // 🏷 sürüm, 🧪 test mühendisi, 🗳 onay bekleyen öneriler
 let SRM = null, GLS = null, TRP = null;
 const jal = (f, k) => fetch(f+"?t="+Date.now()).then(r=>r.ok?r.json():null).then(k).catch(()=>{});
-jal("surum.json", j=>{ SRM = j; const b = document.querySelector(".byline"); if (j && b && isOwner()) { b.insertAdjacentHTML("beforeend", ` · <a href="#" id="srmB" style="color:#19e68c;font-weight:700">v${esc(j.surum)}</a>`); $("srmB").onclick = e=>{ e.preventDefault(); goTab("muhendis"); };
+jal("surum.json", j=>{ SRM = j; const b = document.querySelector(".byline"); if (j && b && isOwner()) { b.insertAdjacentHTML("beforeend", `<a href="#" id="srmB" style="color:#19e68c;font-weight:700">v${esc(j.surum)}</a>`); $("srmB").onclick = e=>{ e.preventDefault(); goTab("muhendis"); };
   try { const o = localStorage.getItem("bist_surum"); if (o && o !== j.surum) $("srmB").insertAdjacentHTML("beforeend", " 🆕"); } catch(_){} } if (tab==="muhendis") showMuhendis(); });
 jal("gelistirme.json", j=>{ GLS = j; if (tab==="muhendis") showMuhendis(); }); jal("test_raporu.json", j=>{ TRP = j; if (tab==="muhendis") showMuhendis(); });
 function showMuhendis(){
@@ -2301,7 +2302,7 @@ function showKarne(cid, inline){
 
 function renderTabs(){
   // sade menü: kanıtı olan listeler önde; testte şu an çalışmayan/belirsiz olanlar "Arşiv"de (kapalı)
-  const G = {"sanalim": "Benim", "canli": "Benim", "vurkac": "Benim", "bofa": "Benim", "yonetim": "Benim", "hareket": "Benim", "muhendis": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler", "ajanlar": "Öneriler", "azlot": "Öneriler", "liste": "Benim", "deger": "Öneriler", "defter": "Öneriler",
+  const G = {"sanalim": "Benim", "canli": "Benim", "vurkac": "Benim", "traderobot": "Benim", "bofa": "Benim", "yonetim": "Benim", "hareket": "Benim", "muhendis": "Benim", "trader": "Öneriler", "tavan": "Öneriler", "tut": "Öneriler", "haftalik": "Öneriler", "ajanlar": "Öneriler", "azlot": "Öneriler", "liste": "Benim", "deger": "Öneriler", "defter": "Öneriler",
              "risk": "Kaçın", "dus": "Kaçın", "tum": "Diğer", "kanit": "Diğer",
              "tir": "Son 1,5 hafta", "kalkis": "Son 1,5 hafta",
              "al": "Arşiv", "yatay": "Arşiv", "trade": "Arşiv", "hf": "Arşiv"};
@@ -3568,7 +3569,7 @@ function loadUserState(u){
 }
 function showLogin(msg){
   const ov = $("login"); ov.style.display = "flex";
-  ov.innerHTML = `<div class="lbox"><div style="display:flex;align-items:center;gap:10px"><img src="logo.svg" alt="" style="width:44px;height:44px"><div><h2 style="margin:0">BIST Tarama</h2><div class="sub" style="font-size:11px">by Barbaros Barış Eken</div></div></div><div class="sub" style="margin-bottom:10px">Giriş yap</div>
+  ov.innerHTML = `<div class="lbox"><div style="display:flex;align-items:center;gap:10px"><img src="logo.svg" alt="" style="width:44px;height:44px"><div><h2 style="margin:0">BIST Tarama</h2></div></div><div class="sub" style="margin-bottom:10px">Giriş yap</div>
     <label>Kullanıcı adı<input id="l_u" autocomplete="username" autocapitalize="none"></label>
     <label>Şifre<input id="l_p" type="password" autocomplete="current-password"></label>
     <div class="lerr">${msg?esc(msg):""}</div>
@@ -3784,7 +3785,7 @@ fetch("data.json?t="+Date.now()).then(r=>{ if(!r.ok) throw new Error(r.status); 
 <div id="chm" onclick="if(event.target===this)closeChart()"><div class="box"><div class="hd"><div id="chh"></div><button class="ghost" onclick="closeChart()">✕</button></div>
 <div class="rng" id="chr"></div><div id="chc"></div><div class="lg" id="chl"></div><div class="sub" id="chn" style="margin-top:6px"></div></div></div>
 <div id="tip"></div>
-<div id="ralli" style="display:none"></div><div id="sig">© Barbaros Barış Eken · BIST Tarama</div>
+<div id="ralli" style="display:none"></div><div id="sig">BIST Tarama</div>
 <div id="pops"></div>
 <script>
 // ---------- 🔔 açılır uyarılar: elindeki hissenin durumu değişince ve robotun sıkı elediği güçlü fırsatta ----------
