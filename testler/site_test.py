@@ -961,6 +961,24 @@ def _(B):
     srv.anlik_ek.update(kuyruk={}, tt={}); s.bekle("!document.querySelector('.kuyrukSatir')", 6); temiz(s, "kuyruk")
 
 
+@test("bu hafta çubuğu: satışsız gün 'satış olmadı', bugün 'henüz satış yok', tatil 'borsa kapalı', gelecek gün boş; dar ekranda taşmaz")
+def _(B):
+    global KAYMA
+    asil_k = KAYMA; per = datetime(2026, 12, 31, 14, 30, tzinfo=TZ)
+    try:
+        for g in GENLER:
+            KAYMA = per.timestamp() - time.time(); srv = Sunucu(); srv.islemler[0].update(satis_tarih="2026-12-31")
+            for t in srv.islemler[1:]: t.update(satis_tarih="2026-12-24")
+            s = ac(B, gen=g, srv=srv).hazir(); p = s.p; s.bekle("!!document.querySelector('.haf')", 9)
+            oku = lambda: [re.sub(r"\s+", " ", x).strip() for x in p.evaluate("[...document.querySelectorAll('.haf>div')].map(e=>e.innerText)")]
+            t = oku(); esit(t[:3], ["satış olmadı Pzt", "satış olmadı Sal", "satış olmadı Çar"]); esit(t[4], "borsa kapalı Cum"); assert "satış" not in t[3] and "TL" not in t[3] and re.search(r"\d", t[3]), t
+            esit(p.evaluate("(e=>e.scrollWidth-e.clientWidth)(document.querySelector('.haf'))"), 0, "taşma"); temiz(s, "hafta"); os.environ.get("EKRAN") and p.locator(".haf").screenshot(path=f"{os.environ['EKRAN']}/haf{g}.png")
+            s.kapat(); KAYMA = datetime(2026, 12, 29, 14, 30, tzinfo=TZ).timestamp() - time.time(); srv.islemler[0].update(satis_tarih="2026-12-24")
+            s = ac(B, gen=g, srv=srv).hazir(); p = s.p; s.bekle("!!document.querySelector('.haf')", 9); esit(oku()[:3], ["satış olmadı Pzt", "henüz satış yok Sal", "Çar"]); s.kapat()
+    finally:
+        KAYMA = asil_k
+
+
 @test("maliyet düzelt: karttaki ✏️ pencereyi açar, yeni kâr/zararı gösterir, uzak fiyatı durdurur, Telegram'a doğru kod gider")
 def _(B):
     s = ac(B).hazir(); p = s.p; v = s.srv; h = v.hisseler[0]; f = v.fiyat[h["sym"]]

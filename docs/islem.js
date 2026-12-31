@@ -50,9 +50,10 @@ function bugunAkis(){
 function haftaCubuk(cv){
   const {T} = islListe(), d = new Date(todayTR()+"T12:00:00"), pzt = new Date(d); pzt.setDate(d.getDate() - (d.getDay()+6)%7);
   const G = [0,1,2,3,4].map(i=>{ const q = new Date(pzt); q.setDate(pzt.getDate()+i); const k = q.toLocaleDateString("en-CA"), X = T.filter(t=>t.satis_tarih===k && islTutar(t)!=null); return {k, ad:["Pzt","Sal","Çar","Per","Cum"][i], v:X.reduce((a,t)=>a+islTutar(t),0), n:X.length}; });
-  const mx = Math.max(1, ...G.map(z=>Math.abs(z.v)));
+  const mx = Math.max(1, ...G.map(z=>Math.abs(z.v))), bg = todayTR(), kapali = k => typeof HK !== "undefined" && (HK.tatil||[]).includes(k);
+  const bos = k => { const y = kapali(k) ? "borsa<br>kapalı" : k < bg ? "satış<br>olmadı" : k === bg ? "henüz<br>satış yok" : ""; return y ? `<div class="sub" style="font-size:10px;line-height:1.2;margin-bottom:4px">${y}</div>` : ""; };      // satışsız gün boş kalmasın
   return `<div style="margin-top:8px;font-size:13px">📅 Bu hafta: <b class="${cv.hafta.kz>=0?"up":"down"}">${islTL(cv.hafta.kz)} TL</b> <span class="sub" style="font-size:11px">kapananlar + elindekiler</span></div>
-    <div class="haf">${G.map(z=>`<div title="${islGun(z.k)}: ${z.n} satış"><div class="${z.v>=0?"up":"down"}" style="font-weight:700;white-space:nowrap">${z.n?islTL(z.v):""}</div><div class="k"><i style="height:${z.n?Math.max(3, Math.abs(z.v)/mx*36):2}px;background:${!z.n?"#1c3046":z.v>=0?"#19e68c":"#ff4d6a"}"></i></div>${z.ad}</div>`).join("")}</div>`;
+    <div class="haf">${G.map(z=>`<div title="${islGun(z.k)}: ${z.n?`${z.n} satış`:kapali(z.k)?"borsa kapalı":"satış yok"}">${z.n?`<div class="${z.v>=0?"up":"down"}" style="font-weight:700;white-space:nowrap">${islTL(z.v)}</div>`:""}<div class="k">${z.n?"":bos(z.k)}<i style="height:${z.n?Math.max(3, Math.abs(z.v)/mx*36):2}px;background:${!z.n?"#1c3046":z.v>=0?"#19e68c":"#ff4d6a"}"></i></div>${z.ad}</div>`).join("")}</div>`;
 }
 // ---- İşlemlerim: grafikler, çıkarımlar, robotla kıyas, bütün geçmiş
 function islemlerim(A){
