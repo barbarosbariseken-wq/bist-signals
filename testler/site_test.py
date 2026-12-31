@@ -1056,7 +1056,7 @@ def _(B):
              "aday": [{"s": "BIMAS", "p": 408.0, "alt": 400.5, "ust": 414.8, "stop": 389.5, "hedef": 437.6, "durum": "uygun", "neden": []}, {"s": "HALKB", "p": 43.0, "alt": 39.9, "ust": 41.4, "stop": 37.9, "hedef": 45.0, "durum": "kacti", "neden": []}]}
     for g_ in GENLER:
         srv = Sunucu(); srv.arkadas = True; srv.bulut, srv.bulut_t = {"ark": {"h": [], "s": [], "tur": True}}, 1; dolu = [None]
-        s = ac(B, gen=g_, srv=srv, oturum="arkadas"); p = s.p; p.route("**/trade_robot.json*", lambda r: r.fulfill(json=dolu[0]) if dolu[0] else r.fulfill(status=404, body=""))
+        s = ac(B, gen=g_, srv=srv, oturum="arkadas"); p = s.p; p.route("**/trade_robot.json*", lambda r: r.fulfill(json=dolu[0]) if dolu[0] else r.fulfill(json={}))
         s.bekle("!!DATA && !!document.querySelector('#hold h3')"); s.sekme("traderobot"); s.bekle("document.querySelector('#trb').innerText.includes('ilk seansını bekliyor')", 5)
         dolu[0] = kayit; p.evaluate("trbYukle()"); s.bekle("document.querySelectorAll('.trbK').length===1", 5); p.fill("#trbP", "20.000"); p.keyboard.press("Tab"); p.wait_for_timeout(200)
         t = s.metin("#trb"); assert "kanıtlanmadı" in t and "en çok 10 lot" in t and "kovalama" in t and "+230" not in t, t
