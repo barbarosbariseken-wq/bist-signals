@@ -12,7 +12,7 @@ function pslDurum(){
   const tr = new Date(Date.now()+3*36e5), bugun = tr.toISOString().slice(0,10), dk = tr.getUTCHours()*60 + tr.getUTCMinutes(), hg = tr.getUTCDay();
   const isg = hg > 0 && hg < 6 && !HK.tatil.includes(bugun), taze = String(cv.zaman||"").slice(0,10) === bugun, F = window.ANLIK_F || {};
   const hs = (cv.hisseler||[]).filter(x=>x.tutulan && x.lot).map(x=>{ const c = F[x.sym] && dk >= 600 && dk < 1080 ? F[x.sym] : null, p = (c && c[0]) || x.p, d1 = c && c[1] != null ? c[1] : x.d1;
-    return {sym:x.sym, p, d1, stop:x.stop, cost:x.cost, lot:x.lot, seviye:x.seviye, hedef:x.target, sat:x.gun_sat && x.gun_sat.fiyat, neden:(x.cik||[])[0], mz:x.muzayede, devre:x.devre, tutar:p*x.lot, kz:x.cost ? (p/x.cost-1)*100 : null, stopa:x.stop ? (p/x.stop-1)*100 : null}; });
+    return {sym:x.sym, p, d1, stop:x.stop, cost:x.cost, lot:x.lot, seviye:x.seviye, hedef:x.target, sat:x.gun_sat && x.gun_sat.fiyat, neden:(x.cik||[])[0], mz:mzGecerli(x.muzayede) ? x.muzayede : null, devre:x.devre, tutar:p*x.lot, kz:x.cost ? (p/x.cost-1)*100 : null, stopa:x.stop ? (p/x.stop-1)*100 : null}; });
   const PD = portfoyDeger(), top = PD.toplam || 0, T = top > 0 ? hkTakvim(top) : null;
   let acik = null, gunluk = null, kalanGun = null, gerek = null, planTL = null;
   if (T && T.ti === 0){ const bi = T.G.findIndex(k=>k>=bugun), gec = bi < 0 ? T.N : bi + (T.G[bi] === bugun && dk >= 1090 ? 1 : 0);

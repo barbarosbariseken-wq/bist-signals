@@ -1795,8 +1795,12 @@ function dipPanel(L){
 let ANLIK_MESGUL = 0;
 // 🌅🌇 açılış / kapanış seansı: teorik eşleşme saniyede bir yerinde güncellenir; kartın türü değişince (veri geldi, eşleşti) yeniden çizilir
 window.MZA = {}; let MZ_SIG = "";
+// seans kaydı sadece kendi gününde ve kendi saatinde geçerli (açılış 09:40–10:00, kapanış 18:00–18:10): dünkü kapanış kaydı sabah kart olarak çizilmesin
+function mzGecerli(M){ if (!M || !M.evre) return false; const d = new Date(Date.now()+3*36e5), dk = d.getUTCHours()*60 + d.getUTCMinutes();
+  if (M.t0 && new Date(M.t0*1000+3*36e5).toISOString().slice(0,10) !== d.toISOString().slice(0,10)) return false;
+  return M.evre === "acilis" ? dk >= 9*60+40 && dk < 10*60 : dk >= 18*60 && dk < 18*60+10; }
 function muzayedeAl(mz){
-  const eskiM = MZA; window.MZA = mz || {}; const L = (SV && SV.canli && SV.canli.veri && SV.canli.veri.hisseler) || [];
+  const eskiM = MZA; window.MZA = Object.fromEntries(Object.entries(mz || {}).filter(z=>mzGecerli(z[1]))); const L = (SV && SV.canli && SV.canli.veri && SV.canli.veri.hisseler) || [];
   L.forEach(x=>{ const m = MZA[x.sym]; if (m) x.muzayede = Object.assign(x.muzayede || {}, m, m.stop==null && x.muzayede && x.muzayede.stop ? {stop:x.muzayede.stop} : {}); else if (eskiM[x.sym]) x.muzayede = null; });
   const sig = JSON.stringify(Object.entries(MZA).map(([s,m])=>[s, m.evre, m.asama, m.tef==null, m.acilis||m.kapanis||0]));
   if (sig !== MZ_SIG){ MZ_SIG = sig; if (tab === "canli" && !document.querySelector(".islKutu")) showCanli(); }
@@ -1969,7 +1973,7 @@ function showCanli(){
       tutulan:false, canli_etiket: seansSimdi() ? "⏳ eklendi · canlı veri birkaç sn içinde gelir" : "🌙 son günün grafiği", yerel:true});
   });
   if (v.dk) { if (!Object.keys(DKA).length && !DKG.length) { (v.dk.a||[]).filter(dkTaze).forEach(q=>DKA[q.sym]=q); DKG = v.dk.g||[]; } }
-  TUM.forEach(x=>{ if (DKA[x.sym]) x.devre = Object.assign(x.devre||{}, DKA[x.sym]); else if (x.devre && (!x.tutulan || DKG.some(d=>d.sym===x.sym && d.bitti && Math.abs(d.t0-x.devre.t0) < 180))) x.devre = null; if (MZA[x.sym] && !x.muzayede) x.muzayede = MZA[x.sym]; });
+  TUM.forEach(x=>{ if (DKA[x.sym]) x.devre = Object.assign(x.devre||{}, DKA[x.sym]); else if (x.devre && (!x.tutulan || DKG.some(d=>d.sym===x.sym && d.bitti && Math.abs(d.t0-x.devre.t0) < 180))) x.devre = null; if (MZA[x.sym] && !x.muzayede) x.muzayede = MZA[x.sym]; if (x.muzayede && !mzGecerli(x.muzayede)) x.muzayede = null; });
   TUM.forEach(x=>{ if (!x.tutulan && !x.alim && SEC.includes(x.sym)) x.alim = yerelGorus((DATA && DATA.stocks || []).find(z=>z.s===x.sym) || {}, x); });
   const HS = TUM.filter(x=>SEC.includes(x.sym));
   let CLM = "mum"; try { CLM = localStorage.getItem("bist_clmode") || "mum"; } catch(_){}
@@ -2184,7 +2188,7 @@ function showCanli(){
           <div style="font-size:15px;font-weight:700;margin-top:6px">⏳ Teorik eşleşme verisi gelmiyor</div>
           <div style="font-size:13px;margin-top:4px">eşleşmeye <b data-mzk style="font-size:18px;color:#ffb547"></b></div><div class="sub" style="font-size:12px;margin-top:4px;max-width:260px">Veri kaynağı bu sırada fiyatı ${ac?"dünkü kapanışta":"18:00 fiyatında"} tutuyor. Gelir gelmez burada çıkar; o zamana kadar Akbank ekranından izle.</div>`;
         const say = ()=>{ const d = new Date(Date.now()+3*3600e3), k = Math.max(0, (ac?9*3600+55*60:18*3600+5*60) - (d.getUTCHours()*3600+d.getUTCMinutes()*60+d.getUTCSeconds())), e = kart.querySelector("[data-mzk]"); if (e) e.textContent = `${Math.floor(k/60)}:${String(k%60).padStart(2,"0")}`; }; say();
-        const sa = setInterval(()=>{ if (!el.isConnected) return clearInterval(sa); say(); }, 1000);
+        const sa = setInterval(()=>{ if (!el.isConnected) return clearInterval(sa); if (!mzGecerli(M)){ clearInterval(sa); veil.remove(); kart.remove(); return; } say(); }, 1000);      // süresi dolunca kendiliğinden kalkar
       } else if (x.muzayede && x.muzayede.tef != null){
         const M = x.muzayede, ac = M.evre === "acilis", alti = M.stop ? M.tef <= M.stop : M.tef < M.ref;
         const renk = alti ? "255,77,106" : "25,230,140";
@@ -2207,7 +2211,7 @@ function showCanli(){
             <div class="mzbar"><i style="width:${(oran*100).toFixed(1)}%"></i></div>`;
         };
         setTimeout(ciz, 60); ch.timeScale().subscribeVisibleTimeRangeChange(ciz);
-        clearInterval(window.MZ_SAYAC); window.MZ_SAYAC = setInterval(()=>{ if (!el.isConnected){ clearInterval(window.MZ_SAYAC); return; } ciz(); }, 1000);
+        const saM = setInterval(()=>{ if (!el.isConnected) return clearInterval(saM); if (!mzGecerli(M)){ clearInterval(saM); veil.remove(); kart.remove(); return; } ciz(); }, 1000);      // her kartın sayacı kendisinin
         // eşleşme fiyatı çizgisi grafikte görünsün
         cs.applyOptions({autoscaleInfoProvider: orig => { const r = orig(); if (!r) return r; return {priceRange:{minValue:Math.min(r.priceRange.minValue, M.tef, M.stop||M.tef), maxValue:Math.max(r.priceRange.maxValue, M.tef)}, margins:r.margins}; }});
       }
@@ -3890,7 +3894,7 @@ function placePanels(){
 }
 placePanels(); addEventListener("resize", placePanels);
 </script>
-<script src="pusula.js?v=2.61"></script>
+<script src="pusula.js?v=2.71"></script>
 <script src="rapor.js?v=2.7"></script>
 </body>
 </html>

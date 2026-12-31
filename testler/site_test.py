@@ -351,18 +351,23 @@ def _(B):
 
 @test("Canlı: devre kesici, açılış/kapanış seansı, sattığın hisse kartları")
 def _(B):
-    for g in GENLER:
-        s = ac(B, gen=g).hazir(); asil = s.srv.canli
+    global KAYMA
+    asil_k = KAYMA; KAYMA = SANAL.replace(hour=18, minute=3).timestamp() - time.time()      # kapanış kartı sadece kendi saatinde çizilir
+    try:
+        for g in GENLER:
+            s = ac(B, gen=g).hazir(); asil = s.srv.canli
 
-        def degisik():
-            v = asil(); h = v["hisseler"]
-            h[0]["devre"] = {"yon": "asagi", "ref": 6.4, "tef": 6.0, "t0": simdi() - 200, "tef_var": True, "toplama_bit": simdi() + 200, "bitis": simdi() + 300, "pazar": "Yıldız"}
-            h[1]["muzayede"] = {"evre": "kapanis", "asama": "toplama", "ref": 16.8, "tef": 16.9, "stop": 15.6, "t0": simdi()}
-            h[2]["satilan"] = {"fiyat": 280.0, "tarih": BUGUN, "fark": 4.2}
-            return v
-        s.srv.canli = degisik
-        s.sekme("canli"); s.p.wait_for_selector("#clk_OZYSR .mzkart", timeout=8000); s.p.wait_for_selector("#clk_SANFM .dkgolge"); s.p.wait_for_timeout(1200)
-        assert "Sattığın hisse" in s.metin("#karne"); assert "DEVRE" in s.metin("#pops"); temiz(s, f"{g} devre")
+            def degisik():
+                v = asil(); h = v["hisseler"]
+                h[0]["devre"] = {"yon": "asagi", "ref": 6.4, "tef": 6.0, "t0": simdi() - 200, "tef_var": True, "toplama_bit": simdi() + 200, "bitis": simdi() + 300, "pazar": "Yıldız"}
+                h[1]["muzayede"] = {"evre": "kapanis", "asama": "toplama", "ref": 16.8, "tef": 16.9, "stop": 15.6, "t0": simdi()}
+                h[2]["satilan"] = {"fiyat": 280.0, "tarih": BUGUN, "fark": 4.2}
+                return v
+            s.srv.canli = degisik
+            s.sekme("canli"); s.p.wait_for_selector("#clk_OZYSR .mzkart", timeout=8000); s.p.wait_for_selector("#clk_SANFM .dkgolge"); s.p.wait_for_timeout(1200)
+            assert "Sattığın hisse" in s.metin("#karne"); assert "DEVRE" in s.metin("#pops"); temiz(s, f"{g} devre")
+    finally:
+        KAYMA = asil_k
 
 
 @test("açılış ve kapanış seansı: 09:40 teorik fiyat saniyede bir, elde olmayanda da; 09:55'te kart kalkar, boş gün grafiği; 18:00 teorik, sonra kapanış fiyatı")
@@ -390,6 +395,33 @@ def _(B):
             ek.clear(); saat(18, 3); srv.anlik_ek = mz("kapanis", 6.5); s = ac(B, gen=g, srv=srv, depo=D_).hazir(); p = s.p; s.sekme("canli"); s.bekle(f"{kart(diger)}.includes('KAPANIŞ') && {kart(diger)}.includes('6,50')", 8); temiz(s, f"{g} kapanış"); cek(p, f"k{g}")
             saat(18, 12); srv.anlik_ek = {}; ek["SANFM"] = {"kapanis": 6.5, "p": 6.5}; s.p.evaluate("k=>{const R=Date.now; Date.now=()=>R()+k}", 9 * 60000)
             s.bekle("!document.querySelector('.mzkart')", 8); s.kapat(); s = ac(B, gen=g, srv=srv, depo=D_).hazir(); s.sekme("canli"); s.bekle("document.querySelector('#clk_SANFM')?.innerText.includes('kapanış fiyatı 6,50')", 8); temiz(s, f"{g} kapandı"); s.kapat()
+    finally:
+        KAYMA = asil_k
+
+
+@test("dünkü kapanış seansı kaydı sabah kart olarak çıkmaz; akşamdan açık kalan sayfada da kart süresi dolunca kalkar")
+def _(B):
+    global KAYMA
+    asil_k = KAYMA
+    def saat(h, m, gun=0):
+        global KAYMA
+        KAYMA = (SANAL + timedelta(days=gun)).replace(hour=h, minute=m, second=0).timestamp() - time.time()
+    kay = lambda evre, tef, t0, **k: dict({"evre": evre, "asama": "eslesti", "ref": 6.3, "tef": tef, "stop": 5.9, "t0": t0, "kaynak": None}, **k)
+    try:
+        for tef in (None, 6.5):
+            saat(18, 6, -1); dun = simdi(); saat(10, 40)
+            srv = Sunucu(); asil = srv.canli; ek = {"muzayede": kay("kapanis", tef, dun)}
+            srv.canli = lambda: (lambda v: [z.update(ek) for z in v["hisseler"] if z["sym"] == "SANFM"] and v)(asil())
+            srv.anlik_ek = {"mz": {"SANFM": kay("kapanis", tef, dun)}}
+            s = ac(B, srv=srv).hazir(); p = s.p; s.sekme("canli"); p.wait_for_selector("#clk_SANFM canvas"); p.wait_for_timeout(2500)
+            esit(p.locator(".mzkart").count(), 0, "dünkü kayıt"); esit(p.locator(".mzveil").count(), 0); temiz(s, "sabah"); s.kapat()
+            # aynı günün kaydı ama saati değil (tarihsiz eski kayıt gibi)
+            ek["muzayede"]["t0"] = None; srv.anlik_ek = {}; s = ac(B, srv=srv).hazir(); p = s.p; s.sekme("canli"); p.wait_for_selector("#clk_SANFM canvas"); p.wait_for_timeout(1500); esit(p.locator(".mzkart").count(), 0, "saat dışı"); s.kapat()
+            # gerçek saatinde çıkar; veri kesilse bile 18:10'da kendiliğinden kalkar
+            saat(18, 3); ek["muzayede"] = kay("kapanis", tef, simdi(), asama="toplama"); srv.anlik_ek = {"mz": {"SANFM": ek["muzayede"]}}
+            s = ac(B, srv=srv).hazir(); p = s.p; s.sekme("canli"); p.wait_for_selector("#clk_SANFM .mzkart", timeout=9000)
+            p.evaluate("k=>{const R=Date.now; Date.now=()=>R()+k; const D=Date; window.Date=class extends D{constructor(...a){a.length?super(...a):super(R()+k)} static now(){return R()+k}}}", 8 * 60000)
+            s.bekle("!document.querySelector('.mzkart') && !document.querySelector('.mzveil')", 5); temiz(s, "süre doldu"); s.kapat()
     finally:
         KAYMA = asil_k
 
