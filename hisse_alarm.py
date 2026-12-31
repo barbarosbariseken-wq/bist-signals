@@ -1,7 +1,7 @@
 """Elimdeki hisse için Telegram alarmı + Telegram'dan hisse değiştirme. Her 5 dakikada bir çalışır.
 1) Telegram komutlarını okur (sadece TELEGRAM_CHAT_ID'den gelenler):
    - ÇIK / KÂR AL mesajındaki düğmeler: "➡️ PGSUS" (o hisseye geçtim), "💵 Sattım" (nakitteyim)
-   - /gec PGSUS [fiyat] · /sat · /maliyet KARTN 64,10 · /durum · /yardim
+   - /gec PGSUS [fiyat] · /sat · /maliyet PGSUS 164,10 · /durum · /yardim
    - sitedeki "Buna geçtim" düğmesi: /start gec_PGSUS_16790 (fiyat kuruş)
 2) Tuttuğun hisse(ler)i hisse.enc dosyasında ŞİFRELİ saklar (SNAPSHOT_KEY). İlk çalışmada PORTFOY secret'ından başlar.
 3) Gecikmeli canlı fiyatla (TradingView) kararı hesaplar (tut_karar.py, site paneliyle aynı kurallar) ve
@@ -490,6 +490,8 @@ def run_command(text, hold, data, state, by):
             text = f"/lot {parts[1]} {l_}"
         else:
             text = f"/maliyet {parts[1]} {int(parts[2]) / 10000}" if len(parts) > 2 and parts[2].isdigit() else text
+    elif text.startswith("/start hkb_"):                                        # siteden: 100 bin hedefinin başlangıç parası (TL)
+        text = "/baslangic " + text.split("_")[1]
     elif text.startswith("/start nakit_"):                                      # siteden: nakit_kurus
         text = "/nakit " + (f"{int(text.split('_')[1]) / 100:.2f}".replace(".", ",") if text.split("_")[1].isdigit() else "")
     elif text.startswith("/start oneri_"):                                      # siteden: oneri_ID_e | oneri_ID_h
@@ -613,7 +615,7 @@ def run_command(text, hold, data, state, by):
             + ", ".join(h["sym"] for h in hold["hisseler"]))
     elif cmd == "/portfoy":
         say(*portfoy_oneri(hold, data, by))
-    elif cmd == "/maliyet" and len(parts) >= 2 and hold["hisseler"]:      # /maliyet KARTN 64,10 ya da /maliyet 64,10 (ilk hisse)
+    elif cmd == "/maliyet" and len(parts) >= 2 and hold["hisseler"]:      # /maliyet PGSUS 164,10 ya da /maliyet 64,10 (ilk hisse)
         h = hold["hisseler"][0] if num(parts[1]) is not None else next((h for h in hold["hisseler"] if h["sym"] == parts[1].upper()), None)
         c = num(parts[1]) if num(parts[1]) is not None else num(parts[2]) if len(parts) > 2 else None
         if not h:
@@ -622,6 +624,13 @@ def run_command(text, hold, data, state, by):
             say(f"❓ Fiyatı anlayamadım. Örnek: /maliyet {h['sym']} 64,10")
         elif not fiyat_supheli(h["sym"], c, by, parts):
             maliyet_duzelt(h, c, by)
+    elif cmd == "/baslangic" and len(parts) >= 2:
+        n_ = parts[1].replace(".", "")
+        if n_.isdigit() and 100 <= int(n_) < 100000:
+            hold["hk_bas"] = int(n_)
+            say("✅ 100 bin hedefinin başlangıç paran kaydedildi (şifreli).")
+        else:
+            say("❓ Tutarı anlayamadım. Örnek: /baslangic 50000")
     elif cmd == "/tarih" and len(parts) >= 2 and hold["hisseler"]:
         d = parse_date(parts[1])
         if not d:
@@ -640,7 +649,7 @@ def run_command(text, hold, data, state, by):
         h["target"] = h.get("target") or plan_for(x, h["cost"])[1]
         say(f"✅ {h['sym']} alış tarihi {d} oldu. Alıştan beri en yüksek kapanış {h['peak']:.2f} (stop buna göre). "
             f"Süre: {SURE_GUN} işlem günü bu tarihten sayılıyor.")
-    elif cmd == "/lot" and len(parts) >= 2 and hold["hisseler"]:          # /lot KARTN 450 ya da /lot 450 (ilk hisse)
+    elif cmd == "/lot" and len(parts) >= 2 and hold["hisseler"]:          # /lot PGSUS 450 ya da /lot 450 (ilk hisse)
         tek = parts[1].replace(".", "").isdigit()
         h = hold["hisseler"][0] if tek else next((h for h in hold["hisseler"] if h["sym"] == parts[1].upper()), None)
         ham = (parts[1] if tek else parts[2] if len(parts) > 2 else "").replace(".", "")
@@ -816,8 +825,8 @@ def run_command(text, hold, data, state, by):
     elif cmd == "/durum":
         say(status_text(hold, data) or "Şu an izlenen hisse yok. Yeni hisse: /gec SEMBOL")
     elif cmd in ("/yardim", "/yardım", "/start", "/help"):
-        say("Komutlar:\n/gec PGSUS [fiyat] – o hisseye geçtim\n/sat [fiyat] – sattım, nakitteyim\n/maliyet KARTN 64,10 – maliyetimi düzelt\n"
-            "/tarih 16.12 – alış tarihimi düzelt\n/lot KARTN 450 – lotumu düzelt\n/portfoy – önerilen hisselerle portföy\n/ekle PGSUS 167,9 100 – portföye hisse ekle\n/yari SANFM [fiyat] – yarısını sattım\n/sat PGSUS [fiyat] – tek hisseyi sat\n/sermaye 100000 – lot hesabı için\n/risk 1 – işlem başına risk %\n/nakit 30466 – hesabımdaki nakit\n/sus – bugün sadece elimdekiler yazsın (/sesac ile açılır)\n/satgeri SANFM – yanlış yazılan satışı geri al\n"
+        say("Komutlar:\n/gec PGSUS [fiyat] – o hisseye geçtim\n/sat [fiyat] – sattım, nakitteyim\n/maliyet PGSUS 164,10 – maliyetimi düzelt\n"
+            "/tarih 16.12 – alış tarihimi düzelt\n/lot PGSUS 450 – lotumu düzelt\n/portfoy – önerilen hisselerle portföy\n/ekle PGSUS 167,9 100 – portföye hisse ekle\n/yari SANFM [fiyat] – yarısını sattım\n/sat PGSUS [fiyat] – tek hisseyi sat\n/sermaye 100000 – lot hesabı için\n/risk 1 – işlem başına risk %\n/nakit 30466 – hesabımdaki nakit\n/sus – bugün sadece elimdekiler yazsın (/sesac ile açılır)\n/satgeri SANFM – yanlış yazılan satışı geri al\n"
             "/durum – şu anki durum\n/veri – fiyat gerçek zamanlı mı?\n/karne – gerçek işlemlerim\n/gecikme – canlı veri bana ne kazandırırdı?")
 
 
@@ -1357,7 +1366,7 @@ def site_ozet(hold, data, state):
            "zararli": sum(1 for x in k if x > 0), "en_kotu": max(k) if k else None,
            "son": [{"t": g["t"], "sym": g["sym"], "olay": g["olay"], "erken": g["erken"], "gercek": g["gercek"],
                     "kayip": g["kayip"], "dk": g["dk"]} for g in ol[-20:]][::-1]}
-    return {"hisseler": hs, "gecikme": gec, "islemler": hold.get("islemler", [])[-100:], "nakit": nakit_hesap(hold), "sermaye": hold.get("sermaye"),
+    return {"hisseler": hs, "gecikme": gec, "islemler": hold.get("islemler", [])[-100:], "nakit": nakit_hesap(hold), "hk_bas": hold.get("hk_bas"), "sermaye": hold.get("sermaye"),
             "risk": hold.get("risk", 1.0), "zaman": now().isoformat(timespec="minutes")}
 
 
@@ -2166,7 +2175,7 @@ def hafta_neden():
 
 def gun_hedef_tl(hold, out, gun_kz=None):
     """Günlük hedef (TL). Zorluk sabit kalsın diye yüzde: günün başındaki paranın %'si (para büyüdükçe TL hedef de büyür).
-    21.12: 2.500 TL / 54.452 TL (günün başı) ≈ %4,6. /gunhedef 3000 yazılırsa sabit TL'ye döner."""
+    21.12: 2.500 TL ÷ günün başındaki para. /gunhedef 3000 yazılırsa sabit TL'ye döner."""
     if not hold.get("hedef_tl_v3"):                    # 21.12 21:30: kullanıcı kararı: hedef hep sabit 2.500 TL
         hold["hedef_tl_v3"] = True
         hold.pop("gun_hedef_yuzde", None)
@@ -3007,7 +3016,9 @@ def seri_tavan_kontrol(hold, data, q_all):
 
 def takvim_esik(hold, gun):
     """🏁 Sitedeki 100 bin takvimiyle AYNI hesap (docs/index.html HK): bugünün kutusunun dolması için gereken toplam para; takvim dışıysa None."""
-    BAS, ILK, HEDEF, TATIL = 54452, datetime(2026, 12, 21), 100000, {"2027-01-01"}
+    BAS, ILK, HEDEF, TATIL = hold.get("hk_bas"), datetime(2026, 12, 21), 100000, {"2027-01-01"}
+    if not BAS:                                            # başlangıç parası açık kodda yazmaz; /baslangic ile şifreli kayda girer
+        return None
     ay = ILK.month - 1 + int(hold.get("takvim_ay") or 1)
     bit = ILK.replace(year=ILK.year + ay // 12, month=ay % 12 + 1)
     G = [str((ILK + timedelta(days=i)).date()) for i in range((bit - ILK).days + 1)]

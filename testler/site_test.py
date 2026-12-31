@@ -65,6 +65,7 @@ class Sunucu:
             {"sym": "MERKO", "alis": 1.2, "alis_tarih": "2026-12-15", "satis": 1.13, "satis_tarih": dun, "net": -6.23, "nasil": "satış", "lot": 9000, "satis_saat": "10:40",
              "satis_durum": "cik", "alis_durum": "alma", "alis_saat": None}]
         self.fiyat = {"SANFM": 6.43, "OZYSR": 16.84}
+        self.hk_bas, self.arkadas, self.sizinti = 50000, False, []
         self.gun_kz, self.gun_hedef, self.kz, self.hesap, self.nakit = 1865, 2500, 4921, 59373, 0
         self.adaylar = [a["s"] for a in DATA["adaylar"]][:5]
         self.ek, self.anlik_ek = {}, {}
@@ -123,10 +124,12 @@ class Sunucu:
         if fn == "bist_yaz":
             self.bulut, self.bulut_t = a["p_veri"], a["p_guncel"]
             return {"kabul": True, "guncel": self.bulut_t}
+        if self.arkadas and fn.startswith("bist_sunucu"):      # gerçek sunucu gibi: arkadaşın satırında bota ait kayıt yok
+            self.sizinti.append(fn); return {} if fn == "bist_sunucu_oku" else None
         if fn == "bist_sunucu_oku":
             self.surum += 1
             alarm = {"hisseler": self.hisseler, "gecikme": {"olculen": 0, "bekleyen": 0, "ort": None, "toplam": None, "zararli": 0, "en_kotu": None, "son": []}, "islemler": self.islemler,
-                     "nakit": self.nakit, "sermaye": None, "risk": 1.0, "zaman": BUGUN + "T16:20"}
+                     "nakit": self.nakit, "hk_bas": self.hk_bas, "sermaye": None, "risk": 1.0, "zaman": BUGUN + "T16:20"}
             r = {"alarm": {"veri": alarm, "guncel": BUGUN + "T13:20:00+00:00"},
                  "ajan": {"veri": {"zaman": BUGUN + "T09:15", "ozet": "Sabah notu.", "hisseler": [{"sym": "SANFM", "rol": "elde", "teknik": "t", "bilanco": "b", "risk": "r"}]}, "guncel": BUGUN},
                  "ajan_canli": {"veri": {"ajanlar": {}}, "guncel": BUGUN}}
@@ -979,6 +982,60 @@ def _(B):
         KAYMA = asil_k
 
 
+@test("arkadaş hesabı: sahibine ait hiçbir şey yok, tur ilk girişte bir kez, kendi portföyü ekle/düzelt/sat/sil, buluta gider, öbür cihazda aynı")
+def _(B):
+    for g in GENLER:
+        srv = Sunucu(); srv.arkadas = True; srv.bulut, srv.bulut_t = {}, 0
+        # aynı cihazda daha önce sahibi girmiş: onun izleri görünmemeli
+        s = ac(B, gen=g, srv=srv, oturum="arkadas", depo={"bist_izle": ["SANFM"], "bist_hk_bas": "50000", "bist_hk_son": "59373", "bist_zirve": {"v": 59373}}); p = s.p
+        s.bekle("!!DATA && !!document.querySelector('#turK')", 12); esit(p.evaluate("[localStorage.bist_hk_bas||'', localStorage.bist_hk_son||'', localStorage.bist_zirve||'', IZLE.length]"), ["", "", "", 0])
+        # tur: her adımda kart ekranda, hedefi vurgulu
+        n = int(s.metin("#turK .sub").split("/")[1]); assert n >= 8, n
+        for i in range(n):
+            p.wait_for_timeout(300); k = p.evaluate("(r=>[r.left>=0,r.top>=0,r.right<=innerWidth,r.bottom<=innerHeight])(document.querySelector('#turK').getBoundingClientRect())"); esit(k, [True] * 4, f"{g} adım {i + 1}")
+            if i in (1, 6): cek(p, f"tur{g}_{i}", None)
+            if i < n - 1: p.click("#turI")
+        assert "tavsiyesi değildir" in s.metin("#turK"); p.click("#turI"); esit(p.locator("#turO").count(), 0); assert p.is_visible("#arkF")
+        # portföy
+        def doldur(kod, m, l, t="2026-12-22"): p.fill("#arkS", kod); p.fill("#arkM", m); p.fill("#arkA", l); p.fill("#arkT", t); p.click("#arkOk")
+        for kod, m, l, h in (("YOKK", "10", "5", "bulamadım"), ("ASELS", "0", "5", "Maliyeti"), ("ASELS", "10", "2,5", "Lotu")): doldur(kod, m, l); assert h in s.metin("#arkF .arkH"), h
+        f = BY["ASELS"]["p"]; doldur("asels", "300,50", "1.000"); t = s.metin("#hold"); assert "ASELS" in t and "1.000 lot" in t and "300,50" in t and "stop" in t and any(z in t for z in ("TUT", "ÇIK", "DİKKAT", "KÂR AL")), t[:400]
+        p.click("#arkE"); doldur("ASELS", "320,50", "1000"); esit(p.evaluate("ARK.h.map(x=>[x.sym,x.cost,x.lot])"), [["ASELS", 310.5, 2000]], "ortalama maliyet")
+        p.click("#arkE"); doldur("THYAO", "250", "10"); esit(p.locator(".arkKart").count(), 2); cek(p, f"ark{g}", "#hold"); temiz(s, "portföy")
+        p.click("[data-ad='1']"); p.fill("#arkA", "20"); p.click("#arkOk"); esit(p.evaluate("ARK.h[1].lot"), 20)
+        p.click("[data-as='0']"); p.fill("#arkSf", "330"); p.fill("#arkSl", "5000"); p.click("[data-asok]"); assert "arasında" in s.metin("#hold .arkH"); p.fill("#arkSl", "500"); p.click("[data-asok]")
+        esit(p.evaluate("[ARK.h[0].lot, ARK.s.length]"), [1500, 1]); assert "+9.750 TL" in s.metin("#hold")
+        p.evaluate("window.confirm=()=>true"); p.click("[data-ax='1']"); esit(p.evaluate("ARK.h.length"), 1); p.wait_for_timeout(1800); esit([srv.bulut["ark"]["h"][0]["lot"], srv.bulut["ark"]["tur"]], [1500, True])
+        # kendi hedefi
+        def hd(b, h, t): p.fill("#ahB", b); p.fill("#ahH", h); p.fill("#ahT", t); p.click("#ahOk")
+        p.click("#ahE"); ileri = str((_g + timedelta(days=28)).date())
+        for b, h, t, u in (("", "30.000", ileri, "paranı"), ("20.000", "10.000", ileri, "büyük"), ("20.000", "30.000", BUGUN, "İleri")): hd(b, h, t); assert u in s.metin(".ahU"), u
+        hd("20.000", "30.000", ileri); t = s.metin("#arkHK"); assert "20.000" in t and "30.000 TL" in t and "%0'i" in t and "çok yüksek" in t, t
+        x = p.evaluate("ARK.h[0]"); p.evaluate("ARK.h[0].cost -= 2000/ARK.h[0].lot; arkCizZ()"); t = s.metin("#arkHK"); assert "22.000" in t and "%20'i" in t and "öndesin" not in t.split("Kalan")[1], t      # 2.000 TL kâr → yolun %20'si
+        esit(p.locator(".ahK>div").count(), p.evaluate(f"isGunler('{BUGUN}','{ileri}').length")); cek(p, f"hed{g}", "#hold"); temiz(s, "hedef")
+        p.evaluate("ARK.h[0].cost -= 9000/ARK.h[0].lot; arkCizZ()"); assert "ulaştın" in s.metin("#arkHK"); p.evaluate("arkYaz()"); p.wait_for_timeout(1700); esit(srv.bulut["ark"]["hd"]["hedef"], 30000)
+        # menü ve sızıntı
+        T = p.evaluate("[...document.querySelectorAll('#tabs .tab')].map(b=>b.dataset.t)"); assert not {"liste", "muhendis", "canli", "kanit", "vurkac", "bofa"} & set(T) and {"trader", "ajanlar", "yonetim", "hareket", "tum"} <= set(T), T
+        for x in ("canli", "muhendis", "liste"): p.evaluate("t=>goTab(t)", x); assert p.evaluate("tab") != x
+        for x in T:
+            s.sekme(x); p.wait_for_timeout(120); b = p.evaluate("document.body.innerText"); assert not re.search(r"Benim listem|100 bin hedefi|İlk kutuya|Senin haftan|28\.965|59\.373|50\.000 → hedef", b), (x, re.search(r"Benim listem|100 bin hedefi|İlk kutuya|Senin haftan|28\.965|59\.373|50\.000 → hedef", b))
+            esit(p.locator("a[href*='t.me/']:visible").count(), 0, f"Telegram {x}"); temiz(s, x)
+        p.click("#hrBtn"); p.wait_for_timeout(300); assert "Senin haftan" not in s.metin("#hrPen") and "Site bu hafta" not in s.metin("#hrPen"); p.click("#hrPen .x")
+        esit([srv.sizinti, s.tg], [[], []], "bot kaydı istenmez"); esit(p.evaluate("SV"), None); s.kapat()
+        # öbür cihaz: portföy gelir, tur yeniden açılmaz; bağlantıdan açılır
+        s = ac(B, gen=g, srv=srv, oturum="arkadas"); p = s.p; s.bekle("document.querySelectorAll('.arkKart').length===1", 12); p.wait_for_timeout(1500); esit(p.locator("#turO").count(), 0); assert "30.000 TL" in s.metin("#arkHK")
+        p.click("#turL"); p.wait_for_selector("#turK"); p.keyboard.press("Escape"); esit(p.locator("#turO").count(), 0); s.kapat()
+    s = ac(B).hazir(); s.p.wait_for_timeout(1500); esit([s.p.locator("#turO").count(), s.p.locator("#turL").count(), s.p.locator(".arkKart").count()], [0, 0, 0], "sahibinde yok")
+
+
+@test("başlangıç parası açık sayfada yazmaz: bottan gelmezse sorar, yazınca takvim çalışır; hesap izi de yok")
+def _(B):
+    for f in glob.glob(DOCS + "/*.html") + glob.glob(DOCS + "/*.js") + [KOK + "/hisse_alarm.py"]: assert "54452" not in open(f, encoding="utf-8").read(), f
+    esit(json.load(open(DOCS + "/users.json")), {"users": []})
+    srv = Sunucu(); srv.hk_bas = None; s = ac(B, srv=srv, cevaplar=["50.000"]).hazir(); p = s.p; s.bekle("document.querySelector('#hold').innerText.includes('Başlangıç paramı yaz')", 8); temiz(s, "sorar")
+    p.click("text=Başlangıç paramı yaz"); s.bekle("HK.bas===50000 && document.querySelector('#hold').innerText.includes('gün tamam')", 6); p.wait_for_timeout(300); esit(s.tg[-1], "hkb_50000"); temiz(s, "takvim")
+
+
 @test("maliyet düzelt: karttaki ✏️ pencereyi açar, yeni kâr/zararı gösterir, uzak fiyatı durdurur, Telegram'a doğru kod gider")
 def _(B):
     s = ac(B).hazir(); p = s.p; v = s.srv; h = v.hisseler[0]; f = v.fiyat[h["sym"]]
@@ -1021,7 +1078,7 @@ def _(B):
     s = ac(B).hazir(); s.p.evaluate("localStorage.setItem('bist_hk_ay','1')")
     G, bas, r = s.p.evaluate("(()=>{const t=hkTakvim(60000);return [t.G,t.HB,t.r]})()"); s.kapat()
     for i, g in enumerate(G):
-        assert abs(H.takvim_esik({}, g) - bas * (1 + r) ** (i + 1)) < 1, g
+        assert abs(H.takvim_esik({"hk_bas": bas}, g) - bas * (1 + r) ** (i + 1)) < 1, g
     gun = str(H.now().date())
     esit([H.hedef_sessiz({}), H.hedef_sessiz({"sus_gun": gun}), H.hedef_sessiz({"takvim_haber": gun, "ses_gun": gun})], [False, True, False])
 

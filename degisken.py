@@ -14,7 +14,7 @@ import numpy as np
 KLASOR = "docs/degisken/gun"
 SAYISAL = ["d1", "d5", "d20", "rsi", "rsi5", "atrp", "hacim", "hr", "pos", "cik_risk", "mom", "momv", "dd", "tavanN", "tavanPct"]
 LISTE = {"buy": "⭐ Al (puan)", "al": "Al listesi", "trader": "Trader", "tut": "Tut listesi", "tir": "Yükselişe geçenler", "kalkis": "Dipten kalkış",
-         "yatay": "Dipte yatay", "dus": "Düşüşte", "dip": "Dip", "hf_pick": "Haftalık yükselebilecekler", "trade": "Gün içi trade", "liste": "📋 Benim listem", "netnet": "💎 Net-net (Graham)", "deger_iyi": "💎 Değer puanı ≥40"}
+         "yatay": "Dipte yatay", "dus": "Düşüşte", "dip": "Dip", "hf_pick": "Haftalık yükselebilecekler", "trade": "Gün içi trade", "liste": "📋 Düşük dolaşım", "netnet": "💎 Net-net (Graham)", "deger_iyi": "💎 Değer puanı ≥40"}
 
 
 def kayit():

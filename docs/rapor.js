@@ -48,7 +48,7 @@ function hrpTaraf(R, pz){
       <ul>${hrpYorum(x, b?"BIST":"ABD", end).map(z=>`<li>${z}</li>`).join("")}</ul></div>
     ${b?hrpSen(R):""}
     <div class="hrpK"><h4>🤖 Robot robot</h4>${hrpRobotlar(x.robot)}</div>
-    ${b?`<div class="hrpK"><h4>🛠 Site bu hafta ne kadar gelişti?</h4><ul>
+    ${b&&isOwner()?`<div class="hrpK"><h4>🛠 Site bu hafta ne kadar gelişti?</h4><ul>
       ${x.surum.length?`<li><b>${x.surum.length} yeni sürüm</b>, ${x.surum.reduce((a,s)=>a+s.yeni,0)} yenilik, ${x.surum.reduce((a,s)=>a+s.duzeltilen,0)} düzeltme: ${x.surum.map(s=>`v${esc(s.v)} ${esc(s.ad)}`).join(" · ")}</li>`:"<li>Bu hafta yeni sürüm yok.</li>"}
       <li>Test edilen ${x.kural.n} uyarı kuralının ${x.kural.acik} tanesi açık.</li>${x.isik!=null?`<li>Piyasa ışığı: hisselerin %${fmt(x.isik,0)}'i yükselişte (%50 üstü yeşil).</li>`:""}
       ${x.sorun.length?`<li>Canlı veride görülen sorunlar (${oz}): ${x.sorun.map(s=>`${esc(s.ad)} (${s.dk} dk)`).join(", ")}</li>`:oz?`<li>Canlı veride sorun görülmedi (${oz}).</li>`:""}</ul></div>`:""}
@@ -98,7 +98,8 @@ function hrpAc(sekme){
 }
 // hafta sonu, bu haftanın raporu hazırsa ve bu cihazda görülmediyse kendiliğinden açılır
 function hrpOto(){
-  if (!HRP) return false; const b = new Date(todayTR()+"T12:00:00Z"), g = b.getUTCDay(); if (g !== 6 && g !== 0) return false;
+  if (!HRP || (!isOwner() && (!ARK.tur || document.getElementById("turO")))) return false;      // önce tanıtım turu
+  const b = new Date(todayTR()+"T12:00:00Z"), g = b.getUTCDay(); if (g !== 6 && g !== 0) return false;
   b.setUTCDate(b.getUTCDate() - (g+6)%7); if (HRP.hafta !== b.toISOString().slice(0,10)) return false;
   try { if (localStorage.getItem("bist_hr_gor") === HRP.hafta) return false; } catch(_){}
   hrpAc(); return true;

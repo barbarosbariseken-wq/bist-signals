@@ -356,6 +356,7 @@ th[data-tip]{text-decoration:underline dotted rgba(133,148,168,.5);text-underlin
   <footer>Veri: listeler Yahoo Finance kapanışlarıyla her akşam yenilenir; seans içi canlı fiyat ve portföyün sadece senin hesabında görünür. Grafikler: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a></footer>
 </div>
 <script src="islem.js?v=2.72"></script>
+<script src="arkadas.js?v=2.8"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -1018,7 +1019,7 @@ function goTabSym(id, sym, ev){
   openSym = sym; render();
   setTimeout(()=>{ const tr = document.querySelector(`#tbody tr.row[data-s="${sym}"]`); if (tr) tr.scrollIntoView({behavior:"smooth", block:"center"}); }, 50);
 }
-function goTab(id){ tab=id; sortKey=null; openSym=null; history.replaceState(null,"","#"+id); renderTabs(); render(); window.scrollTo({top:$("tabs").offsetTop-10,behavior:"smooth"}); }
+function goTab(id){ if (!isOwner() && LITE_HIDE.has(id)) return; tab=id; sortKey=null; openSym=null; history.replaceState(null,"","#"+id); renderTabs(); render(); window.scrollTo({top:$("tabs").offsetTop-10,behavior:"smooth"}); }
 function livePrice(sym){
   if (!DATA) return null;
   const cv = SV && SV.canli && SV.canli.veri;                 // gerçek zamanlı (sadece senin hesabın, seans içinde 10 sn'de bir)
@@ -1757,7 +1758,7 @@ const karStopu = x => x.tutulan && x.cost && x.stop >= x.cost && (x.yakin||[]).l
 // 🏷 sürüm, 🧪 test mühendisi, 🗳 onay bekleyen öneriler
 let SRM = null, GLS = null, TRP = null;
 const jal = (f, k) => fetch(f+"?t="+Date.now()).then(r=>r.ok?r.json():null).then(k).catch(()=>{});
-jal("surum.json", j=>{ SRM = j; const b = document.querySelector(".byline"); if (j && b) { b.insertAdjacentHTML("beforeend", ` · <a href="#" id="srmB" style="color:#19e68c;font-weight:700">v${esc(j.surum)}</a>`); $("srmB").onclick = e=>{ e.preventDefault(); goTab("muhendis"); };
+jal("surum.json", j=>{ SRM = j; const b = document.querySelector(".byline"); if (j && b && isOwner()) { b.insertAdjacentHTML("beforeend", ` · <a href="#" id="srmB" style="color:#19e68c;font-weight:700">v${esc(j.surum)}</a>`); $("srmB").onclick = e=>{ e.preventDefault(); goTab("muhendis"); };
   try { const o = localStorage.getItem("bist_surum"); if (o && o !== j.surum) $("srmB").insertAdjacentHTML("beforeend", " 🆕"); } catch(_){} } if (tab==="muhendis") showMuhendis(); });
 jal("gelistirme.json", j=>{ GLS = j; if (tab==="muhendis") showMuhendis(); }); jal("test_raporu.json", j=>{ TRP = j; if (tab==="muhendis") showMuhendis(); });
 function showMuhendis(){
@@ -1806,7 +1807,7 @@ function muzayedeAl(mz){
   if (sig !== MZ_SIG){ MZ_SIG = sig; if (tab === "canli" && !document.querySelector(".islKutu")) showCanli(); }
 }
 async function anlikCek(){
-  if (!SB_TOK || document.hidden) return;
+  if (!SB_TOK || document.hidden || !isOwner()) return;
   // Canlı'da izlediğin hisse devreye yakınken saniyede 2, değilse saniyede 1
   window.ANLIK_TIK = (window.ANLIK_TIK||0) + 1; if (ANLIK_TIK % 2 && !(window.ANLIK_HIZLI && tab === "canli")) return;
   if (ANLIK_MESGUL && Date.now() - ANLIK_MESGUL < 4000) return;
@@ -2308,6 +2309,7 @@ function renderTabs(){
   ((OG && OG.siralama) || []).forEach(r=>{ if (G[r.key]==="Arşiv" && r.durum==="güvenilir") G[r.key] = "Öneriler"; });
 
   const order = ["Benim","Öneriler","Son 1,5 hafta","Kaçın","Diğer","Arşiv"];
+  if (!isOwner()){ G.ajanlar = "Benim"; }      // arkadaş menüsü: "Benim" grubu yerine robotlar
   const btn = t => {
     const n = t.id==="sanalim" ? (TS.journal.length?`<small>${TS.journal.length}</small>`:"") : t.special ? "" : `<small>${DATA.stocks.filter(t.filter).length}</small>`;
     const o = t.id==="haftalik" ? (HW ? {durum: HW.durum==="güvenilir" ? "güvenilir" : HW.durum==="belirsiz" ? "şu an çalışmıyor" : ""} : null) : isOwner() && OG && (OG.siralama||[]).find(r=>r.key===t.id);
@@ -2317,7 +2319,7 @@ function renderTabs(){
   $("tabs").innerHTML = order.filter(g=>TABS.some(t=>tabVisible(t) && G[t.id]===g)).map(g => {
     const items = TABS.filter(t=>tabVisible(t) && (G[t.id]||"Diğer")===g).map(btn).join("");
     if (g === "Arşiv") return `<details class="tgroup"${G[tab]==="Arşiv"?" open":""}><summary class="gl" style="cursor:pointer" title="Kanıt testinde şu an çalışmayan ya da belirsiz çıkan listeler; testte güvenilir çıkan kendiliğinden buradan çıkar">Arşiv</summary><div class="row">${items}</div></details>`;
-    return `<div class="tgroup"><div class="gl">${g}</div><div class="row">${items}</div></div>`; }).join("");
+    return `<div class="tgroup"><div class="gl">${g==="Benim" && !isOwner() ? "Robotlar" : g}</div><div class="row">${items}</div></div>`; }).join("");
   $("tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
     tab=b.dataset.t; sortKey=null; openSym=null; history.replaceState(null,"","#"+tab); renderTabs(); render(); });
 }
@@ -2832,7 +2834,8 @@ function renderPortfoy(){
   return true;
 }
 // 🏁 100 bin hedef kartı: 21.12.2026'da ~56 bin; 1 ya da 2 ayda 100 bin. Her gün kalan süreye göre "bugün gereken %" yeniden hesaplanır.
-const HK = {bas:54452, basT:"2026-12-20", ilk:"2026-12-21", hedef:100000, tatil:["2027-01-01"]};   // bas: 21.12 sabahı (56.825 − bugünkü 2.373)
+// başlangıç parası herkese açık sayfada yazmaz: bottan (şifreli kayıt) ya da bu cihazdan gelir
+const HK = {get bas(){ const v = +(((SV&&SV.alarm&&SV.alarm.veri)||{}).hk_bas||0); try { if (v){ if (localStorage.getItem("bist_hk_bas") !== String(v)) localStorage.setItem("bist_hk_bas", String(v)); return v; } return +(localStorage.getItem("bist_hk_bas")||0); } catch(_){ return v; } }, basT:"2026-12-20", ilk:"2026-12-21", hedef:100000, tatil:["2027-01-01"]};
 function isGunler(a, b){ const r=[]; const d=new Date(a+"T12:00:00"), e=new Date(b+"T12:00:00"); while (d < e){ d.setDate(d.getDate()+1); const g=d.getDay(), k=d.toISOString().slice(0,10); if (g && g<6 && !HK.tatil.includes(k)) r.push(k); } return r; }
 function isGun(a, b){ return isGunler(a, b).length; }
 // 🏁 100 bin hedefi: her işlem günü bir kutu. Fazla kazanç sonraki günlere taşar (bileşik): ilerleme = ln(değer/başlangıç) / ln(1+günlük oran) gün.
@@ -2864,6 +2867,7 @@ function hkTakvim(top){
 }
 // soldaki kart: bugünün kutusu doldu mu, şu an hangi gün doluyor, o kutuya kaç TL kaldı
 function gunKutusu(top){
+  if (!HK.bas) return null;
   const T = hkTakvim(top), bi = T.G.indexOf(T.bugun); if (bi < 0 || !(top > 0)) return null;
   const i = Math.min(T.tam, T.N-1), ad = k => new Date(k+"T12:00:00").toLocaleDateString("tr-TR",{weekday:"long"}).replace(/^./, c=>c.toLocaleUpperCase("tr-TR")) + ` ${k.slice(8)}.${k.slice(5,7)}`;
   return {tamam: T.tam > bi, geride: T.tam < bi, bitti: T.tam >= T.N, gun: ad(T.G[i]), yuzde: Math.round((T.tam >= T.N ? 1 : T.kesir)*100), kalan: Math.max(0, T.HB*Math.pow(1+T.r, i+1) - T.deger)};
@@ -2881,7 +2885,11 @@ function ilkKutu(satis, tp, HB, r, ti){
     <div class="sub" style="display:flex;justify-content:space-between;font-size:9.5px;margin:-2px 0 4px"><span>−${fmt(olcek,0)} TL</span><span>1. kutu başlar</span></div>
     <div class="sub" style="font-size:11px">Kârla sattıkça dolar, dolunca ilk kutu başlar. ${acik > 0 ? (tp >= HB ? "Çizgili kısım satılmamış kârın: şu an hepsini satsan açık kapanır." : `Çizgili kısım satılmamış kârın: hepsini satsan ${fmt(HB-tp,0)} TL kalır.`) : ""}</div></div>`;
 }
+function hkSor(){      // bir kez: başlangıç parasını yaz → bu cihaz + bot (şifreli)
+  const v = prompt("21 Aralık sabahı başlangıç paran kaç TL'ydi? (sadece sen ve botun görür)", ""); const n = Math.round(arkSayi(String(v||"").replace(/\.(?=\d{3}(\D|$))/g,""))); if (!(n > 0)) return;
+  try { localStorage.setItem("bist_hk_bas", String(n)); } catch(_){} renderHold(); location.href = `https://t.me/BistIstanbulSinyal_bot?start=hkb_${n}`; }
 function hedefKarti(top, cv){
+  if (!HK.bas) return `<div style="padding:12px;border:1px solid #ffb54755;border-radius:12px;margin:8px 0"><b>🏁 100 bin hedefi</b><div class="sub" style="font-size:12.5px;margin:6px 0">Başlangıç paran artık sitede açık durmuyor. Bir kez yaz, takvimin kaldığı yerden devam etsin.</div><button onclick="hkSor()">Başlangıç paramı yaz</button></div>`;
   top = hesapDeger() || top;
   const PD = portfoyDeger(), tp = PD.toplam || top;
   const {ay, deger, bugun, TAS, ti, HB, HH, G, N, bitT2, r, ilerle, tam, kesir} = hkTakvim(PD.satis || top);      // tikler satışla dolar
@@ -2921,7 +2929,7 @@ function hedefKarti(top, cv){
   </div>`;
 }
 // 🛡 düşüş freni: toplam para (hisse + nakit) tepesinden %10 düşerse "yarım lot"; %5'e toparlanınca biter. Tepe ancak 10 dakika üstünde kalınca yükselir (anlık veri hatası tepe yapmasın)
-function frenDurum(top){ let z = null; try { z = JSON.parse(localStorage.getItem("bist_zirve")||"null"); } catch(_){} z = z && z.v > 0 ? z : {v:HK.bas, c:null, a:false};
+function frenDurum(top){ let z = null; try { z = JSON.parse(localStorage.getItem("bist_zirve")||"null"); } catch(_){} z = z && z.v > 0 ? z : {v:HK.bas || top || 0, c:null, a:false};
   if (top > 1000){ const t = Date.now(), e = JSON.stringify(z); if (top > z.v){ z.c = z.c ? {v:Math.min(z.c.v, top), t:z.c.t} : {v:top, t}; if (t - z.c.t > 6e5){ z.v = z.c.v; z.c = null; } } else z.c = null;
     const d = top/z.v - 1; z.a = z.a ? d < -.05 : d <= -.10; if (JSON.stringify(z) !== e) try { localStorage.setItem("bist_zirve", JSON.stringify(z)); } catch(_){} }
   return {tepe:z.v, dus: top > 0 ? Math.min(0, (top/z.v-1)*100) : 0, aktif:z.a}; }
@@ -3021,6 +3029,7 @@ function gecisAdim(sym, lot, p, yeni){
 }
 function renderHold(){
   renderHedef();
+  if (USER && !isOwner()){ if (!DATA) return; arkCiz(); renderAlt(null); renderRejim(); renderKarneW(); renderSanal(); if (SR===null && !window.SR_YUK){ window.SR_YUK = true; loadSR(); } return; }
   const el = $("hold"); if (!el || !DATA) return;
   if (renderPortfoy()){ renderAlt(null); renderRejim(); renderKarneW(); if (SR===null && !window.SR_YUK){ window.SR_YUK = true; loadSR(); } return; }   // portföy görünümünde de site robotu yüklenir
   const acikH = [...el.querySelectorAll("details")].map(d=>d.open);
@@ -3229,7 +3238,7 @@ function canliEkle(sym, ev){
 }
 function canliSatir(sym, sabah){
   const c = CA(sym); if (!c) return "";
-  const lis = BLM[sym] ? `<span title="Benim listem: ${BLM[sym]}. sıra" style="font-size:11px;margin-right:4px">📋</span>` : "";
+  const lis = isOwner() && BLM[sym] ? `<span title="Benim listem: ${BLM[sym]}. sıra" style="font-size:11px;margin-right:4px">📋</span>` : "";
   const r = c.canli_etiket||"", renk = /🟢/.test(r) ? "#19e68c" : /🔴/.test(r) ? "#ff4d6a" : "#ffb547";
   return `<div class="m" style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:2px">
     <span>${lis}<span data-tt="${esc(sym)}">${ttRozet(sym)}</span> <b style="color:${renk}">${esc(r)}</b> · <b style="color:${(c.d1||0)>=0?"#19e68c":"#ff4d6a"}">${fmt(c.p)} ${pct(c.d1,2)}</b>${c.alici!=null?` · alıcı %${c.alici}`:""}${c.onceki?` · <span style="font-size:11px">${ttMetin(c.onceki)}</span>`:""}${(()=>{ const I = ttIhtimal(c); return I?` · <span style="font-size:11px" title="günü tavanda / tabanda kapatma ihtimali (son 60 gün ölçümü)">📈%${fmt(I.tavan,0)} 📉%${fmt(I.taban,0)}</span>`:""; })()}${c.seviye==="cik"?" · 🚨 canlı karar ÇIK":c.seviye==="dikkat"?" · ⚠️ dikkat":""}</span>
@@ -3381,7 +3390,7 @@ async function rpc(fn, args){
 const syncKey = () => "bist_sync_t:" + USER;
 function localT(){ try { return +localStorage.getItem(syncKey()) || 0; } catch(e){ return 0; } }
 function setLocalT(t){ try { localStorage.setItem(syncKey(), String(t)); } catch(e) {} }
-function hasLocalData(){ return !!(HOLD.sym || (HOLD.history||[]).length || (TS.journal||[]).length || (TS.hist||[]).length); }
+function hasLocalData(){ return !!((!isOwner() && (ARK.h.length || ARK.s.length || ARK.tur)) || HOLD.sym || (HOLD.history||[]).length || (TS.journal||[]).length || (TS.hist||[]).length); }
 // 📌 Canlı izleme listesi: kartından "Canlı'ya ekle" ile eklenen hisseler. Bulutla eşitlenir; alarm sunucusu da okuyup canlı izler.
 let IZLE = (()=>{ try { return JSON.parse(localStorage.getItem("bist_izle")||"[]"); } catch(_){ return []; } })();
 // 📋 Canlı'daki hisse listen: en son nasıl bıraktıysan öyle kalır (gün değişse de). ✕ ile kaldırdığın, sen eklemedikçe geri gelmez. Cihazlar arasında eşitlenir.
@@ -3401,6 +3410,7 @@ function applyRemote(v, t){
   if (v && Array.isArray(v.izle)) { IZLE = v.izle; try { localStorage.setItem("bist_izle", JSON.stringify(IZLE)); } catch(_){} }
   if (v && Array.isArray(v.cl)) { const E = CLL || [], cik = E.filter(z=>!v.cl.includes(z)); CLL = v.cl; clKaydet();       // öbür cihazda kaldırdığın burada da kalkar
     try { const L = JSON.parse(localStorage.getItem("bist_cl_sec")||"null"); if (cik.length && Array.isArray(L)) localStorage.setItem("bist_cl_sec", JSON.stringify(L.filter(z=>!cik.includes(z)))); } catch(_){} }
+  if (v && v.ark && !isOwner()) { arkAl(v.ark); try { localStorage.setItem(arkK(), JSON.stringify(ARK)); } catch(_){} }
   setLocalT(t);
 }
 function cloudBadge(msg){ const el = $("cloud"); if (el) el.textContent = msg; }
@@ -3413,7 +3423,7 @@ function syncDirty(){
 async function pushCloud(){
   if (!SB_TOK) return;
   try {
-    const r = await rpc("bist_yaz", {p_token:SB_TOK, p_veri:Object.assign({hold:HOLD, ts:TS, izle:IZLE}, CLL ? {cl:CLL} : {}), p_guncel:localT()});
+    const r = await rpc("bist_yaz", {p_token:SB_TOK, p_veri:Object.assign({hold:HOLD, ts:TS, izle:IZLE}, CLL ? {cl:CLL} : {}, isOwner() ? {} : {ark:ARK}), p_guncel:localT()});
     if (r && r.hata === "oturum") { cloudLost(); return; }
     if (r && !r.kabul) await pullCloud(true);     // başka cihazda daha yeni kayıt var: onu al
     cloudBadge("☁ eşitlendi");
@@ -3435,7 +3445,7 @@ const kayipT = (v,d=2) => v==null?"–":`<span class="${v>0?"down":v<0?"up":""}"
 let SV = null;   // sunucudan (Telegram alarmı) gelen, sadece bu hesaba özel bilgi
 let PS_SIG = null, PS_ASIG = null;
 async function pullServer(){
-  if (!SB_TOK) return;
+  if (!SB_TOK || !isOwner()) return;      // arkadaş hesabında sunucu kaydı yok: hiç istenmez
   try { const r = await rpc("bist_sunucu_oku", {p_token:SB_TOK}); if (r && !r.hata){ SV = r;
     const hs = (r.alarm && r.alarm.veri && r.alarm.veri.hisseler) || [];
     // 🔁 elindeki hisse sunucudakiyle (Telegram / tek dokunuşla geçiş) her zaman aynı: geçtiysen ya da sattıysan site de güncellenir
@@ -3521,7 +3531,7 @@ let USER = null;
 const OWNERS = ["barbarosbaris.eken"];
 const isOwner = () => OWNERS.includes(USER);
 const HIDE_ALL = new Set(["karne","ttest","dip","mom","sanalim"]);   // sadeleştirme: menüden kaldırıldı
-const LITE_HIDE = new Set(["kanit","canli"]);   // arkadaş görünümünde gizli
+const LITE_HIDE = new Set(["kanit","canli","liste","muhendis","vurkac","bofa"]);   // arkadaş görünümünde gizli
 const tabVisible = t => !HIDE_ALL.has(t.id) && (isOwner() || !LITE_HIDE.has(t.id));
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = str => Uint8Array.from(atob(str), c=>c.charCodeAt(0));
@@ -3547,7 +3557,10 @@ function loadUserState(u){
   TS = Object.assign({}, TS_DEF, {journal:[]});
   try { const r = localStorage.getItem(HKEY); if (r) HOLD = Object.assign(HOLD, JSON.parse(r)); } catch(e) {}
   try { const r = localStorage.getItem(TS_KEY); if (r) TS = Object.assign(TS, JSON.parse(r)); } catch(e) {}
-  $("who").innerHTML = `👤 ${esc(u)} <span id="cloud" class="sub"></span> · <a href="abd.html" title="S&P 500'de sanal al-sat yapan robotlar">🇺🇸 ABD robotları</a>${OWNERS.includes(u)?` · <a href="#" id="popset" title="Hisse durumu değişince ve güçlü fırsatta ekranda uyarı + ses">🔔 Uyarılar</a>`:""} · <a href="#" id="logout">Çıkış</a>`;
+  if (OWNERS.includes(u)) try { localStorage.setItem("bist_son_u", u); } catch(_){}
+  if (!OWNERS.includes(u)){ arkYukle(); if (HOLD.sym && HOLD.cost && HOLD.lot && !ARK.h.length){ ARK.h.push({sym:HOLD.sym, cost:+HOLD.cost, lot:+HOLD.lot, date:HOLD.date||todayTR(), plan:null, peak:null, maxStop:null}); HOLD.sym = ""; } }
+  $("who").innerHTML = `👤 ${esc(u)} <span id="cloud" class="sub"></span> · <a href="abd.html" title="S&P 500'de sanal al-sat yapan robotlar">🇺🇸 ABD robotları</a>${OWNERS.includes(u)?` · <a href="#" id="popset" title="Hisse durumu değişince ve güçlü fırsatta ekranda uyarı + ses">🔔 Uyarılar</a>`:` · <a href="#" id="turL">❓ Tanıtım</a>`} · <a href="#" id="logout">Çıkış</a>`;
+  if ($("turL")) $("turL").onclick = e => { e.preventDefault(); turAc(); };
   if ($("popset")) $("popset").onclick = e => { e.preventDefault(); popAyar(); };
   if (OWNERS.includes(u)) setTimeout(()=>{ try { popBaslat(); } catch(_){} }, 0);   // uyarı kodu sayfanın sonunda yükleniyor
   $("logout").onclick = async e => { e.preventDefault(); if (SB_TOK) { try { await rpc("bist_cikis", {p_token:SB_TOK}); } catch(_) {} }
@@ -3745,8 +3758,8 @@ function startApp(u, loaded){
   if (!loaded) loadUserState(u);
 fetch("data.json?t="+Date.now()).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(d=>{
   DATA=d;
-  const h=location.hash.slice(1); if (TABS.some(t=>t.id===h)) tab=h;
-  header(); renderTabs(); render(); renderHold();
+  const h=location.hash.slice(1); if (TABS.some(t=>t.id===h && tabVisible(t))) tab=h;
+  header(); renderTabs(); render(); renderHold(); if (USER && !isOwner()) setTimeout(turOto, 700);
   setInterval(refreshAll, 5*60*1000);
   document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) refreshAll(); });
   $("q").oninput=e=>{query=e.target.value.trim().toUpperCase(); render();};

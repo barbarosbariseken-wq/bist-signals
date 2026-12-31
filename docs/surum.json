@@ -1,4 +1,7 @@
-{"surum": "2.7", "surumler": [
+{"surum": "2.8", "surumler": [
+ {"v": "2.8", "tarih": "2026-12-31", "ad": "Arkadaş hesapları",
+  "yeni": ["Arkadaşlar kendi hesabıyla giriyor: kendi portföyü, stop ve TUT/ÇIK görüşü, kendi hedefi", "İlk girişte siteyi tanıtan adım adım tur", "Haftalık çubukta satışsız gün 'satış olmadı' yazıyor"],
+  "duzeltilen": ["Kişisel tutar ve hesap izi herkese açık dosyalardan çıktı", "Dünkü kapanış seansı kartı sabah görünmüyor"]},
  {"v": "2.7", "tarih": "2026-12-26", "ad": "Haftalık rapor ve yan yana grafik",
   "yeni": ["📅 Haftalık rapor: hafta sonu siteyi açınca karşına çıkar. BIST ve ABD robotlarına kazanç, kazancı koruma ve tutarlılık puanı verir, iki piyasayı aynı kurallarla karşılaştırır",
            "▦ Canlı'da grafikler alt alta ya da 2'li, 3'lü, 4'lü yan yana; geniş ekran ve hepsine birden süre seçimi",

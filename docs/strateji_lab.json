@@ -141,8 +141,8 @@
   },
   {
    "key": "liste",
-   "ad": "📋 Benim listem sepeti",
-   "aciklama": "Sadece 'Benim listem'deki 200 hissede (fiili dolaşım değeri en düşük 200, Ekim 2026 listesi), agresif sepetle aynı yöntem: her hafta listenin piyasadan en güçlü giden birkaç hissesine, izleyen stoplu. Kazanç laboratuvarı bu liste için ayrı ayar seçer.",
+   "ad": "📋 Düşük dolaşım sepeti",
+   "aciklama": "Sadece seçilmiş 200 hissede (fiili dolaşım değeri en düşük 200, Ekim 2026 listesi), agresif sepetle aynı yöntem: her hafta listenin piyasadan en güçlü giden birkaç hissesine, izleyen stoplu. Kazanç laboratuvarı bu liste için ayrı ayar seçer.",
    "n": 0,
    "canli": false,
    "durum": "az veri"

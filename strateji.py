@@ -14,7 +14,7 @@ AD = {
     "bosluk": "⤴️ Boşlukla açılıp tutunma",
     "agresif": "🔥 Agresif güçlü sepet",
     "azlot": "🪙 Az lotlu ucuz sepeti",
-    "liste": "📋 Benim listem sepeti",
+    "liste": "📋 Düşük dolaşım sepeti",
     "defter": "📘 Defter değeri altı sepeti",
 }
 ACIKLAMA = {
@@ -26,7 +26,7 @@ ACIKLAMA = {
     "bosluk": "Dünün en yükseğinin %1 üstünde açılıp gün içi aralığının üst çeyreğinde kapandı, hacim ortalamanın 1,5 katı.",
     "agresif": "Paranın TAMAMI her hafta piyasadan en güçlü giden birkaç hissede (kazanç laboratuvarının seçtiği ayar: kaç hisse, kaç günlük güç, izleyen stop). Listeden düşen pazartesi açılışta satılır. Yüksek getiri, yüksek düşüş.",
     "defter": "Sadece piyasa değeri defter değerinin (özsermaye) altında olan hisselerde (PD/DD < 1, haftalık temel taramasından), agresif sepetle aynı yöntem: her hafta bu grubun piyasadan en güçlü giden birkaç hissesi, izleyen stoplu. Ucuzluk tek başına alım sebebi değil; ajan ucuzların içinden yükselişe geçeni seçer.",
-    "liste": "Sadece 'Benim listem'deki 200 hissede (fiili dolaşım değeri en düşük 200, Ekim 2026 listesi), agresif sepetle aynı yöntem: her hafta listenin piyasadan en güçlü giden birkaç hissesine, izleyen stoplu. Kazanç laboratuvarı bu liste için ayrı ayar seçer.",
+    "liste": "Sadece seçilmiş 200 hissede (fiili dolaşım değeri en düşük 200, Ekim 2026 listesi), agresif sepetle aynı yöntem: her hafta listenin piyasadan en güçlü giden birkaç hissesine, izleyen stoplu. Kazanç laboratuvarı bu liste için ayrı ayar seçer.",
     "azlot": "Sadece az lotlu (fiili dolaşımdaki pay ≤ 50 milyon) ve ucuz (≤ 20 TL) hisselerde, agresif sepetle aynı yöntem: her hafta en güçlü birkaç hisseye paranın tamamı, izleyen stop. Bu grup en oynak ve manipülasyona en açık grup: deneme amaçlı.",
 }
 

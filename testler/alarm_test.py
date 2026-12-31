@@ -403,13 +403,22 @@ def t_acilis_kapanis():
 def t_acilmadan_kazanc_yok():
     """25.12.2026: 09:38'de dünkü yükseliş bugünün kazancı sayılıp 'HEPSİNİ SAT' uyarısı gitti."""
     B = datetime(2026, 12, 25).date(); bugun, dun = str(B), "2026-12-24"
-    hold = {"hisseler": [{"sym": "BALSU", "cost": 7.21, "date": dun, "lot": 3980}, {"sym": "AAGYO", "cost": 8.36, "date": dun, "lot": 2858}], "islemler": []}
-    k = lambda g, p1, p2: [{"sym": "BALSU", "tutulan": True, "p": p1, "onceki": 6.84 if g == dun else 7.5, "gun": g}, {"sym": "AAGYO", "tutulan": True, "p": p2, "onceki": 8.08 if g == dun else 8.28, "gun": g}]
+    hold = {"hisseler": [{"sym": "AAAAA", "cost": 7.2, "date": dun, "lot": 4000}, {"sym": "BBBBB", "cost": 8.4, "date": dun, "lot": 3000}], "islemler": []}
+    k = lambda g, p1, p2: [{"sym": "AAAAA", "tutulan": True, "p": p1, "onceki": 6.9 if g == dun else 7.5, "gun": g}, {"sym": "BBBBB", "tutulan": True, "p": p2, "onceki": 8.1 if g == dun else 8.28, "gun": g}]
     assert H.gunluk_kz(hold, {}, k(dun, 7.5, 8.28), bugun) == 0, "gün açılmadan kazanç 0"
-    assert H.gunluk_kz(hold, {}, k(bugun, 7.7, 8.28), bugun) == round(3980 * .2)
-    assert H.gunluk_kz(hold, {}, k(dun, 7.5, 8.28), dun) == round(3980 * (7.5 - 7.21) + 2858 * (8.28 - 8.36)), "alındığı gün maliyetten"
+    assert H.gunluk_kz(hold, {}, k(bugun, 7.7, 8.28), bugun) == round(4000 * .2)
+    assert H.gunluk_kz(hold, {}, k(dun, 7.5, 8.28), dun) == round(4000 * (7.5 - 7.2) + 3000 * (8.28 - 8.4)), "alındığı gün maliyetten"
     hold["islemler"] = [{"sym": "X", "satis_tarih": bugun, "lot": 10, "alis": 10.0, "satis": 11.0}]
     assert H.gunluk_kz(hold, {}, k(dun, 7.5, 8.28), bugun) == 10, "bugünkü satış yine sayılır"
+
+
+def t_baslangic_parasi():
+    """Başlangıç parası açık kodda yazmaz: Telegram'dan şifreli kayda girer, siteye özel kayıtla gider."""
+    h = {"hisseler": [], "islemler": []}; assert H.takvim_esik(h, "2026-12-21") is None
+    for kotu in ("/baslangic x", "/baslangic 0", "/start hkb_", "/baslangic 5000000"):
+        H.run_command(kotu, h, None, {}, {}); assert "hk_bas" not in h, kotu
+    H.run_command("/start hkb_50000", h, None, {}, {}); assert h["hk_bas"] == 50000 and H.takvim_esik(h, "2026-12-21") > 50000
+    assert H.site_ozet(dict(h, gecikme=[]), {"stocks": []}, {})["hk_bas"] == 50000
 
 
 def t_kuyruk_iz():
@@ -433,32 +442,32 @@ def t_kuyruk_iz():
 
 def t_maliyet_duzelt():
     """Siteden mal_SYM_onbinde: sadece o hissenin maliyeti değişir; satış kaydı yok, satışa göre para aynı."""
-    by = {"KARTN": {"s": "KARTN", "p": 63.25, "atrp": 4.0}, "DEVA": {"s": "DEVA", "p": 77.0, "atrp": 3.0}}
-    kur = lambda: {"hisseler": [{"sym": "DEVA", "cost": 76.06, "date": "2026-12-25", "lot": 311, "stop": 71.61, "target": 87.93, "peak": 76.06},
-                                {"sym": "KARTN", "cost": 65.0, "date": "2026-12-25", "lot": 445, "stop": 58.5, "target": 78.0, "peak": 65.0}], "islemler": [], "anapara": 54000.0}
+    by = {"AAAAA": {"s": "AAAAA", "p": 63.25, "atrp": 4.0}, "BBBBB": {"s": "BBBBB", "p": 77.0, "atrp": 3.0}}
+    kur = lambda: {"hisseler": [{"sym": "BBBBB", "cost": 75.0, "date": "2026-12-25", "lot": 300, "stop": 70.0, "target": 88.0, "peak": 75.0},
+                                {"sym": "AAAAA", "cost": 65.0, "date": "2026-12-25", "lot": 400, "stop": 58.5, "target": 78.0, "peak": 65.0}], "islemler": [], "anapara": 54000.0}
     eski, H.cur_price = H.cur_price, lambda s, b: b[s]["p"]
     try:
-        h = kur(); deva = dict(h["hisseler"][0]); n = H.nakit_hesap(h); H.mesaj.clear()
-        H.run_command("/start mal_KARTN_641025", h, None, {}, by); k = h["hisseler"][1]
-        assert (k["cost"], k["lot"], k["date"], k["peak"]) == (64.1025, 445, "2026-12-25", 64.1025), k
-        assert (k["stop"], k["target"]) == H.plan_for(by["KARTN"], 64.1025) and h["hisseler"][0] == deva and h["islemler"] == [], h
-        assert abs(H.nakit_hesap(h) - n - 445 * (65 - 64.1025)) < .02
+        h = kur(); ikinci = dict(h["hisseler"][0]); n = H.nakit_hesap(h); H.mesaj.clear()
+        H.run_command("/start mal_AAAAA_641025", h, None, {}, by); k = h["hisseler"][1]
+        assert (k["cost"], k["lot"], k["date"], k["peak"]) == (64.1025, 400, "2026-12-25", 64.1025), k
+        assert (k["stop"], k["target"]) == H.plan_for(by["AAAAA"], 64.1025) and h["hisseler"][0] == ikinci and h["islemler"] == [], h
+        assert abs(H.nakit_hesap(h) - n - 400 * (65 - 64.1025)) < .02
         assert len(H.mesaj) == 1 and "65,00 → 64,1025" in H.mesaj[0][0], H.mesaj
-        for kotu in ("/start mal_KARTN_6410", "/maliyet YOKK 5", "/maliyet KARTN", "/maliyet KARTN 0", "/start mal_KARTN_x"):
+        for kotu in ("/start mal_AAAAA_6410", "/maliyet YOKK 5", "/maliyet AAAAA", "/maliyet AAAAA 0", "/start mal_AAAAA_x"):
             o = copy.deepcopy(h); H.run_command(kotu, h, None, {}, by); assert h == o, kotu
-        H.run_command("/maliyet KARTN 64,10", h, None, {}, by); assert k["cost"] == 64.1
+        H.run_command("/maliyet AAAAA 64,10", h, None, {}, by); assert k["cost"] == 64.1
         H.run_command("/maliyet 76,20", h, None, {}, by); assert h["hisseler"][0]["cost"] == 76.2 and k["cost"] == 64.1
         h = kur(); k = h["hisseler"][1]; k["stop"] = 60.0; o = copy.deepcopy(h); n = H.nakit_hesap(h); o["anapara"] = h["anapara"]; H.mesaj.clear()
-        H.run_command("/start mal_KARTN_650000_450", h, None, {}, by); o["hisseler"][1]["lot"] = 450
-        assert h == o and len(H.mesaj) == 1 and "445 → 450" in H.mesaj[0][0], ("sadece lot", h, H.mesaj)
-        assert abs(H.nakit_hesap(h) - n + 5 * 65) < .02
-        H.run_command("/start mal_KARTN_650000_450", h, None, {}, by); assert h == o, "aynısı: değişmez"
-        for kotu in ("/start mal_KARTN_6500000_460", "/start mal_YOKK_650000_460", "/lot KARTN", "/lot KARTN 0", "/lot KARTN 4,5", "/start mal_KARTN_650000_0"):
+        H.run_command("/start mal_AAAAA_650000_450", h, None, {}, by); o["hisseler"][1]["lot"] = 450
+        assert h == o and len(H.mesaj) == 1 and "400 → 450" in H.mesaj[0][0], ("sadece lot", h, H.mesaj)
+        assert abs(H.nakit_hesap(h) - n + 50 * 65) < .02
+        H.run_command("/start mal_AAAAA_650000_450", h, None, {}, by); assert h == o, "aynısı: değişmez"
+        for kotu in ("/start mal_AAAAA_6500000_460", "/start mal_YOKK_650000_460", "/lot AAAAA", "/lot AAAAA 0", "/lot AAAAA 4,5", "/start mal_AAAAA_650000_0"):
             H.run_command(kotu, h, None, {}, by); assert h == o, kotu
-        H.run_command("/start mal_KARTN_641000_460", h, None, {}, by); assert (k["cost"], k["lot"]) == (64.1, 460)
-        H.run_command("/lot KARTN 1.250", h, None, {}, by); assert k["lot"] == 1250 and h["hisseler"][0]["lot"] == 311
+        H.run_command("/start mal_AAAAA_641000_460", h, None, {}, by); assert (k["cost"], k["lot"]) == (64.1, 460)
+        H.run_command("/lot AAAAA 1.250", h, None, {}, by); assert k["lot"] == 1250 and h["hisseler"][0]["lot"] == 300
         H.run_command("/lot 320", h, None, {}, by); assert h["hisseler"][0]["lot"] == 320 and h["islemler"] == []
-        k.update(cost=60.0, stop=60.0, peak=66.0, stop_el=61.0); H.run_command("/maliyet KARTN 59", h, None, {}, by)
+        k.update(cost=60.0, stop=60.0, peak=66.0, stop_el=61.0); H.run_command("/maliyet AAAAA 59", h, None, {}, by)
         assert (k["stop"], k["peak"], H.stop0(k)) == (59.0, 66.0, 61.0), "girişe çekilen ve elle girilen stop korunur"
     finally:
         H.cur_price = eski
