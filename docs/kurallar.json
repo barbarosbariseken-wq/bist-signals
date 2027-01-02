@@ -1,5 +1,5 @@
 {
- "guncel": "2026-12-26",
+ "guncel": "2027-01-02",
  "kurallar": {
   "d5_cik": {
    "ad": "⚠️→🚨 5 günde %4+ düşüşte ÇIK",
@@ -7,12 +7,12 @@
    "test": {
     "key": "hafta_sert",
     "ad": "⚠️ 5 günde %4+ düşüş",
-    "n": 901,
-    "kal_ort_%": -0.53,
-    "t": -2.46,
-    "kal_medyan_%": -1.71,
+    "n": 893,
+    "kal_ort_%": -0.52,
+    "t": -2.42,
+    "kal_medyan_%": -1.66,
     "kal_kotu10_%": -5.41,
-    "kal_iyi_%": 28.6,
+    "kal_iyi_%": 28.8,
     "kalan_gun_ort": 2.6,
     "karar": "ÇIK"
    },
@@ -24,16 +24,19 @@
    "test": {
     "key": "sahte",
     "ad": "↩️ sahte kırılım",
-    "n": 2497,
-    "kal_ort_%": -0.24,
-    "t": -1.7,
-    "kal_medyan_%": -1.9,
-    "kal_kotu10_%": -5.59,
-    "kal_iyi_%": 29.8,
+    "n": 2503,
+    "kal_ort_%": -0.26,
+    "t": -1.87,
+    "kal_medyan_%": -1.89,
+    "kal_kotu10_%": -5.56,
+    "kal_iyi_%": 29.9,
     "kalan_gun_ort": 3.6,
     "karar": "fark yok (kal: işlem masrafı yok)"
    },
-   "gercek": null
+   "gercek": {
+    "n": 2,
+    "satistan_sonra_5g_%": 2.61
+   }
   },
   "rsi_yakin_cik": {
    "ad": "🟠→🚨 RSI 40'a yaklaşınca ÇIK",
@@ -41,12 +44,12 @@
    "test": {
     "key": "y_rsi",
     "ad": "🟠 RSI 40'a yaklaştı",
-    "n": 87,
-    "kal_ort_%": -1.17,
-    "t": -4.05,
+    "n": 89,
+    "kal_ort_%": -1.16,
+    "t": -4.08,
     "kal_medyan_%": -1.0,
     "kal_kotu10_%": -3.9,
-    "kal_iyi_%": 26.4,
+    "kal_iyi_%": 27.0,
     "kalan_gun_ort": 1.7,
     "karar": "ÇIK"
    },
@@ -56,43 +59,46 @@
    "ad": "🧱 destek kırılımında ÇIK",
    "acik": true,
    "test": {
-    "n": 2825,
-    "r1": -0.193,
-    "r1_fark": -0.35,
-    "r1_t": -5.13,
-    "r1_poz%": 48.6,
-    "r3": -0.492,
-    "r3_fark": -0.992,
-    "r3_t": -7.71,
-    "r3_poz%": 45.6,
-    "r5": -0.319,
+    "n": 2790,
+    "r1": -0.245,
+    "r1_fark": -0.467,
+    "r1_t": -6.92,
+    "r1_poz%": 47.2,
+    "r3": -0.312,
+    "r3_fark": -0.893,
+    "r3_t": -7.04,
+    "r3_poz%": 46.7,
+    "r5": -0.238,
     "r5_fark": -1.176,
-    "r5_t": -6.96,
-    "r5_poz%": 46.7,
-    "guclu_n": 1225,
-    "guclu_r3_fark": -0.723
+    "r5_t": -7.19,
+    "r5_poz%": 47.4,
+    "guclu_n": 1129,
+    "guclu_r3_fark": -0.809
    },
-   "gercek": null
+   "gercek": {
+    "n": 1,
+    "satistan_sonra_5g_%": -6.5
+   }
   },
   "direnc_dikkat": {
    "ad": "🧱 dirence değip dönüşte DİKKAT",
    "acik": true,
    "test": {
-    "n": 6439,
-    "r1": 0.082,
-    "r1_fark": -0.075,
-    "r1_t": -1.83,
-    "r1_poz%": 50.6,
-    "r3": 0.409,
-    "r3_fark": -0.091,
-    "r3_t": -1.17,
-    "r3_poz%": 50.3,
-    "r5": 0.717,
-    "r5_fark": -0.139,
-    "r5_t": -1.32,
-    "r5_poz%": 51.3,
-    "guclu_n": 2084,
-    "guclu_r3_fark": -0.363
+    "n": 6650,
+    "r1": 0.06,
+    "r1_fark": -0.161,
+    "r1_t": -3.89,
+    "r1_poz%": 49.4,
+    "r3": 0.29,
+    "r3_fark": -0.291,
+    "r3_t": -3.77,
+    "r3_poz%": 50.4,
+    "r5": 0.487,
+    "r5_fark": -0.451,
+    "r5_t": -4.33,
+    "r5_poz%": 49.8,
+    "guclu_n": 2178,
+    "guclu_r3_fark": -0.365
    },
    "gercek": null
   },
@@ -102,13 +108,13 @@
    "test": {
     "key": "sure",
     "ad": "⏱ 10 günde hedef gelmedi (süre doldu)",
-    "n": 1086,
-    "kal_ort_%": -0.13,
-    "t": -0.56,
-    "kal_medyan_%": -1.39,
-    "kal_kotu10_%": -6.54,
-    "kal_iyi_%": 33.1,
-    "kalan_gun_ort": 3.5,
+    "n": 1088,
+    "kal_ort_%": -0.18,
+    "t": -0.75,
+    "kal_medyan_%": -1.43,
+    "kal_kotu10_%": -6.67,
+    "kal_iyi_%": 32.8,
+    "kalan_gun_ort": 3.4,
     "karar": "fark yok (kal: işlem masrafı yok)"
    },
    "gercek": null
@@ -119,18 +125,39 @@
    "test": {
     "key": "kar_temiz",
     "ad": "💰 kâr bölgesi, trend sağlam (KÂR AL denmiyor)",
-    "n": 1739,
-    "kal_ort_%": 1.49,
-    "t": 4.79,
-    "kal_medyan_%": -1.97,
-    "kal_kotu10_%": -9.16,
-    "kal_iyi_%": 40.6,
+    "n": 1737,
+    "kal_ort_%": 1.45,
+    "t": 4.63,
+    "kal_medyan_%": -2.05,
+    "kal_kotu10_%": -9.24,
+    "kal_iyi_%": 40.2,
     "kalan_gun_ort": 4.1,
     "karar": "KAL"
    },
    "gercek": null
   }
  },
- "gercek_cikislar": {},
+ "gercek_cikislar": {
+  "diger": {
+   "n": 3,
+   "satistan_sonra_5g_%": -3.26
+  },
+  "stop": {
+   "n": 14,
+   "satistan_sonra_5g_%": 4.47
+  },
+  "sahte_cik": {
+   "n": 2,
+   "satistan_sonra_5g_%": 2.61
+  },
+  "destek_cik": {
+   "n": 1,
+   "satistan_sonra_5g_%": -6.5
+  },
+  "grafik": {
+   "n": 1,
+   "satistan_sonra_5g_%": 6.59
+  }
+ },
  "gecmis": []
 }
